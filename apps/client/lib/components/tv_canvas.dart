@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import 'edges.dart';
 
 /// Lays everything out on a canvas and scales it to the screen. On a TV the canvas is usually 1280 units wide. Where the
 /// screen is wider than a TV the canvas is too, because pages need the height. At a desk it has as many units as the
@@ -12,7 +13,13 @@ import '../theme.dart';
 ///
 /// A smaller canvas makes everything on it larger: texts, pictures and buttons alike.
 class TvCanvas extends StatelessWidget {
-  const TvCanvas({super.key, this.zoom = DisplayZoom.usual, this.isAtDesk = false, required this.child});
+  const TvCanvas({
+    super.key,
+    this.zoom = DisplayZoom.usual,
+    this.isAtDesk = false,
+    this.windowButtons,
+    required this.child,
+  });
 
   static const _smallestZoom = 80;
   static const _smallestDeskZoom = 60;
@@ -29,6 +36,10 @@ class TvCanvas extends StatelessWidget {
 
   /// See [ClientPlatform.isAtDesk].
   final bool isAtDesk;
+
+  /// See [ClientPlatform.windowButtons]. What is on the canvas gets them as [WindowButtons], and what else the system has
+  /// in front of the app from [MediaQuery], all in units of the canvas.
+  final Rect? windowButtons;
   final Widget child;
 
   /// With [textScale] for how much larger than usual this computer draws texts everywhere.
@@ -71,8 +82,17 @@ class TvCanvas extends StatelessWidget {
               size: size,
               devicePixelRatio: media.devicePixelRatio * scale,
               textScaler: TextScaler.noScaling,
+              padding: media.padding / scale,
+              viewPadding: media.viewPadding / scale,
+              viewInsets: media.viewInsets / scale,
             ),
-            child: child,
+            child: WindowButtons(
+              place: switch (windowButtons) {
+                final Rect place => place.topLeft / scale & place.size / scale,
+                null => null,
+              },
+              child: child,
+            ),
           ),
         ),
       );

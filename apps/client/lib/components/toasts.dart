@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../theme.dart';
+import 'edges.dart';
 import 'observe.dart';
 
 class Toast {
@@ -51,28 +52,31 @@ class ToastHost extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      child,
-      PositionedDirectional(
-        top: 32,
-        end: Sizes.gutter,
-        child: IgnorePointer(
-          child: Observe(
-            toasts.shown,
-            builder: (context, shown) => Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 12,
-              children: [
-                for (final toast in shown)
-                  _ToastView(key: ObjectKey(toast), toast: toast, onOver: () => toasts.remove(toast)),
-              ],
+  Widget build(BuildContext context) {
+    final edges = WithinEdges.of(context);
+    return Stack(
+      children: [
+        child,
+        PositionedDirectional(
+          top: 32 + edges.top,
+          end: Sizes.gutter + edges.end,
+          child: IgnorePointer(
+            child: Observe(
+              toasts.shown,
+              builder: (context, shown) => Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 12,
+                children: [
+                  for (final toast in shown)
+                    _ToastView(key: ObjectKey(toast), toast: toast, onOver: () => toasts.remove(toast)),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _ToastView extends StatefulWidget {

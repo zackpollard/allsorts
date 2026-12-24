@@ -1,0 +1,138 @@
+import 'package:client/app.dart';
+import 'package:client/components/edges.dart';
+import 'package:client/components/option_menu.dart';
+import 'package:client/components/tv_canvas.dart';
+import 'package:client/components/way_back.dart';
+import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'harness.dart';
+
+const _phone = Size(402, 874);
+
+/// A notch at the top and a bar at the bottom.
+const _bars = FakeViewPadding(top: 62, bottom: 34);
+
+void main() {
+  void push(TestContext ctx, Widget screen, {bool hasCorner = true}) => Navigator.of(
+    ctx.tester.element(find.byType(HomeShell, skipOffstage: false)),
+  ).push(screenRoute<void>(screen, hasCorner: hasCorner)).ignore();
+
+  testWidgets('a canvas tells in its own units what the system has in front of it', (tester) async {
+    tester.view
+      ..physicalSize = const Size(960, 540)
+      ..devicePixelRatio = 1
+      ..viewPadding = const FakeViewPadding(top: 30, left: 6)
+      ..viewInsets = const FakeViewPadding(bottom: 270);
+    addTearDown(tester.view.reset);
+    late MediaQueryData media;
+    late Rect? windowButtons;
+
+    await tester.pumpWidget(
+      TvCanvas(
+        windowButtons: const Rect.fromLTWH(3, 6, 90, 30),
+        child: Builder(
+          builder: (context) {
+            media = MediaQuery.of(context);
+            windowButtons = WindowButtons.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+
+    expect(media.size, const Size(1280, 720));
+    expect(media.viewPadding, const EdgeInsets.only(top: 40, left: 8));
+    expect(media.viewInsets, const EdgeInsets.only(bottom: 360));
+    expect(windowButtons, const Rect.fromLTWH(4, 8, 120, 40));
+  });
+
+  testWidgets('a page keeps clear of the bars of a phone, and follows when they change', (tester) async {
+    final ctx = TestContext(tester, const {});
+    tester.view.viewPadding = _bars;
+    await ctx.start(window: _phone);
+    late Size told;
+    final page = Builder(
+      builder: (context) {
+        told = MediaQuery.sizeOf(context);
+        return const Placeholder();
+      },
+    );
+    push(ctx, page);
+    await ctx.settle();
+    final drawn = find.byType(Placeholder);
+    expect(tester.getRect(drawn), rectMoreOrLessEquals(const Rect.fromLTRB(0, 62, 402, 840)));
+    expect(told, within(distance: 0.01, from: tester.renderObject<RenderBox>(drawn).size));
+    expect(tester.getTopLeft(find.byType(BackArrow)).dy, greaterThan(62));
+
+    tester.view.viewPadding = FakeViewPadding.zero;
+    await ctx.settle();
+    expect(tester.getRect(drawn), rectMoreOrLessEquals(Offset.zero & _phone));
+
+    ctx.platform.windowButtons.value = const Rect.fromLTWH(0, 0, 90, 40);
+    await ctx.settle();
+    expect(tester.getRect(drawn), rectMoreOrLessEquals(const Rect.fromLTRB(0, 40, 402, 874)));
+    await ctx.finish();
+  });
+
+  testWidgets('what fills the screen does so, and only its way back keeps clear', (tester) async {
+    final ctx = TestContext(tester, const {});
+    tester.view.viewPadding = const FakeViewPadding(left: 62, bottom: 21);
+    await ctx.start(window: _phone.flipped);
+
+    push(ctx, const Placeholder(), hasCorner: false);
+    await ctx.settle();
+
+    expect(tester.getRect(find.byType(Placeholder)), rectMoreOrLessEquals(Offset.zero & _phone.flipped));
+    expect(tester.getTopLeft(find.byType(BackArrow)).dx, inExclusiveRange(62, 62 + BackArrow.start));
+    await ctx.finish();
+  });
+
+  for (final (language, notch) in [
+    (TextDirection.ltr, const FakeViewPadding(right: 62, bottom: 21)),
+    (TextDirection.rtl, const FakeViewPadding(left: 62, bottom: 21)),
+  ]) {
+    testWidgets('a menu beside a notch keeps its room for words, ${language.name}', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1280, 720)
+        ..devicePixelRatio = 1
+        ..viewPadding = notch;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: language,
+          child: TvCanvas(
+            child: Navigator(
+              onGenerateRoute: (_) => PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Placeholder()),
+            ),
+          ),
+        ),
+      );
+
+      showPanel<void>(
+        tester.element(find.byType(Placeholder)),
+        title: null,
+        builder: (_) => const SizedBox.expand(key: Key('words')),
+      ).ignore();
+      await tester.pumpAndSettle();
+
+      final words = tester.getRect(find.byKey(const Key('words')));
+      expect(words.width, panelWidth - 48);
+      expect(language == TextDirection.ltr ? 1280 - words.right : words.left, 62 + 24);
+      expect(words.bottom, 720 - 21 - 24);
+    });
+  }
+
+  testWidgets('a page on a TV fills it', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    push(ctx, DetailsScreen(card: BaseItemDto(newFilm(4))));
+    await ctx.settle();
+
+    expect(tester.getSize(find.byType(DetailsScreen)), const Size(1280, 720));
+    await ctx.finish();
+  });
+}

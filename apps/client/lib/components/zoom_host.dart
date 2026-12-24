@@ -117,6 +117,10 @@ class _ZoomHostState extends State<ZoomHost> {
   @override
   Widget build(BuildContext context) => Observe(
     widget.level,
-    builder: (context, level) => TvCanvas(zoom: level, isAtDesk: _isAtDesk, child: widget.child),
+    builder: (context, level) => Observe(
+      _services.platform.windowButtons,
+      builder: (context, windowButtons) =>
+          TvCanvas(zoom: level, isAtDesk: _isAtDesk, windowButtons: windowButtons, child: widget.child),
+    ),
   );
 }

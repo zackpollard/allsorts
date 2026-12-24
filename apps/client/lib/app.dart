@@ -4,6 +4,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import 'components/edges.dart';
 import 'components/hdr_shade.dart';
 import 'components/observe.dart';
 import 'components/screensaver_host.dart';
@@ -245,8 +246,11 @@ Route<T> screenRoute<T>(Widget screen, {bool hasCorner = true, bool hasPerson = 
   transitionDuration: routeDuration,
   reverseTransitionDuration: routeDuration,
   transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-  pageBuilder: (_, _, _) => WithWayBack(
-    isPassing: !hasCorner,
-    child: hasCorner ? ScreenCorner(hasPerson: hasPerson, child: screen) : screen,
-  ),
+  pageBuilder: (_, _, _) => hasCorner
+      ? WithinEdges(
+          child: WithWayBack(
+            child: ScreenCorner(hasPerson: hasPerson, child: screen),
+          ),
+        )
+      : WithWayBack(isPassing: true, child: screen),
 );

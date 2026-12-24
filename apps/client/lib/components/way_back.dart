@@ -9,6 +9,7 @@ import '../input/back.dart';
 import '../input/mouse.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'edges.dart';
 import 'observe.dart';
 
 /// Lies around a menu or a question. A click there closes it, as Back does.
@@ -100,13 +101,14 @@ class WithWayBack extends StatelessWidget {
     }
 
     const arrow = BackArrow();
+    final edges = WithinEdges.of(context);
     return Stack(
       fit: StackFit.expand,
       children: [
         child,
         PositionedDirectional(
-          top: BackArrow.top,
-          start: BackArrow.start,
+          top: BackArrow.top + edges.top,
+          start: BackArrow.start + edges.start,
           child: switch (services.mouse) {
             final Mouse mouse when isPassing => Observe(
               mouse.isShown,
