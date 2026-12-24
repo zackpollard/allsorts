@@ -22,7 +22,11 @@ import 'video_server.dart';
 const _nowhere = {'vo': 'null', 'ao': 'null', 'hwdec': 'no'};
 
 /// How the sound gets out of this computer.
-final _sound = Platform.isWindows ? 'wasapi' : 'alsa';
+final _sound = switch (Platform.operatingSystem) {
+  'windows' => 'wasapi',
+  'macos' => 'coreaudio',
+  _ => 'alsa',
+};
 
 class _BrokenScreen implements MpvScreen {
   @override
@@ -195,7 +199,11 @@ void main() {
         ('swresample', 7),
         ('swscale', 10),
       ]) {
-        final file = Platform.isWindows ? '$name-$version.dll' : 'lib$name.so.$version';
+        final file = switch (Platform.operatingSystem) {
+          'windows' => '$name-$version.dll',
+          'macos' => 'lib$name.$version.dylib',
+          _ => 'lib$name.so.$version',
+        };
         final read = DynamicLibrary.open(
           '${folder.path}/$file',
         ).lookupFunction<Pointer<Uint8> Function(), Pointer<Uint8> Function()>('${name}_license');
