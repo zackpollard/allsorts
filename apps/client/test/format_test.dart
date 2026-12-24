@@ -95,6 +95,24 @@ void main() {
     });
   }
 
+  for (final (type, expected) in const [
+    ('SDR', 'SDR'),
+    ('HDR10Plus', 'HDR10+'),
+    ('DOVI', 'Dolby Vision'),
+    ('DOVIWithHDR10', 'Dolby Vision (HDR10)'),
+    ('DOVIWithEL', 'Dolby Vision (HDR10)'),
+    ('DOVIWithHDR10Plus', 'Dolby Vision (HDR10+)'),
+    ('DOVIWithELHDR10Plus', 'Dolby Vision (HDR10+)'),
+    ('DOVIWithHLG', 'Dolby Vision (HLG)'),
+    ('DOVIWithSDR', 'Dolby Vision (SDR)'),
+    ('DOVIInvalid', null),
+    ('Something new', 'Something new'),
+  ]) {
+    test('the colours $type are written as ${expected ?? 'unknown'}', () {
+      expect(formatRange(VideoRangeType(type)), expected);
+    });
+  }
+
   test('codecs have the name everyone knows them by', () {
     const codecs = ['h264', 'mpeg2video', 'mpeg1video', 'mpeg4', 'eac3', 'wmv3', 'wmav2'];
 

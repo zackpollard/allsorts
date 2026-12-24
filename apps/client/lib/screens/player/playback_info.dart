@@ -228,7 +228,7 @@ List<(String label, String value)> describePlayback(
       [
         if (video?.codec case final String codec) formatCodec(codec),
         _describeSize(video?.width, video?.height),
-        video?.videoRangeType?.value,
+        formatRange(video?.videoRangeType) ?? video?.videoRange?.value,
         if (video?.realFrameRate ?? video?.averageFrameRate case final double rate) _describeRate(rate),
         if ((isPictureKept ? measuredBitrate : null) ?? video?.bitRate case final int bitrate) formatBitrate(bitrate),
       ],
@@ -236,7 +236,7 @@ List<(String label, String value)> describePlayback(
     (
       t('info_shown'),
       [
-        shown?.range.value,
+        formatRange(shown?.range),
         if (shown?.isConverted ?? false) t('no_hdr'),
         if (work?.screenRate case final double rate) '${formatShort(rate, decimals: 3)} Hz',
       ],

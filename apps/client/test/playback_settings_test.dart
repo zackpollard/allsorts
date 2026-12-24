@@ -88,6 +88,7 @@ void main() {
       expect(describeVideoSupport(hevc), 'Up to 3840 × 2160  ·  60 fps  ·  10 bits  ·  HDR');
       for (final (shown, words) in const [
         ((range: VideoRangeType.hdr10, isConverted: false), 'HDR10'),
+        ((range: VideoRangeType.dovi, isConverted: false), 'Dolby Vision'),
         ((range: VideoRangeType.sdr, isConverted: false), 'SDR'),
         ((range: VideoRangeType.sdr, isConverted: true), "SDR  ·  This TV doesn't show HDR"),
       ]) {

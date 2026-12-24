@@ -80,7 +80,7 @@ Map<String, String?> _describePicture(MediaStream stream) => {
     _ => null,
   },
   t('info_interlaced'): (stream.isInterlaced ?? false) ? t('yes') : null,
-  t('info_range'): stream.videoDoViTitle ?? stream.videoRangeType?.value ?? stream.videoRange?.value,
+  t('info_range'): stream.videoDoViTitle ?? formatRange(stream.videoRangeType) ?? stream.videoRange?.value,
   t('info_colours'): {?stream.colorSpace, ?stream.colorTransfer, ?stream.colorPrimaries}.join(', '),
   t('info_bit_depth'): _describeBits(stream.bitDepth),
   t('info_pixel_format'): stream.pixelFormat,

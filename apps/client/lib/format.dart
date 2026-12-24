@@ -147,6 +147,17 @@ String? formatHdr(VideoRangeType? range) => switch (range) {
   _ => null,
 };
 
+/// The colours of a picture in full, with those inside for a screen that has no Dolby Vision. Null when nobody knows, and
+/// for files that break the rules of Dolby.
+String? formatRange(VideoRangeType? range) => switch (range) {
+  VideoRangeType.doviWithHDR10 || VideoRangeType.doviWithEL => 'Dolby Vision (HDR10)',
+  VideoRangeType.doviWithHDR10Plus || VideoRangeType.doviWithELHDR10Plus => 'Dolby Vision (HDR10+)',
+  VideoRangeType.doviWithHLG => 'Dolby Vision (HLG)',
+  VideoRangeType.doviWithSDR => 'Dolby Vision (SDR)',
+  VideoRangeType.doviInvalid => null,
+  _ => formatHdr(range) ?? range?.value,
+};
+
 /// The short facts under a title, leaving out whatever is unknown.
 List<ShortFact> formatFacts(BaseItemDto item) {
   final video = item.mediaStreams.where((stream) => stream.type == MediaStreamType.video).firstOrNull;
