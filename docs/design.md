@@ -557,7 +557,7 @@ The first version for Linux was tried on 23 December 2026, on screens that exist
 
 Not yet checked on Linux: GNOME and KDE, and with them the media keys and the panels that show what plays; programs that put AppImages into the menu; a real screen with a real keyboard; several screens; a screen that really stays on; real loudspeakers; graphics chips of AMD and NVIDIA; Dolby Vision 5, which the test server is too slow to convert in 4K.
 
-The first version for Android TV was tried on 23 December 2026, in emulators of Android TV 16 and Android 9 with the graphics chip of a PC. It plays nothing yet.
+The first version for Android TV was tried on 23 December 2026, in emulators of Android TV 16 and Android 9 with the graphics chip of a PC.
 
 | Check | Result |
 | --- | --- |
@@ -573,8 +573,19 @@ The first version for Android TV was tried on 23 December 2026, in emulators of 
 | A copy in the cloud, and moving to a new device | Android refuses the first and finds nothing to take along for the second |
 | The search for servers on Android TV 16, with a pretended one | Found |
 | `tool/setup.sh android` and `tool/build_android.sh` in a new clone | 3 minutes. The file from `tool/release.sh` starts on Android TV 16, which translates the 64-bit half |
+| From OK to a picture, on a PC that did a lot of other work | A file as it is: 0.3 to 0.6 seconds, also from the middle and after a theme video, and up to 2.1 while the PC was at its busiest. Converted: 0.9 to 3.8. A song: 0.1 |
+| Jumps in a film and in a running recording | 0.1 to 0.7 seconds, up to 1.0 while the PC was at its busiest |
+| A film with other sound, ASS and PGS subtitles, 1.5 times as fast, in all three sizes of the picture, and with pixels that are not square | Right |
+| Films in HDR10, HLG and Dolby Vision, with TrueHD or DTS, in VC-1 and WMV | The emulator has neither the screen nor the decoders, and the server converts what it has to |
+| Files with Dolby Vision 5 and 7 given to the player directly, without a server | Refused at once |
+| A channel, rewinding and going back to live, ten channels in a row | Works. 7 to 15 seconds each, most of it until the server has a first piece |
+| A running recording from its beginning, with jumps and going to live | Works |
+| An album, theme songs and theme videos | Work. Nothing of a theme stays on its page once it is over |
+| The Home key during a film, and back | Paused at the same place, with its picture |
+| Pictures left out | None in most films, up to 113 in the first seconds while the PC was at its busiest |
+| Memory with a film, and after ten channels | 105 to 111 MB of its own |
 
-Not yet checked on Android: any real device, and the 32-bit half of the file. What only a device can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi.
+Not yet checked on Android: any real device, and the 32-bit half of the file. What only a device can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi. For films that is also HDR and Dolby Vision on a screen that has them, 4K, sound that goes on to a TV or a receiver, the screen changing its rate, and decoders that show nothing.
 
 The first version for the Mac was tried on 23 December 2026, on a MacBook Pro with an M3 Pro and macOS 26.6. Except for a minute while nobody was there, it stayed behind the windows of its owner.
 

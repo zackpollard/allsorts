@@ -74,7 +74,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for Samsung TVs | `tool/build_tizen.sh` |
 | Build the packages for a release | `tool/release.sh` |
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
-| Build the app for Android TV, which cannot play anything yet | `tool/build_android.sh` |
+| Build the app for Android TV | `tool/build_android.sh` |
 | Build the app for a Mac, on one with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
 | Build the app for Windows, on one with Microsoft's Build Tools | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
 | The same from Linux, on a PC that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
