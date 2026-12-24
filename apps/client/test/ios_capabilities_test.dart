@@ -52,6 +52,14 @@ void main() {
     expect(sut.segmentVideoCodecs, ['h264']);
   });
 
+  for (final (name, facts) in [('today', _today), ('the start', _oldest)]) {
+    test('every codec of a device of $name takes videos that stand on their side', () {
+      final sut = [...readCapabilities(facts).video, ...publishedCapabilities.video];
+
+      expect(sut.map((support) => support.isUprightShown), everyElement(isTrue));
+    });
+  }
+
   test('a codec with a chip counts for nothing when AVPlayer does not know it', () {
     final sut = readCapabilities({
       ..._today,

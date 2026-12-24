@@ -20,6 +20,7 @@ const _plainH264 = VideoSupport(
   codec: 'h264',
   maxWidth: 1920,
   maxHeight: 1080,
+  isUprightShown: true,
   maxLevel: 42,
   profiles: _h264Profiles,
   isInterlacedShown: false,
@@ -119,6 +120,7 @@ PlaybackCapabilities readCapabilities(Map<String, List<Object?>> facts) {
           codec: 'h264',
           maxWidth: _widest,
           maxHeight: _highest,
+          isUprightShown: true,
           maxLevel: 52,
           profiles: _h264Profiles,
           isInterlacedShown: false,
@@ -130,6 +132,7 @@ PlaybackCapabilities readCapabilities(Map<String, List<Object?>> facts) {
           codec: codec,
           maxWidth: _widest,
           maxHeight: _highest,
+          isUprightShown: true,
           maxBitDepth: 10,
           ranges: [
             VideoRangeType.sdr,
