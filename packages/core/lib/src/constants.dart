@@ -399,6 +399,9 @@ const rangeCheckAfter = Duration(seconds: 1);
 /// A stream that played this long was fine, so a failure is worth one more try as it was.
 const provenAfter = Duration(seconds: 20);
 
+/// So often the decoder of a device gives up on a video before it is taken for the fault of the video.
+const decoderLossLimit = 2;
+
 const musicQualitySteps = [2000000, 1500000, 1000000, 320000, 256000, 192000, 128000, 96000, 64000];
 
 /// How long the server has to be quiet about recordings before they are looked at again.

@@ -177,6 +177,23 @@ void main() {
     expect(sut.uri, fileUri);
   });
 
+  test('a file that the decoder gives up on again and again goes on without the server', () async {
+    home.isAway = true;
+    await ctx.run(sut.client.look);
+    await sut.play('film');
+    for (var second = 1; second <= 3 * (provenAfter.inSeconds + 5); second++) {
+      await ctx.time.pass(const Duration(seconds: 1));
+      await sut.goTo(Duration(seconds: second));
+      if (second % (provenAfter.inSeconds + 5) == 0) {
+        sut.device.current.emit(const PlayerFailed('The decoder is gone', isDecoderLost: true));
+        await ctx.time.pass(const Duration(seconds: 5));
+      }
+    }
+    expect(sut.player.state.value.failure, isNull);
+    expect(sut.device.sessions, hasLength(4));
+    expect(sut.uri, fileUri);
+  });
+
   group('subtitles that only the server can draw', () {
     setUp(() async {
       home.items['film']!['MediaSources'] = [

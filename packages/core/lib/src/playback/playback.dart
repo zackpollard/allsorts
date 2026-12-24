@@ -359,6 +359,11 @@ class Playback {
   int? _stallBitrate;
   bool _canLowerQuality = true;
 
+  /// How often the decoder of the device has given up on this video, and what it was given until the server converted it
+  /// for that reason.
+  int _decoderLosses = 0;
+  Delivery? _givenToDecoder;
+
   /// How long the picture may stand still, which grows with every try that changes nothing.
   Duration _patience = stallLimit;
 
@@ -465,6 +470,8 @@ class Playback {
     _refusedTo = null;
     _stallBitrate = null;
     _canLowerQuality = true;
+    _decoderLosses = 0;
+    _givenToDecoder = null;
     _patience = stallLimit;
     _droughts.clear();
   }
@@ -1499,7 +1506,7 @@ class Playback {
         return _open();
       }
 
-      if (error is NoPlayableStream && _acceptLook()) {
+      if ((error is NoPlayableStream && _acceptLook()) || _goBackToDecoder()) {
         _logger.debug('Not converted: $error');
         return _open();
       }
@@ -1679,8 +1686,8 @@ class Playback {
         _earlyFailure = event;
       case PlayerEnded() when !_isStarted:
         break;
-      case PlayerFailed(:final reason, :final isRefusal):
-        unawaited(_recover(reason, isRefusal: isRefusal));
+      case PlayerFailed(:final reason, :final isRefusal, :final isDecoderLost):
+        unawaited(_recover(reason, isRefusal: isRefusal, isDecoderLost: isDecoderLost));
       case PlayerEnded() when _isCutShort || state.value.isLive:
         _cutAt = position.value;
         unawaited(_recover('Ended at ${position.value} of ${state.value.duration}'));
@@ -1727,7 +1734,12 @@ class Playback {
   }
 
   /// Tries the same delivery again if it had been working, else the next one down.
-  Future<void> _recover(String reason, {bool isRefusal = false, bool isServers = false}) async {
+  Future<void> _recover(
+    String reason, {
+    bool isRefusal = false,
+    bool isServers = false,
+    bool isDecoderLost = false,
+  }) async {
     _logger.error('Player failed as ${_delivery.name}', reason);
     final attempt = _attempt;
     await _client.route.confirm();
@@ -1744,6 +1756,17 @@ class Playback {
       return _open();
     }
 
+    // What was wrong with a channel has gone by. In a file it stays, also when that is only repackaged.
+    if (isDecoderLost && !(_plan?.isChannel ?? false)) {
+      _decoderLosses++;
+    }
+    if (isDecoderLost && _decoderLosses == decoderLossLimit && _delivery != Delivery.converted) {
+      _givenToDecoder = _delivery;
+      _delivery = Delivery.converted;
+      _refusedTo = null;
+      return _open(notice: PlaybackNotice.deliveryChanged);
+    }
+
     if (_watched < provenAfter && _dropIndexHelp()) {
       return _open();
     }
@@ -1751,7 +1774,7 @@ class Playback {
     if (_watched < provenAfter) {
       final next = _nextDelivery;
       if (next == null) {
-        return _acceptLook() ? _open() : _fail(PlayerException(reason));
+        return _acceptLook() || _goBackToDecoder() ? _open() : _fail(PlayerException(reason));
       }
 
       final PlaybackState(:item, :source, :isGrowing) = state.value;
@@ -1761,6 +1784,18 @@ class Playback {
       _notices.add(PlaybackNotice.deliveryChanged);
     }
     await _open();
+  }
+
+  /// A video that stops now and then is better than none.
+  bool _goBackToDecoder() {
+    final before = _givenToDecoder;
+    if (before == null || _delivery != Delivery.converted) {
+      return false;
+    }
+
+    _givenToDecoder = null;
+    _delivery = before;
+    return true;
   }
 
   /// Whether what plays was opened at an address the server has left since. The player only finds that nothing comes.

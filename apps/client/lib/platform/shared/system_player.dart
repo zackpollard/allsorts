@@ -227,7 +227,8 @@ class SystemPlayerSession implements PlayerSession {
           _player._show(this, _picture);
         }
       case {'reason': final String reason, 'isRefusal': final bool isRefusal}:
-        _events.add(PlayerFailed(withoutSecrets(reason), isRefusal: isRefusal));
+        final isDecoderLost = about['isDecoderLost'] == true;
+        _events.add(PlayerFailed(withoutSecrets(reason), isRefusal: isRefusal, isDecoderLost: isDecoderLost));
       case _ when name == 'ended':
         _events.add(const PlayerEnded());
     }

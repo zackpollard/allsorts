@@ -344,12 +344,12 @@ class Video(
         jumps.clear()
     }
 
-    private fun fail(reason: String, isRefusal: Boolean) {
+    private fun fail(reason: String, isRefusal: Boolean, isDecoderLost: Boolean = false) {
         val isPrepared = preparing == null
         player.stop()
         takeWaiting().forEach { it.fail(reason, isRefusal) }
         if (isPrepared) {
-            tell("failed", mapOf("reason" to reason, "isRefusal" to isRefusal))
+            tell("failed", mapOf("reason" to reason, "isRefusal" to isRefusal, "isDecoderLost" to isDecoderLost))
         }
     }
 
@@ -446,7 +446,8 @@ class Video(
         }
     }
 
-    override fun onPlayerError(error: PlaybackException) = fail(describe(error), isRefusal(error.errorCode, error.causes))
+    override fun onPlayerError(error: PlaybackException) =
+        fail(describe(error), isRefusal(error.errorCode, error.causes), isDecoderLost(error.errorCode))
 
     /** What Media3 says of its own accord comes only with every fiftieth. */
     override fun onVideoDisabled(time: AnalyticsListener.EventTime, counts: DecoderCounters) {

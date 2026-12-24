@@ -59,6 +59,14 @@ class PlayerRulesTest {
     }
 
     @Test
+    fun `a decoder is lost when it gives up, not when it is taken away or never begins`() {
+        assertTrue(isDecoderLost(PlaybackException.ERROR_CODE_DECODING_FAILED))
+        assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED))
+        assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
+        assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+    }
+
+    @Test
     fun `the buffer is a part of the device, and of what Android allows`() {
         fun megabytes(device: Long, app: Long) = chooseBufferBytes(device shl 20, app shl 20) shr 20
 

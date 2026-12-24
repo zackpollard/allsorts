@@ -12,12 +12,15 @@ class PlayerEnded extends PlayerEvent {
 }
 
 class PlayerFailed extends PlayerEvent {
-  const PlayerFailed(this.reason, {this.isRefusal = false});
+  const PlayerFailed(this.reason, {this.isRefusal = false, this.isDecoderLost = false});
 
   final String reason;
 
   /// See [PlayerException.isRefusal].
   final bool isRefusal;
+
+  /// Whether what decodes the video gave up on it in the middle.
+  final bool isDecoderLost;
 }
 
 /// The device paused it by itself, because someone calls, another app plays or the headphones were pulled out. Said

@@ -330,6 +330,11 @@ class TestContext {
   Iterable<Map<String, Object?>> bodies(String path) =>
       server.to(path).map((request) => request.body! as Map<String, Object?>);
 
+  /// Whether the server might leave the video as it is, for every time it was asked to deliver it.
+  List<Object?> get streamCopies => [
+    for (final body in bodies('/Items/item1/PlaybackInfo')) body['AllowVideoStreamCopy'],
+  ];
+
   /// Moves the clock and the picture, then lets playback notice.
   Future<void> advance(Duration by, {bool isMoving = true}) async {
     now = now.add(by);
@@ -594,6 +599,83 @@ void main() {
       await ctx.settle();
 
       expect(ctx.player.current.isConverted, isTrue);
+    });
+
+    group('of a decoder', () {
+      Future<void> lose(TestContext ctx, {required int seconds}) async {
+        for (var second = 0; second < seconds; second++) {
+          await ctx.advance(const Duration(seconds: 1));
+        }
+        ctx.player.current.emit(const PlayerFailed('The decoder is gone', isDecoderLost: true));
+        await ctx.settle();
+      }
+
+      test('is an accident once, and the fault of the file when it comes again', () async {
+        final ctx = TestContext();
+        await ctx.sut.start(ctx.item);
+
+        await lose(ctx, seconds: 30);
+        expect(ctx.player.current.isConverted, isFalse);
+        expect(ctx.notices, isEmpty);
+
+        await lose(ctx, seconds: 30);
+        expect(ctx.sut.state.value.phase, PlaybackPhase.playing);
+        expect(ctx.player.current.log, contains('seek 60'));
+        expect(ctx.streamCopies.last, isFalse);
+        expect(ctx.notices, [PlaybackNotice.deliveryChanged]);
+      });
+
+      test('is not mended by what the server only packs anew', () async {
+        final ctx = TestContext();
+        await ctx.sut.start(ctx.item);
+
+        await lose(ctx, seconds: 30);
+        await lose(ctx, seconds: 5);
+
+        expect(ctx.player.sessions, hasLength(3));
+        expect(ctx.streamCopies.last, isFalse);
+      });
+
+      test('says nothing about any other failure, nor about the next video', () async {
+        final ctx = TestContext();
+        await ctx.sut.start(ctx.item);
+        await lose(ctx, seconds: 30);
+        await ctx.advance(_minute);
+        ctx.player.current.emit(const PlayerFailed('connection lost'));
+        await ctx.settle();
+        expect(ctx.player.current.isConverted, isFalse);
+
+        await ctx.sut.start(ctx.item);
+        await lose(ctx, seconds: 30);
+
+        expect(ctx.player.current.isConverted, isFalse);
+      });
+
+      test('has to be lived with where the server converts nothing', () async {
+        final direct = TestContext().server.answers['POST /Items/item1/PlaybackInfo'];
+        const refusal = {'MediaSources': <Object>[], 'ErrorCode': 'NoCompatibleStream'};
+        final ctx = TestContext(playbackInfo: Sequence([direct, direct, refusal, direct, direct, direct]));
+        await ctx.sut.start(ctx.item);
+
+        for (var times = 0; times < 4; times++) {
+          await lose(ctx, seconds: 30);
+          expect(ctx.phase, PlaybackPhase.playing, reason: '$times');
+          expect(ctx.player.current.isConverted, isFalse, reason: '$times');
+        }
+        expect(ctx.notices, isEmpty);
+      });
+
+      test('has to be lived with where what the server makes does not play either', () async {
+        final ctx = TestContext();
+        await ctx.sut.start(ctx.item);
+        await lose(ctx, seconds: 30);
+
+        ctx.player.failures.add('nothing came');
+        await lose(ctx, seconds: 30);
+
+        expect(ctx.phase, PlaybackPhase.playing);
+        expect(ctx.player.current.isConverted, isFalse);
+      });
     });
 
     test('acts on a failure that arrives while the video is getting ready', () async {
@@ -2182,6 +2264,21 @@ void main() {
       'PlaySessionId': 'session1',
       'MediaSources': [opened],
     };
+
+    test('is tuned in again however often a decoder gives up on it', () async {
+      final ctx = TestContext(playbackInfo: info);
+      await ctx.sut.start(channel);
+
+      for (var times = 0; times < 3; times++) {
+        await ctx.advance(_minute);
+        ctx.player.current.emit(const PlayerFailed('The decoder is gone', isDecoderLost: true));
+        await ctx.settle();
+      }
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.player.sessions, hasLength(4));
+      expect(ctx.streamCopies, everyElement(isTrue));
+    });
 
     test('shows the tracks found while tuning in, and gives the tuner back', () async {
       final ctx = TestContext(playbackInfo: info);

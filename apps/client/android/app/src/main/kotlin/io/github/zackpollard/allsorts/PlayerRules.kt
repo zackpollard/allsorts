@@ -44,6 +44,9 @@ fun findLoss(picture: Part, sound: Part, isKnownToReceiver: Boolean) = when {
 fun isRefusal(errorCode: Int, causes: List<Throwable>) = errorCode in REFUSALS &&
     !(errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED && causes.any(::isDecoderTaken))
 
+/** Whether a decoder gave up on a video that it had taken, and not because something else needed it more. */
+fun isDecoderLost(errorCode: Int) = errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
+
 /** Another app may have it, or the last film may not have let go of it yet. Android says so in either of these ways. */
 private fun isDecoderTaken(fault: Throwable) =
     fault is IOException || (fault is MediaCodec.CodecException && (fault.isTransient || fault.errorCode in TAKEN))

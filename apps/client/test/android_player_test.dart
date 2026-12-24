@@ -208,12 +208,13 @@ void main() {
       session.events.listen(events.add);
 
       await media3.tell(1, 'ended');
-      await media3.tell(1, 'failed', {'reason': 'Lost $uri', 'isRefusal': true});
+      await media3.tell(1, 'failed', {'reason': 'Lost $uri', 'isRefusal': true, 'isDecoderLost': true});
       await pumpEventQueue();
       expect(events, [
         isA<PlayerEnded>(),
         isA<PlayerFailed>()
             .having((event) => event.isRefusal, 'isRefusal', isTrue)
+            .having((event) => event.isDecoderLost, 'isDecoderLost', isTrue)
             .having((event) => event.reason, 'reason', isNot(contains('secret'))),
       ]);
 
