@@ -49,13 +49,17 @@ void main() {
     expect(named, findAll('"([^"]+)"', opened));
   });
 
-  test('is in the start menu of a TV and of anything else, and needs no touchscreen', () {
+  test('is in the start menu of a TV and of anything else, and needs neither a touchscreen nor Wi-Fi', () {
     expect(findAll('<category android:name="([^"]+)"', manifest), [
       'android.intent.category.LAUNCHER',
       'android.intent.category.LEANBACK_LAUNCHER',
     ]);
     expect(findAll('(<uses-feature[^>]*>)', manifest), everyElement(contains('android:required="false"')));
-    expect(findAll('<uses-feature[^>]* android:name="([^"]+)"', manifest), contains('android.hardware.touchscreen'));
+    expect(findAll('<uses-feature[^>]* android:name="([^"]+)"', manifest), [
+      'android.software.leanback',
+      'android.hardware.touchscreen',
+      'android.hardware.wifi',
+    ]);
   });
 
   test('is put away by Back on the first page and never ended, also where the system does that by itself', () {
