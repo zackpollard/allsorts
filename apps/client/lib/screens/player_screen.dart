@@ -43,6 +43,16 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
+  static final _arrows = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+  };
+
+  /// These go on from the button under the mouse.
+  static final _onward = {LogicalKeyboardKey.tab, LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter};
+
   late final Services _services = ServicesScope.of(context);
   late final Session _session = SessionScope.of(context);
   late final QueuePlayer _player = _session.player;
@@ -82,6 +92,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Someone went to the offer from the controls. It did not only come up.
   bool _isOfferChosen = false;
+
+  /// A button has focus only because the mouse went over it, or clicked it. Then the arrows are still for the video.
+  bool _isPointed = false;
 
   /// The offer has been there for a while, so it now only shows together with the controls.
   bool _isOfferOld = false;
@@ -132,7 +145,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   FocusNode get _firstStop => _player.canSeek ? _timeline : _buttons;
 
   bool get _isAmongControls =>
-      _timeline.hasFocus || _buttons.hasFocus || _hasControls && _offer.hasFocus && _isOfferChosen;
+      _timeline.hasFocus || _buttons.hasFocus && !_isPointed || _hasControls && _offer.hasFocus && _isOfferChosen;
 
   /// At a desk only keys that mean the controls lead there. Until then up and down are for how loud it is, whatever
   /// brought the controls.
@@ -168,6 +181,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (_mouse case final Mouse mouse) mouse.uses.stream.listen((_) => _onMouse()).cancel,
     ];
     _notices = _playback.notices.listen(_onNotice);
+    // A key that leads there has hidden the pointer before.
+    _buttons.addListener(() => _isPointed = _buttons.hasFocus && (_mouse?.isShown.value ?? false));
     HardwareKeyboard.instance.addHandler(_onAnyKey);
     _hideSoon();
     _settleFocus();
@@ -289,10 +304,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Sees every key, also those that a menu or a row of buttons keeps to itself.
   bool _onAnyKey(KeyEvent event) {
     _player.noteActivity();
+    if (_isPointed && event is KeyDownEvent) {
+      _onKeyWhilePointed(event.logicalKey);
+    }
     if (_hasControls) {
       _hideSoon();
     }
     return false;
+  }
+
+  void _onKeyWhilePointed(LogicalKeyboardKey key) {
+    if (_arrows.contains(key)) {
+      _leavePointed();
+      // This press is on its way already.
+      FocusManager.instance.applyFocusChangesIfNeeded();
+    } else if (_onward.contains(key)) {
+      _isPointed = false;
+    }
+  }
+
+  void _leavePointed() {
+    if (_isPointed) {
+      _besideControls.requestFocus();
+    }
   }
 
   /// It has moved, wherever on the screen that was. Someone who does that wants to see what there is to press.
@@ -500,7 +534,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children: [
               // Nothing may be painted under this: the video is behind the app.
               _services.platform.buildVideo(context),
-              if (_mouse != null) VideoClicks(onPress: _onClick),
+              if (_mouse != null) VideoClicks(onPress: _onClick, onEnter: _leavePointed),
               if (_isWaiting(state)) const Center(child: Spinner(size: 64)),
               if (_hasInfo && _isReady && !_isCovered)
                 PlaybackInfo(playback: _playback)

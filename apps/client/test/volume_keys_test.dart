@@ -36,6 +36,8 @@ void main() {
 
   bool isOnLine(WidgetTester tester) => tester.widget<TimelineTrack>(find.byType(TimelineTrack)).hasFocus;
 
+  bool isOnButton(WidgetTester tester) => tester.widget<ButtonRow>(find.byType(ButtonRow)).focusNode!.hasFocus;
+
   Future<TestContext> play(
     WidgetTester tester, {
     Map<String, Object?> answers = const {},
@@ -80,6 +82,74 @@ void main() {
 
       expect(levelOf(ctx), 80);
       expect(isOnLine(tester), isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('going over a button leaves every key to the video', (tester) async {
+      final ctx = await play(tester);
+      final mouse = TestMouse(ctx);
+      await ctx.press([down]);
+
+      Future<void> goOver() async {
+        await mouse.pointAt(find.bySemanticsLabel('Mute'));
+        await mouse.moveTo(const Offset(640, 300));
+      }
+
+      await goOver();
+      expect(isOnButton(tester), isFalse);
+      await ctx.press([down, up, down]);
+      expect(levelOf(ctx), 90);
+      await goOver();
+      await ctx.press([right]);
+      await ctx.settle();
+      expect(ctx.platform.player.sessions.single.log.last, 'seek 30');
+      await goOver();
+      await ctx.press([enterKey]);
+
+      expect(phaseOf(ctx), PlaybackPhase.paused);
+      expect(isOnLine(tester), isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('so does a click on one, until Tab or Enter goes on from there', (tester) async {
+      final ctx = await play(tester);
+      final mouse = TestMouse(ctx);
+
+      await mouse.click(find.bySemanticsLabel('Mute'));
+      await mouse.press();
+      await ctx.press([down]);
+      expect(levelOf(ctx), 95);
+      await mouse.click(find.bySemanticsLabel('Mute'));
+      await mouse.press();
+      await ctx.press([right]);
+      await ctx.settle();
+      expect(ctx.platform.player.sessions.single.log.last, 'seek 30');
+
+      await mouse.click(find.bySemanticsLabel('Mute'));
+      await ctx.press([enterKey, down]);
+      expect(ctx.session.player.playback.volume.value.isMuted, isFalse);
+      expect(isOnButton(tester), isTrue);
+      await mouse.click(find.byType(TimelineTrack));
+      await mouse.pointAt(find.bySemanticsLabel('Mute'));
+      await ctx.press([_tab, up]);
+
+      expect(isOnLine(tester), isTrue);
+      expect(levelOf(ctx), 95);
+      await ctx.finish();
+    });
+
+    testWidgets('a click on the picture takes the arrows back from the buttons', (tester) async {
+      final ctx = await play(tester);
+      final mouse = TestMouse(ctx);
+      await ctx.press([_tab, down]);
+      expect(isOnButton(tester), isTrue);
+
+      await mouse.moveTo(const Offset(640, 300));
+      await mouse.press();
+      await mouse.pointAt(find.bySemanticsLabel('Mute'));
+      await ctx.press([down]);
+
+      expect(levelOf(ctx), 95);
       await ctx.finish();
     });
 

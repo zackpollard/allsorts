@@ -9,10 +9,13 @@ import '../../scope.dart';
 
 /// Takes the clicks on the picture of a video, below everything that lies over it.
 class VideoClicks extends StatefulWidget {
-  const VideoClicks({super.key, required this.onPress});
+  const VideoClicks({super.key, required this.onPress, required this.onEnter});
 
   /// Comes a moment after the click, when it was not the first half of a double click. That is for full screen.
   final VoidCallback onPress;
+
+  /// The mouse has come to it, such as from what lies over it.
+  final VoidCallback onEnter;
 
   @override
   State<VideoClicks> createState() => _VideoClicksState();
@@ -54,13 +57,16 @@ class _VideoClicksState extends State<VideoClicks> {
   }
 
   @override
-  Widget build(BuildContext context) => Listener(
-    onPointerDown: _onDown,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: () => _isMeantElsewhere ? null : widget.onPress(),
-      onDoubleTap: ServicesScope.of(context).platform.fullScreen?.toggle,
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (_) => widget.onEnter(),
+    child: Listener(
+      onPointerDown: _onDown,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () => _isMeantElsewhere ? null : widget.onPress(),
+        onDoubleTap: ServicesScope.of(context).platform.fullScreen?.toggle,
+      ),
     ),
   );
 }
