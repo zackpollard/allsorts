@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/option_menu.dart';
 import '../../components/pressable.dart';
 import '../../components/request_mark.dart';
+import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/way_back.dart';
 import '../../constants.dart';
@@ -78,10 +79,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
 
   /// Around the list.
   static const _frame = 124.0;
-  static const _sideWidth = 260.0;
   static const _rowHeight = 50.0;
   static const _answerHeight = 50.0;
-  static const _margin = 28.0;
 
   final _list = FocusNode();
   final _side = FocusNode();
@@ -235,6 +234,13 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     return true;
   }
 
+  double get _margin => _isLow ? 12 : 28;
+
+  double get _sideWidth => _isLow ? 232 : 260;
+
+  /// Then the answers need all the room there is, and the seasons say by themselves what is asked.
+  bool get _isLow => Room.of(context).isLow;
+
   /// No higher than its list, as long as the texts and all the answers there can be have their place beside it.
   double _heightWithin(double room) {
     final answers = (widget.canAsk4k ? _Answer.values.length : _Answer.values.length - 1) * _answerHeight;
@@ -246,18 +252,20 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     canFocus: false,
     onPress: _onPress,
     child: Container(
+      margin: EdgeInsets.symmetric(horizontal: _margin),
       width: _width,
       height: _heightWithin(MediaQuery.sizeOf(context).height - 2 * _margin),
-      padding: const EdgeInsets.fromLTRB(_margin, _margin, _margin, 0),
+      padding: EdgeInsets.fromLTRB(_margin, _margin, _margin, 0),
       decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 18,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: _inset),
-            child: Text(t('request_which_seasons'), style: TextStyles.title),
-          ),
+          if (!_isLow)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _inset),
+              child: Text(t('request_which_seasons'), style: TextStyles.title),
+            ),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -315,9 +323,9 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   static IconData _tickIcon({required bool isTicked}) => isTicked ? AppIcons.ticked : AppIcons.unticked;
 
   String _describe(BaseItemDto season) => switch (season.premiereDay) {
-    final DateTime release when release.isAfter(ServicesScope.of(context).now()) => t('comes_out_on', {
-      'date': formatDate(release),
-    }),
+    final DateTime release when release.isAfter(ServicesScope.of(context).now()) =>
+      // All of it would leave no room for the name.
+      _isLow ? formatDate(release) : t('comes_out_on', {'date': formatDate(release)}),
     _ => plural('episode_count', season.childCount ?? 0),
   };
 
@@ -335,25 +343,35 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
       children: [
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: _inset, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                if (_ticked.isEmpty)
-                  Text(t(_open.isEmpty ? 'request_error_no_seasons' : 'request_choose_one'), style: TextStyles.heading)
-                else ...[
-                  Text(plural('season_count', _ticked.length), style: TextStyles.heading),
-                  Text(plural('episode_count', episodes), style: TextStyles.body),
-                ],
-                if (describeAllowance(widget.allowance, isSeries: true) case final String left)
-                  Text(left, style: TextStyles.body.copyWith(color: Palette.textMuted)),
-                if (note != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(note, style: TextStyles.body, maxLines: 4, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
+            padding: EdgeInsets.symmetric(horizontal: _inset, vertical: _isLow ? 6 : 12),
+            child: FittedBox(
+              alignment: AlignmentDirectional.topStart,
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: _sideWidth - 2 * _inset,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
+                  children: [
+                    if (_ticked.isEmpty)
+                      Text(
+                        t(_open.isEmpty ? 'request_error_no_seasons' : 'request_choose_one'),
+                        style: TextStyles.heading,
+                      )
+                    else ...[
+                      Text(plural('season_count', _ticked.length), style: TextStyles.heading),
+                      Text(plural('episode_count', episodes), style: TextStyles.body),
+                    ],
+                    if (describeAllowance(widget.allowance, isSeries: true) case final String left)
+                      Text(left, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                    if (note != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(note, style: TextStyles.body, maxLines: 4, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -381,7 +399,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
             ],
           ),
         ),
-        const SizedBox(height: _margin),
+        SizedBox(height: _margin),
       ],
     );
   }

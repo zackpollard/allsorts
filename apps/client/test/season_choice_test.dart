@@ -2,6 +2,7 @@ import 'package:client/icons.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/requests/season_choice.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,10 +27,11 @@ class _Window {
     SeerrPerson person = me,
     bool canAsk4k = false,
     int zoom = DisplayZoom.usual,
+    Size? screen,
   }) async {
     final ctx = TestContext(tester, const {});
-    await ctx.start();
-    ctx.session.preferences.zoom.value = zoom;
+    await ctx.start(window: screen);
+    ctx.services.zoomOf(ctx.session).value = zoom;
     final answer = chooseSeasons(
       tester.element(find.byType(HomeShell)),
       title: OutsideTitle(
@@ -268,14 +270,23 @@ void main() {
     expect(await window.finish(), '3 4 5 in 4K');
   });
 
-  for (final zoom in [DisplayZoom.usual, 125]) {
-    testWidgets('has room for everything it can say at $zoom %', (tester) async {
+  // The last are windows of a computer.
+  for (final (screen, zoom) in const [
+    (null, DisplayZoom.usual),
+    (null, 125),
+    (Size(853, 480), 100),
+    (Size(853, 480), 150),
+    (Size(640, 360), 100),
+    (Size(640, 360), 110),
+  ]) {
+    testWidgets('has room for everything it can say on ${screen ?? 'a TV'} at $zoom %', (tester) async {
       final window = await _Window.open(
         tester,
         count: 4,
         canAsk4k: true,
         person: _trusted,
         zoom: zoom,
+        screen: screen,
         allowance: const Allowance(limit: 2),
         standings: const {2: Standing.partlyThere, 3: Standing.failed},
         standings4k: const {1: Standing.there, 2: Standing.partlyThere, 3: Standing.there, 4: Standing.loading},
@@ -284,12 +295,16 @@ void main() {
 
       await ctx.press([down, select]);
       expect(find.text("It'll be fetched right away. Nobody has to approve it."), findsOneWidget);
-      await ctx.shoot('seasons-room-$zoom');
+      await ctx.shoot('seasons-room-${screen?.width}-$zoom');
       expect(tester.takeException(), isNull, reason: 'what happens to it');
+      for (final name in ['All that are missing', 'Season 4']) {
+        final text = find.descendant(of: find.text(name), matching: find.byType(RichText));
+        expect(tester.renderObject<RenderParagraph>(text).didExceedMaxLines, isFalse, reason: name);
+      }
 
       await ctx.press([down, select]);
       expect(find.text("Season 2 is partly there. Single episodes can't be requested."), findsOneWidget);
-      await ctx.shoot('seasons-room-partly-$zoom');
+      await ctx.shoot('seasons-room-partly-${screen?.width}-$zoom');
       expect(tester.takeException(), isNull, reason: 'why a season cannot be had');
 
       await ctx.press([up, up, select]);
@@ -298,7 +313,7 @@ void main() {
 
       await ctx.press([right, down, select, left, down, down, select]);
       expect(find.text('Those seasons are already there or requested'), findsOneWidget);
-      await ctx.shoot('seasons-room-none-$zoom');
+      await ctx.shoot('seasons-room-none-${screen?.width}-$zoom');
       expect(tester.takeException(), isNull, reason: 'nothing left in 4K');
       await ctx.back();
       expect(await window.finish(), isNull);
