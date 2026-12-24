@@ -104,6 +104,13 @@ void main() {
     });
   }
 
+  test('takes the way out to the internet with long numbers where there are no others', () async {
+    const ways = _Ways(own: {'2001:db8::': '2001:db8::5', 'fe80::': 'fe80::5'});
+    const expected = 'http://[2001:db8::5]:8096';
+
+    expect(await find('http://127.0.0.1:8096', ways: ways, device: 'fe80::40%eth0', answering: {expected}), expected);
+  });
+
   test('takes another way when the server does not answer there', () async {
     // The network for Docker of the other computer has the numbers of the one here.
     const ways = _Ways(

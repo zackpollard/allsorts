@@ -18,8 +18,9 @@ class CastAddress {
   /// Leads to another computer in each network, so it says nothing to anyone else.
   static final _linkLocal = RegExp('^fe[89ab]');
 
-  /// An address that is kept free for texts like this one. The way there is the one to all others.
-  static const _farAway = '192.0.2.1';
+  /// Addresses that are kept free for texts like this one. The way there is the one to all others, and some networks have
+  /// it for long numbers only.
+  static const _farAway = ['192.0.2.1', '2001:db8::1'];
 
   final Ways _ways;
   final Future<ServerUnreachable?> Function(Uri address, {required String id}) _check;
@@ -57,7 +58,7 @@ class CastAddress {
   /// Where the device is only known by an address that says nothing to others, the way out to the internet has to do.
   String? _findOwn(String device) => [
     device,
-    _farAway,
+    ..._farAway,
   ].map((other) => _ways.findOwn(towards: other)).nonNulls.where((number) => !_linkLocal.hasMatch(number)).firstOrNull;
 
   /// Towards an address of its own a computer speaks from that same address.
