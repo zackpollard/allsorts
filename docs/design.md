@@ -596,7 +596,7 @@ The first version for Android TV was tried on 23 December 2026, in emulators of 
 | A running recording from its beginning, with jumps and going to live | Works |
 | An album, theme songs and theme videos | Work. Nothing of a theme stays on its page once it is over |
 | The Home key during a film, and back | Paused at the same place, with its picture |
-| Pictures left out | None in most films, up to 113 in the first seconds while the PC was at its busiest |
+| Pictures left out of eight films, about ten seconds of each with a jump | None of three, and 1 to 25 of the others, the most while the PC was at its busiest |
 | Memory with a film, and after ten channels | 105 to 111 MB of its own |
 
 Not yet checked on Android: any real device, and the 32-bit half of the file. What only a device can show is how quick it is with a slow chip, whether surface or texture is quicker there, the keys of real remotes, how it wakes from sleep, and the search for servers over real Wi-Fi. For films that is also HDR and Dolby Vision on a screen that has them, 4K, sound that goes on to a TV or a receiver, the screen changing its rate, and decoders that show nothing.

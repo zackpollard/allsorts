@@ -21,6 +21,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -118,6 +119,8 @@ class Video(
     private var isWanted = false
     private var isEndTold = false
     private var isPassedOn = false
+
+    /** Left out by the decoders that this video had before. */
     private var dropped = 0
 
     /** Whether the screen is busy changing its rate. Until it is done, nobody would see how the video begins. */
@@ -297,6 +300,9 @@ class Video(
         return true
     }
 
+    /** Of the decoder that is at work now. */
+    private val counters get() = player.videoDecoderCounters?.apply { ensureUpdated() }
+
     val positionMs get() = player.currentPosition
 
     fun describe() = mapOf(
@@ -304,7 +310,7 @@ class Video(
         "decoder" to renderers.pictureDecoder?.name,
         "isChip" to renderers.pictureDecoder?.hardwareAccelerated,
         "isDolbyVision" to (renderers.pictureDecoder?.isForDolbyVision == true),
-        "dropped" to dropped,
+        "dropped" to dropped + (counters?.droppedBufferCount ?: 0),
         "colours" to when (player.videoFormat?.colorInfo?.colorTransfer) {
             C.COLOR_TRANSFER_ST2084 -> "pq"
             C.COLOR_TRANSFER_HLG -> "hlg"
@@ -363,7 +369,7 @@ class Video(
 
     /** Some decoders take a video, and then neither show it nor complain. */
     private fun checkPicture() {
-        val counts = player.videoDecoderCounters?.apply { ensureUpdated() } ?: return watch.reset()
+        val counts = counters ?: return watch.reset()
         val isAhead = player.totalBufferedDuration >= ENOUGH_FOR_PICTURE_MS || !player.isLoading
         val hasMore = (0 until player.rendererCount)
             .any { player.getRendererType(it) == C.TRACK_TYPE_VIDEO && !player.getRenderer(it).isEnded }
@@ -420,8 +426,9 @@ class Video(
 
     override fun onPlayerError(error: PlaybackException) = fail(describe(error), isRefusal(error.errorCode, error.causes))
 
-    override fun onDroppedVideoFrames(time: AnalyticsListener.EventTime, count: Int, over: Long) {
-        dropped += count
+    /** What Media3 says of its own accord comes only with every fiftieth. */
+    override fun onVideoDisabled(time: AnalyticsListener.EventTime, counts: DecoderCounters) {
+        dropped += counts.droppedBufferCount
     }
 
     override fun onAudioTrackInitialized(time: AnalyticsListener.EventTime, track: AudioSink.AudioTrackConfig) {
