@@ -1,5 +1,7 @@
 package io.github.zackpollard.allsorts
 
+import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -22,13 +24,12 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import java.util.UUID
-
-/** Nobody outside knows this, so a key that comes with it was pressed by Android or on our own notice. */
-private val SECRET = UUID.randomUUID().toString()
 
 private const val CHANNEL = "music"
 private const val NOTICE = DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID
+
+/** For a moment, when somebody wants the service in front and there is nothing to show. */
+private const val EMPTY_NOTICE = NOTICE + 1
 
 /** What our own buttons are called, here and in Dart. */
 private const val FAVORITE = "favorite"
@@ -59,7 +60,7 @@ class PlayService : MediaLibraryService() {
         setMediaNotificationProvider(notices)
         val page = Intent(this, MainActivity::class.java)
         session = MediaLibrarySession.Builder(this, outside.player, Door(outside))
-            .setId(SECRET)
+            .setId(outside.secret)
             .setSessionActivity(PendingIntent.getActivity(this, 0, page, PendingIntent.FLAG_IMMUTABLE))
             // Everybody counts on from the last place. Said again every three seconds, it would only keep the phone awake.
             .setPeriodicPositionUpdateEnabled(false)
@@ -100,19 +101,39 @@ class PlayService : MediaLibraryService() {
         }
     }
 
-    /** What a car may bind to anybody may start, so only keys of our own are let in here. */
+    /** What a car may bind to anybody may start, so only keys of our own are let in here. Media3 starts it without any action. */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == null || isOurs(intent)) {
+        val isKey = intent != null && outside.isOurs(intent) && (outside.player.playing != null || outside.heard.isThere)
+        if (isKey || intent?.action == null) {
             super.onStartCommand(intent, flags, startId)
-        } else if (outside.player.playing == null) {
-            stopSelf(startId)
+        }
+        if (!isKey && !isPlaybackOngoing) {
+            comeAndGo(startId)
         }
         // What Android ends for want of room begins again with a press on play, and not by itself.
         return START_NOT_STICKY
     }
 
-    private fun isOurs(key: Intent) =
-        key.getStringExtra(SECRET_IN_KEY) == SECRET || key.data?.pathSegments?.contains(SECRET) == true
+    /**
+     * Whoever starts a service may ask that it stands in front, and Android ends an app whose service then does not. So it does for a
+     * moment, and nobody sees the notice of that.
+     */
+    private fun comeAndGo(startId: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val name = getString(androidx.media3.session.R.string.default_notification_channel_name)
+            val channel = NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            try {
+                startForeground(EMPTY_NOTICE, Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.notice).build())
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } catch (_: IllegalStateException) {
+                // It was started without that wish, and then it may not.
+            }
+        }
+        if (outside.player.playing == null) {
+            stopSelf(startId)
+        }
+    }
 
     /** Media3 would pause what plays, or end the service only. */
     override fun onTaskRemoved(rootIntent: Intent?) = outside.onTaskRemoved()
@@ -121,12 +142,6 @@ class PlayService : MediaLibraryService() {
         session.release()
         super.onDestroy()
         outside.onServiceEnd()
-    }
-
-    companion object {
-        const val SECRET_IN_KEY = "secret"
-
-        fun sign(key: Intent) = key.putExtra(SECRET_IN_KEY, SECRET)
     }
 }
 
@@ -181,7 +196,7 @@ class PlayKeys : MediaButtonReceiver() {
     /** A service that begins has to show something soon, so it only does where there is something to go on with. */
     override fun shouldStartForegroundService(context: Context, intent: Intent): Boolean {
         val outside = Outside.of(context)
-        PlayService.sign(intent)
+        outside.sign(intent)
         return outside.heard.isThere && !outside.hasFilm
     }
 }

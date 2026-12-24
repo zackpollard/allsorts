@@ -11,6 +11,7 @@ import android.os.Looper
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.UUID
 
 /** How long Dart may take from its start until there is something to hear. */
 const val START_LIMIT_MS = 30_000L
@@ -21,6 +22,8 @@ private const val REST_LIMIT_MS = 5_000L
 /** How long a wish waits for the service to stand in front. */
 private const val FRONT_LIMIT_MS = 500L
 
+private const val SECRET = "secret"
+
 /**
  * What plays here, for everything outside of the app: the lock screen, the notice, headphones, a car. Dart says what that is, and
  * [PlayService] shows it for as long as there is something. There is one per process of a phone, and it may be there long before
@@ -29,6 +32,16 @@ private const val FRONT_LIMIT_MS = 500L
 class Outside private constructor(private val app: Context) {
     val player = StandIn(::ask, ::goOn)
     val heard = HeardFile(app.noBackupFilesDir)
+
+    /**
+     * Nobody outside knows this, so a key that comes with it was pressed by Android or on our own notice. It outlives the program:
+     * until Android 11 the key for one that has ended still comes with what that one had.
+     */
+    val secret by lazy {
+        val kept = app.getSharedPreferences("outside", Context.MODE_PRIVATE)
+        kept.getString(SECRET, null) ?: UUID.randomUUID().toString().also { kept.edit().putString(SECRET, it).apply() }
+    }
+
     private val main = Handler(Looper.getMainLooper())
     private val locks = Locks(app)
 
@@ -184,6 +197,13 @@ class Outside private constructor(private val app: Context) {
             show(null)
         }
     }
+
+    /** So that the service knows it for one of ours. */
+    fun sign(key: Intent) {
+        key.putExtra(SECRET, secret)
+    }
+
+    fun isOurs(key: Intent) = key.getStringExtra(SECRET) == secret || key.data?.pathSegments?.contains(secret) == true
 
     /** From the service, which also hears of it when Android had taken the page before. */
     fun onTaskRemoved() {
