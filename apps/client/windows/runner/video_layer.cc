@@ -139,12 +139,11 @@ HRESULT VideoLayer::PutTogether() {
   TRY(compositor_.As(&desktop));
   ComPtr<IDesktopWindowTarget> target;
   TRY(desktop->CreateDesktopWindowTarget(window_, /*isTopmost=*/TRUE, &target));
-  TRY(target.As(&target_));
-
   if (!make_see_through(view_, window_, kSurfaceMessage)) {
     return E_FAIL;
   }
 
+  TRY(target.As(&target_));
   // Flutter only asks for another surface when its part of the window changes size.
   RECT area;
   GetClientRect(view_, &area);
