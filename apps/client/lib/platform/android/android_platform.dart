@@ -88,6 +88,12 @@ class AndroidPlatform implements ClientPlatform {
   bool get followsMouse => false;
 
   @override
+  final Observable<AtHand> atHand = Observable(const (touch: false, pointer: false, keyboard: false));
+
+  @override
+  final Observable<Rect?> windowButtons = Observable(null);
+
+  @override
   FullScreen? get fullScreen => null;
 
   @override

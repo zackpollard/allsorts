@@ -350,6 +350,12 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   bool followsMouse = false;
 
   @override
+  final Observable<AtHand> atHand = Observable(const (touch: false, pointer: false, keyboard: false));
+
+  @override
+  final Observable<Rect?> windowButtons = Observable(null);
+
+  @override
   FakeFullScreen? fullScreen;
 
   @override

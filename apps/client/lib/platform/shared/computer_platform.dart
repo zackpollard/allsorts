@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 
 import '../platform.dart';
 import 'computer.dart';
@@ -48,6 +49,12 @@ abstract class ComputerPlatform implements ClientPlatform {
 
   @override
   bool get followsMouse => true;
+
+  @override
+  final Observable<AtHand> atHand = Observable(const (touch: false, pointer: true, keyboard: true));
+
+  @override
+  final Observable<Rect?> windowButtons = Observable(null);
 
   @override
   final FullScreen fullScreen = WindowFullScreen();

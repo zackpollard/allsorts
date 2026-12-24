@@ -51,6 +51,9 @@ extension ToggleFullScreen on FullScreen {
   void toggle() => unawaited(set(isOn: !isOn.value));
 }
 
+/// What people can use the app with, besides a remote.
+typedef AtHand = ({bool touch, bool pointer, bool keyboard});
+
 /// Everything a platform does its own way. Shared code never asks which platform
 /// it is on; it reads what is supplied here.
 abstract interface class ClientPlatform {
@@ -82,6 +85,13 @@ abstract interface class ClientPlatform {
 
   /// Whether the highlight goes along with a mouse, and its other buttons do something.
   bool get followsMouse;
+
+  /// What there is of it at the moment. That changes when a keyboard is connected or a mouse is switched off.
+  Observable<AtHand> get atHand;
+
+  /// Where the system has the buttons of the window in front of the app, in points of the screen. The value is null while
+  /// they are nowhere there.
+  Observable<Rect?> get windowButtons;
 
   /// Null where the app always fills the screen.
   FullScreen? get fullScreen;
