@@ -97,6 +97,8 @@ class BoxReader {
 
   int next() => _data.getUint32(_move(4));
 
+  int nextByte() => _data.getUint8(_move(1));
+
   int nextSigned() => _data.getInt32(_move(4));
 
   int nextLong() => _data.getInt64(_move(8));

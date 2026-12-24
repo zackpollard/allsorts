@@ -98,7 +98,7 @@ void main() {
     test('keeps what the server said of the pictures', () async {
       await (await make(1)).finish();
       final description = readBoxes(folder.files['film']!).last.find(['trak', 'mdia', 'minf', 'stbl', 'stsd']);
-      expect(String.fromCharCodes(description.content), endsWith('hvc1'));
+      expect(String.fromCharCodes(description.content), contains('hvc1'));
     });
 
     // Players of Apple leave out the first 44 milliseconds of such sound when nothing is said of it.
@@ -359,7 +359,12 @@ void main() {
   test('pieces belong to it while the server describes them the same way', () async {
     final sut = await make(1);
     expect(sut.isOf(film.head), isTrue);
+    // It guesses anew each time how much sound takes.
+    expect(sut.isOf(FakeFilm(soundRate: 131500).head), isTrue);
     expect(sut.isOf(FakeFilm(codec: 'avc1').head), isFalse);
+    expect(sut.isOf(FakeFilm(soundCodec: 'ac-3').head), isFalse);
+    expect(sut.isOf(FakeFilm(soundKind: 0xa9).head), isFalse);
+    expect(sut.isOf(FakeFilm(isSong: true).head), isFalse);
     expect(sut.isOf(Uint8List(0)), isFalse);
   });
 }

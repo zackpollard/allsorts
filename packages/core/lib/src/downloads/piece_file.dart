@@ -10,6 +10,7 @@ import 'mp4/mp4_boxes.dart';
 import 'mp4/mp4_fragment.dart';
 import 'mp4/mp4_index.dart';
 import 'mp4/piece_joiner.dart';
+import 'mp4/sample_kind.dart';
 
 /// An MP4 file that is put together from the pieces a server makes of a video.
 ///
@@ -137,12 +138,11 @@ class PieceFile {
   /// Whether pieces that belong to [head] can go behind those that are here. They cannot when the server converts in
   /// another way by now.
   bool isOf(Uint8List head) {
-    List<List<int>> describe(Mp4Box index) => [
-      for (final track in readTracks(index)) track.box.find(['mdia', 'minf', 'stbl', 'stsd']).bytes,
-    ];
     final index = readBoxes(head).where((box) => box.type == _index).firstOrNull;
-    return index != null && jsonEncode(describe(index)) == jsonEncode(describe(readBoxes(_head).single));
+    return index != null && _describe(index) == _describe(readBoxes(_head).single);
   }
+
+  static String _describe(Mp4Box index) => readTracks(index).map((track) => SampleKind.of(track).facts).join(', ');
 
   /// Whether nothing comes any more, as far as the pieces themselves tell. See [PieceJoiner.isOver].
   bool get isOver => _isWhole || _joiner.isOver;

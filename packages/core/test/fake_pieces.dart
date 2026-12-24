@@ -25,6 +25,8 @@ class FakeFilm {
     this.isSong = false,
     this.codec = 'hvc1',
     this.soundCodec = 'mp4a',
+    this.soundKind = 0x40,
+    this.soundRate = 128000,
     this.lead = 0,
     this.lostShift,
     this.findSoundLag,
@@ -48,6 +50,12 @@ class FakeFilm {
   final bool isSong;
   final String codec;
   final String soundCodec;
+
+  /// Which of the codecs it is that share the name `mp4a`, by its number there. This is AAC.
+  final int soundKind;
+
+  /// What the server guesses of its bitrate from the little it has read by then, which is written down in three places.
+  final int soundRate;
 
   /// How much earlier than the picture the sound sets in.
   final int lead;
@@ -162,7 +170,7 @@ class FakeFilm {
       ..addAll32(values);
   });
 
-  static Uint8List _track(int id, String kind, String codec, int delay) => writeBox('trak', (trak) {
+  Uint8List _track(int id, String kind, String codec, int delay) => writeBox('trak', (trak) {
     trak
       ..addBytes(_header('tkhd', [0, 0, id, 0, 0, 7]))
       ..addBytes(writeBox('edts', (box) => box.addBytes(_header('elst', [1, 0, delay, 0x10000]))))
@@ -190,7 +198,7 @@ class FakeFilm {
                             box
                               ..addVersion(0)
                               ..add32(1)
-                              ..addBytes(writeBox(codec, (_) {}));
+                              ..addBytes(writeBox(codec, id == _video ? _describePicture : _describeSound));
                           }),
                         )
                         ..addBytes(_header('stts', [0]));
@@ -201,6 +209,36 @@ class FakeFilm {
         }),
       );
   });
+
+  static void _describePicture(BoxWriter box) => box.addBytes(Uint8List(78));
+
+  void _describeSound(BoxWriter box) {
+    box.addBytes(Uint8List(28));
+    if (soundCodec == 'mp4a') {
+      final rates = BoxWriter()..addAll32([soundRate, soundRate]);
+      final [kind, config] = [
+        [soundKind, 0x15, 0, 0, 0, ...Uint8List.sublistView(rates.close('rate'), 8)],
+        [0x11, 0x90],
+      ];
+      List<int> describe(int tag, List<int> content) => [tag, 0x80, 0x80, 0x80, content.length, ...content];
+      box.addBytes(
+        writeBox('esds', (box) {
+          box
+            ..addVersion(0)
+            ..addBytes(
+              describe(3, [
+                0,
+                2,
+                0,
+                ...describe(4, [...kind, ...describe(5, config)]),
+                ...describe(6, [2]),
+              ]),
+            );
+        }),
+      );
+    }
+    box.addBytes(writeBox('btrt', (box) => box.addAll32([0, soundRate, soundRate])));
+  }
 
   /// The piece at [index] when the server began at [from], and [sequence] is how many it made since.
   ///
