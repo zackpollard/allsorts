@@ -1256,6 +1256,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Nothing is cut off, covers something else or is out of reach in a window as small as 640 by 360 points (DSK-1), whatever is open.
 - Where there is no room for the names of all buttons over a video, those further to the right show only their sign. With more room the names are back.
 - The playback information (PLY-15) stands clear of the arrow for going back. In a low window its graphs are beside the facts, so that it ends above the buttons.
+- Subtitles are above the button to skip an intro or the credits, where the window is too narrow for both side by side.
 
 **Check:** make the window 850 by 480 points, and then as small as it gets. Go through the pages of the first line, open a film, a channel, "More" and the playback information, and all settings. Use only the mouse, and then only the keyboard. Make the window large again while a video plays.
 

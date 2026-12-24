@@ -234,4 +234,37 @@ void main() {
     expect(info.right, lessThan(_windows[1].width));
     await ctx.finish();
   });
+
+  for (final (window, isClear) in [(_windows[1], true), (const Size(1280, 720), false)]) {
+    testWidgets('a long subtitle ${isClear ? 'makes way for' : 'stays beside'} the button to skip at $window', (
+      tester,
+    ) async {
+      const line = '- and a second speaker, who has quite a lot more to say than the first one had';
+      final source = (newFilm(1)['MediaSources']! as List).cast<Map<String, Object?>>().single;
+      final sources = [
+        {...source, 'HasSegments': true},
+      ];
+      final film = newFilm(1, extra: {'MediaSources': sources});
+      final ctx = TestContext(tester, {
+        'GET /Items/m1': film,
+        'POST /Items/m1/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': sources},
+        'GET /MediaSegments/source1': newPage([
+          {'Id': 'intro', 'Type': 'Intro', 'StartTicks': 0, 'EndTicks': const Duration(minutes: 1).inTicks},
+        ]),
+      });
+      await ctx.start(window: window);
+      await ctx.play(film);
+      await ctx.settle(const Duration(seconds: 6));
+      ctx.platform.player.sessions.last.position = const Duration(seconds: 10);
+      await ctx.settle();
+      ctx.session.player.playback.subtitle.value = SubtitleText(main: SubtitleWords.read(line));
+      await tester.pump();
+
+      final words = tester.getRect(find.text(line));
+      final button = rectOf(tester, AppIcons.next);
+      expect(words.bottom <= button.top, isClear);
+      expect(words.overlaps(button), isFalse);
+      await ctx.finish();
+    });
+  }
 }

@@ -22,6 +22,7 @@ class OfferView extends StatelessWidget {
 
   /// Room a card takes, which is far more than a button to skip.
   static const cardHeight = 140.0;
+  static const skipHeight = 58.0;
   static const _pictureWidth = 176.0;
 
   final Offer offer;

@@ -130,11 +130,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   double get _offerInset => _hasControls ? _controlsHeight : Room.of(context).margin;
 
-  /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles.
+  /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles, except in a
+  /// window that is narrower than a TV.
   EdgeInsets get _subtitleInsets {
-    final bottom = _isOfferShown && _player.offer.value is! SkipOffer
-        ? _offerInset + OfferView.cardHeight
-        : (_hasControls ? _controlsHeight : 0.0);
+    final isNarrow = _services.platform.isAtDesk && MediaQuery.sizeOf(context).width < Sizes.canvas.width;
+    final offerHeight = switch (_isOfferShown ? _player.offer.value : null) {
+      null => 0.0,
+      SkipOffer() => isNarrow ? OfferView.skipHeight : 0.0,
+      _ => OfferView.cardHeight,
+    };
+    final bottom = offerHeight > 0 ? _offerInset + offerHeight : (_hasControls ? _controlsHeight : 0.0);
     // Unlike this screen, menus follow the language.
     return EdgeInsetsDirectional.only(
       bottom: bottom,
