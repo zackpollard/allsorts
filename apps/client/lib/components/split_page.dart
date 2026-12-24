@@ -32,6 +32,9 @@ class SplitPage extends StatelessWidget {
 
   static const _sideWidth = 360.0;
 
+  /// The most of a narrow page that this takes.
+  static const _sideShare = 0.4;
+
   /// Of the picture, however low the page is.
   static const _leastShare = 0.5;
 
@@ -87,7 +90,7 @@ class SplitPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: Room.marginsOf(context).start + _sideWidth,
+              width: Room.marginsOf(context).start + min(_sideWidth, MediaQuery.sizeOf(context).width * _sideShare),
               padding: EdgeInsetsDirectional.only(
                 start: Room.marginsOf(context, inset: 16).start,
                 top: Room.of(context).titleTop,

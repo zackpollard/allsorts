@@ -4,8 +4,10 @@ import 'package:client/components/button_row.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
 import 'package:client/scope.dart';
+import 'package:client/screens/live_tv/programme_rows.dart';
 import 'package:client/screens/player/live_graphs.dart';
 import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/settings/settings_view.dart';
@@ -292,6 +294,48 @@ void main() {
     final row = find.ancestor(of: find.textContaining('until ').first, matching: find.byType(Row));
     expect(until.right, lessThanOrEqualTo(tester.getRect(row.first).right));
     await ctx.finish();
+  });
+
+  group('beside what they belong to, programmes have room in the smallest window', () {
+    void expectWhole(WidgetTester tester, String programme) {
+      final rows = find.byType(ProgrammeRows);
+      final area = tester.getRect(rows);
+      expect(area.width, greaterThan(300));
+      final texts = find.descendant(of: rows, matching: find.byType(Text));
+      expect(find.descendant(of: rows, matching: find.text(programme)), findsOneWidget);
+      expect(find.descendant(of: rows, matching: find.textContaining('Today')), findsOneWidget);
+      for (var i = 0; i < texts.evaluate().length; i++) {
+        expect(tester.getRect(texts.at(i)).right, lessThanOrEqualTo(area.right));
+      }
+    }
+
+    testWidgets('on the page of a channel', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels, window: _windows.first);
+
+      await ctx.hold(select);
+      await ctx.choose(t('channel_programmes'));
+
+      expectWhole(tester, 'Show 1-0');
+      await ctx.finish();
+    });
+
+    testWidgets('on the page of a series', (tester) async {
+      final server = LiveTvServer(tester);
+      const rule = {'Id': 's1', 'Name': 'Night Boat', 'ChannelName': 'Channel 2'};
+      server.context.server.answers.addAll({
+        'GET /LiveTv/SeriesTimers': newPage([rule]),
+        'GET /LiveTv/SeriesTimers/s1': rule,
+        'GET $timersPath': newPage([
+          newTimer(server, '2-2', extra: {'SeriesTimerId': 's1'}),
+        ]),
+      });
+      final ctx = await server.open(tab: LiveTvTab.series, window: _windows.first);
+
+      await ctx.press([select]);
+
+      expectWhole(tester, 'Show 2-2');
+      await ctx.finish();
+    });
   });
 
   for (final (window, isClear) in [(_windows[1], true), (const Size(1280, 720), false)]) {

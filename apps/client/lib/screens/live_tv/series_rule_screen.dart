@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -56,6 +57,9 @@ class _RulePage extends StatefulWidget {
 
 class _RulePageState extends State<_RulePage> {
   static const _optionsWidth = 340.0;
+
+  /// The most of a narrow page that these take.
+  static const _optionsShare = 0.4;
 
   /// How many episodes to keep. Zero keeps all of them.
   static const _counts = [0, 1, 2, 3, 5, 10, 15, 20, 30, 40, 50];
@@ -170,7 +174,7 @@ class _RulePageState extends State<_RulePage> {
               spacing: 30,
               children: [
                 SizedBox(
-                  width: _optionsWidth,
+                  width: min(_optionsWidth, MediaQuery.sizeOf(context).width * _optionsShare),
                   child: _liveTv.canRecord ? SettingList(rows: _rows, focusNode: _options) : _facts(),
                 ),
                 Expanded(

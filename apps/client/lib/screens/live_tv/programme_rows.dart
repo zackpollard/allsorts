@@ -54,6 +54,9 @@ class _ProgrammeRowsState extends State<ProgrammeRows> {
   /// In narrower rows the name of the programme needs the room of the channel.
   static const _widthForChannel = 600.0;
 
+  /// In narrower rows the time is above the name.
+  static const _widthForTime = 400.0;
+
   int _index = 0;
 
   /// What the remote is on, to find it again when others come or go.
@@ -126,6 +129,7 @@ class _ProgrammeRowsState extends State<ProgrammeRows> {
                   programme: programme,
                   isFirstOfDay: before == null || dayOf(before.start) != dayOf(programme.start),
                   hasChannel: widget.hasChannel && room.maxWidth >= _widthForChannel,
+                  isNarrow: room.maxWidth < _widthForTime,
                   isFocused: isFocused,
                 );
         },
@@ -139,26 +143,31 @@ class _ProgrammeRow extends StatelessWidget {
     required this.programme,
     required this.isFirstOfDay,
     required this.hasChannel,
+    required this.isNarrow,
     required this.isFocused,
   });
 
   static const _whenWidth = 210.0;
+  static const _accent = TextStyle(color: Palette.accent, fontWeight: FontWeight.w700);
 
   final Programme programme;
   final bool isFirstOfDay;
   final bool hasChannel;
+  final bool isNarrow;
   final bool isFocused;
 
   @override
   Widget build(BuildContext context) {
     final liveTv = SessionScope.of(context).liveTv;
     final badge = badgeOf(programme, liveTv.settings);
+    final span = formatSpan(programme.start, programme.end);
+    final day = isFirstOfDay ? describeDay(programme.start.toLocal(), today: liveTv.now()) : null;
     return Semantics(
       label: programme.name,
       selected: isFocused,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: isNarrow ? 4 : 8),
         decoration: BoxDecoration(
           color: isFocused ? Palette.surfaceRaised : Palette.clear,
           borderRadius: BorderRadius.circular(Sizes.radius),
@@ -167,38 +176,42 @@ class _ProgrammeRow extends StatelessWidget {
         child: Row(
           spacing: 16,
           children: [
-            SizedBox(
-              width: _whenWidth,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (isFirstOfDay)
-                    Text(
-                      describeDay(programme.start.toLocal(), today: liveTv.now()),
-                      style: TextStyles.small.copyWith(color: Palette.accent, fontWeight: FontWeight.w700),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  Text(formatSpan(programme.start, programme.end), style: TextStyles.label, maxLines: 1),
-                ],
+            if (!isNarrow)
+              SizedBox(
+                width: _whenWidth,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (day != null)
+                      Text(day, style: TextStyles.small.merge(_accent), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Text(span, style: TextStyles.label, maxLines: 1),
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
+                spacing: isNarrow ? 0 : 2,
                 children: [
+                  if (isNarrow)
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: span),
+                          if (day != null) TextSpan(text: '   $day', style: _accent),
+                        ],
+                      ),
+                      style: TextStyles.small,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   Text(programme.name, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                   Text.rich(
                     TextSpan(
                       children: [
-                        if (badge != null)
-                          TextSpan(
-                            text: '$badge   ',
-                            style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w700),
-                          ),
+                        if (badge != null) TextSpan(text: '$badge   ', style: _accent),
                         TextSpan(
                           text: episodeOf(programme) ?? formatRuntime(programme.end.difference(programme.start)),
                         ),
