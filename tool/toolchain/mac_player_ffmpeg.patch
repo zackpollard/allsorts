@@ -1,0 +1,72 @@
+Ask macOS whether a server is who it says it is. OpenSSL brings no certificates that it trusts, and only macOS knows of
+those that someone added for a server at home.
+--- a/libavformat/tls_openssl.c
++++ b/libavformat/tls_openssl.c
+@@ -34,6 +34,7 @@
+ #include <openssl/ssl.h>
+ #include <openssl/err.h>
+ #include <openssl/x509v3.h>
++#include <Security/Security.h>
+ #if HAVE_SYS_TIME_H
+ #include <sys/time.h>
+ #endif
+@@ -776,6 +777,47 @@
+     return ret;
+ }
+ 
++/** Takes the place of OpenSSL's own check, that of the name included. */
++static int ask_system(X509_STORE_CTX *store, void *context)
++{
++    TLSContext *c = context;
++    STACK_OF(X509) *sent = X509_STORE_CTX_get0_untrusted(store);
++    CFMutableArrayRef certificates = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
++    CFStringRef host = CFStringCreateWithCString(NULL, c->tls_shared.host, kCFStringEncodingUTF8);
++    SecPolicyRef policy = host ? SecPolicyCreateSSL(true, host) : NULL;
++    SecTrustRef trust = NULL;
++    int is_trusted = 0;
++
++    for (int i = 0; i < sk_X509_num(sent); i++) {
++        unsigned char *bytes = NULL;
++        int size = i2d_X509(sk_X509_value(sent, i), &bytes);
++        CFDataRef data = size > 0 ? CFDataCreate(NULL, bytes, size) : NULL;
++        SecCertificateRef certificate = data ? SecCertificateCreateWithData(NULL, data) : NULL;
++        if (certificate) {
++            CFArrayAppendValue(certificates, certificate);
++            CFRelease(certificate);
++        }
++        if (data)
++            CFRelease(data);
++        OPENSSL_free(bytes);
++    }
++
++    // Without a policy it would trust a certificate for any other name.
++    if (policy && SecTrustCreateWithCertificates(certificates, policy, &trust) == errSecSuccess)
++        is_trusted = SecTrustEvaluateWithError(trust, NULL);
++    if (!is_trusted)
++        X509_STORE_CTX_set_error(store, X509_V_ERR_APPLICATION_VERIFICATION);
++
++    if (trust)
++        CFRelease(trust);
++    if (policy)
++        CFRelease(policy);
++    if (host)
++        CFRelease(host);
++    CFRelease(certificates);
++    return is_trusted;
++}
++
+ static int tls_open(URLContext *h, const char *uri, int flags, AVDictionary **options)
+ {
+     TLSContext *c = h->priv_data;
+@@ -813,8 +855,10 @@
+     ret = openssl_init_ca_key_cert(h);
+     if (ret < 0) goto fail;
+ 
+-    if (s->verify)
++    if (s->verify) {
+         SSL_CTX_set_verify(c->ctx, SSL_VERIFY_PEER|SSL_VERIFY_FAIL_IF_NO_PEER_CERT, NULL);
++        SSL_CTX_set_cert_verify_callback(c->ctx, ask_system, c);
++    }
+ 
+     if (s->is_dtls && s->use_srtp) {
+         /**

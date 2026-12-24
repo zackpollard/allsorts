@@ -1,4 +1,5 @@
-# What the player has on every computer. Sourced by player.sh for Linux and windows_player.sh for Windows.
+# What the player has on every computer. Sourced by player.sh for Linux, windows_player.sh for Windows and
+# mac_player.sh for Macs.
 
 # Everything the app asks a server for, in lib/platform/shared/mpv/mpv_capabilities.dart. FFmpeg knows hundreds more, for
 # games and cameras, and each one is a way in for a file that means harm.

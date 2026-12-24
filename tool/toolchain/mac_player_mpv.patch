@@ -1,0 +1,25 @@
+Have what VideoToolbox decodes drawn with OpenGL without mpv's own window, which is written in Swift and asks for all of
+Cocoa. The names of loudspeakers need a file that counts as a part of that window too.
+--- a/meson.build
++++ b/meson.build
+@@ -874,7 +874,8 @@
+     dependencies += coreaudio
+     sources += files('audio/out/ao_coreaudio.c',
+                      'audio/out/ao_coreaudio_exclusive.c',
+-                     'audio/out/ao_coreaudio_properties.c')
++                     'audio/out/ao_coreaudio_properties.c',
++                     'osdep/utils-mac.c')
+ endif
+ 
+ if features['audiounit'] or features['coreaudio'] or features['avfoundation']
+@@ -1181,8 +1182,8 @@
+ endif
+ 
+ gl_cocoa = get_option('gl-cocoa').require(
+-    features['cocoa'] and GL.found() and gl_allowed,
+-    error_message: 'cocoa and GL were not found!',
++    GL.found() and gl_allowed,
++    error_message: 'GL was not found!',
+ )
+ features += {'gl-cocoa': gl_cocoa.allowed()}
+ if features['gl-cocoa']
