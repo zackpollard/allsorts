@@ -175,7 +175,8 @@ void main() {
     expect(rows, hasLength(27));
     expect([for (final row in rows.take(rows.length - 1)) row[1]], everyElement('ok'));
     expect(rows.last[1], 'not tried: only with --android');
-    expect(rows[1][2], contains('Verified OK'));
+    // It signed that, and nobody at Google vouches for it.
+    expect(rows[1][2], allOf(startsWith('to us it is unknown; '), contains('Verified OK')));
     expect(rows[4][2], contains(', told '));
     expect(rows[5][2], contains('from 10:'));
     expect((device.page, device.level, device.isMuted), (null, 0.3, true));

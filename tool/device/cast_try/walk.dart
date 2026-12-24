@@ -324,6 +324,7 @@ class Walk {
       ...['dgst', '-$hash', '-verify', 'proof-key.pem', '-signature', 'proof-signature.bin', 'proof-signed.bin'],
     ]);
     return [
+      'to us it is ${checkProof(proof, now: DateTime.now()).name}',
       'signed with $hash: ${verdict.split('\n').first}',
       if (proof.answeredQuestion == null) 'without our question' else 'question: ${proof.answersQuestion}',
       for (final name in files.keys)

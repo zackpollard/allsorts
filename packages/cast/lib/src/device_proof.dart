@@ -1,11 +1,12 @@
 import 'dart:typed_data';
 
 import 'cast_exception.dart';
+import 'der.dart';
 import 'wire.dart';
 
 /// How a device shows that it is a real one: with something signed by a certificate that goes back to Google.
 ///
-/// This only holds what the device answered. Nobody has looked yet whether it is right.
+/// This only holds what the device answered. Whether it is right is for `checkProof` to say.
 class DeviceProof {
   const DeviceProof._({
     required this.question,
@@ -84,12 +85,7 @@ class DeviceProof {
   final Uint8List? revoked;
 
   /// Whether this was made for us just now, and not copied from an earlier time.
-  bool get answersQuestion {
-    final answered = answeredQuestion;
-    return answered != null &&
-        answered.length == question.length &&
-        answered.indexed.every((byte) => byte.$2 == question[byte.$1]);
-  }
+  bool get answersQuestion => isSame(answeredQuestion ?? const [], question);
 
   /// What [signature] is about.
   Uint8List get signed =>
