@@ -23,6 +23,7 @@ Map<String, Object?> _newDecoder(String type, {List<List<int>> profiles = const 
   'type': type,
   'name': 'c2.maker.$type',
   'isChip': true,
+  'isUprightShown': false,
   'profiles': profiles,
   'sizes': sizes ?? _sizes(),
 };
@@ -121,6 +122,18 @@ void main() {
     );
     expect(sut.hdr, isEmpty);
     expect(videoOf({...newPhilips(), 'hdr': <String>[]}, 'hevc')!.maxBitDepth, 10);
+  });
+
+  test('takes videos that stand on their side where the decoder does', () {
+    bool isShown({required bool byDecoder}) => videoOf({
+      ...newPhilips(),
+      'video': [
+        {..._newDecoder('video/avc'), 'isUprightShown': byDecoder},
+      ],
+    }, 'h264')!.isUprightShown;
+
+    expect(isShown(byDecoder: true), isTrue);
+    expect(isShown(byDecoder: false), isFalse);
   });
 
   for (final (what, isChip, type, codec, isShown) in [

@@ -1,6 +1,8 @@
 package io.github.zackpollard.allsorts
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DecoderSpeedTest {
@@ -30,5 +32,14 @@ class DecoderSpeedTest {
 
         assertEquals(0, rateOf(manages = { fail() }))
         assertEquals(0, findRate(1920, isChip = true, takes = { fail() }, manages = { null }))
+    }
+
+    @Test
+    fun `a video may stand on its side where the largest is decoded as fast that way`() {
+        val sizes = listOf(Triple(3840, 2160, 0), Triple(1920, 1080, 60), Triple(1280, 720, 120))
+
+        assertTrue(isUprightShown(sizes) { width, height -> if (width == 1080 && height == 1920) 60 else 0 })
+        assertFalse("too slow", isUprightShown(sizes) { _, _ -> 30 })
+        assertFalse("it decodes nothing", isUprightShown(listOf(Triple(1920, 1080, 0))) { _, _ -> 60 })
     }
 }

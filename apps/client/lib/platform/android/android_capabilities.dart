@@ -237,6 +237,7 @@ VideoSupport? _describeVideo(
     codec: codec,
     maxWidth: best.sizes.first.width,
     maxHeight: best.sizes.first.height,
+    isUprightShown: best.isUprightShown,
     maxBitDepth: isDeep ? 10 : 8,
     maxLevel: _readLevel(codec, best.highestLevel),
     ranges: [
@@ -273,6 +274,7 @@ class _Decoder {
   _Decoder(Map<Object?, Object?> facts)
     : type = facts['type']! as String,
       isChip = facts['isChip']! as bool,
+      isUprightShown = facts['isUprightShown']! as bool,
       profiles = {for (final entry in facts['profiles']! as List<Object?>) (entry! as List<Object?>).first! as int},
       highestLevel = (facts['profiles']! as List<Object?>).fold(
         0,
@@ -286,6 +288,7 @@ class _Decoder {
 
   final String type;
   final bool isChip;
+  final bool isUprightShown;
   final Set<int> profiles;
   final int highestLevel;
 

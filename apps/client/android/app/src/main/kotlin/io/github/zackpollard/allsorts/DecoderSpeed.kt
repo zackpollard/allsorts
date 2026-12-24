@@ -21,3 +21,9 @@ fun findRate(width: Int, isChip: Boolean, takes: (rate: Int) -> Boolean, manages
     val managed = manages() ?: 0.0
     RATES.firstOrNull { it <= minOf(managed, fastest.toDouble()) } ?: 0
 }.getOrDefault(0)
+
+/** Whether a decoder has the largest of its [sizes], which are width, height and rate, just as fast with its sides swapped. */
+fun isUprightShown(sizes: List<Triple<Int, Int, Int>>, rateOf: (width: Int, height: Int) -> Int): Boolean {
+    val (width, height, rate) = sizes.firstOrNull { it.third > 0 } ?: return false
+    return rateOf(height, width) >= rate
+}
