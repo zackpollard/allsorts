@@ -9,8 +9,10 @@ import '../components/observe.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import 'back.dart';
+import 'remote.dart';
 import 'scrolling.dart';
 import 'shortcuts.dart';
+import 'tab_stops.dart';
 
 /// Whatever is no mouse and no touchpad. Some helpers for people who cannot touch the screen do not say what they are.
 const fingers = {
@@ -52,6 +54,11 @@ class Hands {
 
   /// What a highlight does after its list was scrolled by hand, see [ListScroll.onHand]. Nothing where that cannot be.
   static VoidCallback? follow(BuildContext context, VoidCallback onHand) => of(context) == null ? null : onHand;
+
+  /// Whether fingers are in use. They touch what they mean, so nothing is highlighted then, and all names are as bright
+  /// as the highlighted one is otherwise. Whoever asks is built anew when that changes.
+  static bool areFingers(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_FingersScope>()?.areInUse ?? false;
 
   bool get hasMouse => inUse.value == Hand.mouse;
 
@@ -120,28 +127,57 @@ class _HandsHostState extends State<HandsHost> {
   /// These leave the pointer where it is: the mouse can go back too, and Shift does nothing by itself.
   static final _others = {LogicalKeyboardKey.escape, LogicalKeyboardKey.shiftLeft, LogicalKeyboardKey.shiftRight};
 
+  /// A key that showed after a finger where the highlight is, until it is let go.
+  LogicalKeyboardKey? _shownBy;
+
   @override
   void initState() {
     super.initState();
     if (widget.hands != null) {
       HardwareKeyboard.instance.addHandler(_onKey);
+      FocusManager.instance.addEarlyKeyEventHandler(_onEarlyKey);
     }
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    FocusManager.instance.removeEarlyKeyEventHandler(_onEarlyKey);
     super.dispose();
   }
 
   bool _onKey(KeyEvent event) {
     final hands = widget.hands!;
-    if (event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut(event)) {
+    if (hands.hasMouse && event is! KeyUpEvent && !_others.contains(event.logicalKey) && !isShortcut(event)) {
       hands.useKeys();
     } else if (event is KeyDownEvent) {
       hands.endScroll();
     }
     return false;
+  }
+
+  /// Nobody knows after a finger where the highlight is. So the first key that would move or press it only shows it.
+  /// Others, such as those for the volume, are pressed with a finger on the screen too.
+  KeyEventResult _onEarlyKey(KeyEvent event) {
+    final isGoingOn = event is! KeyDownEvent && event.logicalKey == _shownBy;
+    if (isGoingOn) {
+      _shownBy = event is KeyUpEvent ? null : _shownBy;
+      return KeyEventResult.handled;
+    }
+
+    final hands = widget.hands!;
+    if (!hands.hasFinger || event is! KeyDownEvent || isShortcut(event) || !isForHighlight(event.logicalKey)) {
+      return KeyEventResult.ignored;
+    }
+
+    hands.useKeys();
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus == null || !isHighlighted(focus)) {
+      return KeyEventResult.ignored;
+    }
+
+    _shownBy = event.logicalKey;
+    return KeyEventResult.handled;
   }
 
   void _onDown(PointerDownEvent event) {
@@ -175,7 +211,10 @@ class _HandsHostState extends State<HandsHost> {
       child: Stack(
         fit: StackFit.passthrough,
         children: [
-          widget.child,
+          Observe(
+            hands.inUse,
+            builder: (context, hand) => _FingersScope(areInUse: hand == Hand.finger, child: widget.child),
+          ),
           // In front of everything else that has a pointer of its own.
           Positioned.fill(
             child: Observe(
@@ -191,4 +230,13 @@ class _HandsHostState extends State<HandsHost> {
       ),
     );
   }
+}
+
+class _FingersScope extends InheritedWidget {
+  const _FingersScope({required this.areInUse, required super.child});
+
+  final bool areInUse;
+
+  @override
+  bool updateShouldNotify(_FingersScope old) => old.areInUse != areInUse;
 }

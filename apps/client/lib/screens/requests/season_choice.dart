@@ -84,6 +84,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
 
   final _list = FocusNode();
   final _side = FocusNode();
+  bool _isOnSide = false;
   final _ticked = <int>{};
   bool _is4k = false;
 
@@ -379,7 +380,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
           focusNode: _side,
           isAutofocused: _isAnswering,
           onPress: _onSidePress,
-          onFocusChange: (_) => setState(() {}),
+          onFocusChange: (hasFocus) => setState(() => _isOnSide = hasFocus),
           child: Column(
             children: [
               for (final (index, answer) in _answers.indexed)
@@ -391,7 +392,7 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
                     height: _answerHeight,
                     child: OptionRow(
                       option: Option(value: answer, label: _describeAnswer(answer), icon: _iconOf(answer)),
-                      isFocused: _side.hasFocus && index == _answer,
+                      isFocused: _isOnSide && index == _answer,
                       isSelected: false,
                     ),
                   ),

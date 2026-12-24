@@ -10,6 +10,7 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/input/back.dart';
+import 'package:client/input/hands.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/running.dart';
 import 'package:client/scope.dart';
@@ -883,8 +884,12 @@ class TestContext {
     }
   }
 
-  /// At a desk Enter is what select is on a remote.
+  /// At a desk Enter is what select is on a remote. After a finger the first key would only show where the highlight is, so
+  /// someone has pressed one for that already.
   Future<void> press(List<LogicalKeyboardKey> keys) async {
+    if (services.hands case final Hands hands when hands.hasFinger) {
+      hands.useKeys();
+    }
     var hasSelected = false;
     for (final wanted in keys) {
       final key = wanted == select && platform.atHand.value.keyboard ? enterKey : wanted;

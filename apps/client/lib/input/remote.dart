@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../components/desk_text.dart';
 import '../constants.dart';
 import 'front_screen.dart';
+import 'hands.dart';
 import 'shortcuts.dart';
 import 'tab_stops.dart';
 
@@ -77,6 +78,10 @@ final _keys = {
 
 bool isMediaKey(LogicalKeyboardKey key) => _keys[key]?.isMedia ?? false;
 
+/// Whether it is there to go to something on the page, or to press that.
+bool isForHighlight(LogicalKeyboardKey key) =>
+    key == LogicalKeyboardKey.tab || key == LogicalKeyboardKey.contextMenu || !(_keys[key]?.isMedia ?? true);
+
 /// What people press for this on a keyboard, which rarely has keys for it.
 final _letters = {
   LogicalKeyboardKey.space: RemoteKey.playPause,
@@ -147,6 +152,9 @@ class RemoteArea extends StatefulWidget {
   /// Whether Space, K, J, L, M, plus and minus are keys for playing here. Only for what plays: in a list, some of those
   /// keys start what is highlighted.
   final bool takesLetters;
+
+  /// Whether the highlight is to be seen here: this has the focus, and no fingers are in use. Called each time one of the
+  /// two changes.
   final ValueChanged<bool>? onFocusChange;
 
   /// Typing on a real keyboard.
@@ -172,8 +180,14 @@ class _RemoteAreaState extends State<RemoteArea> {
   /// so the time is what counts.
   Timer? _hold;
 
+  late final Hands? _hands = Hands.of(context);
+  late final void Function()? _stop;
+  late bool _areFingers = _hands?.hasFinger ?? false;
+  bool _hasFocus = false;
+
   @override
   void dispose() {
+    _stop?.call();
     _hold?.cancel();
     super.dispose();
   }
@@ -181,13 +195,11 @@ class _RemoteAreaState extends State<RemoteArea> {
   @override
   void initState() {
     super.initState();
+    _stop = _hands?.inUse.listen((hand) => _onHand(areFingers: hand == Hand.finger));
     // What takes the place of something with focus has it from the start, and is not told by itself.
     if (widget.focusNode?.hasFocus ?? false) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          widget.onFocusChange?.call(true);
-        }
-      });
+      _hasFocus = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _tell() : null);
     }
   }
 
@@ -203,8 +215,20 @@ class _RemoteAreaState extends State<RemoteArea> {
 
   void _onFocusChange(bool hasFocus) {
     _hold?.cancel();
-    widget.onFocusChange?.call(hasFocus);
+    _hasFocus = hasFocus;
+    _tell();
   }
+
+  void _onHand({required bool areFingers}) {
+    if (areFingers != _areFingers) {
+      _areFingers = areFingers;
+      if (_hasFocus) {
+        _tell();
+      }
+    }
+  }
+
+  void _tell() => widget.onFocusChange?.call(_hasFocus && !_areFingers);
 
   bool _handle(KeyEvent event) {
     if (event is! KeyUpEvent && isShortcut(event)) {

@@ -16,6 +16,7 @@ import '../components/pressable.dart';
 import '../components/room.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../scope.dart';
@@ -450,7 +451,9 @@ class _PersonCard extends StatelessWidget {
                     account?.userName ?? t('add_person'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyles.heading.copyWith(color: isFocused ? Palette.text : Palette.textMuted),
+                    style: TextStyles.heading.copyWith(
+                      color: isFocused || Hands.areFingers(context) ? Palette.text : Palette.textMuted,
+                    ),
                   ),
                 ),
               ],

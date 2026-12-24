@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
 import '../input/shortcuts.dart';
+import '../scope.dart';
 import '../theme.dart';
 import 'edit_menu.dart';
 
@@ -229,6 +230,15 @@ class _DeskTextState extends State<DeskText> {
     ),
   );
 
+  /// What is not to be seen has keys of its own on the page for a finger, and the keyboard of a phone would lie over them.
+  TextInputType get _keyboard {
+    if (widget.isUnseen && ServicesScope.of(context).platform.atHand.value.touch) {
+      return TextInputType.none;
+    }
+
+    return widget.isPrivate ? TextInputType.visiblePassword : TextInputType.text;
+  }
+
   Widget _text(BuildContext context) => EditableText(
     key: widget.textKey,
     controller: widget.controller,
@@ -246,7 +256,7 @@ class _DeskTextState extends State<DeskText> {
     rendererIgnoresPointer: true,
     obscureText: widget.isHidden,
     // Otherwise the window of an input method shows in clear what is hidden here, and makes other letters of it.
-    keyboardType: widget.isPrivate ? TextInputType.visiblePassword : TextInputType.text,
+    keyboardType: _keyboard,
     autocorrect: false,
     // iOS would put other signs in their place, and then no name or address is right.
     smartQuotesType: SmartQuotesType.disabled,

@@ -48,15 +48,16 @@ class MessagePanel extends StatelessWidget {
   );
 
   Widget _button(BuildContext context, String action) {
+    final isLit = isFocused && !Hands.areFingers(context);
     final button = Semantics(
       button: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
         decoration: BoxDecoration(
-          color: isFocused ? Palette.focus : Palette.surfaceRaised,
+          color: isLit ? Palette.focus : Palette.surfaceRaised,
           borderRadius: BorderRadius.circular(Sizes.radius),
         ),
-        child: Text(action, style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.text)),
+        child: Text(action, style: TextStyles.label.copyWith(color: isLit ? Palette.onFocus : Palette.text)),
       ),
     );
     return Hands.of(context) == null ? button : Pressable(onPress: () => _select(context), child: button);

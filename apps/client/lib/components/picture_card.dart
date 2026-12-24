@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../input/hands.dart';
 import '../theme.dart';
 import 'focus_frame.dart';
 import 'room_text.dart';
@@ -53,18 +54,18 @@ class PictureCard extends StatelessWidget {
               child: ClipRRect(borderRadius: BorderRadius.circular(_radius), child: picture),
             ),
           ),
-          if (hasTitle) ..._text(),
+          if (hasTitle) ..._text(isBright: isFocused || Hands.areFingers(context)),
         ],
       ),
     ),
   );
 
-  List<Widget> _text() => [
+  List<Widget> _text({required bool isBright}) => [
     const SizedBox(height: 12),
     ExcludeSemantics(
       child: TextLine(
         title,
-        style: TextStyles.small.copyWith(color: isFocused ? Palette.text : Palette.textMuted),
+        style: TextStyles.small.copyWith(color: isBright ? Palette.text : Palette.textMuted),
         isFocused: isFocused,
       ),
     ),

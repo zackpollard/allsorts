@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../dev/timing.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/hands.dart';
 import '../theme.dart';
 import 'card_row.dart';
 import 'focus_frame.dart';
@@ -257,25 +258,28 @@ class _AllCard extends StatelessWidget {
   final bool isFocused;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: FocusFrame(
-      isFocused: isFocused,
-      child: Container(
-        width: size.width,
-        height: size.height,
-        decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 10,
-          children: [
-            Icon(AppIcons.look, size: 34, color: isFocused ? Palette.text : Palette.textMuted),
-            Text(t('show_all'), style: TextStyles.label.copyWith(color: isFocused ? Palette.text : Palette.textMuted)),
-          ],
+  Widget build(BuildContext context) {
+    final color = isFocused || Hands.areFingers(context) ? Palette.text : Palette.textMuted;
+    return Semantics(
+      button: true,
+      child: FocusFrame(
+        isFocused: isFocused,
+        child: Container(
+          width: size.width,
+          height: size.height,
+          decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: 10,
+            children: [
+              Icon(AppIcons.look, size: 34, color: color),
+              Text(t('show_all'), style: TextStyles.label.copyWith(color: color)),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ShelfTitle extends StatelessWidget {
@@ -302,7 +306,9 @@ class ShelfTitle extends StatelessWidget {
       ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyles.heading.copyWith(color: isActive ? Palette.text : Palette.textMuted),
+      style: TextStyles.heading.copyWith(
+        color: isActive || Hands.areFingers(context) ? Palette.text : Palette.textMuted,
+      ),
     ),
   );
 }

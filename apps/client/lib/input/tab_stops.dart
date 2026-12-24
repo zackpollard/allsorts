@@ -69,6 +69,9 @@ Iterable<FocusNode> _stopsIn(FocusNode node) sync* {
   }
 }
 
+/// Whether something shows that [node] has the focus, which a video does not.
+bool isHighlighted(FocusNode node) => _areaOf(node)?.onFocusChange != null;
+
 RemoteArea? _areaOf(FocusNode node) {
   if (node.parent == null) {
     // Its place is still to be built, or was scrolled away.

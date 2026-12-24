@@ -51,6 +51,7 @@ class _AboutTitleState extends State<_AboutTitle> {
   late final _scroll = ListScroll(onHand: Hands.follow(context, _stayInSight));
   final _text = GlobalKey();
   int _index = _none;
+  bool _hasFocus = false;
 
   /// Where the text is over.
   double get _textEnd => _text.currentContext!.size!.height;
@@ -122,6 +123,7 @@ class _AboutTitleState extends State<_AboutTitle> {
   Widget build(BuildContext context) => RemoteArea(
     isAutofocused: true,
     onPress: _onPress,
+    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: CustomScrollView(
       controller: _scroll,
       slivers: [
@@ -138,7 +140,11 @@ class _AboutTitleState extends State<_AboutTitle> {
           itemBuilder: (context, index) => Pressable(
             onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
             onPress: () => widget.onPerson(_credits[index].item),
-            child: OptionRow(option: _describe(_credits[index]), isFocused: index == _index, isSelected: false),
+            child: OptionRow(
+              option: _describe(_credits[index]),
+              isFocused: _hasFocus && index == _index,
+              isSelected: false,
+            ),
           ),
         ),
       ],

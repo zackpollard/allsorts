@@ -16,6 +16,7 @@ import '../components/setting_list.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
@@ -381,7 +382,7 @@ class _ItemListViewState extends State<ItemListView> {
                     flex: hasTitles ? 1 : 0,
                     child: ButtonRow(focusNode: _barNode, actions: _tools()),
                   ),
-                  if (!hasTitles) Expanded(child: _highlightedName()),
+                  if (!hasTitles && !Hands.areFingers(context)) Expanded(child: _highlightedName()),
                 ],
               ),
             ],

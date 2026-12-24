@@ -385,8 +385,9 @@ void main() {
       final ctx = await pickUp(tester, isAskingWho: true);
       expect(find.text("Who's watching?"), findsOneWidget);
 
-      await tester.sendKeyEvent(left);
-      await tester.sendKeyEvent(select);
+      await tester.drag(find.text('Zed'), const Offset(250, 0));
+      await tester.pump();
+      await tester.tap(find.text('Amy'));
       for (var i = 0; i < 50 && find.byType(HomeShell).evaluate().isEmpty; i++) {
         await tester.pump(const Duration(milliseconds: 20));
       }

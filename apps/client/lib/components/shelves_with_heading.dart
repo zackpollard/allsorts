@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../input/hands.dart';
 import '../screens/shelves_view.dart';
 import 'backdrop.dart';
 import 'item_card.dart';
@@ -29,7 +30,8 @@ double _shelvesTop(BuildContext context) {
   return hasHeading ? top : headingTop;
 }
 
-/// Rows with the highlighted item described above them. Only those near the screen are built.
+/// Rows with the highlighted item described above them, or the first one where fingers highlight nothing. Only those near
+/// the screen are built.
 class ShelvesWithHeading extends StatefulWidget {
   const ShelvesWithHeading({
     super.key,
@@ -70,7 +72,7 @@ class _ShelvesWithHeadingState extends State<ShelvesWithHeading> {
           builder: (context, shelves) => ValueListenableBuilder(
             valueListenable: _highlighted,
             builder: (context, item, _) => switch (shelves?.firstOrNull) {
-              final Shelf first when item == null => Observe(
+              final Shelf first when item == null || Hands.areFingers(context) => Observe(
                 first.items,
                 builder: (context, items) => _Highlight(item: items?.firstOrNull),
               ),

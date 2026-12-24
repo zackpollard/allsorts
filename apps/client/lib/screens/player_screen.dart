@@ -185,7 +185,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _scrubber.target.listen(_onScrub),
       _playback.position.listen((_) => _followBroadcast()),
       _playback.reach.listen((_) => _followBroadcast()),
-      if (_hands case final Hands hands) hands.uses.stream.listen((_) => _onMouse()).cancel,
+      if (_hands case final Hands hands) hands.uses.stream.listen((_) => _onHand()).cancel,
     ];
     _notices = _playback.notices.listen(_onNotice);
     // A key that leads there has hidden the pointer before.
@@ -336,10 +336,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  /// It has moved, wherever on the screen that was. Someone who does that wants to see what there is to press.
-  void _onMouse() {
+  /// The mouse has moved, wherever on the screen that was. Someone who does that wants to see what there is to press. A
+  /// finger asks for that on the picture, see [_onClick].
+  void _onHand() {
     _player.noteActivity();
-    if (!_hasControls && (ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (!_hasControls && _hands!.hasMouse && (ModalRoute.of(context)?.isCurrent ?? false)) {
       _hasControls = true;
       _refresh();
     }
@@ -495,8 +496,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// A click on the picture itself.
+  /// The controls came with the mouse. With a finger there is nothing before the tap, so that shows and hides them.
   void _onClick() {
-    if (_isReady && !_isCovered) {
+    if (_hands!.hasFinger) {
+      _hasControls ? _hideControls() : _showControls(_besideControls);
+    } else if (_isReady && !_isCovered) {
       _select(_hasVolume ? _besideControls : _firstStop);
     }
   }

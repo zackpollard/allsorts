@@ -170,6 +170,9 @@ void main() {
 
     await ctx.fingers.pull(const Offset(200, 200), const Offset(200, 700));
     await ctx.settle();
+    // Only shows where it is.
+    await sendKey(tester, down);
+    await ctx.settle();
 
     final place = tester.getRect(find.byWidgetPredicate((widget) => widget is OptionRow && widget.isFocused));
     expect(place.bottom, lessThanOrEqualTo(_foot));

@@ -9,7 +9,8 @@ import '../icons.dart';
 import '../input/hands.dart';
 import '../theme.dart';
 
-/// Arrows at the ends of a row that is longer than the screen. The mouse has to be over it, unless they are [isLasting].
+/// Arrows at the ends of a row that is longer than the screen, which fingers pull instead. The mouse has to be over it,
+/// unless they are [isLasting].
 class RowEnds extends StatefulWidget {
   const RowEnds({
     super.key,
@@ -23,7 +24,7 @@ class RowEnds extends StatefulWidget {
 
   static const usualMargin = EdgeInsets.symmetric(horizontal: (Sizes.gutter - 44) / 2);
 
-  /// How far the row takes to fade beside an arrow that stays.
+  /// How far the row takes to fade at its end, or beside an arrow that stays.
   static const _fade = 24.0;
 
   /// Of an arrow.
@@ -125,7 +126,7 @@ class _RowEndsState extends State<RowEnds> {
       return widget.child;
     }
 
-    final isShown = _isOver || widget.isLasting;
+    final hasArrows = !Hands.areFingers(context) && (_isOver || widget.isLasting);
     final row = KeyedSubtree(key: _row, child: widget.child);
     return Listener(
       onPointerSignal: _onSignal,
@@ -138,21 +139,22 @@ class _RowEndsState extends State<RowEnds> {
           children: [
             NotificationListener(
               onNotification: _onNotification,
-              child: widget.isLasting && (_hasBefore || _hasAfter) ? _fadeEnds(row) : row,
+              child: widget.isLasting && (_hasBefore || _hasAfter) ? _fadeEnds(row, besideArrows: hasArrows) : row,
             ),
-            if (isShown && _hasBefore) _arrow(-1),
-            if (isShown && _hasAfter) _arrow(1),
+            if (hasArrows && _hasBefore) _arrow(-1),
+            if (hasArrows && _hasAfter) _arrow(1),
           ],
         ),
       ),
     );
   }
 
-  Widget _fadeEnds(Widget row) => ShaderMask(
+  Widget _fadeEnds(Widget row, {required bool besideArrows}) => ShaderMask(
     blendMode: BlendMode.dstIn,
     shaderCallback: (area) {
-      final arrow = min(0.5, widget.size / area.width);
-      final fade = min(0.5, (widget.size + RowEnds._fade) / area.width);
+      final size = besideArrows ? widget.size : 0;
+      final arrow = min(0.5, size / area.width);
+      final fade = min(0.5, (size + RowEnds._fade) / area.width);
       final before = _hasBefore ? Palette.clear : Palette.background;
       final after = _hasAfter ? Palette.clear : Palette.background;
       return LinearGradient(

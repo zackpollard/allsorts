@@ -2,24 +2,27 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import 'hands.dart';
 
-/// How lists scroll. At a desk each has a bar while it moves, and while the mouse is where that is. Rows have arrows
-/// at their ends instead.
+/// How lists scroll. An arm away each has a bar while anything but a finger moves it, and while the mouse is where that is.
+/// Rows have arrows at their ends instead.
 class ListBehavior extends ScrollBehavior {
-  const ListBehavior({required this.hasBars});
+  const ListBehavior({required this.hands});
 
   /// Between a list and what lies over its edge.
   static const barRoom = _barWidth + 2 * _barMargin;
   static const _barWidth = 8.0;
   static const _barMargin = 4.0;
 
-  final bool hasBars;
+  /// Null across the room, where there are no bars.
+  final Hands? hands;
 
   @override
   Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) =>
-      hasBars && axisDirectionToAxis(details.direction) == Axis.vertical
+      hands != null && axisDirectionToAxis(details.direction) == Axis.vertical
       ? RawScrollbar(
           controller: details.controller,
+          notificationPredicate: (notification) => notification.depth == 0 && !hands!.hasFinger,
           thickness: _barWidth,
           radius: const Radius.circular(_barWidth / 2),
           crossAxisMargin: _barMargin,
@@ -31,7 +34,7 @@ class ListBehavior extends ScrollBehavior {
       : child;
 
   @override
-  bool shouldNotify(ListBehavior old) => old.hasBars != hasBars;
+  bool shouldNotify(ListBehavior old) => old.hands != hands;
 }
 
 /// Turns the wheel for the list that is in use when there is none under the mouse, such as in the margin of a page.
