@@ -76,7 +76,7 @@ void main() {
         button(AppIcons.pause),
         find.widgetWithText(ButtonTile, 'Subtitles'),
         find.text('Queue'),
-        find.text('Episode 2'),
+        find.text('2. Episode 2'),
       ].map((part) => tester.getRect(part).top).toList();
       expect(column.first, greaterThan(picture.bottom));
       expect(column, orderedEquals([...column]..sort()));
@@ -151,7 +151,7 @@ void main() {
 
     testWidgets('a tap in the queue plays that, and holding it says what else there is', (tester) async {
       final ctx = await watch(tester);
-      final row = find.text('Episode 2');
+      final row = find.text('2. Episode 2');
 
       await ctx.fingers.hold(tester.getCenter(row));
       await ctx.settle();

@@ -7,7 +7,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
-import '../../components/item_card.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../format.dart';
@@ -265,12 +264,22 @@ class _EntryRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 2,
           children: [
-            Text(captionInSeries(item).title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              [?item.indexNumber?.toString(), ?item.name].join('. '),
+              style: TextStyles.label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
             if (item.runtime case final Duration length) Text(formatRuntime(length), style: TextStyles.small),
           ],
         ),
       ),
-      HandButton.tool(HandTool(icon: AppIcons.more, label: t('more'), onPress: onMenu), size: 48),
+      HandButton(
+        label: t('more'),
+        onPress: onMenu,
+        size: 48,
+        child: const Icon(AppIcons.more, size: 22, color: Palette.textMuted),
+      ),
     ],
   );
 }
