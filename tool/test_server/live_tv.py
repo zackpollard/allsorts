@@ -76,6 +76,7 @@ CHANNELS = [Channel(*row) for row in [
     ("82", "The Archive", "Documentary", "documentary", "576p"),
     ("83", "Workshop", "Documentary", "documentary"),
     ("84", "Weir", "Documentary", "documentary", "1080i"),
+    ("85", "Tideway", "Documentary", "documentary", "1080p HEVC"),
     ("90", "Backbeat", "Music", "music"),
     ("91", "Nocturne", "Music", "music"),
     ("100", "Larder", "Lifestyle", "food"),
@@ -88,11 +89,13 @@ CHANNELS = [Channel(*row) for row in [
 
 # Picture size, frames a second, whether interlaced, video encoding, sound encoding.
 H264 = ["-c:v", "libx264", "-preset", "superfast", "-profile:v", "high"]
+HEVC = ["-c:v", "libx265", "-preset", "ultrafast", "-x265-params", "log-level=error"]
 MPEG2 = ["-c:v", "mpeg2video", "-flags", "+ildct+ilme"]
 AAC, AC3 = ["-c:a", "aac", "-b:a", "128k", "-ac", 2], ["-c:a", "ac3", "-b:a", "384k"]
 FORMATS = {
     "1080p": ("1920x1080", 25, False, [*H264, "-b:v", "5M"], AAC),
     "720p50": ("1280x720", 50, False, [*H264, "-b:v", "4M"], AAC),
+    "1080p HEVC": ("1920x1080", 25, False, [*HEVC, "-b:v", "3M"], [*AC3, "-ac", 6]),
     "576p": ("720x576", 25, False, [*H264, "-b:v", "2M"], AAC),
     "1080i": ("1920x1080", 25, True, [*H264, "-flags", "+ildct+ilme", "-b:v", "8M"], [*AC3, "-ac", 6]),
     "1080i MPEG-2": ("1920x1080", 25, True, [*MPEG2, "-b:v", "12M"], [*AC3, "-ac", 6]),
