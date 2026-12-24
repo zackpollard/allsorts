@@ -1,7 +1,7 @@
 import Cocoa
 import FlutterMacOS
 
-/// How bright the light in a video is where the server does not say, in nits. HLG has no other.
+/// How bright the light in a video is where it does not say so itself, in nits. HLG has no other.
 private let usualBrightness: Float = 1000
 private let darkest: Float = 0.005
 /// What a layer in PQ shows for its highest value.

@@ -59,6 +59,20 @@ void main() {
     );
   });
 
+  test('mpv takes a film in HDR that says nothing of its light for the brightest there can be', () async {
+    final mpv = await open();
+    final session = await MpvPlayer(
+      mpv,
+      screen: NoScreen(),
+      logger: MemoryLogger(),
+    ).open(Uri.file('${videos.path}/hdr.mkv'));
+    addTearDown(session.close);
+    await session.prepare();
+
+    expect(double.parse((await mpv.get('video-params/max-luma'))!), 10000);
+    expect(double.parse((await mpv.get('video-params/max-cll'))!), 0);
+  });
+
   group('mpv without an output for sound', () {
     late Mpv mpv;
     Future<PlayerSession> prepare(String name) async {

@@ -124,8 +124,8 @@ void main() {
   for (final (what, facts, light) in const [
     ('the brightest point of the film', {'max-cll': 640.0}, 640.0),
     ('the screen it was made on where nobody looked for that', {'max-cll': 0.0}, 4000.0),
-    ('nothing where the film does not say', {'max-luma': 0.0}, 0.0),
-    ('nothing for HLG, which fits any screen', {'gamma': 'hlg', 'max-luma': null}, 0.0),
+    ('nothing where the film does not say', {'max-luma': 10000.0, 'max-cll': 0.0}, 0.0),
+    ('what mpv takes HLG for, which fits any screen', {'gamma': 'hlg', 'max-luma': 1000.0, 'max-cll': 0.0}, 1000.0),
   ]) {
     test('the layer hears of $what', () async {
       await play({..._film, ...facts});

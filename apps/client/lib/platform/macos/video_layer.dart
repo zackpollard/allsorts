@@ -29,6 +29,10 @@ class VideoLayer implements MpvScreen {
   static const _hdrOptions = {'target-trc': 'pq', 'target-prim': 'bt.2020'};
   static const _ordinaryOptions = {'target-trc': 'auto', 'target-prim': 'auto'};
 
+  /// The most light that PQ can hold, in nits. mpv names it for a video that says nothing, and no film is made for it. macOS
+  /// would make the whole film darker.
+  static const _mostInPq = 10000;
+
   Mpv? _mpv;
   bool _isHdr = false;
 
@@ -103,7 +107,7 @@ class VideoLayer implements MpvScreen {
   /// The brightest point of the film where its makers looked for that, or else what the screen they made it on could do.
   static double _findBrightest(Map<String, Object?> picture) => switch (picture) {
     {'max-cll': final num found} when found > 0 => found.toDouble(),
-    {'max-luma': final num most} when most > 0 => most.toDouble(),
+    {'max-luma': final num most} when most < _mostInPq => most.toDouble(),
     _ => 0,
   };
 }
