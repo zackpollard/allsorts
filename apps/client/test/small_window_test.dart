@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:client/components/button_row.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/constants.dart';
 import 'package:client/icons.dart';
+import 'package:client/scope.dart';
 import 'package:client/screens/player/live_graphs.dart';
 import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/settings/settings_view.dart';
@@ -111,6 +113,40 @@ void main() {
       expect(find.text('More'), findsOneWidget);
       await ctx.finish();
     });
+  });
+
+  testWidgets('buttons leave their names out as soon as large texts have no room', (tester) async {
+    const names = ['Night', 'River', 'Stone'];
+    final ctx = TestContext(tester, const {});
+    await ctx.start(window: const Size(1280, 800));
+    Future<List<bool>> show(double textScale) async {
+      await tester.pumpWidget(
+        ServicesScope(
+          services: ctx.services,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: 520,
+                  child: ButtonRow(
+                    actions: [for (final name in names) RowAction(label: name, icon: AppIcons.play, onSelect: () {})],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getRect(find.byIcon(AppIcons.play).last).right, lessThan(520));
+      return [for (final name in names) find.text(name).evaluate().isNotEmpty];
+    }
+
+    expect(await show(1), [true, true, true]);
+    expect(await show(1.3), [true, true, false]);
+    await ctx.finish();
   });
 
   group('a row of names that is too long', () {

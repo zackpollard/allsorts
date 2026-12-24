@@ -321,18 +321,17 @@ class _ButtonRowState extends State<ButtonRow> {
 
   /// Up to which button there is room for the names.
   int _countNames(int pinned, double room) {
-    final style = DefaultTextStyle.of(context).style;
     var excess = _gap * (_trailingStart - pinned - 1) - room;
     for (var index = pinned; index < _trailingStart; index++) {
-      excess += _Button.measure(widget.actions[index], style);
+      excess += _Button.measure(widget.actions[index], context);
     }
 
     var named = _trailingStart;
     while (excess > 0 && named > pinned) {
       named--;
       excess -=
-          _Button.measure(widget.actions[named], style) -
-          _Button.measure(widget.actions[named], style, isNameless: true);
+          _Button.measure(widget.actions[named], context) -
+          _Button.measure(widget.actions[named], context, isNameless: true);
     }
     return named;
   }
@@ -376,8 +375,8 @@ class _Button extends StatelessWidget {
   static double _paddingOf(RowAction action, {required bool isNameless}) =>
       _isShort(action, isNameless: isNameless) ? 13 : 20;
 
-  /// How wide it is, with [around] for the typeface.
-  static double measure(RowAction action, TextStyle around, {bool isNameless = false}) {
+  /// How wide it is, with the typeface and the size of texts of what is [around].
+  static double measure(RowAction action, BuildContext around, {bool isNameless = false}) {
     final widths = [
       if (action.icon != null) _iconSize,
       if (!_isShort(action, isNameless: isNameless)) _measureText(action.label, around),
@@ -388,9 +387,10 @@ class _Button extends StatelessWidget {
         2 * _paddingOf(action, isNameless: isNameless);
   }
 
-  static double _measureText(String text, TextStyle around) {
+  static double _measureText(String text, BuildContext around) {
     final painter = TextPainter(
-      text: TextSpan(text: text, style: around.merge(TextStyles.label)),
+      text: TextSpan(text: text, style: DefaultTextStyle.of(around).style.merge(TextStyles.label)),
+      textScaler: MediaQuery.textScalerOf(around),
       textDirection: TextDirection.ltr,
       maxLines: 1,
     )..layout();

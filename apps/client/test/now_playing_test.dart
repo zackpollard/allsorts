@@ -458,6 +458,17 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('are measured in the size they are drawn in', (tester) async {
+      final ctx = await _listen(tester, answers: _lyrics, window: const Size(900, 700));
+
+      final words = find.descendant(of: find.byType(LyricsPanel), matching: find.byType(RichText));
+      for (final verse in tester.renderObjectList<RenderParagraph>(words)) {
+        expect(verse.size.height, moreOrLessEquals(verse.textSize.height));
+      }
+      expect(words, findsWidgets);
+      await ctx.finish();
+    });
+
     group('with a mouse', () {
       /// Sixty lines, one every three seconds.
       final many = {

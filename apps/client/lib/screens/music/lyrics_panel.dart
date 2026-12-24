@@ -104,6 +104,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
 
   /// With the typeface, because the verses are measured by hand.
   late TextStyle _style;
+  late TextScaler _scaler;
 
   /// The top of each verse, and the end of the last.
   List<double> _tops = const [0];
@@ -141,6 +142,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _style = DefaultTextStyle.of(context).style.merge(TextStyles.title.copyWith(fontSize: 28));
+    _scaler = MediaQuery.textScalerOf(context);
     _width = 0;
   }
 
@@ -285,7 +287,7 @@ class _LyricsPanelState extends State<LyricsPanel> {
     if (_scroll.hasClients && _scroll.offset != _firstOffset) {
       _first = _verseAt(_scroll.offset);
     }
-    final painter = TextPainter(textDirection: TextDirection.ltr);
+    final painter = TextPainter(textDirection: TextDirection.ltr, textScaler: _scaler);
     _tops = [0];
     for (final verse in _verses) {
       painter

@@ -128,7 +128,10 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   void didChangeDependencies() {
     super.didChangeDependencies();
     _texts?.clear();
-    _texts = GuideTexts(DefaultTextStyle.of(context).style);
+    _texts = GuideTexts(
+      DefaultTextStyle.of(context).style,
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: GuideMetrics.mostGrowth),
+    );
     // How much fits goes by the texts too.
     _size = null;
   }

@@ -77,6 +77,10 @@ abstract final class GuideMetrics {
   static const gap = 4.0;
   static const _inset = 10.0;
 
+  /// The most that its texts grow with those of the device. Its rows do not, as there would be too few of them. Whoever
+  /// needs larger texts has the list of channels.
+  static const mostGrowth = 1.1;
+
   /// What fits in [width], in whole half hours.
   static Duration spanFor(double width, GuideTexts texts) {
     final name = texts._get(_usualName, _Ink.name, double.infinity).width;
@@ -101,7 +105,7 @@ final _inks = {
 
 /// Texts that were laid out before. Laying out takes far longer than painting.
 class GuideTexts {
-  GuideTexts(this.around);
+  GuideTexts(this.around, this.scaler);
 
   /// Enough for all that is in view, several times over.
   int most = least;
@@ -109,6 +113,7 @@ class GuideTexts {
 
   /// The style of what is around the guide, which has the typeface.
   final TextStyle around;
+  final TextScaler scaler;
 
   final _known = <(String, _Ink, int), TextPainter>{};
 
@@ -123,6 +128,7 @@ class GuideTexts {
     }
     return TextPainter(
       text: TextSpan(text: text, style: around.merge(_inks[ink])),
+      textScaler: scaler,
       textDirection: TextDirection.ltr,
       maxLines: 1,
       ellipsis: '…',

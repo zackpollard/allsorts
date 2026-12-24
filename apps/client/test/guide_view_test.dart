@@ -17,6 +17,13 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'harness.dart';
 import 'live_tv_server.dart';
 
+GuideTexts _textsOf(WidgetTester tester) => tester
+    .widgetList<CustomPaint>(find.byType(CustomPaint))
+    .map((widget) => widget.painter)
+    .whereType<GuidePainter>()
+    .single
+    .texts;
+
 void main() {
   testWidgets('opens on what is on now, and tells about it', (tester) async {
     final ctx = await LiveTvServer(tester).open();
@@ -64,16 +71,21 @@ void main() {
     });
   }
 
+  testWidgets('has texts of the size that suits the room, and no larger than its rows can hold', (tester) async {
+    final ctx = await LiveTvServer(tester).open(window: const Size(1280, 440));
+    expect(_textsOf(tester).scaler.scale(16), 15);
+
+    setDevice(tester, textScale: 2);
+    await ctx.settle();
+    expect(_textsOf(tester).scaler.scale(16), 16 * GuideMetrics.mostGrowth);
+    await ctx.finish();
+  });
+
   testWidgets('fits what it shows again when someone chooses another typeface', (tester) async {
     final ctx = await LiveTvServer(tester).open(window: const Size(3840, 2160));
     ctx.services.preferences.zoom.value = 60;
     await ctx.settle();
-    GuideTexts texts() => tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((widget) => widget.painter)
-        .whereType<GuidePainter>()
-        .single
-        .texts;
+    GuideTexts texts() => _textsOf(tester);
     final before = texts();
     expect(before.most, greaterThan(GuideTexts.least));
 
