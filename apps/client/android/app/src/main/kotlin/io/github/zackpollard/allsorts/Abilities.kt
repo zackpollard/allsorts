@@ -3,7 +3,6 @@ package io.github.zackpollard.allsorts
 import android.app.Activity
 import android.content.Context
 import android.hardware.display.DisplayManager
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
 import android.os.HandlerThread
@@ -33,14 +32,6 @@ private val VIDEO = listOf(
     MimeTypes.VIDEO_H263,
     MimeTypes.VIDEO_VC1,
     MimeTypes.VIDEO_DOLBY_VISION,
-)
-
-/** Where sound goes that someone else decodes: a TV, a soundbar or a receiver on a cable. */
-private val CABLES = setOf(
-    AudioDeviceInfo.TYPE_HDMI,
-    AudioDeviceInfo.TYPE_HDMI_ARC,
-    AudioDeviceInfo.TYPE_HDMI_EARC,
-    AudioDeviceInfo.TYPE_LINE_DIGITAL,
 )
 
 private val movieSound = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
@@ -119,7 +110,7 @@ class Abilities(
             "video" to VIDEO.flatMap { type -> decodersOf(type).map(::describe) },
             "sound" to SOUND.filter { decodersOf(it).isNotEmpty() },
             "passedOn" to receiver.findTaken(),
-            "hasCable" to outputs.any { it.type in CABLES },
+            "hasCable" to outputs.any { isCable(it.type, it.encodings) },
             "hdr" to activity.screen.findHdr(),
         )
     }

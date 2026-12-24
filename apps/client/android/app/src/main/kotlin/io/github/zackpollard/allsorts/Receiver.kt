@@ -1,5 +1,7 @@
 package io.github.zackpollard.allsorts
 
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
 import androidx.annotation.OptIn
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -24,6 +26,16 @@ val SOUND = listOf(
 
 private val CHANNELS = listOf(8, 6, 2)
 private const val SAMPLE_RATE = 48_000
+
+/**
+ * Whether sound goes out here to someone else who decodes it: a TV, a soundbar or a receiver. A TV may name its optical socket
+ * with nothing in there, and then DTS would be heard nowhere. So that one counts only when it names DTS as well.
+ */
+fun isCable(output: Int, encodings: IntArray) = when (output) {
+    AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC, AudioDeviceInfo.TYPE_HDMI_EARC -> true
+    AudioDeviceInfo.TYPE_LINE_DIGITAL -> AudioFormat.ENCODING_DTS in encodings
+    else -> false
+}
 
 /**
  * Whatever gets sound as it is and decodes it: a soundbar, a receiver, or the TV that a box is connected to. It is gone for
