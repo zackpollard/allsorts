@@ -495,6 +495,10 @@ const qualitySteps = [
   420000,
 ];
 
+/// Where someone pays for what comes in, until they choose for themselves: 1.4 GB an hour. The server makes 1080 lines of
+/// it, and only 720 of the next step up.
+const costlyBitrate = 3000000;
+
 /// How much is left of the quality when the connection cannot keep up. A smaller drop would only stall again.
 const qualityDrop = 0.75;
 

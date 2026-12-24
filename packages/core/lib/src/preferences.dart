@@ -98,6 +98,7 @@ class DevicePreferences {
   DevicePreferences(KeyValueStore store, {DeviceUse use = DeviceUse.shared})
     : maxBitrate = Setting.limit(store, 'max_bitrate'),
       maxBitrateAway = Setting.limit(store, 'max_bitrate_away'),
+      maxBitrateCostly = Setting.limit(store, 'max_bitrate_costly', initial: costlyBitrate),
       pictureShape = Setting.choice(store, 'picture_shape', PictureShape.values, initial: PictureShape.fit),
       isScreenFollowing = Setting.flag(store, 'screen_follows_film', initial: true),
       maxAudioChannels = Setting.limit(store, 'max_audio_channels'),
@@ -113,6 +114,7 @@ class DevicePreferences {
         initial: DrawnInSubtitles.pictures,
       ),
       maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
+      maxMusicBitrateCostly = Setting.limit(store, 'max_music_bitrate_costly'),
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: use == DeviceUse.shared),
@@ -129,8 +131,14 @@ class DevicePreferences {
   /// The same outside the server's own network. Null plays what the connection can carry.
   final Setting<int?> maxBitrateAway;
 
+  /// The same where every byte costs something, see [NetworkKind.costly]. Null plays the best there too.
+  final Setting<int?> maxBitrateCostly;
+
   /// For music, wherever this device is.
   final Setting<int?> maxMusicBitrate;
+
+  /// Even less of it where every byte costs something. Null for no less.
+  final Setting<int?> maxMusicBitrateCostly;
   final Setting<PictureShape> pictureShape;
 
   /// Whether the screen shows as many pictures a second as the film has, where it can. See

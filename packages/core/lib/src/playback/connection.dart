@@ -11,84 +11,147 @@ import '../realtime/server_events.dart';
 /// The most bits per second a video may take: what someone chose, or else what the line can carry.
 typedef BitrateLimit = ({int? chosen, int? measured});
 
+/// Where a server is, and how this device gets out to it.
+typedef LinePlace = ({Uri address, NetworkWay? way});
+
 /// The limits worth offering, best first: those below what the file itself has, and the one in force.
 List<int> listQualities({int? chosen, int? fileBitrate}) => [
   for (final step in qualitySteps)
     if (fileBitrate == null || step < fileBitrate || step == chosen) step,
 ];
 
-/// Where this device is, seen from the server. At home the line is never the problem, so only
-/// elsewhere is there something to measure.
+/// Where this device is, seen from the server. At home the line is never the problem, and where it costs something a test
+/// would, so only elsewhere is there something to measure.
 class Connection {
   Connection({
     required JellyfinClient client,
     required DevicePreferences device,
     required Logger logger,
+    Network? network,
     DateTime Function()? now,
   }) : _client = client,
        _device = device,
        _logger = logger,
+       _network = network,
        _now = now ?? DateTime.now;
 
   final JellyfinClient _client;
   final DevicePreferences _device;
   final Logger _logger;
+
+  /// Null where the device usually stays where it is.
+  final Network? _network;
   final DateTime Function() _now;
 
-  /// Where the server was for what is known here. Another address may be reached along another line.
-  Uri? _address;
+  /// What the rest here was found out for. Another address may be reached along another line, and the same one may be at
+  /// home over the Wi-Fi and outside over a mobile network.
+  LinePlace? _known;
   bool? _isAtHome;
   int? _measured;
   DateTime? _measuredAt;
 
+  /// Changes whenever there may be another limit.
+  LinePlace get place => (address: _client.baseUrl, way: _network?.way.value);
+
+  /// Whether every byte costs something.
+  bool get _isCostly => _network?.way.value.kind == NetworkKind.costly;
+
   Future<bool> isReady() => isServerReady(_client, _logger);
 
-  Future<bool> isAtHome() async {
-    if (_address != _client.baseUrl) {
-      _address = _client.baseUrl;
-      _isAtHome = _measured = _measuredAt = null;
-    }
-    try {
-      return _isAtHome ??= (await _client.system.getEndpointInfo()).isInNetwork ?? true;
-    } on Exception catch (error) {
-      _logger.debug('Could not find out where we are: $error');
-      return true;
+  /// Calls [onMove] when the device goes out another way than before. Returns the function that stops that.
+  void Function() listen(void Function() onMove) =>
+      _network?.way.listen((way) => way.kind == NetworkKind.none ? null : onMove()) ?? () {};
+
+  Future<bool> isAtHome() async => await _findHome() ?? true;
+
+  /// Null when the server cannot be reached. One that does not say is taken to be at home.
+  Future<bool?> _findHome() async {
+    while (true) {
+      final here = _notePlace();
+      if (_isAtHome case final bool isAtHome) {
+        return isAtHome;
+      }
+
+      try {
+        final isAtHome = (await _client.system.getEndpointInfo()).isInNetwork ?? true;
+        // An answer that was given elsewhere says nothing about here.
+        if (here == _notePlace()) {
+          return _isAtHome = isAtHome;
+        }
+      } on Exception catch (error) {
+        _logger.debug('Could not find out where we are: $error');
+        if (here == _notePlace()) {
+          return error is ServerUnreachable ? null : true;
+        }
+      }
     }
   }
 
+  /// Forgets what was true elsewhere.
+  LinePlace _notePlace() {
+    final here = place;
+    if (_known != here) {
+      _known = here;
+      _isAtHome = _measured = _measuredAt = null;
+    }
+    return here;
+  }
+
   /// The choice that counts here.
-  Future<Setting<int?>> getQuality() async => _qualityOf(isHome: await isAtHome());
+  Future<Setting<int?>> getQuality() async =>
+      _isCostly ? _device.maxBitrateCostly : _qualityOf(isHome: await isAtHome());
 
   Setting<int?> _qualityOf({required bool isHome}) => isHome ? _device.maxBitrate : _device.maxBitrateAway;
 
+  /// The same for music, which has one for everywhere, and maybe a lower one where every byte costs something.
+  Setting<int?> get musicQuality => _isCostly ? _device.maxMusicBitrateCostly : _device.maxMusicBitrate;
+
+  /// The most that was chosen for music here. Null when nobody did.
+  int? get musicLimit => [
+    ?_device.maxMusicBitrate.value,
+    if (_isCostly) ?_device.maxMusicBitrateCostly.value,
+  ].fold<int?>(null, (least, limit) => min(least ?? limit, limit));
+
   Future<BitrateLimit> getLimit({bool isMusic = false}) async {
-    if (isMusic && _device.maxMusicBitrate.value != null) {
-      return (chosen: _device.maxMusicBitrate.value, measured: null);
+    if (isMusic && musicLimit != null) {
+      return (chosen: musicLimit, measured: null);
     }
 
     // Asked once, because a server that is away takes long to say nothing.
-    final isHome = await isAtHome();
+    final isHome = !_isCostly && await isAtHome();
+    // Someone may have left the house meanwhile.
+    if (_isCostly) {
+      return (chosen: isMusic ? null : _device.maxBitrateCostly.value, measured: null);
+    }
+
     final chosen = isMusic ? null : _qualityOf(isHome: isHome).value;
     return (chosen: chosen, measured: chosen != null || isHome ? null : await _measure());
   }
 
-  /// The same without a test of the line, which would show too little while pictures are loading. Null when it takes one.
+  /// The same without a test of the line, which would show too little while something else is loading. Null when it takes
+  /// one, and when the server cannot be reached.
   Future<BitrateLimit?> getKnownLimit() async {
-    final isKnown = (await getQuality()).value != null || await isAtHome() || _isMeasured;
+    final isHome = _isCostly ? null : await _findHome();
+    final isKnown = _isCostly || (isHome != null && (isHome || _isMeasured || _device.maxBitrateAway.value != null));
     return isKnown ? getLimit() : null;
   }
 
   bool get _isMeasured => _measuredAt != null && _now().difference(_measuredAt!) < speedTestLifetime;
 
   Future<int?> _measure() async {
+    final here = _notePlace();
     if (_isMeasured) {
       return _measured;
     }
 
     final now = _now();
     final speed = await measureSpeed();
-    _measuredAt = now;
-    return _measured = speed == null ? null : (speed * usableSpeed).round();
+    final usable = speed == null ? null : (speed * usableSpeed).round();
+    if (here == _notePlace()) {
+      _measuredAt = now;
+      _measured = usable;
+    }
+    return usable;
   }
 
   /// How many bits per second the server gets here right now. Null when it did not answer.
