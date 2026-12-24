@@ -1,0 +1,8 @@
+name: cast
+description: The line to Chromecasts and speakers with Google Cast, written from its description. Has no code of Google's.
+publish_to: none
+version: 0.1.0
+environment:
+  sdk: ^3.8.0
+dev_dependencies:
+  test: ^1.25.0

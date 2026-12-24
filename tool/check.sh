@@ -24,7 +24,7 @@ run() {
 # The packages as the lock files have them, from what is here already. tool/setup.sh fetches what is not.
 get_packages() {
   local code=$1 dart=$2 flutter=$3
-  for package in packages/jellyfin_api packages/core; do
+  for package in packages/jellyfin_api packages/core packages/cast; do
     (cd "$code/$package" && "$dart" pub get --offline --enforce-lockfile) || return 1
   done
   (cd "$code/apps/client" && "$flutter" pub get --offline --enforce-lockfile)
@@ -52,11 +52,12 @@ else
   skipped="analysis and tests of the client with Flutter $flutter_version, which is not in $OFFICIAL_FLUTTER_ROOT. tool/setup.sh fetches it."
 fi
 run format "$dart" format --page-width 120 --output none --set-exit-if-changed "$root/packages" "$root/apps/client/lib" "$root/apps/client/test"
-for package in packages/jellyfin_api packages/core apps/client; do
+for package in packages/jellyfin_api packages/core packages/cast apps/client; do
   run "analyze-${package##*/}" "$dart" analyze "$root/$package"
 done
 run test-jellyfin_api bash -c "cd '$root/packages/jellyfin_api' && '$dart' test"
 run test-core bash -c "cd '$root/packages/core' && '$dart' test"
+run test-cast bash -c "cd '$root/packages/cast' && '$dart' test"
 # TVs draw with Impeller, which makes something else of letters behind the eye.
 run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller test/styled_view_test.dart"
 run test-players "$root/tool/test_players.sh"

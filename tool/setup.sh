@@ -40,6 +40,6 @@ if [ "$part" = all ]; then
   docker build --build-arg "BUILDER_ID=$(id -u)" -t "$tizen_image" "$root/tool/toolchain"
 fi
 if needs check; then
-  for package in packages/jellyfin_api packages/core; do (cd "$root/$package" && "$dart" pub get --enforce-lockfile); done
+  for package in packages/jellyfin_api packages/core packages/cast; do (cd "$root/$package" && "$dart" pub get --enforce-lockfile); done
   (cd "$root/apps/client" && "$flutter_tizen" pub get --enforce-lockfile)
 fi

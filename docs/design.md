@@ -111,6 +111,7 @@ A list is one stop for the remote, and moves a highlight of its own (`RemoteArea
 apps/client/            the app: screens, components, one platform folder each
 packages/jellyfin_api/  generated from the server's API description
 packages/core/          all rules and state, pure Dart, no Flutter
+packages/cast/          the line to Chromecasts, pure Dart, knows nothing of Jellyfin
 conformance/            behaviour cases as JSON, shared with non-Flutter clients
 tool/                   pinned toolchain, containers, test server, device scripts
 ```
@@ -468,6 +469,18 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 - The rules are in `core/src/playback/styled/`: `StyledFile` reads, `StyledLine` knows what a line looks like at any moment, `StyledSetter` breaks and stacks, `StyledStage` says what is on screen. Only measuring and drawing letters is left to the engine (`StyledSheet`, `StyledBrush`).
 - How much is drawn is limited by counting it. While something moves, there are at most 30 pictures a second and fewer on a device that does not keep up, so that the video and the remote have their turn.
 - On a PC a picture with dialogue, a sign and a song takes 0.5 ms to work out, and one with 200 new shapes 8 ms. On the TV this has not been measured yet.
+
+### Chromecasts
+
+The app does not cast yet. There is the line to a device, which no real one has seen so far.
+
+`packages/cast` speaks with Chromecasts by itself, without Google's code. So nothing of Google's runs in the app, and the same line serves every platform. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`).
+
+- **A line** (`CastLine`) is TLS on port 8009, with messages that have a length and seven fields. Google only describes what is said on it, so the numbers of the fields are from [Chromium](https://chromium.googlesource.com/openscreen/+/refs/heads/main/cast/common/channel/proto/cast_channel.proto).
+- **Whatever happens to it ends the line and never the app**: a message that nobody can read or that is longer than 64 KB, a cut in the middle of writing, a device that says nothing for 10 to 15 seconds. We give a sign of life every 5 seconds. Every question has a limit.
+- **Leaving is only a cut.** A goodbye to the page would end it, and what plays there is to play on.
+- **A status without a list of pages** says nothing about them. Devices leave it out while a page is on its way.
+- **The certificate of the line proves nothing**, because every device makes its own. `askForProof` asks for something signed that goes back to Google. So far that is only read, and nothing depends on it.
 
 ## Server support
 
