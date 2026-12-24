@@ -212,6 +212,21 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('where the device has keys for that, the wheel and a touchpad leave it alone', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(phone: const Size(1180, 820));
+    await ctx.play(newFilm(1));
+    final mouse = TestMouse(ctx);
+    await mouse.moveTo(_picture);
+
+    await mouse.scroll(53 * 3);
+    await pan(ctx, _picture, by: const Offset(0, -200));
+
+    expect(levelOf(ctx), PlaybackVolume.highest);
+    expect(find.textContaining('Volume'), findsNothing);
+    await ctx.finish();
+  });
+
   testWidgets('over a menu the wheel is for the menu', (tester) async {
     final (ctx, mouse) = await play(tester);
     await ctx.press([LogicalKeyboardKey.tab, down, enterKey]);

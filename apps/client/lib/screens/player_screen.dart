@@ -539,7 +539,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         onNumber: _live.isOn ? _live.onNumber : null,
         canBeginWithDash: !_hasVolume,
         child: WheelSteps(
-          onStep: (direction) => turnVolume(_services, _player, steps: -direction),
+          onStep: _hasVolume ? (direction) => turnVolume(_services, _player, steps: -direction) : null,
           child: Stack(
             fit: StackFit.expand,
             children: [

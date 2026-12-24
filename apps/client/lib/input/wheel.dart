@@ -8,8 +8,8 @@ import 'hands.dart';
 class WheelSteps extends StatefulWidget {
   const WheelSteps({super.key, required this.onStep, required this.child});
 
-  /// With 1 for down and -1 for up.
-  final void Function(int direction) onStep;
+  /// With 1 for down and -1 for up. Null where there is nothing to turn.
+  final void Function(int direction)? onStep;
   final Widget child;
 
   @override
@@ -31,13 +31,13 @@ class _WheelStepsState extends State<WheelSteps> {
   void _turn(double by) {
     _turned = by.sign == _turned.sign ? _turned + by : by;
     if (_turned.abs() >= wheelNotch) {
-      widget.onStep(_turned.sign.toInt());
+      widget.onStep!(_turned.sign.toInt());
       _turned = 0;
     }
   }
 
   @override
-  Widget build(BuildContext context) => Hands.of(context) == null
+  Widget build(BuildContext context) => widget.onStep == null || Hands.of(context) == null
       ? widget.child
       : Listener(
           onPointerSignal: _onSignal,
