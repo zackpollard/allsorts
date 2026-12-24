@@ -1308,7 +1308,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-4: who is watching, on a device in a pocket
 
 - The app opens with whoever used it last, also when several people are signed in and when that person has a PIN. Being out of sight, or lying there untouched, changes nothing about who is there, however long it is.
-- A change to another person takes their PIN, as everywhere (PPL-1).
+- A change to another person takes their PIN, as everywhere (PPL-1). Ending the app and opening it again is no way around that: someone who signed in without a password, or is the only one left after another was removed, still enters it.
 - Two settings are for those who want to be asked, and off until someone turns them on:
   - "Always ask for my PIN" belongs to a person who has one. It is asked for whenever the app opens with them, and when the app was out of sight for a minute or longer. Looking at a message costs no PIN.
   - "Always show who's watching" belongs to the device. The page with everyone is the first thing when the app opens, and after ten minutes out of sight. Whoever is chosen there enters their PIN if they have one, whether or not they want it asked for each time. With one person signed in there is no such setting and no such page.

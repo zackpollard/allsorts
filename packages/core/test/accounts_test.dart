@@ -653,6 +653,46 @@ void main() {
         expect(sut.find('s1/u2')?.isPinAlwaysAsked, isTrue);
         expect(sut.active.value, isNull, reason: 'that is a change to them, which takes the PIN');
       });
+
+      test('a new start is no way around the PIN after a sign-in without a password', () async {
+        final store = await newStore(people: 2, hasPin: true);
+        final sut = open(store);
+        await sut.activate(sut.find('s1/u1'));
+        await sut.signIn(
+          newAccount(userId: 'u2', token: 't2'),
+          address: _home,
+        );
+        expect((sut.active.value, sut.last?.userId), (null, 'u2'));
+
+        final next = open(store);
+
+        expect((next.active.value, next.last), (null, null), reason: 'everyone is shown, as before');
+      });
+
+      test('a new start is no way around the PIN of the only person, once the server had signed them out', () async {
+        final store = await newStore(hasPin: true);
+        final sut = open(store);
+        await sut.expire('t1');
+        await sut.signIn(newAccount(token: 't2'), address: _home);
+        expect(sut.active.value, isNull);
+
+        final next = open(store);
+
+        expect((next.active.value?.token, next.question.value), ('t2', pin));
+      });
+
+      test('whoever is left when the last one is removed was not there, so their PIN is asked for', () async {
+        final store = await newStore(people: 2, hasPin: true);
+        final sut = open(store);
+        await sut.activate(sut.find('s1/u1'));
+        await sut.remove(sut.active.value!);
+
+        final next = open(store);
+        expect((next.active.value?.userId, next.question.value), ('u2', pin));
+        await next.activate(next.active.value);
+
+        expect(open(store).question.value, isNull, reason: 'now they were');
+      });
     });
 
     test('keeps the place of someone who signs in again, and clears the PIN they forgot', () async {

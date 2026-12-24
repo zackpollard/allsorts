@@ -135,6 +135,9 @@ class AccountStore {
   /// Those of each server, by its ID. They are the same for everyone here.
   final _addresses = <String, KnownAddresses>{};
 
+  /// Who was here last, or has signed in since then and still has to enter their PIN.
+  late String? _lastId = _store.read(_lastKey);
+
   /// Where servers are or were since the start, also those that nobody uses any more.
   final hosts = <String>{};
   final active = Observable<Account?>(null);
@@ -158,7 +161,7 @@ class AccountStore {
   bool get _isOneOfSeveral => _isAskingWho() && all.value.length > 1;
 
   /// Who used the app most recently, if they are still signed in. Else the only one there is.
-  Account? get last => find(_store.read(_lastKey)) ?? (all.value.length == 1 ? all.value.single : null);
+  Account? get last => find(_lastId) ?? (all.value.length == 1 ? all.value.single : null);
 
   /// The way to the server of someone. Null when nobody here is signed in on it any more.
   KnownAddresses? addressesOf(String serverId) => _addresses[serverId];
@@ -185,9 +188,12 @@ class AccountStore {
       for (final other in all.value) other.id == account.id ? kept : other,
       if (known == null) kept,
     ]);
-    active.value = isProven || kept.pin == null ? kept : null;
+    final isIn = isProven || kept.pin == null;
+    active.value = isIn ? kept : null;
     question.value = null;
-    return Future.wait([_save(), _store.write(_lastKey, kept.id)]);
+    _lastId = kept.id;
+    // While their PIN is asked for nobody was here last, or the next start would let them in without it.
+    return Future.wait([_save(), _store.write(_lastKey, isIn ? kept.id : null)]);
   }
 
   /// Null asks who is watching. Ignores someone who was signed out while they entered their PIN.
@@ -200,6 +206,7 @@ class AccountStore {
     active.value = known;
     question.value = null;
     if (known != null) {
+      _lastId = known.id;
       await _store.write(_lastKey, known.id);
     }
   }
@@ -258,7 +265,9 @@ class AccountStore {
         Absence.idle => null,
         // Whoever is chosen is asked for their PIN then, so this is never followed by the other.
         _ when _isOneOfSeveral && isDue(visitLimit) => WatcherQuestion.who,
-        _ when hasPin && person.isPinAlwaysAsked && isDue(lockedReturnLimit) => WatcherQuestion.pin,
+        // Someone can also be the only one left without having been here.
+        _ when hasPin && (person.isPinAlwaysAsked || person.id != _lastId) && isDue(lockedReturnLimit) =>
+          WatcherQuestion.pin,
         _ => null,
       };
     }
