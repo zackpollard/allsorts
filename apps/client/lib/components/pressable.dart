@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
 import '../input/hands.dart';
+import '../input/reach.dart';
 import 'desk_text.dart';
 import 'finger_hold.dart';
 
@@ -74,17 +75,21 @@ class Pressable extends StatelessWidget {
       );
     }
 
-    return MouseRegion(
-      cursor: onPress == null ? MouseCursor.defer : SystemMouseCursors.click,
-      onEnter: (_) => hands.isScrolling ? _point(context) : null,
-      onHover: (event) => event.delta == Offset.zero ? null : _point(context),
-      child: FingerHold(
-        onHold: onHold == null ? null : () => _hold(context),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: onPress == null ? null : (tap) => _press(context, tap),
-          onSecondaryTap: onHold == null ? null : () => _hold(context),
-          child: child,
+    return Reachable(
+      hands: hands,
+      isWide: onPress != null,
+      child: MouseRegion(
+        cursor: onPress == null ? MouseCursor.defer : SystemMouseCursors.click,
+        onEnter: (_) => hands.isScrolling ? _point(context) : null,
+        onHover: (event) => event.delta == Offset.zero ? null : _point(context),
+        child: FingerHold(
+          onHold: onHold == null ? null : () => _hold(context),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: onPress == null ? null : (tap) => _press(context, tap),
+            onSecondaryTap: onHold == null ? null : () => _hold(context),
+            child: child,
+          ),
         ),
       ),
     );

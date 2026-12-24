@@ -91,6 +91,9 @@ const doublePressDelay = Duration(milliseconds: 400);
 /// How far apart the two halves of that are when a mouse or a finger makes them.
 const doublePressReach = 40.0;
 
+/// How much room a finger needs each way, in points of the screen.
+const fingerRoom = 48.0;
+
 /// How long an offer to skip stays while nothing else is shown.
 const offerTimeout = Duration(seconds: 8);
 

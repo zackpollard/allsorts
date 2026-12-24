@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
 import '../input/hands.dart';
+import '../input/reach.dart';
 import '../theme.dart';
 
 /// Where on a line a mouse is, from 0 to 1. A hand cannot tell apart what is nearer than [reach].
@@ -162,32 +163,36 @@ class _LineMouseState extends State<LineMouse> {
       );
     }
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (event) {
-        _isOver = true;
-        // It can also come under a pointer that nobody sees.
-        if (_hands!.hasMouse && _held == null) {
-          _point(_spotAt(event.localPosition));
-        }
-      },
-      onHover: (event) => event.delta == Offset.zero ? null : _point(_spotAt(event.localPosition)),
-      onExit: (_) {
-        _isOver = false;
-        if (_held == null) {
-          _point(null);
-        }
-      },
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: _onDown,
-        onPointerMove: _onMove,
-        onPointerUp: _onUp,
-        onPointerCancel: (event) => event.pointer == _held ? _cancel() : null,
-        child: OverlayPortal.overlayChildLayoutBuilder(
-          controller: _hint,
-          overlayChildBuilder: _buildHint,
-          child: widget.child,
+    return Reachable(
+      hands: _hands!,
+      isWide: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (event) {
+          _isOver = true;
+          // It can also come under a pointer that nobody sees.
+          if (_hands!.hasMouse && _held == null) {
+            _point(_spotAt(event.localPosition));
+          }
+        },
+        onHover: (event) => event.delta == Offset.zero ? null : _point(_spotAt(event.localPosition)),
+        onExit: (_) {
+          _isOver = false;
+          if (_held == null) {
+            _point(null);
+          }
+        },
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _onDown,
+          onPointerMove: _onMove,
+          onPointerUp: _onUp,
+          onPointerCancel: (event) => event.pointer == _held ? _cancel() : null,
+          child: OverlayPortal.overlayChildLayoutBuilder(
+            controller: _hint,
+            overlayChildBuilder: _buildHint,
+            child: widget.child,
+          ),
         ),
       ),
     );

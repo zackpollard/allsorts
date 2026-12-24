@@ -9,6 +9,7 @@ import '../components/observe.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import 'back.dart';
+import 'reach.dart';
 import 'remote.dart';
 import 'scrolling.dart';
 import 'shortcuts.dart';
@@ -48,6 +49,9 @@ class Hands {
 
   /// Where in the window the last press was, and null when that was a key. For [FrontScreen.notePress].
   Offset? pressed;
+
+  /// Everything there is to press, on every page there is.
+  final reachable = <RenderReachable>{};
 
   /// What someone marked on the page. There is one place at most.
   final marked = Observable<Marked?>(null);
@@ -216,7 +220,10 @@ class _HandsHostState extends State<HandsHost> {
         children: [
           Observe(
             hands.inUse,
-            builder: (context, hand) => _FingersScope(areInUse: hand == Hand.finger, child: widget.child),
+            builder: (context, hand) => _FingersScope(
+              areInUse: hand == Hand.finger,
+              child: Reach(hands: hands, child: widget.child),
+            ),
           ),
           // In front of everything else that has a pointer of its own.
           Positioned.fill(

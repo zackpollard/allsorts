@@ -8,6 +8,7 @@ import '../../constants.dart';
 import '../../icons.dart';
 import '../../input/front_screen.dart';
 import '../../input/hands.dart';
+import '../../input/reach.dart';
 import '../../theme.dart';
 
 /// Something that moves the guide freely, and lets go of it: the mouse with its button down, or two fingers.
@@ -152,7 +153,8 @@ class _GuideHandState extends State<GuideHand> {
 
   @override
   Widget build(BuildContext context) {
-    if (Hands.of(context) == null) {
+    final hands = Hands.of(context);
+    if (hands == null) {
       // Across the room, the pointer of a remote only presses.
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -162,19 +164,23 @@ class _GuideHandState extends State<GuideHand> {
       );
     }
 
-    return MouseRegion(
-      cursor: _pull != null ? SystemMouseCursors.grabbing : (_isOver ? SystemMouseCursors.click : MouseCursor.defer),
-      onHover: (event) => event.delta == Offset.zero ? null : _point(event.localPosition),
-      child: FingerHold(
-        onHold: _onStay,
-        excludeFromSemantics: true,
-        child: Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: _onDown,
-          onPointerMove: _onMove,
-          onPointerUp: _onUp,
-          onPointerCancel: _onCancel,
-          child: widget.child,
+    return Reachable(
+      hands: hands,
+      isWide: false,
+      child: MouseRegion(
+        cursor: _pull != null ? SystemMouseCursors.grabbing : (_isOver ? SystemMouseCursors.click : MouseCursor.defer),
+        onHover: (event) => event.delta == Offset.zero ? null : _point(event.localPosition),
+        child: FingerHold(
+          onHold: _onStay,
+          excludeFromSemantics: true,
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: _onDown,
+            onPointerMove: _onMove,
+            onPointerUp: _onUp,
+            onPointerCancel: _onCancel,
+            child: widget.child,
+          ),
         ),
       ),
     );
