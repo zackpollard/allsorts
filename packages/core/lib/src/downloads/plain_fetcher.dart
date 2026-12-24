@@ -104,15 +104,22 @@ class PlainFetcher implements Fetcher {
       [order.name, if (order.size case final int size) '.$size', unfinishedEnding].join();
 
   void _startNext() {
-    for (final lane in FetchLane.values) {
-      final underWay = _busy.values.where((file) => file.order.lane == lane).length;
+    // The server converts a film for minutes, and a song for seconds.
+    for (final lane in FetchLane.values.reversed) {
       _files.values
-          // The name may still be in use for an order that was replaced.
-          .where((file) => file.order.lane == lane && file.isReady && !_busy.containsKey(file.order.name))
-          .take(max(0, lane.atOnce - underWay))
-          .toList()
+          .where((file) => file.order.lane == lane && _mayStart(file))
           .forEach((file) => unawaited(_fetch(file)));
     }
+  }
+
+  bool _mayStart(_File file) {
+    final FetchOrder(:name, :lane, :isInPieces) = file.order;
+    // The name may still be in use for an order that was replaced.
+    return file.isReady &&
+        !_busy.containsKey(name) &&
+        _busy.values.where((other) => other.order.lane == lane).length < lane.atOnce &&
+        // Others may be watching something that the same server converts.
+        !(isInPieces && _busy.values.any((other) => other.order.isInPieces));
   }
 
   Future<void> _fetch(_File file) async {

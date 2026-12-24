@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:test/test.dart';
@@ -384,6 +385,27 @@ void main() {
     folder.space = 2 * roomToKeep;
     await want(newFetcher(), [order(about: 100)]);
     expectFilm();
+  });
+
+  test('the server converts one thing at a time, and what is short first', () async {
+    var most = 0;
+    source
+      ..chunk = 1000
+      ..hold = () {
+        most = max(most, source.running.length);
+        return null;
+      };
+    await want(newFetcher(), [
+      for (final name in ['first', 'second']) order(name: name),
+      for (final name in ['third', 'fourth']) order(name: name, lane: FetchLane.songs),
+    ]);
+    await untilItRests();
+    expect(most, 1);
+    final done = [
+      for (final report in reports)
+        if (report.phase == FetchPhase.done) report.name,
+    ];
+    expect(done, ['third', 'fourth', 'first', 'second']);
   });
 
   test('a file that is there is left alone', () async {

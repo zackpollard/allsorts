@@ -364,7 +364,7 @@ void main() {
         order('film'),
         for (final name in names) order(name, size: 100, lane: FetchLane.songs),
       ]);
-      expect(source.asked, ['0 /film', '0 /song0', '0 /song1', '0 /song2']);
+      expect(source.asked, unorderedEquals(['0 /film', '0 /song0', '0 /song1', '0 /song2']));
 
       held.complete();
       await pumpEventQueue(times: 200);
