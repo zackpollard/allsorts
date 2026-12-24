@@ -56,6 +56,12 @@ class Picture {
         page.findViewById<ViewGroup>(android.R.id.content).addView(next, 0)
     }
 
+    /** Until another page brings a view, there is nowhere to show anything. */
+    fun takeAway() {
+        view = null
+        onSurface(null)
+    }
+
     fun show() {
         main.removeCallbacks(hide)
         view?.visibility = View.VISIBLE

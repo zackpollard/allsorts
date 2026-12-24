@@ -51,14 +51,22 @@ class Program private constructor(private val app: Context, flags: List<String>,
         }
     }
 
-    /** The [page] is over, unless another one has taken its place already. */
+    /**
+     * The [page] is over, unless another one has taken its place already. The app goes with it on a TV, where nothing goes on
+     * without one, and wherever somebody has put it away. What Android takes from a phone for want of room comes back as it was.
+     */
     fun leave(page: Activity) {
         if (front.page !== page) {
             return
         }
 
         front.drop()
-        end()
+        if (hand == null || page.isFinishing) {
+            return end()
+        }
+
+        picture.takeAway()
+        hand.onPage()
     }
 
     private fun end() {
