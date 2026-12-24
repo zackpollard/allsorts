@@ -406,6 +406,7 @@ class _Button extends StatelessWidget {
       button: true,
       selected: action.isOn,
       label: [action.label, if (action.count > 0) formatNumber(action.count)].join(' '),
+      excludeSemantics: true,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: _paddingOf(action, isNameless: isNameless), vertical: 11),
         decoration: BoxDecoration(

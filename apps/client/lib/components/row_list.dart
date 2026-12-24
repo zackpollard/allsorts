@@ -254,7 +254,9 @@ class PictureRow extends StatelessWidget {
                 if (isLoading)
                   const _TextBar()
                 else
-                  Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ExcludeSemantics(
+                    child: Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 if (detail case final String detail when detail.isNotEmpty)
                   Text(detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
                 if (text case final String text when text.isNotEmpty)
