@@ -41,9 +41,10 @@ class MainActivity : FlutterActivity() {
     /** Android keeps a state of what it ends out of sight, and of nothing that somebody closed. */
     override fun onCreate(savedInstanceState: Bundle?) {
         program = Program.begin(this, flutterEngineFlags, isComingBack = savedInstanceState != null)
+        val handlesBack = program.handlesBack
         super.onCreate(savedInstanceState)
         program.show(this)
-        setFrameworkHandlesBack(true)
+        setFrameworkHandlesBack(handlesBack)
     }
 
     override fun provideFlutterEngine(context: Context) = program.engine
@@ -81,8 +82,11 @@ class MainActivity : FlutterActivity() {
         program.leave(this)
     }
 
-    /** Only the app knows whether Back leaves it: it may just put the screensaver away. */
-    override fun setFrameworkHandlesBack(handlesBack: Boolean) = super.setFrameworkHandlesBack(true)
+    /** A phone shows where Back leads while it is still pulled, so it has to know beforehand whether that is out of the app. */
+    override fun setFrameworkHandlesBack(handlesBack: Boolean) {
+        program.handlesBack = handlesBack
+        super.setFrameworkHandlesBack(program.handlesBack)
+    }
 
     /** After Back on the first page the app is still there, as after the Home key, and comes back at once. */
     override fun popSystemNavigator() = moveTaskToBack(true)

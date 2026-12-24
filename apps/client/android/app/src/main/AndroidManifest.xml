@@ -20,7 +20,8 @@
         <package android:name="com.google.android.youtube"/>
     </queries>
     <!-- What is kept here signs people in, so it is copied to nowhere: neither to the cloud nor to the next device, which
-         newer versions ask about separately. -->
+         newer versions ask about separately. Back is told beforehand whether the app wants it, which Android 13 to 15 have to be
+         asked for. -->
     <application
         android:label="${label}"
         android:icon="@drawable/icon"
@@ -29,6 +30,7 @@
         android:appCategory="video"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_copies"
+        android:enableOnBackInvokedCallback="true"
         android:networkSecurityConfig="@xml/network">
         <!-- There is only ever one, whoever starts it. What changes about the device or the screen never starts it anew. -->
         <activity

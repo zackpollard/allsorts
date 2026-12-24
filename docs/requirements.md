@@ -1331,6 +1331,18 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** with a phone and a server that has one address for everywhere, play a film of more than 3 Mbit/s at home and switch the Wi-Fi off: it goes on at the same place, and the playback information says 3 Mbit/s. Switch it on again: the film is as before. Do the same with a song: nothing is heard of it. Look at the server's log: on mobile data nobody asks for `BitrateTest`. Switch everything off for a minute during a film, and touch nothing.
 
+### PHN-6: starting, bars and leaving on Android
+
+- From the touch on the icon until the first page is there, the screen has the colour of the app, from Android 12 on with its icon. It is never white. Launchers that paint all icons in one colour can do so with this one.
+- The bars of the system stay where they are, and the page goes on below them. What is in them is light, by day and by night.
+- Back on the first page leaves without asking. From Android 13 on, pulling at the edge there shows the home screen behind the app before the finger is lifted, where Android has that. Letting go in time changes nothing.
+- Whoever comes back finds the app as they left it, at once, also when Android has taken its page in the meantime. When it has ended the whole app, that is as on a TV (ATV-1). After somebody has swiped it away it starts from the beginning.
+- Nothing about the device starts it anew: turning, folding, half of the screen, a keyboard, another language, larger texts, day and night.
+- A video never makes the screen flicker by changing its rate. Everything else moves as smoothly as the screen can.
+- It asks for no permission.
+
+**Check:** start the app from the home screen, with the phone set to light and to dark. Pull at the left edge on the first page, hold, and go back again; then let go further in. Open a film, leave with a swipe up, and come back. In the developer settings switch on "Don't keep activities" and do that again. Turn the phone during a film, and put the app beside another one. Swipe it away and start it.
+
 ## On an iPhone or iPad
 
 ### IOS-1: starting and leaving

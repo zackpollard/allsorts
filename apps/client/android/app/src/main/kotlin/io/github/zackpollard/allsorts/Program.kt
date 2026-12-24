@@ -43,6 +43,12 @@ class Program private constructor(private val app: Context, flags: List<String>,
         }
     }
 
+    /** Whether the app itself wants the next Back. On a TV it always does: that may just put the screensaver away. */
+    var handlesBack = hand == null
+        set(value) {
+            field = value || hand == null
+        }
+
     /** From now on [page] is the one that people see. */
     fun show(page: Activity) {
         picture.putBelow(page)
