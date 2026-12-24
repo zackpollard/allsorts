@@ -26,6 +26,24 @@ class StyledSubtitles {
   final fonts = Observable<List<FontFace>>(const []);
   bool _isClosed = false;
 
+  /// Where the server has them.
+  static String pathOf({required String itemId, required MediaSourceInfo source, required int index}) {
+    final stream = source.mediaStreams.where((stream) => stream.index == index).firstOrNull;
+    // Asked for the newer kind, 10.11 hands out only the words of an old file.
+    final kind = stream?.path?.toLowerCase().endsWith('.ssa') ?? false ? 'ssa' : 'ass';
+    return '/Videos/$itemId/${source.id}/Subtitles/$index/0/Stream.$kind';
+  }
+
+  /// The fonts in a video, and where the server has them.
+  static List<({String name, String path})> listFonts({required String itemId, required MediaSourceInfo source}) => [
+    for (final attachment in source.mediaAttachments)
+      if (_isFont(attachment))
+        (
+          name: attachment.fileName ?? '',
+          path: attachment.deliveryUrl ?? '/Videos/$itemId/${source.id}/Attachments/${attachment.index}',
+        ),
+  ];
+
   /// Throws [DamagedFile] when there is nothing in it, and [ApiException] when it cannot be fetched. Fonts that cannot
   /// be had are done without.
   static Future<StyledSubtitles> load(
@@ -42,11 +60,8 @@ class StyledSubtitles {
       return part.total > part.bytes.length ? throw const FileTooLarge() : part.bytes;
     }
 
-    final stream = source.mediaStreams.where((stream) => stream.index == index).firstOrNull;
-    // Asked for the newer kind, 10.11 hands out only the words of an old file.
-    final kind = stream?.path?.toLowerCase().endsWith('.ssa') ?? false ? 'ssa' : 'ass';
     final bytes = await read(
-      client.resolve('/Videos/$itemId/${source.id}/Subtitles/$index/0/Stream.$kind'),
+      client.resolve(pathOf(itemId: itemId, source: source, index: index)),
       limit: styledFileBytes,
     );
     final file = await _readFile(bytes, isHd: _isHd(source.videoStream));
@@ -57,16 +72,7 @@ class StyledSubtitles {
     final (width, height) = (source.videoStream?.width ?? 0, source.videoStream?.height ?? 0);
     final subtitles = StyledSubtitles._(file, video: width > 0 && height > 0 ? (width: width, height: height) : null);
     final fonts = subtitles._loadFonts(
-      [
-        for (final attachment in source.mediaAttachments)
-          if (_isFont(attachment))
-            (
-              name: attachment.fileName ?? '',
-              uri: client.resolve(
-                attachment.deliveryUrl ?? '/Videos/$itemId/${source.id}/Attachments/${attachment.index}',
-              ),
-            ),
-      ],
+      [for (final (:name, :path) in listFonts(itemId: itemId, source: source)) (name: name, uri: client.resolve(path))],
       read: (uri) => read(uri, limit: styledFontBytes),
       logger: logger,
     );

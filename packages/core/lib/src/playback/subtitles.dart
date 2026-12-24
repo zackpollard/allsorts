@@ -140,13 +140,17 @@ class SubtitleText {
 class Subtitles {
   Subtitles(List<SubtitleCue> cues) : _cues = _cutTails([...cues]..sort((a, b) => a.start.compareTo(b.start)));
 
+  /// Where the server has them.
+  static String pathOf({required String itemId, required String sourceId, required int index}) =>
+      '/Videos/$itemId/$sourceId/Subtitles/$index/0/Stream.js';
+
   static Future<Subtitles> load(
     JellyfinClient client, {
     required String itemId,
     required String sourceId,
     required int index,
   }) async {
-    final body = await client.send('GET', '/Videos/$itemId/$sourceId/Subtitles/$index/0/Stream.js');
+    final body = await client.send('GET', pathOf(itemId: itemId, sourceId: sourceId, index: index));
     final events = body is Map<String, Object?> ? body['TrackEvents'] : null;
     return Subtitles([
       if (events is List)

@@ -59,6 +59,13 @@ void main() {
 
   test('knows how much of the video is on a sheet', () => expect(sut.sheetLength, const Duration(seconds: 1000)));
 
+  for (final (pictures, sheets) in [(250, 3), (101, 2), (100, 1), (1, 1)]) {
+    test('has $sheets sheets for $pictures pictures', () {
+      final info = _size(320, count: pictures);
+      expect(SeekPreviews.of(item({'320': info}), source, maxWidth: 400)!.sheetCount, sheets);
+    });
+  }
+
   test('asks for a sheet of the version that plays, with the sign-in that it needs', () {
     final uri = sut.sheetUri(FakeServer().client(), 2);
 

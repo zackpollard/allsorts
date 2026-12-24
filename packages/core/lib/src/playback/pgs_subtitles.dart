@@ -33,6 +33,10 @@ class PgsSubtitles {
   int _failures = 0;
   DateTime? _restsUntil;
 
+  /// Where the server has them.
+  static String pathOf({required String itemId, required String sourceId, required int index}) =>
+      '/Videos/$itemId/$sourceId/Subtitles/$index/Stream.pgssub';
+
   /// Throws [DamagedFile] when it holds something else, and [ApiException] when it cannot be fetched.
   static Future<PgsSubtitles> load(
     JellyfinClient client,
@@ -44,7 +48,7 @@ class PgsSubtitles {
   }) async => open(
     await RemoteFile.open(
       files,
-      () => client.resolve('/Videos/$itemId/$sourceId/Subtitles/$index/Stream.pgssub'),
+      () => client.resolve(pathOf(itemId: itemId, sourceId: sourceId, index: index)),
       client: client,
     ),
     now: now,
