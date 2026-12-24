@@ -555,23 +555,30 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     }
   }
 
-  Future<void> _chooseDay() async {
-    final now = _liveTv.now();
-    final shown = dayOf(_cursor.place.value.start);
+  /// It is a long way to the evening for a thumb that pulls, so a small guide has the hours of today in there too.
+  Future<void> _chooseTime() async {
+    final now = _liveTv.now().toLocal();
+    final hasHours = !Room.of(context).isAmple || (Hands.of(context)?.hasFinger ?? false);
     final chosen = await showOptions(
       context,
-      title: t('day'),
-      selected: shown,
+      title: t(hasHours ? 'go_to' : 'day'),
+      selected: _cursor.place.value.start.toLocal(),
       options: [
-        for (final day in _cursor.days)
+        if (hasHours) ...[
+          Option(value: _cursor.earliest.toLocal(), label: t('now')),
+          for (final hour in guideEvening)
+            if (DateTime(now.year, now.month, now.day, hour) case final time when time.isAfter(now))
+              Option(value: time, label: hour == 24 ? t('midnight') : formatTime(time)),
+        ],
+        for (final day in _cursor.days.skip(hasHours ? 1 : 0))
           Option(
-            value: day,
+            value: _cursor.onDay(day),
             label: describeDay(day, today: now),
           ),
       ],
     );
     if (chosen != null && mounted) {
-      _cursor.goToDay(chosen.value);
+      _cursor.goTo(chosen.value);
       _grid.requestFocus();
     }
   }
@@ -672,7 +679,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
         focusNode: _bar,
         onPress: _onBarPress,
         actions: [
-          RowAction(label: day, icon: AppIcons.date, onSelect: () => unawaited(_chooseDay())),
+          RowAction(label: day, icon: AppIcons.date, onSelect: () => unawaited(_chooseTime())),
           if (!isAtNow)
             RowAction(
               label: t('now'),

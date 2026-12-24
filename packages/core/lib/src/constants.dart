@@ -445,6 +445,9 @@ const guideReach = Duration(days: 1);
 const guideSpan = Duration(minutes: 150);
 const guideStep = Duration(minutes: 30);
 
+/// The hours of today that someone may want to go to at once.
+const guideEvening = [20, 22, 24];
+
 /// How far ahead to look for what comes next on a channel.
 const nextReach = Duration(hours: 3);
 

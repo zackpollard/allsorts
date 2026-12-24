@@ -204,7 +204,7 @@ void main() {
     });
   });
 
-  group('goToDay', () {
+  group('goTo', () {
     test('keeps the time of day all through the year', () async {
       final (:ctx, :sut) = await open();
       ctx.now = DateTime(2026, 1, 1, 20, 10);
@@ -213,7 +213,7 @@ void main() {
         ..goToNow();
 
       for (var day = 1; day < 365; day++) {
-        sut.goToDay(DateTime(2026, 1, 1 + day));
+        sut.goTo(sut.onDay(DateTime(2026, 1, 1 + day)));
         final start = sut.place.value.start.toLocal();
         expect((start.day, start.hour), (DateTime(2026, 1, 1 + day).day, 20));
       }
@@ -221,14 +221,25 @@ void main() {
 
     test('goes no further back than now, nor past the end', () async {
       final (:ctx, :sut) = await open();
-      sut.goToDay(DateTime(2026, 5, 3));
+      sut.goTo(sut.onDay(DateTime(2026, 5, 3)));
       expect(sut.place.value.time, isNotNull);
 
-      sut.goToDay(ctx.now.toLocal());
+      sut.goTo(sut.onDay(ctx.now.toLocal()));
       expect((sut.place.value.start, sut.place.value.time), (at(12), null));
-      sut.goToDay(DateTime(2026, 6));
+      sut.goTo(sut.onDay(DateTime(2026, 6)));
 
       expect(sut.place.value.start, DateTime.utc(2026, 5, 4, 9, 30));
+    });
+
+    test('goes to an hour of tonight, and to midnight', () async {
+      final (:ctx, :sut) = await open();
+      final today = ctx.now.toLocal();
+
+      for (final hour in [22, 24]) {
+        final time = DateTime(today.year, today.month, today.day, hour);
+        sut.goTo(time);
+        expect((sut.place.value.start.toLocal(), sut.place.value.time), (time, time.toUtc()));
+      }
     });
   });
 
@@ -429,7 +440,7 @@ void main() {
 
     test('leaves someone alone who looks at later', () async {
       final (:ctx, :sut) = await open();
-      sut.goToDay(DateTime(2026, 5, 3));
+      sut.goTo(sut.onDay(DateTime(2026, 5, 3)));
       final before = sut.place.value;
 
       ctx.now = at(13);

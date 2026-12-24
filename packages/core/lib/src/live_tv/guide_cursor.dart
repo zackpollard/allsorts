@@ -289,10 +289,15 @@ class GuideCursor {
     return cell.start.isBefore(start) ? start : cell.start;
   }
 
-  /// Keeps the time of day, also when the clocks change in between.
-  void goToDay(DateTime day) {
+  /// The time of day that is at the left now, on another [day], also when the clocks change in between.
+  DateTime onDay(DateTime day) {
     final shown = place.value.start.toLocal();
-    final start = limit(DateTime(day.year, day.month, day.day, shown.hour, shown.minute).toUtc());
+    return DateTime(day.year, day.month, day.day, shown.hour, shown.minute);
+  }
+
+  /// Has the mark before [time] at the left.
+  void goTo(DateTime time) {
+    final start = limit(_floor(time));
     place.value = place.value.copyWith(start: start, time: () => start == earliest ? null : start, isOnChannel: false);
   }
 

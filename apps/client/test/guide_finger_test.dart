@@ -1,4 +1,6 @@
 import 'package:client/components/channel_logo.dart';
+import 'package:client/components/option_menu.dart';
+import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/guide_mouse.dart';
 import 'package:client/screens/live_tv/guide_painter.dart';
 import 'package:core/core.dart';
@@ -7,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart';
+import 'test_mouse.dart';
 
 const _phone = Size(390, 844);
 const _lying = Size(844, 390);
@@ -182,6 +185,44 @@ void main() {
       final last = _viewOf(tester).row.toInt() + 1;
       expect(last, greaterThan(first + 10));
       expect(early, contains('c$last'));
+      await ctx.finish();
+    });
+  });
+
+  group('the button with the day', () {
+    /// Opens it at that time of day, and says what is in there.
+    Future<List<String>> read(WidgetTester tester, TestContext ctx, {bool isByMouse = false}) async {
+      final button = find.text(t('today')).first;
+      await (isByMouse ? TestMouse(ctx).click(button) : ctx.fingers.tap(tester.getCenter(button)));
+      await ctx.settle();
+      return [
+        for (final option in tester.widgetList<OptionList<DateTime>>(find.byType(OptionList<DateTime>)).single.options)
+          option.label,
+      ];
+    }
+
+    for (final (hour, hours) in const [
+      (9, ['20:00', '22:00']),
+      (21, ['22:00']),
+      (23, <String>[]),
+    ]) {
+      testWidgets('has what is left of today at $hour, and the days after it', (tester) async {
+        final now = tester.binding.clock.now();
+        final ahead = DateTime(now.year, now.month, now.day, hour, 10).difference(now);
+        final ctx = await _open(LiveTvServer(tester, ahead: ahead));
+
+        expect((await read(tester, ctx)).take(hours.length + 3), [t('now'), ...hours, t('midnight'), t('tomorrow')]);
+        await ctx.fingers.tap(tester.getCenter(find.text(t('midnight'))));
+        await ctx.settle();
+        expect(_viewOf(tester).time, DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('has the days alone for a mouse that has all the room', (tester) async {
+      final ctx = await LiveTvServer(tester).open(window: const Size(1280, 800));
+
+      expect((await read(tester, ctx, isByMouse: true)).take(2), [t('today'), t('tomorrow')]);
       await ctx.finish();
     });
   });
