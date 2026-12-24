@@ -88,6 +88,9 @@ class FilePart {
 
 /// Reads files from the server in parts.
 abstract interface class FileReader {
+  /// Whether [uri] leads to something that is on this device, so that nobody has to look for the server first.
+  bool isHere(Uri uri);
+
   /// The bytes from [start] up to [end], or the whole file when the server does not do parts.
   /// Throws [ServerUnreachable], [RequestRejected], or [FileTooLarge] for a whole file beyond [wholeLimit].
   Future<FilePart> read(

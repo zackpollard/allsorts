@@ -34,6 +34,7 @@ class RemoteFile implements ByteSource {
   final JellyfinClient _client;
   final Uri Function() _address;
   final _blocks = LinkedHashMap<int, Uint8List>();
+  late final bool _isHere = _reader.isHere(_address());
   Uint8List? _whole;
 
   @override
@@ -93,8 +94,10 @@ class RemoteFile implements ByteSource {
     return result.takeBytes();
   }
 
-  Future<FilePart> _ask(int start, int end) =>
-      _client.route.reach(() => _reader.read(_address(), authorization: _client.authorization, start: start, end: end));
+  Future<FilePart> _ask(int start, int end) {
+    Future<FilePart> read() => _reader.read(_address(), authorization: _client.authorization, start: start, end: end);
+    return _isHere ? read() : _client.route.reach(read);
+  }
 
   Future<FilePart> _fetch(int start, int end) async {
     final part = await _ask(start, end);

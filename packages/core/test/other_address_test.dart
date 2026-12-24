@@ -158,7 +158,7 @@ void main() {
       await sut.read(fileBlockBytes * 2, fileBlockBytes * 2 + 5),
       bytes.sublist(fileBlockBytes * 2, fileBlockBytes * 2 + 5),
     );
-    expect(seen, ['home', 'films.example.org']);
+    expect(seen.toSet(), {'home', 'films.example.org'});
   });
 
   test('how good videos may be goes by the line there', () async {

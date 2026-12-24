@@ -85,6 +85,9 @@ class FakeFiles implements FileReader {
   void Function()? onRead;
 
   @override
+  bool isHere(Uri uri) => false;
+
+  @override
   Future<FilePart> read(
     Uri uri, {
     required String authorization,

@@ -14,6 +14,9 @@ class HttpFileReader implements FileReader {
   final HttpClient _http;
 
   @override
+  bool isHere(Uri uri) => false;
+
+  @override
   Future<FilePart> read(
     Uri uri, {
     required String authorization,

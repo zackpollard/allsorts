@@ -34,6 +34,9 @@ class FakeServer implements ApiTransport, FileReader {
 
   Iterable<ApiRequest> to(String path) => requests.where((request) => request.uri.path == path);
 
+  @override
+  bool isHere(Uri uri) => false;
+
   /// What was asked to change, as `METHOD /path?query`, without what players and pages report by themselves.
   List<String> get changes => [
     for (final ApiRequest(:method, :uri) in requests)
