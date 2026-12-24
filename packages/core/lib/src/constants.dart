@@ -745,6 +745,9 @@ const unseenEnd = Duration(milliseconds: 20);
 /// The server ends a conversion that nobody has asked about for a minute, also while it still sends a piece of it.
 const conversionPingInterval = Duration(seconds: 30);
 
+/// Once a day it throws away by itself what nobody has told it about.
+const conversionKeptFor = Duration(days: 1);
+
 /// How many pieces are looked at after a break before that is given up for now. Each time it goes back twice as far.
 const pieceSearchLimit = 12;
 

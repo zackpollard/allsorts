@@ -419,6 +419,59 @@ void main() {
       expect(folder.files, isEmpty);
     });
 
+    group('that was away when someone took away what it was making', () {
+      setUp(() async {
+        source.hold = () {
+          source.isAway = source.pieces.length == film.pieceCount;
+          return null;
+        };
+        final sut = newFetcher();
+        source.breakAt = (piece: film.pieceCount - 1, after: 700);
+        await want(sut, [order()]);
+        await want(sut, []);
+        expect(source.running, hasLength(1));
+        source.hold = null;
+      });
+
+      test('is told once it is back', () async {
+        await time.pass(fetchFirstPause);
+        expect(source.running, hasLength(1));
+        source.isAway = false;
+        await time.pass(fetchFirstPause * 2);
+        expect(source.running, isEmpty);
+        expect(folder.files, isEmpty);
+
+        final told = [...source.told];
+        await time.pass(const Duration(days: 2));
+        expect(source.told, told);
+      });
+
+      test('is told by the next app too', () async {
+        source.isAway = false;
+        await want(newFetcher(), []);
+        expect(source.running, isEmpty);
+        expect(folder.files, isEmpty);
+      });
+
+      test('is not told any more after a day, when it has cleaned up by itself', () async {
+        await time.pass(const Duration(days: 2));
+        final told = [...source.told];
+        source.isAway = false;
+        await time.pass(const Duration(days: 1));
+        expect(source.told, told);
+        expect(folder.files, isEmpty);
+      });
+    });
+
+    test('is told nothing about what it was never asked for', () async {
+      source.isAway = true;
+      await want(newFetcher(), [order()]);
+      await time.pass(const Duration(hours: 3));
+      expect(source.asked.length, greaterThan(5));
+      expect(source.told, isEmpty);
+      expect(folder.files, isEmpty);
+    });
+
     test('that cannot be told is no reason to stop', () async {
       source.hold = () {
         source.isAway = source.pieces.length == film.pieceCount;

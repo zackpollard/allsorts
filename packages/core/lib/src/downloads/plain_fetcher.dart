@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../playback/growing_list.dart';
 import '../ports.dart';
+import 'conversion_ends.dart';
 import 'mp4/piece_joiner.dart';
 import 'piece_file.dart';
 import 'piece_list.dart';
@@ -44,6 +45,7 @@ class PlainFetcher implements Fetcher {
   final DateTime Function() _now;
   final bool Function() _isLineCostly;
   final _reports = StreamController<FetchReport>.broadcast(sync: true);
+  late final _ends = ConversionEnds(folder: _folder, source: _source, logger: _logger, now: _now, pause: fetchPause);
 
   /// In the order they are to be fetched in.
   var _files = <String, _File>{};
@@ -81,11 +83,13 @@ class PlainFetcher implements Fetcher {
     };
     known.values.where((file) => _files[file.order.name] != file).forEach((file) => file.stop());
     await _clearUp(present.keys);
+    unawaited(_ends.recall());
     _startNext();
   }
 
   @override
   Future<void> retry({Set<String>? names}) async {
+    unawaited(_ends.retry());
     for (final file in _files.values.where((file) => file.report.problem != null)) {
       if (names?.contains(file.order.name) ?? true) {
         file.beginAnew();
@@ -96,7 +100,10 @@ class PlainFetcher implements Fetcher {
 
   /// Throws away what was begun of files that nobody wants, or that have become others.
   Future<void> _clearUp(Iterable<String> present) async {
-    final parts = {for (final file in _files.values.followedBy(_busy.values)) partOf(file.order)};
+    final parts = {
+      ConversionEnds.fileName,
+      for (final file in _files.values.followedBy(_busy.values)) partOf(file.order),
+    };
     for (final name in present.where((name) => name.endsWith(unfinishedEnding) && !parts.contains(name))) {
       await _folder.delete(name);
     }
@@ -199,10 +206,7 @@ class PlainFetcher implements Fetcher {
 
   /// Has the server make pieces of a video, and fetches these. It may forget at any time what it was doing.
   Future<void> _receivePieces(_File file) async {
-    final pings = Timer.periodic(
-      conversionPingInterval,
-      (_) => unawaited(_tellOf(file, 'POST', '../../Sessions/Playing/Ping')),
-    );
+    final pings = Timer.periodic(conversionPingInterval, (_) => unawaited(_ping(file)));
     try {
       while (!await _join(file)) {
         await _begin(file);
@@ -290,9 +294,11 @@ class PlainFetcher implements Fetcher {
     await _checkWay(file);
     await _checkOriginal(file);
     final uri = file.order.uri;
-    file.conversion = '${uri.queryParameters['DeviceId']}-${_now().millisecondsSinceEpoch}-${++_conversions}';
-    final entry = uri.replace(query: '${uri.query}&PlaySessionId=${file.conversion}');
+    final conversion = '${uri.queryParameters['DeviceId']}-${_now().millisecondsSinceEpoch}-${++_conversions}';
+    final entry = uri.replace(query: '${uri.query}&PlaySessionId=$conversion');
     final address = findPieceList(await _getText(file, entry), of: entry);
+    // Whatever is asked for from here on may have it begin.
+    file.conversion = conversion;
     return PieceList.read(await _getText(file, address), of: address);
   }
 
@@ -334,25 +340,31 @@ class PlainFetcher implements Fetcher {
     }
   }
 
-  /// Otherwise the server would keep all that it has made of the video.
   void _endConversion(_File file) {
-    unawaited(_tellOf(file, 'DELETE', '../../Videos/ActiveEncodings'));
+    if (_addressOf(file, '../../Videos/ActiveEncodings') case final Uri address) {
+      unawaited(_ends.tell(address, authorization: file.order.authorization));
+    }
     file.conversion = null;
   }
 
-  Future<void> _tellOf(_File file, String method, String path) async {
-    final FetchOrder(:uri, :authorization) = file.order;
-    final conversion = file.conversion;
-    if (conversion == null) {
+  Future<void> _ping(_File file) async {
+    final address = _addressOf(file, '../../Sessions/Playing/Ping');
+    if (address == null) {
       return;
     }
 
-    final query = {'deviceId': uri.queryParameters['DeviceId'], 'playSessionId': conversion};
     try {
-      await _source.tell(method, uri.resolve(path).replace(queryParameters: query), authorization: authorization);
+      await _source.tell('POST', address, authorization: file.order.authorization);
     } on ServerUnreachable catch (error) {
-      _logger.debug('The server was not told about a conversion: $error');
+      _logger.debug('The server was not told that somebody still waits: $error');
     }
+  }
+
+  /// Where to tell the server something about what it makes of a file. Null while it makes nothing.
+  static Uri? _addressOf(_File file, String path) {
+    final uri = file.order.uri;
+    final query = {'deviceId': uri.queryParameters['DeviceId'], 'playSessionId': file.conversion};
+    return file.conversion == null ? null : uri.resolve(path).replace(queryParameters: query);
   }
 
   static int? _estimate(FetchOrder order, PieceFile made, PieceList list) {
