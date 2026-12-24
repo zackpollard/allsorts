@@ -11,6 +11,7 @@ import '../components/load_view.dart';
 import '../components/markable.dart';
 import '../components/option_menu.dart';
 import '../components/qr_view.dart';
+import '../components/room.dart';
 import '../components/spinner.dart';
 import '../components/stay_awake.dart';
 import '../constants.dart';
@@ -37,6 +38,9 @@ class SignInScreen extends StatefulWidget {
 
 class _SignInScreenState extends State<SignInScreen> {
   static const _helpWidth = 540.0;
+
+  /// Where there is less room for the picture of the code, the button for the browser is of more use.
+  static const _leastPicture = 150.0;
 
   late final Services _services = ServicesScope.of(context);
   late final _route = OneAddress(widget.server.baseUrl);
@@ -285,12 +289,14 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(110, 90, 110, 40),
+      padding: _isTight
+          ? Room.marginsOf(context, bottom: 16).copyWith(top: Room.of(context).titleTop)
+          : const EdgeInsets.fromLTRB(110, 90, 110, 40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(t('sign_in_title', {'server': widget.server.name}), style: TextStyles.display),
-          const SizedBox(height: 44),
+          SizedBox(height: _isTight ? 16 : 44),
           Expanded(
             child: RemoteArea(
               canFocus: false,
@@ -303,7 +309,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       flex: 6,
                       child: StayAwake(limit: readingLimit, child: _codePanel()),
                     ),
-                    const SizedBox(width: 70),
+                    SizedBox(width: _isTight ? 32 : 70),
                   ],
                   // Keeps its focus when the code beside it goes away.
                   Expanded(key: const ValueKey('people'), flex: 5, child: _peoplePanel()),
@@ -324,16 +330,18 @@ class _SignInScreenState extends State<SignInScreen> {
     ),
   );
 
+  bool get _isTight => !Room.of(context).isAmple;
+
   Uri _pageFor(String code) => Uri.parse('${widget.server.baseUrl}/web/#/quickconnect?code=$code');
 
   Widget _codePanel() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(t('sign_in_code_title'), style: TextStyles.heading),
-      const SizedBox(height: 26),
+      _gap,
       if (_code case final String code) ...[
         Text(_group(code), style: TextStyles.code.copyWith(color: Palette.accent)),
-        const SizedBox(height: 26),
+        _gap,
         if (_browser != null) ...[
           ButtonRow(
             focusNode: _browserButton,
@@ -346,32 +354,37 @@ class _SignInScreenState extends State<SignInScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 26),
+          _gap,
         ],
         // The number is what everybody needs. In the largest size this makes way for it.
         Flexible(
-          child: FittedBox(
-            alignment: AlignmentDirectional.topStart,
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: _helpWidth,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 28,
-                children: [
-                  QrView('${_pageFor(code)}', size: 230),
-                  Expanded(
-                    child: Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+          child: LayoutBuilder(
+            builder: (context, room) => _browser != null && room.maxHeight < _leastPicture
+                ? const SizedBox.shrink()
+                : FittedBox(
+                    alignment: AlignmentDirectional.topStart,
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(width: _helpWidth, child: _help(code)),
                   ),
-                ],
-              ),
-            ),
           ),
         ),
       ] else
         const Spinner(),
     ],
   );
+
+  Widget _help(String code) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 28,
+    children: [
+      QrView('${_pageFor(code)}', size: 230),
+      Expanded(
+        child: Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+      ),
+    ],
+  );
+
+  Widget get _gap => SizedBox(height: _isTight ? 12 : 26);
 
   /// `123456` as `123 456`, which is easier to carry over to a phone.
   static String _group(String code) => code.replaceAllMapped(RegExp('...(?=.)'), (part) => '${part[0]} ');
@@ -382,7 +395,9 @@ class _SignInScreenState extends State<SignInScreen> {
       Row(
         spacing: 14,
         children: [
-          Text(t(_hasCode ? 'sign_in_choose_person' : 'sign_in_with_password'), style: TextStyles.heading),
+          Flexible(
+            child: Text(t(_hasCode ? 'sign_in_choose_person' : 'sign_in_with_password'), style: TextStyles.heading),
+          ),
           if (_isBusy) const Spinner(size: 22),
         ],
       ),

@@ -17,6 +17,7 @@ import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/player/cover.dart';
 import 'package:client/screens/remote/remote_pad.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
+import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -221,5 +222,39 @@ void main() {
       page: find.byType(UpNext),
       what: find.byType(Pressable),
     );
+  }
+
+  for (final window in {for (final (window, _) in _looks) window}) {
+    testWidgets('signing in with a code is whole at $window', (tester) async {
+      final ctx = TestContext(tester, {
+        'GET /System/Info/Public': {
+          'Id': 's1',
+          'ServerName': 'Home',
+          'Version': '12.4.0',
+          'StartupWizardCompleted': true,
+        },
+        'GET /Branding/Configuration': {'LoginDisclaimer': 'Down on Sunday.'},
+        'GET /QuickConnect/Enabled': true,
+        'POST /QuickConnect/Initiate': {'Code': '482913', 'Secret': 'x'},
+        'GET /QuickConnect/Connect': {'Authenticated': false},
+        'GET /Users/Public': [
+          for (final name in ['Zed', 'Amy']) {'Id': name, 'Name': name},
+        ],
+      });
+      ctx.platform.otherApps = FakeApps();
+      await ctx.start(isSignedIn: false, window: window);
+      await ctx.press([select]);
+      await ctx.enter('films');
+
+      await ctx.shoot('sign_in-${window.width.round()}');
+      final code = tester.widget<RichText>(find.descendant(of: find.text('482 913'), matching: find.byType(RichText)));
+      expect(
+        tester.getSize(find.text('482 913')).height,
+        lessThan(1.5 * code.textScaler.scale(code.text.style!.fontSize!)),
+      );
+      expectWhole(tester, find.byType(SignInScreen), find.byType(ButtonRow));
+      expect(find.text('Zed').hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
   }
 }
