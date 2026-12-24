@@ -9,6 +9,7 @@ import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
 import '../../components/observe.dart';
+import '../../components/pull_to_load.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../i18n.dart';
@@ -232,15 +233,18 @@ class _LiveTvListState extends State<_LiveTvList> {
           ),
           const SizedBox(height: 14),
           Expanded(
-            child: ItemGrid(
-              items: _items,
-              shape: CardShape.wide,
-              focusNode: _grid,
-              isAutofocused: true,
-              emptyMessage: widget.emptyMessage,
-              onSelect: (item) => openItem(context, item),
-              onHold: (item) => unawaited(showItemMenu(context, item)),
-              onPlay: (item) => playWithKey(context, item),
+            child: PullToLoad(
+              onLoad: () => _items.renew(),
+              child: ItemGrid(
+                items: _items,
+                shape: CardShape.wide,
+                focusNode: _grid,
+                isAutofocused: true,
+                emptyMessage: widget.emptyMessage,
+                onSelect: (item) => openItem(context, item),
+                onHold: (item) => unawaited(showItemMenu(context, item)),
+                onPlay: (item) => playWithKey(context, item),
+              ),
             ),
           ),
         ],

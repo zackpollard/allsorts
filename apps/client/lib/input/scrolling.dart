@@ -7,7 +7,7 @@ import 'hands.dart';
 /// How lists scroll. An arm away each has a bar while anything but a finger moves it, and while the mouse is where that is.
 /// Rows have arrows at their ends instead.
 class ListBehavior extends ScrollBehavior {
-  const ListBehavior({required this.hands});
+  const ListBehavior({required this.hands, this.isPulled = false});
 
   /// Between a list and what lies over its edge.
   static const barRoom = _barWidth + 2 * _barMargin;
@@ -16,6 +16,19 @@ class ListBehavior extends ScrollBehavior {
 
   /// Null across the room, where there are no bars.
   final Hands? hands;
+
+  /// Whether fingers can pull at a list that is too short to scroll.
+  final bool isPulled;
+
+  /// A list inside another one leaves the fingers to that.
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    final physics = super.getScrollPhysics(context);
+    final isOutermost = isPulled && Scrollable.maybeOf(context, axis: Axis.vertical) == null;
+    return isOutermost && (context.widget as Scrollable).axis == Axis.vertical
+        ? AlwaysScrollableScrollPhysics(parent: physics)
+        : physics;
+  }
 
   /// An arm away the end of a list gives way, as elsewhere on such a device, instead of lighting up.
   @override
@@ -41,7 +54,7 @@ class ListBehavior extends ScrollBehavior {
       : child;
 
   @override
-  bool shouldNotify(ListBehavior old) => old.hands != hands;
+  bool shouldNotify(ListBehavior old) => old.hands != hands || old.isPulled != isPulled;
 }
 
 /// Turns the wheel for the list that is in use when there is none under the mouse, such as in the margin of a page.

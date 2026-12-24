@@ -11,6 +11,7 @@ import '../components/letter_rail.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
+import '../components/pull_to_load.dart';
 import '../components/room.dart';
 import '../components/setting_list.dart';
 import '../format.dart';
@@ -329,19 +330,22 @@ class _ItemListViewState extends State<ItemListView> {
         const SizedBox(height: 14),
         Expanded(
           child: _withLetters(
-            ItemGrid(
-              key: _grid,
-              items: _items,
-              shape: _shape,
-              hasTitles: _hasTitles.value,
-              focusNode: _gridNode,
-              isAutofocused: true,
-              emptyMessage: _emptyMessage,
-              emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
-              onHighlight: (item) => _highlighted.value = item,
-              onSelect: (item) => openItem(context, item),
-              onHold: (item) => unawaited(showItemMenu(context, item)),
-              onPlay: (item) => playWithKey(context, item),
+            PullToLoad(
+              onLoad: () => _items.renew(),
+              child: ItemGrid(
+                key: _grid,
+                items: _items,
+                shape: _shape,
+                hasTitles: _hasTitles.value,
+                focusNode: _gridNode,
+                isAutofocused: true,
+                emptyMessage: _emptyMessage,
+                emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
+                onHighlight: (item) => _highlighted.value = item,
+                onSelect: (item) => openItem(context, item),
+                onHold: (item) => unawaited(showItemMenu(context, item)),
+                onPlay: (item) => playWithKey(context, item),
+              ),
             ),
           ),
         ),

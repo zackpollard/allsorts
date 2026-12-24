@@ -8,6 +8,7 @@ import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
+import '../../components/pull_to_load.dart';
 import '../../components/room.dart';
 import '../../components/spinner.dart';
 import '../../components/split_page.dart';
@@ -97,7 +98,10 @@ class _ChannelPageState extends State<_ChannelPage> {
           RowAction(label: action.label, icon: action.icon, onSelect: () => unawaited(Future.sync(action.onSelect))),
       ],
       rowsNode: _rows,
-      rows: Observe(_coming.revision, builder: (context, _) => _list()),
+      rows: PullToLoad(
+        onLoad: _coming.renew,
+        child: Observe(_coming.revision, builder: (context, _) => _list()),
+      ),
     );
   }
 

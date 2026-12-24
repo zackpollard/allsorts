@@ -46,6 +46,7 @@ class HomeShell extends StatelessWidget {
     child: LoadView(
       load: SessionScope.of(context).home.loadViews,
       reloadOn: SessionScope.of(context).home.viewsRevision,
+      isPulled: false,
       placeholder: switch (SessionScope.of(context).home.keptViews) {
         final List<BaseItemDto> views => _Tabs(views: views, areKept: true),
         null => null,

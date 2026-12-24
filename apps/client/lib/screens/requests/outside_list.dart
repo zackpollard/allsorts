@@ -8,6 +8,7 @@ import '../../app.dart';
 import '../../components/item_grid.dart';
 import '../../components/observe.dart';
 import '../../components/outside_gate.dart';
+import '../../components/pull_to_load.dart';
 import '../../components/room.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -47,15 +48,18 @@ class OutsideListScreen extends StatelessWidget {
             ),
             const SizedBox(height: Sizes.listTop),
             Expanded(
-              child: Observe(
-                requests.revision,
-                builder: (context, _) => ItemGrid(
-                  items: items,
-                  isAutofocused: true,
-                  caption: (item) => captionOutside(requests, item),
-                  onSelect: (item) => openItem(context, item),
-                  onHold: (item) => unawaited(showItemMenu(context, item)),
-                  onPlay: (item) => playWithKey(context, item),
+              child: PullToLoad(
+                onLoad: items.renew,
+                child: Observe(
+                  requests.revision,
+                  builder: (context, _) => ItemGrid(
+                    items: items,
+                    isAutofocused: true,
+                    caption: (item) => captionOutside(requests, item),
+                    onSelect: (item) => openItem(context, item),
+                    onHold: (item) => unawaited(showItemMenu(context, item)),
+                    onPlay: (item) => playWithKey(context, item),
+                  ),
                 ),
               ),
             ),

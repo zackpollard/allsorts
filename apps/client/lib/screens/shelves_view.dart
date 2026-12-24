@@ -10,6 +10,7 @@ import '../components/item_card.dart';
 import '../components/load_view.dart';
 import '../components/message_panel.dart';
 import '../components/observe.dart';
+import '../components/pull_to_load.dart';
 import '../components/room.dart';
 import '../components/room_text.dart';
 import '../components/section_column.dart';
@@ -91,6 +92,13 @@ class _ShelvesViewState extends State<ShelvesView> {
     return true;
   }
 
+  Future<void> _renew() async {
+    await widget.shelves.renew();
+    if (widget.shelves.outage case final Exception failure) {
+      throw failure;
+    }
+  }
+
   void _open(BaseItemDto item) {
     widget.onOpen?.call();
     openItem(context, item);
@@ -125,11 +133,14 @@ class _ShelvesViewState extends State<ShelvesView> {
         builder: (context, visible) => Stack(
           children: [
             Positioned.fill(
-              child: SectionColumn(
-                firstNode: widget.focusNode,
-                isAutofocused: widget.isAutofocused,
-                isLazy: widget.isLazy,
-                sections: [...widget.above, for (final shelf in visible ?? const <Shelf>[]) _section(shelf)],
+              child: PullToLoad(
+                onLoad: _renew,
+                child: SectionColumn(
+                  firstNode: widget.focusNode,
+                  isAutofocused: widget.isAutofocused,
+                  isLazy: widget.isLazy,
+                  sections: [...widget.above, for (final shelf in visible ?? const <Shelf>[]) _section(shelf)],
+                ),
               ),
             ),
             if (widget.above.isEmpty && (visible == null || visible.isEmpty))

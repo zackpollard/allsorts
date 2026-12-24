@@ -271,6 +271,12 @@ class Shelves {
       ? _all.firstOrNull?.failure.value
       : null;
 
+  /// Why not a single row that asked got its last answer, whatever they still have.
+  Exception? get outage {
+    final asked = _all.where((shelf) => shelf._loading != null);
+    return asked.every((shelf) => shelf.failure.value != null) ? asked.firstOrNull?.failure.value : null;
+  }
+
   /// Rows that were here before stay as they are, apart from items given with them.
   void show(List<Shelf> shelves) {
     final known = {for (final shelf in _all) shelf.id: shelf};

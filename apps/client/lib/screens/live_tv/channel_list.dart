@@ -8,6 +8,7 @@ import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/pull_to_load.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/row_list.dart';
 import '../../format.dart';
@@ -166,39 +167,42 @@ class ChannelListState extends State<ChannelList> {
       );
     }
 
-    return RowList(
-      count: total,
-      index: _row,
-      extent: _ChannelRow.extent,
-      focusNode: widget.focusNode,
-      isAutofocused: true,
-      top: Sizes.listTop,
-      onMove: _cursor.goToRow,
-      onSelect: (index) => _use(index, widget.onSelect),
-      onHold: (index) => _use(index, (channel) => unawaited(showChannelMenu(context, channel))),
-      onPlay: (index) => switch (_channels[index]) {
-        final BaseItemDto channel => playWithKey(context, channel),
-        null => false,
-      },
-      builder: (context, index, {required isFocused}) {
-        final channel = _channels[index];
-        if (channel == null) {
-          return null;
-        }
+    return PullToLoad(
+      onLoad: () => _channels.renew(),
+      child: RowList(
+        count: total,
+        index: _row,
+        extent: _ChannelRow.extent,
+        focusNode: widget.focusNode,
+        isAutofocused: true,
+        top: Sizes.listTop,
+        onMove: _cursor.goToRow,
+        onSelect: (index) => _use(index, widget.onSelect),
+        onHold: (index) => _use(index, (channel) => unawaited(showChannelMenu(context, channel))),
+        onPlay: (index) => switch (_channels[index]) {
+          final BaseItemDto channel => playWithKey(context, channel),
+          null => false,
+        },
+        builder: (context, index, {required isFocused}) {
+          final channel = _channels[index];
+          if (channel == null) {
+            return null;
+          }
 
-        final now = _session.liveTv.now();
-        final (now: on, :next) = _guide.lookAt(channel.id!, now);
-        return _ChannelRow(
-          channel: channel,
-          now: now,
-          on: on.programme,
-          hasGuide: !on.isLoaded || on.programme != null,
-          next: next,
-          isFocused: isFocused,
-          isNarrow: widget.isNarrow,
-          isPlaying: channel.id == _session.watch.channel.value?.id,
-        );
-      },
+          final now = _session.liveTv.now();
+          final (now: on, :next) = _guide.lookAt(channel.id!, now);
+          return _ChannelRow(
+            channel: channel,
+            now: now,
+            on: on.programme,
+            hasGuide: !on.isLoaded || on.programme != null,
+            next: next,
+            isFocused: isFocused,
+            isNarrow: widget.isNarrow,
+            isPlaying: channel.id == _session.watch.channel.value?.id,
+          );
+        },
+      ),
     );
   }
 }

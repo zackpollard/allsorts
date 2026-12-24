@@ -13,6 +13,7 @@ import '../screens/send_report.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'markable.dart';
+import 'pull_to_load.dart';
 import 'quiet_panel.dart';
 import 'room.dart';
 
@@ -30,6 +31,7 @@ class LoadView<T> extends StatefulWidget {
     this.focusNode,
     this.placeholder,
     this.onFailure,
+    this.isPulled = true,
   });
 
   final Future<T> Function() load;
@@ -51,6 +53,9 @@ class LoadView<T> extends StatefulWidget {
   /// What to show when loading fails, instead of a message with a button to try again.
   final Widget Function(BuildContext context, Object error, VoidCallback retry)? onFailure;
 
+  /// Whether pulling down the list in it loads it again. Not where that only holds lists that load by themselves.
+  final bool isPulled;
+
   @override
   State<LoadView<T>> createState() => _LoadViewState<T>();
 }
@@ -59,7 +64,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   late final void Function()? _stop;
   T? _data;
   bool _isLoaded = false;
-  Object? _error;
+  Exception? _error;
   int _attempt = 0;
   Timer? _next;
   Timer? _again;
@@ -118,18 +123,29 @@ class _LoadViewState<T> extends State<LoadView<T>> {
     }
   }
 
+  Future<void> _pull() async {
+    await _load();
+    if (_error case final error?) {
+      throw error;
+    }
+  }
+
   void _retry() {
     setState(() => _error = null);
     _load();
   }
 
+  /// All of it, because a [LoadView.placeholder] can be what comes after it as well, and keeps its state then.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      widget.isPulled ? PullToLoad(onLoad: _pull, child: _buildContent()) : _buildContent();
+
+  Widget _buildContent() {
     if (_isLoaded) {
       return widget.builder(context, _data as T);
     }
 
-    if (_error case final Object error) {
+    if (_error case final error?) {
       return widget.onFailure?.call(context, error, _retry) ??
           ErrorPanel.of(error, focusNode: widget.focusNode, onRetry: _retry);
     }

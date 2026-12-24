@@ -8,6 +8,7 @@ import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
+import '../../components/pull_to_load.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
 import '../../i18n.dart';
@@ -129,6 +130,13 @@ class _PhotoListState extends State<PhotoList> {
       _failure = null;
       _index = _index.clamp(0, items.total == 0 ? 0 : items.total! - 1);
     });
+  }
+
+  Future<void> _renew() async {
+    await _load();
+    if (_failure case final Exception failure) {
+      throw failure;
+    }
   }
 
   void _startOver() {
@@ -278,13 +286,16 @@ class _PhotoListState extends State<PhotoList> {
       return QuietPanel(message: t(_isFavoritesOnly ? 'favorites_empty' : 'library_empty'), focusNode: _gridNode);
     }
 
-    return PhotoGrid(
-      items: items,
-      index: _index,
-      focusNode: _gridNode,
-      onHighlight: (index) => setState(() => _index = index),
-      onSelect: _open,
-      onHold: (index) => unawaited(showItemMenu(context, items[index]!)),
+    return PullToLoad(
+      onLoad: _renew,
+      child: PhotoGrid(
+        items: items,
+        index: _index,
+        focusNode: _gridNode,
+        onHighlight: (index) => setState(() => _index = index),
+        onSelect: _open,
+        onHold: (index) => unawaited(showItemMenu(context, items[index]!)),
+      ),
     );
   }
 }

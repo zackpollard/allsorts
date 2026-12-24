@@ -175,6 +175,15 @@ class PagedList<T> {
     revision.value++;
   }
 
+  /// Asks again, waits for the start of the new version, and throws when that does not come.
+  Future<void> renew() async {
+    refresh();
+    await ensure(0);
+    if (_failed[0] case final Exception failure) {
+      throw failure;
+    }
+  }
+
   /// Takes out what is gone before a new version says so. The end of a page that others follow then has a gap, until
   /// [refresh] closes it.
   void drop(bool Function(T item) test) {

@@ -9,6 +9,7 @@ import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
 import '../../components/letter_rail.dart';
 import '../../components/observe.dart';
+import '../../components/pull_to_load.dart';
 import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -237,7 +238,9 @@ class _MusicListViewState extends State<MusicListView> {
             child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         Observe(_items.revision, builder: (_, _) => _bar()),
-        Expanded(child: _withLetters(_content())),
+        Expanded(
+          child: _withLetters(PullToLoad(onLoad: () => _items.renew(), child: _content())),
+        ),
       ],
     ),
   );

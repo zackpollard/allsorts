@@ -50,6 +50,32 @@ void main() {
     expect(sut[0], 1, reason: 'whoever waited for the page has it');
   });
 
+  group('renew', () {
+    test('waits for the new version', () async {
+      var version = 0;
+      final sut = PagedList<int>(pageSize: 2, load: (_, _) async => (items: [++version], total: 1));
+      await sut.ensure(0);
+
+      await sut.renew();
+
+      expect(sut[0], 2);
+    });
+
+    test('throws when there is none, and keeps the old one', () async {
+      var isDown = false;
+      final sut = PagedList<int>(
+        pageSize: 2,
+        load: (_, _) async => isDown ? throw const RequestRejected(500, '') : (items: [1], total: 1),
+      );
+      await sut.ensure(0);
+
+      isDown = true;
+      await expectLater(sut.renew(), throwsA(isA<RequestRejected>()));
+
+      expect(sut[0], 1);
+    });
+  });
+
   test('holds only what is near in a list of thousands, and loads the rest again', () async {
     final loaded = <int>[];
     final sut = PagedList<int>(

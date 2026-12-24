@@ -43,6 +43,7 @@ class MusicView extends StatelessWidget {
     final profile = SessionScope.of(context).profile;
     return LoadView(
       load: profile.load,
+      isPulled: false,
       focusNode: focusNode,
       builder: (context, _) => TabbedView(
         focusNode: focusNode,

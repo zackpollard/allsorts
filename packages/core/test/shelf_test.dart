@@ -384,14 +384,27 @@ void main() {
     test('stay when loading all of them again fails', () async {
       var isDown = false;
       Future<List<BaseItemDto>> load() async => isDown ? throw const ServerUnreachable('') : [newItem('1')];
-      final sut = Shelves()..show([newShelf('a', load), newShelf('b', load)]);
+      final sut = Shelves()..show([newShelf('a', load), newShelf('b', load), newShelf('c', load, isLazy: true)]);
       await pumpEventQueue();
+      expect(sut.outage, isNull);
 
       isDown = true;
-      await sut.load();
+      await sut.renew();
 
-      expect(shown(sut), ['a', 'b']);
+      expect(shown(sut), ['a', 'b', 'c']);
       expect(sut.failure, isNull);
+      expect(sut.outage, isA<ServerUnreachable>());
+    });
+
+    test('knows of no outage when one row got its answer', () async {
+      final sut = Shelves()
+        ..show([
+          newShelf('a', () async => [newItem('1')]),
+          newShelf('b', () async => throw const ServerUnreachable('')),
+        ]);
+      await pumpEventQueue();
+
+      expect(sut.outage, isNull);
     });
 
     test('shows nothing rather than waiting when there are no rows', () {

@@ -10,6 +10,7 @@ import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/outside_gate.dart';
+import '../../components/pull_to_load.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/request_mark.dart';
 import '../../components/room.dart';
@@ -253,24 +254,27 @@ class _RequestLinesState extends State<_RequestLines> {
         )
       : Padding(
           padding: Room.marginsOf(context, inset: 12),
-          child: RowList(
-            count: _count,
-            index: _index,
-            extent: _picture.height + 34,
-            top: Sizes.listTop,
-            focusNode: widget.focusNode,
-            isAutofocused: true,
-            onMove: _highlight,
-            onSelect: _onSelect,
-            onHold: _onHold,
-            onPlay: _onPlay,
-            builder: (context, index, {required isFocused}) {
-              unawaited(widget.list.ensure(index));
-              return switch (widget.list[index]) {
-                final entry? => _line(entry, isFocused: isFocused),
-                null => null,
-              };
-            },
+          child: PullToLoad(
+            onLoad: widget.list.renew,
+            child: RowList(
+              count: _count,
+              index: _index,
+              extent: _picture.height + 34,
+              top: Sizes.listTop,
+              focusNode: widget.focusNode,
+              isAutofocused: true,
+              onMove: _highlight,
+              onSelect: _onSelect,
+              onHold: _onHold,
+              onPlay: _onPlay,
+              builder: (context, index, {required isFocused}) {
+                unawaited(widget.list.ensure(index));
+                return switch (widget.list[index]) {
+                  final entry? => _line(entry, isFocused: isFocused),
+                  null => null,
+                };
+              },
+            ),
           ),
         );
 
