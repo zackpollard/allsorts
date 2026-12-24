@@ -8,14 +8,14 @@ import 'package:test/test.dart';
 import 'hex.dart';
 import 'pretended_device.dart';
 
-/// Answers whoever says something with how much it heard so far.
+/// Answers whoever says something with the same, and with how much it heard so far.
 class _Counter extends PretendedPage {
   _Counter() : super('Counter');
 
   int _heard = 0;
 
   @override
-  void hear(String sender, String namespace, Json words) => say(namespace, {'heard': ++_heard}, to: sender);
+  void hear(String sender, String namespace, Json words) => say(namespace, {...words, 'heard': ++_heard}, to: sender);
 }
 
 const _namespace = 'urn:x-cast:test';
@@ -172,6 +172,22 @@ void main() {
     });
   });
 
+  test('takes many of the longest messages at once, and says as many', () async {
+    final page = await sut.launch('COUNTER');
+    final long = {'text': 'x' * 60000};
+    final answers = sut.line.heard
+        .where((message) => message.namespace == _namespace)
+        .map((message) => (message.words!['heard'], (message.words!['text']! as String).length))
+        .take(50)
+        .toList();
+
+    for (var i = 0; i < 50; i++) {
+      sut.line.say(_namespace, to: page.address, words: long);
+    }
+
+    expect(await answers, [for (var i = 1; i <= 50; i++) (i, 60000)]);
+  });
+
   test('hangs up on whoever gives no sign of life', () async {
     final strict = await PretendedDevice.start(patience: const Duration(milliseconds: 50));
     addTearDown(strict.stop);
@@ -189,18 +205,27 @@ void main() {
     });
 
     for (final isSilent in [true, false]) {
-      test('gives up on someone who ${isSilent ? 'says nothing' : 'speaks without encryption'}', () async {
-        final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-        addTearDown(server.close);
-        server.listen((socket) {
-          socket.listen((_) => isSilent ? null : socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'), onError: (_) {});
-        });
+      test(
+        'gives up on someone who ${isSilent ? 'says nothing' : 'speaks without encryption'}, and hangs up',
+        () async {
+          final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+          addTearDown(server.close);
+          final isLeft = Completer<void>();
+          server.listen((socket) {
+            socket.listen(
+              (_) => isSilent ? null : socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'),
+              onError: (_) {},
+              onDone: isLeft.complete,
+            );
+          });
 
-        await expectLater(
-          openCastLine(InternetAddress.loopbackIPv4, port: server.port, limit: const Duration(milliseconds: 200)),
-          throwsA(isA<CastUnreachable>()),
-        );
-      });
+          await expectLater(
+            openCastLine(InternetAddress.loopbackIPv4, port: server.port, limit: const Duration(milliseconds: 200)),
+            throwsA(isA<CastUnreachable>()),
+          );
+          await isLeft.future.timeout(const Duration(seconds: 5));
+        },
+      );
     }
   });
 }
