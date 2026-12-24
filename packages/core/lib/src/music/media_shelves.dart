@@ -38,7 +38,10 @@ class MediaShelves {
   final JellyfinClient _client;
   final Library _library;
   final DateTime Function() _now;
-  late final _books = _Fresh(Audiobooks(client: _client).getAll, now: _now);
+  late final _books = _Fresh(_loadBooks, now: _now);
+
+  /// The files of all books. Null as long as nobody knows which those are.
+  List<BaseItemDto>? _bookFiles;
   late final _libraries = _Fresh(
     () async => [
       for (final view in await _library.getViews())
@@ -52,6 +55,12 @@ class MediaShelves {
 
   Future<List<Audiobook>> getBooks() => _books.get();
 
+  Future<List<Audiobook>> _loadBooks() async {
+    final books = await Audiobooks(client: _client).getAll();
+    _bookFiles = [for (final book in books) ...book.files];
+    return books;
+  }
+
   /// The same list cut into parts that fit in one place.
   Future<List<NameGroup<MediaTitle>>> getGroups(MediaShelf shelf) async =>
       groupByName(await get(shelf), nameOf: (title) => title.sortName ?? title.name, limit: mediaListLimit);
@@ -63,7 +72,11 @@ class MediaShelves {
   }
 
   void _drop(LibraryChange change) {
-    dropBooks();
+    final files = _bookFiles;
+    // There can be thousands, and every song that ends is a change as well.
+    if (files == null || change.isContent || change.isAbout(files)) {
+      dropBooks();
+    }
     if (change.isContent) {
       _libraries.drop();
     }

@@ -54,8 +54,8 @@ class MediaTree {
        _logger = logger,
        _now = now,
        _onDevice = onDevice,
-       _heardId = memory.last.value?.title.id {
-    memory.last.listen((queue) => _onHeard(queue?.title.id));
+       _heard = memory.last.value {
+    memory.last.listen(_onHeard);
   }
 
   /// Goes on where someone stopped. Whoever still has a queue with something in it should only unpause that.
@@ -80,7 +80,7 @@ class MediaTree {
   late final _shelves = MediaShelves(client: _client, library: _library, now: _now);
   late final _search = MediaSearch(client: _client, shelves: _shelves);
   final _changes = StreamController<String>.broadcast(sync: true);
-  String? _heardId;
+  LastQueue? _heard;
   DateTime? _refreshedAt;
   bool _isServerAway = false;
 
@@ -672,12 +672,18 @@ class MediaTree {
 
   String? _sayOrNull(MediaWord? word) => word == null ? null : _say(word);
 
-  void _onHeard(String? id) {
-    if (id != _heardId) {
-      _heardId = id;
-      _shelves.dropBooks();
-      _changes.add('home');
+  void _onHeard(LastQueue? queue) {
+    final before = _heard;
+    if (queue?.title.id == before?.title.id) {
+      return;
     }
+
+    _heard = queue;
+    // Someone is at another place in it now. Between songs there is no need to ask for all books again.
+    if ([before, queue].any((queue) => queue?.isBook ?? false)) {
+      _shelves.dropBooks();
+    }
+    _changes.add('home');
   }
 
   Future<T> _answer<T>(Future<T> Function() ask, {bool isFromServer = true}) async {

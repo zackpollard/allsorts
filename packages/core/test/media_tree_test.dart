@@ -224,6 +224,44 @@ void main() {
       expect(ctx.changes, ['home', 'home']);
     });
 
+    group('asks for all books', () {
+      late _Context ctx;
+      setUp(() async {
+        ctx = _Context([...songs, newBookFile('b1', heard: 5), newBookFile('b2')])..left(['s1', 's2']);
+        await ctx.tree.open('home');
+      });
+
+      Iterable<ApiRequest> asked() =>
+          ctx.server.to('/Items').where((request) => request.uri.queryParameters['includeItemTypes'] == 'AudioBook');
+
+      Future<void> openLater() async {
+        ctx.now = ctx.now.add(mediaRecentsRest);
+        await ctx.tree.open('home');
+        await pumpEventQueue();
+      }
+
+      test('no more often because one song follows another', () async {
+        ctx.left(['s1', 's2'], index: 1);
+        ctx.library.markChanged(LibraryChange.marked({'s1'}));
+        await openLater();
+        expect(asked(), hasLength(1));
+      });
+
+      test('again once someone has listened to one, or marked it', () async {
+        ctx.left(['b1'], type: 'AudioBook');
+        await openLater();
+        expect(asked(), hasLength(2));
+
+        ctx.left(['s1']);
+        await openLater();
+        expect(asked(), hasLength(3));
+
+        ctx.library.markChanged(LibraryChange.marked({'b2'}));
+        await openLater();
+        expect(asked(), hasLength(4));
+      });
+    });
+
     test('leaves out playlists that are gone', () async {
       final ctx = _Context(songs);
       await ctx.memory.notePlaylist(BaseItemDto(aPlaylist('Gone')));
