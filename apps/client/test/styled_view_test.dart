@@ -328,51 +328,54 @@ void main() {
     });
   });
 
-  test('draws whatever a file asks for, however little sense it makes', () async {
-    final random = Random(3);
-    T pick<T>(List<T> all) => all[random.nextInt(all.length)];
-    const names = [
-      ...['fs', 'fscx', 'fscy', 'fsp', 'frx', 'fry', 'frz', 'fax', 'fay', 'bord', 'xbord', 'ybord', 'shad', 'xshad'],
-      ...['blur', 'be', 'an', 'q', 'p', 'pbo', 'k', 'kf', 'ko', 'kt', 'b', 'i', 'u', 's', '1a', '3a', '4a', 'c', 'r'],
-      ...['pos', 'move', 'org', 'fad', 'fade', 'clip', 'iclip', 't', 'fe'],
-    ];
-    const values = ['', '0', '1', '-1', '4', '30', '-90', '0.001', '1e9', '-1e9', '&HFF&', '+5', 'x'];
-    const words = [
-      'a',
-      ' ',
-      r'\N',
-      'm 0 0 l 100 0 100 100',
-      'm 5 5 b 1e9 0 -1e9 1e9 3 3 s 0 0 1 1 2 2 3 3 c',
-      '\u05D0',
-      '\u{1F600}',
-    ];
-    String newCodes() => [
-      for (var i = 0; i < 6; i++)
-        switch (pick(names)) {
-          't' => '\\t(${pick(values)},${pick(values)},${pick(values)},\\${pick(names)}${pick(values)}\\clip(1,2,3,4))',
-          'clip' || 'iclip' when random.nextBool() => '\\iclip(${pick(words)})',
-          final name && ('pos' || 'org' || 'fad') => '\\$name(${pick(values)},${pick(values)})',
-          final name && ('move' || 'clip' || 'iclip') =>
-            '\\$name(${[for (var i = 0; i < 4; i++) pick(values)].join(',')})',
-          'fade' => '\\fade(${[for (var i = 0; i < 7; i++) pick(values)].join(',')})',
-          final name => '\\$name${pick(values)}',
-        },
-    ].join();
+  for (final seed in [3, 4, 5, 6]) {
+    test('draws whatever a file asks for, however little sense it makes ($seed)', () async {
+      final random = Random(seed);
+      T pick<T>(List<T> all) => all[random.nextInt(all.length)];
+      const names = [
+        ...['fs', 'fscx', 'fscy', 'fsp', 'frx', 'fry', 'frz', 'fax', 'fay', 'bord', 'xbord', 'ybord', 'shad', 'xshad'],
+        ...['blur', 'be', 'an', 'q', 'p', 'pbo', 'k', 'kf', 'ko', 'kt', 'b', 'i', 'u', 's', '1a', '3a', '4a', 'c', 'r'],
+        ...['pos', 'move', 'org', 'fad', 'fade', 'clip', 'iclip', 't', 'fe'],
+      ];
+      const values = ['', '0', '1', '-1', '4', '30', '-90', '0.001', '1e9', '-1e9', '&HFF&', '+5', 'x'];
+      const words = [
+        'a',
+        ' ',
+        r'\N',
+        'm 0 0 l 100 0 100 100',
+        'm 5 5 b 1e9 0 -1e9 1e9 3 3 s 0 0 1 1 2 2 3 3 c',
+        '\u05D0',
+        '\u{1F600}',
+      ];
+      String newCodes() => [
+        for (var i = 0; i < 6; i++)
+          switch (pick(names)) {
+            't' =>
+              '\\t(${pick(values)},${pick(values)},${pick(values)},\\${pick(names)}${pick(values)}\\clip(1,2,3,4))',
+            'clip' || 'iclip' when random.nextBool() => '\\iclip(${pick(words)})',
+            final name && ('pos' || 'org' || 'fad') => '\\$name(${pick(values)},${pick(values)})',
+            final name && ('move' || 'clip' || 'iclip') =>
+              '\\$name(${[for (var i = 0; i < 4; i++) pick(values)].join(',')})',
+            'fade' => '\\fade(${[for (var i = 0; i < 7; i++) pick(values)].join(',')})',
+            final name => '\\$name${pick(values)}',
+          },
+      ].join();
 
-    for (var round = 0; round < 400; round++) {
-      final sut = _Drawing([
-        for (var i = 0; i < 4; i++)
-          newEvent(
-            [for (var i = 0; i < 3; i++) '{${newCodes()}}${pick(words)}'].join(),
-            effect: pick(['', '', 'Banner;0', 'Scroll up;1e9;-5;3']),
-          ),
-      ]);
+      for (var round = 0; round < 100; round++) {
+        final sut = _Drawing([
+          for (var i = 0; i < 4; i++)
+            newEvent(
+              [for (var i = 0; i < 3; i++) '{${newCodes()}}${pick(words)}'].join(),
+              effect: pick(['', '', 'Banner;0', 'Scroll up;1e9;-5;3']),
+            ),
+        ]);
 
-      for (final moment in [1000, 1040, 5000]) {
-        await sut.draw(moment);
+        for (final moment in [1000, 1040, 5000]) {
+          await sut.draw(moment);
+        }
       }
-    }
-  }, timeout: const Timeout(Duration(minutes: 3)));
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  }
 
   group('When something else is on screen', () {
     test('lines move up, and signs stay', () async {
