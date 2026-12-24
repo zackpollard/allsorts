@@ -25,6 +25,8 @@ enum PieceUse {
 ///
 /// Pictures that the server converts are others each time, and so are the places where it begins a group of them. Such a
 /// group has to be there from its first picture on, so it takes the place of what is there from then on.
+///
+/// Where there is only sound, the server counts from 0 again each time, and only its list says when that is.
 class PieceJoiner {
   PieceJoiner(List<Mp4Track> tracks) : tracks = [for (final track in tracks) TrackSamples(track)];
 
@@ -63,8 +65,13 @@ class PieceJoiner {
     }
   }
 
-  /// What to do with [fragment], and what of it is new, by the times here. [isSought] is for the first ones after a break.
-  ({PieceUse use, List<SampleRun> runs}) place(Mp4Fragment fragment, {required bool isSought}) {
+  /// What to do with [fragment], and what of it is new, by the times here. [startsAt] is when it begins by the list of the
+  /// server. [isSought] is for the first ones after a break.
+  ({PieceUse use, List<SampleRun> runs}) place(
+    Mp4Fragment fragment, {
+    required Duration startsAt,
+    required bool isSought,
+  }) {
     final isGoingOn = _sequence != null && fragment.sequence == _sequence! + 1;
     _sequence = fragment.sequence;
     if (isEmpty) {
@@ -85,7 +92,7 @@ class PieceJoiner {
 
     final placed = <SampleRun>[];
     for (final run in fragment.runs) {
-      final shift = _shifts[run.trackId] ?? _findShift(run);
+      final shift = _shifts[run.trackId] ?? _findShift(run, startsAt: startsAt);
       if (shift == null) {
         return _apart;
       }
@@ -111,10 +118,14 @@ class PieceJoiner {
   static const ({PieceUse use, List<SampleRun> runs}) _apart = (use: PieceUse.apart, runs: []);
 
   /// Null when nothing of [run] is here, or not enough to be sure.
-  int? _findShift(SampleRun run) {
+  int? _findShift(SampleRun run, {required Duration startsAt}) {
     final samples = _samplesOf(run);
     if (samples.isEmpty) {
       return 0;
+    }
+
+    if (!_lead.track.isVideo) {
+      return samples.unitsOf(startsAt) - run.start;
     }
 
     final isVideo = samples.track.isVideo;
@@ -205,7 +216,7 @@ class PieceJoiner {
   /// The last bits of sound are now in one piece and now in the next.
   bool _isNews(SampleRun run) {
     final samples = _samplesOf(run);
-    final isStray = !samples.track.isVideo && run.end - run.start < samples.unitsOf(soundOverlap);
+    final isStray = samples != _lead && run.end - run.start < samples.unitsOf(soundOverlap);
     return !run.isEmpty && !isStray;
   }
 

@@ -18,8 +18,14 @@ void main() {
     film = FakeFilm();
   });
 
-  Future<PieceUse> put(PieceFile sut, Uint8List piece, {bool isSought = false, int chunk = 1000}) async {
-    final reader = sut.read(isSought: isSought);
+  Future<PieceUse> put(
+    PieceFile sut,
+    Uint8List piece, {
+    Duration startsAt = Duration.zero,
+    bool isSought = false,
+    int chunk = 1000,
+  }) async {
+    final reader = sut.read(startsAt: startsAt, isSought: isSought);
     final chunks = [
       for (var at = 0; at < piece.length; at += chunk) piece.sublist(at, (at + chunk).clamp(0, piece.length)),
     ];
@@ -124,7 +130,13 @@ void main() {
     Future<void> goOn(PieceFile sut, {required int from}) async {
       var isSought = true;
       for (var i = from; i < film.pieceCount; i++) {
-        final use = await put(sut, film.pieceAt(i, from: from), isSought: isSought);
+        final startsAt = Duration(milliseconds: i * FakeFilm.pieceLength);
+        final use = await put(
+          sut,
+          film.pieceAt(i, from: from),
+          startsAt: startsAt,
+          isSought: isSought,
+        );
         expect(use, isNot(PieceUse.apart), reason: 'piece $i');
         isSought = isSought && use == PieceUse.known;
       }
@@ -139,6 +151,14 @@ void main() {
     test('it goes on from far before', () async {
       await goOn(await make(4), from: 1);
       expectFilm();
+    });
+
+    test('sound alone goes on by the list of the server, down to its last bit', () async {
+      film = FakeFilm(isSong: true, lacking: 2900);
+      for (final from in [0, 1, 2]) {
+        await goOn(await make(3), from: from);
+        expect(readSamples(folder.files['film']!), {2: film.samplesOf(2)}, reason: 'from piece $from');
+      }
     });
 
     group('a picture that is converted anew', () {

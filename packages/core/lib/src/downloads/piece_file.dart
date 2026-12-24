@@ -132,6 +132,8 @@ class PieceFile {
 
   bool get isEmpty => _joiner.isEmpty;
 
+  bool get hasPictures => _joiner.tracks.any((samples) => samples.track.isVideo);
+
   /// Whether pieces that belong to [head] can go behind those that are here. They cannot when the server converts in
   /// another way by now.
   bool isOf(Uint8List head) {
@@ -145,8 +147,10 @@ class PieceFile {
   /// Whether nothing comes any more, as far as the pieces themselves tell. See [PieceJoiner.isOver].
   bool get isOver => _isWhole || _joiner.isOver;
 
-  /// For the next piece. [isSought] is for one that was asked for after a break, to find the place in it to go on from.
-  PieceReader read({bool isSought = false}) => PieceReader._(this, isSought: isSought);
+  /// For the next piece, which begins at [startsAt] by the list. [isSought] is for one that was asked for after a break, to
+  /// find the place in it to go on from.
+  PieceReader read({required Duration startsAt, bool isSought = false}) =>
+      PieceReader._(this, startsAt: startsAt, isSought: isSought);
 
   /// Makes an ordinary file of it.
   Future<void> finish() async {
@@ -207,9 +211,12 @@ class PieceFile {
 
 /// Goes through a piece as it comes.
 class PieceReader {
-  PieceReader._(this._file, {required bool isSought}) : _isSought = isSought;
+  PieceReader._(this._file, {required Duration startsAt, required bool isSought})
+    : _startsAt = startsAt,
+      _isSought = isSought;
 
   final PieceFile _file;
+  final Duration _startsAt;
   final bool _isSought;
   var _held = Uint8List(0);
 
@@ -300,7 +307,7 @@ class PieceReader {
   Uint8List _place(Mp4Box moof) {
     final joiner = _file._joiner;
     final tracks = [for (final samples in joiner.tracks) samples.track];
-    final (:use, :runs) = joiner.place(readFragment(moof, tracks), isSought: _isSought);
+    final (:use, :runs) = joiner.place(readFragment(moof, tracks), startsAt: _startsAt, isSought: _isSought);
     _use = use;
     if (use != PieceUse.next) {
       return Uint8List(0);

@@ -211,7 +211,8 @@ class PlainFetcher implements Fetcher {
     // The app was ended before it could tell the server.
     file.conversion ??= recalled?.conversion;
     var list = await _convert(file);
-    final made = recalled ?? await PieceFile.begin(_folder, part, await _get(file, list.head));
+    final canGoOn = recalled != null && (recalled.hasPictures || list.length > longestSong);
+    final made = canGoOn ? recalled : await PieceFile.begin(_folder, part, await _get(file, list.head));
     await made.noteConversion(file.conversion!);
     var isSameKind = made.isEmpty;
     // How many pieces before the likely one it looks for the place to go on from. Null while it just goes on.
@@ -232,7 +233,7 @@ class PlainFetcher implements Fetcher {
       }
 
       isSameKind = true;
-      final reader = made.read(isSought: back != null);
+      final reader = made.read(startsAt: list.startOf(next), isSought: back != null);
       await _write(file, reader.read(piece.bytes));
       if (file.isStopped) {
         return true;

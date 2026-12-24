@@ -46,6 +46,12 @@ void main() {
     await pumpEventQueue(times: 500);
   }
 
+  Future<void> untilItRests() async {
+    while (reports.last.phase == FetchPhase.running) {
+      await pumpEventQueue();
+    }
+  }
+
   void expectFilm() {
     expect(folder.files.keys, ['film']);
     expect(readSamples(folder.files['film']!), {1: film.samplesOf(1), 2: film.samplesOf(2)});
@@ -93,6 +99,24 @@ void main() {
         expectFilm();
         // The one before tells where it goes on.
         expect(source.pieces.first, piece == 0 ? 0 : piece - 1);
+      });
+    }
+
+    for (final (what, count, again) in [('a song begins anew', 6, 0), ('a long book goes on', 401, 399)]) {
+      test('$what, because the server is not exact about sound alone', () async {
+        source
+          ..film = film = FakeFilm(isSong: true, pieceCount: count)
+          ..breakAt = (piece: count - 1, after: 700);
+        final sut = newFetcher();
+        await want(sut, [order()]);
+        await untilItRests();
+        expect(reports.last.problem, FetchProblem.serverAway);
+        source.breakAt = null;
+        source.pieces.clear();
+        await time.run(sut.retry);
+        await untilItRests();
+        expect(readSamples(folder.files['film']!), {2: film.samplesOf(2)});
+        expect(source.pieces.first, again);
       });
     }
 

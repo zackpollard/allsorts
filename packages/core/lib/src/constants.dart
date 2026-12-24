@@ -711,6 +711,10 @@ const fetchLongestPause = Duration(hours: 1);
 const pictureOverlap = Duration(seconds: 1);
 const soundOverlap = Duration(milliseconds: 250);
 
+/// Sound alone that is no longer than this begins anew after a break. A server goes on with it up to a tenth of a second
+/// beside the right place, which is heard in a song, and it makes all of one within seconds.
+const longestSong = Duration(minutes: 20);
+
 /// So many pictures in a row that have as many bytes as others are the same ones.
 const alikePictures = 8;
 

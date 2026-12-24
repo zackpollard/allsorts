@@ -18,10 +18,24 @@ typedef _Run = ({int track, int start, List<int> fields, List<int> bytes});
 
 /// A film in pieces of three seconds, with 25 pictures and 50 bits of sound in a second.
 class FakeFilm {
-  FakeFilm({this.pieceCount = 6, this.codec = 'hvc1', this.lead = 0, this.lostShift, this.findEarly, int seed = 1})
-    : _seed = seed;
+  FakeFilm({
+    this.pieceCount = 6,
+    this.lacking = 0,
+    this.isSong = false,
+    this.codec = 'hvc1',
+    this.lead = 0,
+    this.lostShift,
+    this.findEarly,
+    int seed = 1,
+  }) : _seed = seed;
 
   final int pieceCount;
+
+  /// How much shorter than the others the last piece is.
+  final int lacking;
+
+  /// Whether it has no pictures. Then the server counts from 0 again whenever it begins anew.
+  final bool isSong;
   final String codec;
 
   /// How much earlier than the picture the sound sets in.
@@ -42,7 +56,7 @@ class FakeFilm {
   /// The first picture is shown so much later than it says, which the head takes back.
   static const _delay = _pictureLength;
 
-  int get length => pieceCount * pieceLength;
+  int get length => pieceCount * pieceLength - lacking;
 
   int _lengthOf(int track) => track == _video ? _pictureLength : _bitLength;
 
@@ -88,7 +102,7 @@ class FakeFilm {
     ...writeBox('moov', (moov) {
       moov
         ..addBytes(_header('mvhd', [0, 0, 1000, 0, 7]))
-        ..addBytes(_track(_video, 'vide', codec, _delay))
+        ..addBytes(isSong ? const [] : _track(_video, 'vide', codec, _delay))
         ..addBytes(_track(_audio, 'soun', 'mp4a', 0))
         ..addBytes(
           writeBox('mvex', (box) {
@@ -148,11 +162,15 @@ class FakeFilm {
     final start = index * pieceLength;
     final end = min(length, start + pieceLength);
     final runs = [
-      if (from > 0 && findEarly != null)
-        _remadeRun(index, from)
-      else
-        _runOf(_video, start, end, lateBy: 0, squashed: isLate ? 4 : 0),
-      _runOf(_audio, start, end, lateBy: isLate ? 660 : 0, squashed: 0),
+      if (isSong)
+        _runOf(_audio, start, end, countedFrom: from * pieceLength)
+      else ...[
+        if (from > 0 && findEarly != null)
+          _remadeRun(index, from)
+        else
+          _runOf(_video, start, end, squashed: isLate ? 4 : 0),
+        _runOf(_audio, start, end, lateBy: isLate ? 660 : 0),
+      ],
     ];
     final data = runs.expand((run) => run.bytes).toList();
     Uint8List write(int dataStart) => writeBox('moof', (moof) {
@@ -199,7 +217,7 @@ class FakeFilm {
 
   static const _needsOthers = 0x10000;
 
-  _Run _runOf(int track, int start, int end, {required int lateBy, required int squashed}) {
+  _Run _runOf(int track, int start, int end, {int lateBy = 0, int squashed = 0, int countedFrom = 0}) {
     final from = track == _audio ? start + lateBy : start;
     final fields = <int>[];
     final bytes = <int>[];
@@ -213,7 +231,7 @@ class FakeFilm {
       bytes.addAll(sample);
     }
     final missing = track == _video ? lead + squashed * (_pictureLength - 1) : 0;
-    return (track: track, start: from + missing, fields: fields, bytes: bytes);
+    return (track: track, start: from + missing - countedFrom, fields: fields, bytes: bytes);
   }
 }
 
@@ -254,9 +272,11 @@ class FakeConversions extends FakeSource {
   @override
   Future<FileAnswer> open(Uri uri, {required String authorization, required int start}) {
     final bytes = switch (uri.pathSegments) {
-      ['videos', _, 'master.m3u8'] => utf8.encode('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?${uri.query}\n'),
-      ['videos', _, 'main.m3u8'] => utf8.encode(_list(uri.query)),
-      ['videos', _, 'hls1', 'main', final piece] => _make(
+      ['videos' || 'audio', _, 'master.m3u8'] => utf8.encode(
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?${uri.query}\n',
+      ),
+      ['videos' || 'audio', _, 'main.m3u8'] => utf8.encode(_list(uri.query)),
+      ['videos' || 'audio', _, 'hls1', 'main', final piece] => _make(
         int.parse(piece.split('.').first),
         uri.queryParameters['PlaySessionId']!,
       ),

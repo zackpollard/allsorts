@@ -33,6 +33,8 @@ class PieceList {
 
   Uri operator [](int index) => _pieces[index].uri;
 
+  Duration startOf(int index) => _pieces[index].start;
+
   /// The piece with the last bit before [moment], or [back] pieces before that one.
   int findBefore(Duration moment, {int back = 0}) {
     final latest = min(_indexAt(moment - pictureOverlap), _indexAt(length - conversionTail));
