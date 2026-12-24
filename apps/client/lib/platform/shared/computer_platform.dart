@@ -63,6 +63,12 @@ abstract class ComputerPlatform implements ClientPlatform {
   final FullScreen fullScreen = WindowFullScreen();
 
   @override
+  ScreenCare? get screenCare => null;
+
+  @override
+  SmallWindow? get smallWindow => null;
+
+  @override
   WhileHidden get whileHidden => WhileHidden.everything;
 
   @override

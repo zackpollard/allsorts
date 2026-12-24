@@ -30,6 +30,59 @@ abstract interface class FullScreen {
   Future<void> set({required bool isOn});
 }
 
+/// Which way up the app is.
+enum ScreenTurn {
+  /// As the device is held, and as its owner has set it.
+  free,
+  lying,
+  upright,
+}
+
+/// The screen of a device that people hold in their hands.
+abstract interface class ScreenCare {
+  /// Whether the device does what [turn] asks for. Large screens and windows do not, and a phone that folds is only
+  /// sometimes one.
+  Observable<bool> get canTurn;
+
+  /// Holds until it is asked for something else.
+  Future<void> turn(ScreenTurn turn);
+
+  /// What the system has along the edges, such as the time and the way out. While it is hidden, a pull from the edge
+  /// brings it back for a moment.
+  Future<void> showBars({required bool isOn});
+
+  /// How bright it is, from 0 to 1 in steps that look alike.
+  Future<double> getBrightness();
+
+  /// For this app alone, and only while it is in sight. Null gives it back to the system.
+  Future<void> setBrightness(double? brightness);
+
+  /// Null where only the person may change it.
+  DeviceVolume? get volume;
+}
+
+/// How loud the whole device is, which its own keys change as well.
+abstract interface class DeviceVolume {
+  /// From 0 to 1.
+  Future<double> get();
+
+  /// A device has few steps, so it may end up a little beside this.
+  Future<void> set(double volume);
+}
+
+/// The video in a small window in front of other apps.
+abstract interface class SmallWindow {
+  /// The whole app is in it then, no larger than that window, and only the picture and its subtitles have room there.
+  Observable<bool> get isOn;
+
+  /// While something plays, with the size of its picture. From then on the app goes there by itself when someone leaves it
+  /// for another one. Null takes that back.
+  Future<void> offer(Size? picture);
+
+  /// Goes there now. Returns false when the device does not let it.
+  Future<bool> enter();
+}
+
 /// What the app does itself of what its menus offer.
 enum MenuChoice { settings, undo, redo, cut, copy, paste, selectAll, search, zoomReset, zoomIn, zoomOut }
 
@@ -98,6 +151,12 @@ abstract interface class ClientPlatform {
 
   /// Null where the app always fills the screen.
   FullScreen? get fullScreen;
+
+  /// Null where the screen looks after itself, as on a TV and in the window of a computer.
+  ScreenCare? get screenCare;
+
+  /// Null where the device has none.
+  SmallWindow? get smallWindow;
 
   /// Null where the app has none outside of its window.
   AppMenus? get menus;

@@ -287,6 +287,64 @@ class FakeFullScreen implements FullScreen {
   Future<void> set({required bool isOn}) async => this.isOn.value = isOn;
 }
 
+/// Does what it is asked for, and remembers it.
+class FakeScreenCare implements ScreenCare {
+  @override
+  final canTurn = Observable(true);
+
+  ScreenTurn turned = ScreenTurn.free;
+  bool hasBars = true;
+
+  /// What the system shows without anybody asking.
+  double usualBrightness = 0.5;
+  double? brightness;
+
+  @override
+  FakeVolume? volume = FakeVolume();
+
+  @override
+  Future<void> turn(ScreenTurn turn) async => turned = turn;
+
+  @override
+  Future<void> showBars({required bool isOn}) async => hasBars = isOn;
+
+  @override
+  Future<double> getBrightness() async => brightness ?? usualBrightness;
+
+  @override
+  Future<void> setBrightness(double? brightness) async => this.brightness = brightness;
+}
+
+class FakeVolume implements DeviceVolume {
+  double level = 0.5;
+
+  @override
+  Future<double> get() async => level;
+
+  @override
+  Future<void> set(double volume) async => level = volume;
+}
+
+class FakeSmallWindow implements SmallWindow {
+  @override
+  final isOn = Observable(false);
+
+  Size? offered;
+  bool isAllowed = true;
+
+  @override
+  Future<void> offer(Size? picture) async => offered = picture;
+
+  @override
+  Future<bool> enter() async {
+    isOn.value = isAllowed;
+    return isAllowed;
+  }
+
+  /// Someone goes to another app.
+  void leave() => isOn.value = isAllowed && offered != null;
+}
+
 class FakeMenus implements AppMenus {
   final sink = StreamController<MenuChoice>.broadcast(sync: true);
   Set<MenuChoice> offered = const {};
@@ -375,6 +433,12 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeFullScreen? fullScreen;
+
+  @override
+  FakeScreenCare? screenCare;
+
+  @override
+  FakeSmallWindow? smallWindow;
 
   @override
   FakeMenus? menus;
@@ -636,7 +700,9 @@ class TestContext {
       ..isNear = near != null
       ..isAtDesk = near != null
       ..followsMouse = near != null
-      ..fullScreen = window == null ? null : FakeFullScreen();
+      ..fullScreen = window == null ? null : FakeFullScreen()
+      ..screenCare = phone == null ? null : FakeScreenCare()
+      ..smallWindow = phone == null ? null : FakeSmallWindow();
     if (phone != null) {
       platform.atHand.value = inHand;
     }
