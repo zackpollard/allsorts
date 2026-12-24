@@ -164,3 +164,7 @@ export 'src/sync_play/group_settings.dart';
 export 'src/sync_play/server_clock.dart';
 export 'src/sync_play/sync_play.dart';
 export 'src/time_zones.dart';
+export 'src/versions/app_installer.dart';
+export 'src/versions/new_versions.dart';
+export 'src/versions/release.dart';
+export 'src/versions/version_number.dart';

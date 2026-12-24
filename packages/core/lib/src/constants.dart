@@ -718,3 +718,23 @@ const nextEpisodeCount = 3;
 /// it is back.
 const hereWait = Duration(seconds: 1);
 const hereLookInterval = Duration(seconds: 5);
+
+/// How often a device looks for a new version of the app: once a day, also when the television goes on a little earlier
+/// than the evening before.
+const versionLookInterval = Duration(hours: 20);
+
+/// How long whoever wanted nothing of a new version hears nothing more of it.
+const versionSilence = Duration(days: 7);
+
+/// How long after somebody went off to allow it the app still goes on by itself.
+const permitLimit = Duration(minutes: 10);
+
+/// How long the system may take to ask and to install before it is taken for a no.
+const installAnswerLimit = Duration(minutes: 5);
+
+/// How many times the size of a new version has to be free: for the file, for what the system copies of it, and for the
+/// app that comes of it.
+const installRoomShare = 3;
+
+/// More than that about a new version nobody reads on a TV.
+const newsLimit = 280;
