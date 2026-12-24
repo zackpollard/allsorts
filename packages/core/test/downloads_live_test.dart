@@ -4,14 +4,17 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
+import 'package:core/src/downloads/mp4/mp4_boxes.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
 import 'io_downloads.dart';
 import 'live.dart';
+import 'phones.dart';
 import 'playback_test.dart' show FakePlayer;
 
 /// Carries questions to the server for as long as it is not away.
@@ -26,9 +29,44 @@ class _Line implements ApiTransport {
       isAway ? Future.error(const ServerUnreachable('away', wasHeard: false)) : _transport.send(request);
 }
 
+/// How many pictures or pieces of sound are in each track of an MP4, and how long that is.
+Future<List<({int count, double seconds})>> _readTracks(File file) async {
+  final own = await file.open();
+  try {
+    // The index stands behind everything else.
+    for (var at = 0; ;) {
+      await own.setPosition(at);
+      final head = ByteData.sublistView(await own.read(16));
+      final size = head.getUint32(0) == 1 ? head.getUint64(8) : head.getUint32(0);
+      if (String.fromCharCodes(Uint8List.sublistView(head, 4, 8)) == 'moov') {
+        await own.setPosition(at);
+        return [
+          ...readBoxes(await own.read(size)).single.findAll(['trak']).map(_readTrack),
+        ];
+      }
+
+      at += size;
+    }
+  } finally {
+    await own.close();
+  }
+}
+
+({int count, double seconds}) _readTrack(Mp4Box trak) {
+  final sizes = BoxReader(trak.find(['mdia', 'minf', 'stbl', 'stsz']))..skip(4);
+  final head = BoxReader(trak.find(['mdia', 'mdhd']));
+  // When it was made, and when it was changed.
+  head.skip(head.version == 0 ? 8 : 16);
+  final scale = head.next();
+  return (count: sizes.next(), seconds: head.nextTime() / scale);
+}
+
 /// Takes titles along from a real server, watches them, and tells it later. What it marked there is put back.
+///
+/// Copies are made of the three shortest films that a phone does not play. `TITLES` names others: films, seasons, and
+/// songs, with `|` in between. `COPIES` is a folder where they stay, for whoever wants to look into them.
 void main() => withServer('downloads', (find) {
-  const capabilities = PlaybackCapabilities(
+  const player = PlaybackCapabilities(
     containers: ['mkv', 'mp4'],
     video: [
       VideoSupport(codec: 'h264', maxBitDepth: 10),
@@ -47,6 +85,7 @@ void main() => withServer('downloads', (find) {
   late AccountStore accounts;
   late Downloads downloads;
   late Account account;
+  late PlaybackCapabilities capabilities;
 
   JellyfinClient newClient(ServerRoute route, {String? token}) =>
       JellyfinClient(route: route, identity: find().client.identity, transport: line, token: token);
@@ -68,6 +107,7 @@ void main() => withServer('downloads', (find) {
 
   setUp(() async {
     final LiveContext(:client, :user) = find();
+    capabilities = player;
     root = await Directory('.dart_tool/live-downloads').create(recursive: true);
     await for (final left in root.list()) {
       await left.delete(recursive: true);
@@ -405,6 +445,77 @@ void main() => withServer('downloads', (find) {
       expect(told.lastPlayedDate!.difference(DateTime.now()).abs(), lessThan(const Duration(seconds: 10)));
     });
   });
+
+  Future<List<BaseItemDto>> listCopied(PersonDownloads person) async {
+    if (Platform.environment['TITLES'] case final String names) {
+      final found = await find().client.library.getItems(
+        recursive: true,
+        includeItemTypes: [BaseItemKind.movie, BaseItemKind.season, BaseItemKind.audio],
+      );
+      return [...found.items.where((item) => names.split('|').any(item.name!.startsWith))];
+    }
+
+    final films = await list(BaseItemKind.movie);
+    final copied = <BaseItemDto>[];
+    for (final film in films..sort((a, b) => a.runTimeTicks!.compareTo(b.runTimeTicks!))) {
+      if (copied.length < 3 && (await person.look(film, DownloadKind.title)).copyCount == 1) {
+        copied.add(film);
+      }
+    }
+    return copied;
+  }
+
+  for (final (name, phone) in [('an iPhone', iphone), ('an Android phone', androidPhone)]) {
+    test('what does not play on $name comes as a copy that does, in two goes', () async {
+      capabilities = phone;
+      final titles = await listCopied(downloads.of(account));
+      if (titles.isEmpty) {
+        return markTestSkipped('All films of this server play there');
+      }
+
+      for (final title in titles) {
+        final isOne = title.type != BaseItemKind.season;
+        final person = downloads.of(account);
+        final offer = await person.look(title, isOne ? DownloadKind.title : DownloadKind.whole);
+        expect(offer.unplayableCount, 0, reason: '${title.name}: ${offer.refusal}');
+        source.cutAfter = offer.size ~/ 2;
+        final watch = Stopwatch()..start();
+        await person.add(offer);
+        while (source.cutAfter != 0) {
+          expect(watch.elapsed, lessThan(const Duration(minutes: 5)));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+
+        // The app is ended, and begins again.
+        source = IoSource();
+        downloads = newDownloads();
+        await downloads.open();
+        await untilHere(() => downloads.of(account).wishes.single);
+        printOnFailure('${title.name} came in ${watch.elapsed}');
+        for (final OfferedTitle(:item, files: _) in offer.titles) {
+          final (source: file, :uri) = downloads.of(account).findFile(item.id!)!;
+          if (TitleCopy.of(file) == null) {
+            continue;
+          }
+
+          final kept = File.fromUri(uri);
+          final tracks = await _readTracks(kept);
+          final seconds = item.runTimeTicks!.ticks.inMilliseconds / Duration.millisecondsPerSecond;
+          expect(tracks, hasLength(file.videoStream == null ? 1 : 2));
+          expect([for (final track in tracks) track.seconds], everyElement(closeTo(seconds, 1)), reason: item.name);
+          if (file.videoStream?.referenceFrameRate case final double rate) {
+            expect(tracks.first.count, closeTo(seconds * rate, rate), reason: item.name);
+          }
+          if (Platform.environment['COPIES'] case final String folder) {
+            await kept.copy('$folder/${item.name}-${name.split(' ').last}.mp4');
+          }
+        }
+        await downloads.of(account).removeAll();
+        expect(root.listSync(), isEmpty);
+      }
+      expect(find().logger.errors, isEmpty);
+    });
+  }
 
   test('a book comes with its file', () async {
     final books = await list(BaseItemKind.book);

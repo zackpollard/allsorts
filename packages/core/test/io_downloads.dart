@@ -77,7 +77,7 @@ class IoFolder implements DownloadFolder {
 class IoSource implements FileSource {
   final _http = HttpClient();
 
-  /// Breaks off once it has handed on so many bytes of what somebody asked for.
+  /// Breaks off once it has handed on so many bytes of the files that somebody asked for. From then on the server is away.
   int? cutAfter;
 
   /// Where each question began.
@@ -86,6 +86,10 @@ class IoSource implements FileSource {
   @override
   Future<FileAnswer> open(Uri uri, {required String authorization, required int start}) async {
     starts.add('$start ${uri.path}');
+    if (cutAfter == 0) {
+      throw const ServerUnreachable('cut');
+    }
+
     try {
       final request = await _http.getUrl(uri);
       request.headers
@@ -106,7 +110,7 @@ class IoSource implements FileSource {
         total: range == null ? (response.contentLength < 0 ? null : response.contentLength) : int.parse(range[2]!),
         bytes: !isFile
             ? const Stream.empty()
-            : uri.path.endsWith('/Download')
+            : uri.path.endsWith('/Download') || uri.path.contains('/hls1/')
             ? _handOn(response)
             : response,
       );
