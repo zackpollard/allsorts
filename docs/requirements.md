@@ -402,6 +402,34 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** ask for each of the five kinds, for a song by its artist, for a name with an accent without saying it, and for a name that is both a song and an album. Ask for something that is not there. Pause a song in the middle, end the app and say "play".
 
+## Without the server
+
+### OFF-1: what can be taken along
+
+- Films, episodes and other videos, songs, books and audiobooks, and as a whole a season, an album or a playlist. Or always the next three episodes of a series, which move on with what is watched on any device.
+- Only what the server lets this person download. Without that right nothing is offered.
+- It is the file as it is on the server, never a converted one. With several versions the first one that this device plays by itself is taken, unless someone chooses another. When it plays none of them, that is said before anything is fetched. Of a season or an album those are left out, and it says how many.
+- Its subtitles come along, its pictures, chapters, seek pictures and lyrics, and all that its page says, also about the season, series, album or artist it belongs to. Pictures of people do not.
+- Videos come one after another and songs three at a time, in the order they were asked for. What broke off goes on from the same byte, also after the app was ended or the device was started again. It only begins again when the server has another file by now.
+- Without a word it uses networks that cost nothing by the byte. The others have to be allowed, for each title or season by itself.
+- 1 GB always stays free on the device. When there is no room it waits, and goes on once there is.
+- When the server is away or the line breaks, it tries again after half a minute, then after twice as long each time, up to an hour, and at once when someone asks for it or there is another network. When the server refuses or no longer has the file, it says so and stops trying.
+- Two people on one device who want the same title share the file. Each sees only their own, and the file goes with the last of them. Whoever signs out takes theirs along. When the server ends a sign-in, everything stays until that person is back.
+- One title can be taken away, a season, everything, or all that was watched. An episode that someone took away does not come back with the next three. Nothing is left behind that belongs to nobody.
+- A title that is gone on the server stays here. One that this person may not see or download any more goes as soon as the server has said so.
+
+**Check:** take a film along and pull the network out in the middle, then end the app in the middle, then restart the device: each time it goes on where it was, and the film plays to its end. Take a season, an album of several hundred songs, a playlist and a book. Fill the device up to 2 GB and take a long film. Take the same film as two people and remove it as one of them. Choose the next three episodes of a series, watch one here and one on a TV: two more come. Take the right to download away from someone in the dashboard and open the app as them.
+
+### OFF-2: watched here, told later
+
+- A title that is on this device plays from it, also when the server is there, with its subtitles, chapters and seek pictures. It starts without waiting for the server.
+- Where someone stopped, what they have watched and what they marked as a favourite is written down here at once, and shown everywhere on this device. The server hears of it at once when it is there, and otherwise as soon as it is back, with the day and time it happened.
+- When the same title was watched elsewhere meanwhile, the later one holds, in both directions. A clock of the device that is wrong changes nothing about that.
+- None of it is lost when the app is ended or the device is started again before the server is back.
+- A server that says nothing for a second counts as away for what is here. Nobody has to choose between "online" and "offline".
+
+**Check:** switch the network off, watch half of a film, a whole episode and mark a song. End the app, start it, and switch the network on: a TV goes on at the same place, and the dashboard has the right times. Switch it off again, watch a quarter of a film here, then half of it on a TV, and switch it on: both go on in the middle. Do it the other way round. Set the clock of the device back by a day and do it once more.
+
 ## People
 
 ### PPL-1: switch between people

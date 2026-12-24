@@ -182,6 +182,20 @@ Every entry has an ID that is a path, such as `playlist/<id>` or `play/playlist/
 
 `MediaMemory` keeps for each person what was on last, with its place every 30 s, the playlists started here, and what the server said was heard last. Home in a car stands on that, so it does not wait for the server.
 
+### Titles that are on the device
+
+`Downloads` in `core` knows what each person wants on this device, has it fetched, and answers for it when the server does not. It knows no system: a `DownloadFolder` is where things are, and a `Fetcher` brings them.
+
+- **What is wanted is one file for each wish** (`wish-….json`), with everything the pages show of its titles and what they belong to, as the server said it. There is no list beside it that could be wrong: a file in the folder that no wish names goes, and one that is named and not there is fetched. That is looked at whenever something changes and at every start. When the folder itself cannot be read, nothing is thrown away.
+- **A `Fetcher` is told all that is still wanted, in its order, and not what has changed.** So it does not matter what the app or the system has forgotten meanwhile. `PlainFetcher` does it for as long as the app runs. What there is of a file is called after its size as well, so the rest of a file that was replaced on the server is never put behind it. A server that sends the whole file instead of the rest is noticed by where its answer begins.
+- **Files are called after the server and the version**, not after the person. That is all it takes for two people to share one.
+- **`HereClient` is a `JellyfinClient`.** Pages and the player ask it as always. For a title that is here it asks the server for a second and then answers from the wish. While the server is away it answers at once, and looks every 5 seconds at the most whether it is back. Lists only have what is here then, so they have to load again afterwards. Nothing else in the app needs to know.
+- **The planner looks here first**, so a title on the device plays without a question to the server. Only subtitles that the server has to draw into the picture still need it. Without it the film plays without them.
+- **What somebody watches goes through the same `HereClient`** and is taken down as a `WatchNote`, by the rules of the server: from 5 % on there is a place, from 90 % on it is watched, nothing under five minutes has a place, and an audiobook has five minutes at both ends. A server can have other limits, which it tells administrators only.
+- **Told is by time.** Before it tells anything, the client asks what the server knows of the title, and what the clock of the server says. A note is moved by as much as the two clocks differ, and only a later one is told, with its date (`UserItems/{id}/UserData`). A favourite has no date, so what was chosen here holds.
+
+On this PC, from a Jellyfin with 20,000 songs, 490 songs of 50 albums are here after 4.6 s, and the app knows them again within 0.3 s of a start. A film of 93 MB breaks off in the middle, goes on from there with a new app, and is the same byte for byte.
+
 ### Samsung specifics
 
 Measured on the Frame unless a source is named.
