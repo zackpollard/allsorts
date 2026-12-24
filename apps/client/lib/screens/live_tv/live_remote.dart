@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/option_menu.dart';
+import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -132,7 +133,7 @@ class LiveRemote {
       ColoredBox(
         color: Palette.background,
         child: Padding(
-          padding: const EdgeInsets.only(top: Sizes.titleTop),
+          padding: EdgeInsets.only(top: Room.of(context).titleTop),
           child: _WithFocus(builder: (node) => GuideView(focusNode: node)),
         ),
       ),

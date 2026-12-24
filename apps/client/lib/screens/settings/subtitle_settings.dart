@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -24,7 +25,7 @@ class SubtitleSettings extends StatelessWidget {
     return ColoredBox(
       color: Palette.background,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(Sizes.gutter, 60, Sizes.gutter, 0),
+        padding: Room.marginsOf(context).copyWith(top: 60),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 40,

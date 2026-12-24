@@ -8,6 +8,8 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/picture_card.dart';
+import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
 import '../../format.dart';
@@ -32,7 +34,7 @@ Section itemSection(
   int initialIndex = 0,
 }) => Section(
   id: id,
-  height: ShelfRow.heightFor(shape),
+  height: ShelfRow.heightFor(context, shape),
   builder: (node, {required isAutofocused}) => ShelfRow(
     title: title,
     items: items,
@@ -92,14 +94,15 @@ String? _describeJob(PersonKind job) => switch (job) {
 };
 
 /// Pictures from along the video, or just numbers where there are none. Select starts there.
-Section chapterSection(BaseItemDto item, {required ValueChanged<Duration> onSelect}) {
+Section chapterSection(BuildContext context, BaseItemDto item, {required ValueChanged<Duration> onSelect}) {
   final chapters = mapChapters(item);
   final hasPictures = chapters.any((chapter) => chapter.picture != null);
-  final size = hasPictures ? Sizes.wide : Sizes.strip;
+  final room = Room.of(context);
+  final size = hasPictures ? room.wide : room.strip;
   final reached = chapters.indexAt(item.resumePosition);
   return Section(
     id: 'chapters',
-    height: CardShelf.heightFor(size),
+    height: CardShelf.heightFor(context, size),
     builder: (node, {required isAutofocused}) => CardShelf(
       title: t('chapters'),
       count: chapters.length,
@@ -161,7 +164,7 @@ Section? exploreSection(BuildContext context, BaseItemDto item) {
       ? null
       : Section(
           id: 'explore',
-          height: 110,
+          height: 110 * RoomText.growthOf(context),
           builder: (node, {required isAutofocused}) => Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 4,
@@ -171,7 +174,7 @@ Section? exploreSection(BuildContext context, BaseItemDto item) {
                 builder: (_, _) => ShelfTitle(t('explore'), isActive: node.hasFocus),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                padding: Room.marginsOf(context),
                 child: ButtonRow(focusNode: node, actions: links),
               ),
             ],

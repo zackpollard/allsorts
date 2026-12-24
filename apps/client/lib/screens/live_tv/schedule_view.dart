@@ -5,10 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/quiet_panel.dart';
+import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
-import '../../theme.dart';
 import 'live_tv_actions.dart';
 import 'live_tv_load.dart';
 import 'programme_rows.dart';
@@ -30,7 +30,7 @@ class ScheduleView extends StatelessWidget {
     builder: (context, timers) => timers.isEmpty
         ? QuietPanel(message: t('schedule_empty'), icon: AppIcons.schedule, focusNode: focusNode)
         : Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - TimerRows.inset),
+            padding: Room.marginsOf(context, inset: TimerRows.inset),
             child: TimerRows(timers: timers, focusNode: focusNode, isAutofocused: true),
           ),
   );

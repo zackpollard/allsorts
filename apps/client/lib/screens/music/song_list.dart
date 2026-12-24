@@ -13,6 +13,8 @@ import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
 import '../../components/pressable.dart';
+import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/row_list.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
@@ -44,16 +46,10 @@ class SongList extends StatefulWidget {
     this.onPress,
     this.emptyMessage,
     this.emptyAction,
-    this.padding = const EdgeInsetsDirectional.fromSTEB(
-      Sizes.gutter - SongRow.inset,
-      0,
-      Sizes.gutter - SongRow.inset,
-      40,
-    ),
+    this.padding,
   });
 
-  static const rowHeight = 58.0;
-  static const headingHeight = 46.0;
+  static double rowHeightOf(BuildContext context) => 58 * RoomText.growthOf(context);
 
   final PagedList<BaseItemDto> songs;
   final ValueChanged<int> onSelect;
@@ -86,7 +82,9 @@ class SongList extends StatefulWidget {
 
   /// Something to do about that, for select.
   final RowAction? emptyAction;
-  final EdgeInsetsGeometry padding;
+
+  /// Around the rows. The margins of the page, unless told otherwise.
+  final EdgeInsetsGeometry? padding;
 
   @override
   State<SongList> createState() => _SongListState();
@@ -116,6 +114,9 @@ class _SongListState extends State<SongList> {
   /// Whether the highlight passes over songs too fast to read them.
   bool _isFlying = false;
   int _heldSteps = 0;
+  late double _rowHeight;
+  late double _headingHeight;
+  late EdgeInsets _padding;
 
   /// The song that the mouse brought the highlight to. The list stays where it is for that.
   int? _pointed;
@@ -137,8 +138,22 @@ class _SongListState extends State<SongList> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _measure();
+  }
+
+  void _measure() {
+    _rowHeight = SongList.rowHeightOf(context);
+    _headingHeight = 46 * RoomText.growthOf(context);
+    final padding = widget.padding ?? Room.marginsOf(context, inset: SongRow.inset).copyWith(bottom: 40);
+    _padding = padding.resolve(Directionality.of(context));
+  }
+
+  @override
   void didUpdateWidget(SongList old) {
     super.didUpdateWidget(old);
+    _measure();
     if (old.songs != widget.songs) {
       _stopSongs();
       _stopSongs = widget.songs.revision.listen((_) => _onSongs());
@@ -275,19 +290,15 @@ class _SongListState extends State<SongList> {
   List<int> get _around =>
       _isFlying ? [_index] : [_index - _near, _index, _index + _near, _index + _direction * pageSize];
 
-  int get _rowsOnScreen =>
-      _scroll.hasClients ? max(1, _scroll.position.viewportDimension ~/ SongList.rowHeight - 1) : 1;
+  int get _rowsOnScreen => _scroll.hasClients ? max(1, _scroll.position.viewportDimension ~/ _rowHeight - 1) : 1;
 
   /// Keeps the highlighted row near the middle, with the heading above it if it has one.
   double _offsetIn(double viewport) {
     final headings = widget.headings.keys.where((index) => index <= _index).length;
-    final top =
-        widget.padding.resolve(Directionality.of(context)).top +
-        _index * SongList.rowHeight +
-        headings * SongList.headingHeight;
-    final middle = top + SongList.rowHeight / 2 - viewport / 2;
+    final top = _padding.top + _index * _rowHeight + headings * _headingHeight;
+    final middle = top + _rowHeight / 2 - viewport / 2;
     // Whole rows, so that none is cut in half at the top.
-    return widget.headings.isEmpty ? (middle / SongList.rowHeight).round() * SongList.rowHeight : middle;
+    return widget.headings.isEmpty ? (middle / _rowHeight).round() * _rowHeight : middle;
   }
 
   void _reveal() {
@@ -304,13 +315,12 @@ class _SongListState extends State<SongList> {
 
   /// Headings make no odds here: there are few, and it is about getting close.
   void _stayInSight() {
-    final before = widget.padding.resolve(Directionality.of(context)).top;
-    final row = _scroll.lineInSight(_index, extent: SongList.rowHeight, before: before);
+    final row = _scroll.lineInSight(_index, extent: _rowHeight, before: _padding.top);
     _pointed = min(row, max(0, _count - 1));
     _highlight.value = _pointed!;
   }
 
-  double _extentOf(int index) => SongList.rowHeight + (widget.headings.containsKey(index) ? SongList.headingHeight : 0);
+  double _extentOf(int index) => _rowHeight + (widget.headings.containsKey(index) ? _headingHeight : 0);
 
   @override
   Widget build(BuildContext context) => RemoteArea(
@@ -319,7 +329,7 @@ class _SongListState extends State<SongList> {
     onPress: _onPress,
     onHold: _count == 0 ? null : () => widget.onHold(_index),
     onFocusChange: _onFocusChange,
-    child: _count == 0 ? _message() : RowWidth(padding: widget.padding.horizontal, child: _list()),
+    child: _count == 0 ? _message() : RowWidth(padding: _padding.horizontal, child: _list()),
   );
 
   Widget _message() {
@@ -341,9 +351,9 @@ class _SongListState extends State<SongList> {
 
   Widget _list() => ListView.builder(
     controller: _scroll,
-    padding: widget.padding,
+    padding: _padding,
     // Measuring row by row would go through all of a long list, and only headings differ.
-    itemExtent: widget.headings.isEmpty ? SongList.rowHeight : null,
+    itemExtent: widget.headings.isEmpty ? _rowHeight : null,
     itemExtentBuilder: widget.headings.isEmpty ? null : (index, _) => _extentOf(index),
     addAutomaticKeepAlives: false,
     itemCount: _count,
@@ -381,12 +391,12 @@ class _SongListState extends State<SongList> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  height: SongList.headingHeight,
+                  height: _headingHeight,
                   alignment: AlignmentDirectional.bottomStart,
                   padding: const EdgeInsetsDirectional.only(start: SongRow.inset, bottom: 8),
                   child: Text(heading, style: TextStyles.label.copyWith(color: Palette.textMuted)),
                 ),
-                SizedBox(height: SongList.rowHeight, child: tappable),
+                SizedBox(height: _rowHeight, child: tappable),
               ],
             );
     },

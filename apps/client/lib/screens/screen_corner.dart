@@ -23,17 +23,23 @@ import 'unnoted.dart';
 /// Room for the corner on a screen that has something else there. Takes none while the corner is empty.
 class CornerSpace extends StatelessWidget {
   /// Beside a row at the top of the screen.
-  const CornerSpace.beside({super.key}) : _isBeside = true;
+  const CornerSpace.beside({super.key}) : _isBeside = true, _isBelow = false;
 
-  /// Above a list that starts at the top of the screen, which leaves some room of its own.
-  const CornerSpace.above({super.key}) : _isBeside = false;
+  /// Beside the title of a page. In a small room that is below the corner.
+  const CornerSpace.besideTitle({super.key}) : _isBeside = true, _isBelow = true;
+
+  /// Above a list that starts where the title of its page does, which leaves some room of its own.
+  const CornerSpace.above({super.key}) : _isBeside = false, _isBelow = true;
 
   final bool _isBeside;
+
+  /// Whether the corner is out of the way in a small room.
+  final bool _isBelow;
 
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.maybeOf(context);
-    if (session == null) {
+    if (session == null || _isBelow && !Room.of(context).isAmple) {
       return const SizedBox.shrink();
     }
 
@@ -66,7 +72,7 @@ class ScreenCorner extends StatefulWidget {
 
   static const _gap = 12.0;
 
-  static double _topIn(Room room) => room.hasWideMargins ? 22 : Room.lineTop;
+  static double _topIn(Room room) => room.isAmple ? 22 : Room.lineTop;
 
   final Widget child;
   final bool hasPerson;

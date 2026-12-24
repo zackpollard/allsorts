@@ -5,6 +5,8 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/backdrop.dart';
 import '../../components/button_row.dart';
 import '../../components/quiet_panel.dart';
+import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/section_column.dart';
 import '../../components/theme_media.dart';
 import '../../input/remote.dart';
@@ -49,7 +51,7 @@ class DetailsPage extends StatelessWidget {
 
   final Artwork? backdrop;
 
-  /// As high as [DetailsHeading.height].
+  /// As high as [DetailsHeading.heightOf].
   final Widget Function(FocusNode node) heading;
 
   /// Whether the heading has a story to open.
@@ -110,7 +112,7 @@ class DetailsPage extends StatelessWidget {
             sections: [
               _top(
                 id: 'heading',
-                height: DetailsHeading.height,
+                height: DetailsHeading.heightOf(context),
                 isAttached: false,
                 canFocus: canOpenHeading,
                 builder: (node, {required isAutofocused}) => heading(node),
@@ -118,18 +120,18 @@ class DetailsPage extends StatelessWidget {
               if (note case final Widget note)
                 _top(
                   id: 'note',
-                  height: _noteHeight,
+                  height: _noteHeight * RoomText.growthOf(context),
                   canFocus: false,
                   builder: (_, {required isAutofocused}) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                    padding: Room.marginsOf(context),
                     child: Align(alignment: AlignmentDirectional.topStart, child: note),
                   ),
                 ),
               _top(
                 id: 'actions',
-                height: _buttonsHeight + (choices.isEmpty ? _space : 0),
+                height: _buttonsHeight * RoomText.growthOf(context) + (choices.isEmpty ? _space : 0),
                 builder: (node, {required isAutofocused}) => Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                  padding: Room.marginsOf(context),
                   child: Align(
                     alignment: AlignmentDirectional.topStart,
                     child: switch (actions) {
@@ -145,9 +147,9 @@ class DetailsPage extends StatelessWidget {
               if (choices.isNotEmpty)
                 _top(
                   id: 'choices',
-                  height: _choicesHeight + _space,
+                  height: _choicesHeight * RoomText.growthOf(context) + _space,
                   builder: (node, {required isAutofocused}) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 20),
+                    padding: Room.marginsOf(context, inset: 20),
                     child: Align(
                       alignment: AlignmentDirectional.topStart,
                       child: ButtonRow(focusNode: node, isQuiet: true, actions: choices),

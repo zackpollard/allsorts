@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_grid.dart';
 import 'package:client/components/picture_card.dart';
+import 'package:client/components/room.dart';
 import 'package:client/constants.dart';
 import 'package:client/input/remote.dart';
+import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -68,7 +70,7 @@ void main() {
     await show(tester, items);
 
     expect(await countBuilt<PictureCard>(() => press(tester, [right])), 2);
-    final columns = CardShape.poster.columnsIn(1280);
+    const columns = 7;
     expect(await countBuilt<PictureCard>(() => press(tester, [down])), lessThanOrEqualTo(2 + columns));
   });
 
@@ -118,7 +120,7 @@ void main() {
       await show(tester, items, shape: shape);
 
       expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 149');
-      expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 720 - shape.size.height));
+      expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 720 - shape.sizeIn(const Room()).height));
     }
   });
 
@@ -130,7 +132,7 @@ void main() {
     await show(tester, items, screen: const Size(1000, 562));
 
     expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 149');
-    expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 562 - CardShape.poster.size.height));
+    expect(tester.getRect(highlighted()).top, inInclusiveRange(0, 562 - Sizes.poster.height));
     await press(tester, [down]);
     expect(tester.widget<ItemCard>(highlighted()).item.name, 'Film 154');
   });

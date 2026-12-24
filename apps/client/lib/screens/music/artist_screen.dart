@@ -10,6 +10,7 @@ import '../../components/backdrop.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
 import '../../components/theme_media.dart';
@@ -112,7 +113,7 @@ class _ArtistViewState extends State<_ArtistView> {
               if (page.songs.isNotEmpty)
                 Section(
                   id: 'songs',
-                  height: ShelfTitle.height + _songs.total! * SongList.rowHeight + 20,
+                  height: ShelfTitle.heightOf(context) + _songs.total! * SongList.rowHeightOf(context) + 20,
                   builder: _buildSongs,
                 ),
               if (page.albums.isNotEmpty)
@@ -155,7 +156,7 @@ class _ArtistViewState extends State<_ArtistView> {
   Widget _buildHeading(FocusNode node, {required bool isAutofocused}) {
     final overview = _artist.overview ?? '';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Sizes.gutter, 90, Sizes.gutter, 0),
+      padding: Room.marginsOf(context).copyWith(top: 90),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 26,
@@ -171,27 +172,29 @@ class _ArtistViewState extends State<_ArtistView> {
                     child: ArtworkImage(artwork: _artist.poster, width: _photoSize, icon: AppIcons.person),
                   ),
                 ),
-                SizedBox(
-                  width: 640,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _artist.name ?? '',
-                        style: TextStyles.display,
-                        maxLines: overview.isEmpty ? 2 : 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (_artist.genres.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(_artist.genres.take(3).join(', '), style: TextStyles.small),
+                Flexible(
+                  child: SizedBox(
+                    width: 640,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _artist.name ?? '',
+                          style: TextStyles.display,
+                          maxLines: overview.isEmpty ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (_artist.genres.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(_artist.genres.take(3).join(', '), style: TextStyles.small),
+                        ],
+                        if (overview.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(overview, style: TextStyles.body, maxLines: 3, overflow: TextOverflow.ellipsis),
+                        ],
                       ],
-                      if (overview.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Text(overview, style: TextStyles.body, maxLines: 3, overflow: TextOverflow.ellipsis),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -217,7 +220,7 @@ class _ArtistViewState extends State<_ArtistView> {
           isAutofocused: isAutofocused,
           hasAlbums: true,
           hasArtists: false,
-          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - SongRow.inset),
+          padding: Room.marginsOf(context, inset: SongRow.inset),
           onSelect: (index) => unawaited(_music.playAll(widget.page.songs, start: index)),
           onHold: (index) => unawaited(showItemMenu(context, widget.page.songs[index], pageId: _artist.id)),
         ),

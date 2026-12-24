@@ -9,6 +9,7 @@ import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
 import '../../components/letter_rail.dart';
 import '../../components/observe.dart';
+import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -34,7 +35,7 @@ class MusicListScreen extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
     child: Padding(
-      padding: const EdgeInsets.only(top: Sizes.titleTop),
+      padding: EdgeInsets.only(top: Room.of(context).titleTop),
       child: MusicListView(query: query, title: title, whole: whole),
     ),
   );
@@ -232,7 +233,7 @@ class _MusicListViewState extends State<MusicListView> {
       children: [
         if (widget.title case final String title)
           Padding(
-            padding: const EdgeInsets.fromLTRB(Sizes.gutter, 0, Sizes.gutter, 16),
+            padding: Room.marginsOf(context).copyWith(bottom: 16),
             child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         Observe(_items.revision, builder: (_, _) => _bar()),
@@ -261,7 +262,7 @@ class _MusicListViewState extends State<MusicListView> {
 
     final total = _items.total ?? 0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(Sizes.gutter, 0, Sizes.gutter, 16),
+      padding: Room.marginsOf(context).copyWith(bottom: 16),
       child: Row(
         children: [
           ButtonRow(focusNode: _toolsNode, actions: tools),

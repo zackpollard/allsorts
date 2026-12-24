@@ -9,6 +9,7 @@ import '../components/button_row.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
+import '../components/room.dart';
 import '../components/spinner.dart';
 import '../components/toasts.dart';
 import '../components/volume.dart';
@@ -127,7 +128,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   double get _controlsHeight => _live.isOn ? LiveControls.height : PlayerControls.height;
 
-  double get _offerInset => _hasControls ? _controlsHeight : Sizes.gutter;
+  double get _offerInset => _hasControls ? _controlsHeight : Room.of(context).margin;
 
   /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles.
   EdgeInsets get _subtitleInsets {
@@ -609,7 +610,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               if (_isOfferShown)
                 Positioned(
-                  right: Sizes.gutter,
+                  right: Room.sidesOf(context).right,
                   bottom: _offerInset,
                   child: OfferView(
                     offer: offer!,

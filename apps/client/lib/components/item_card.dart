@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -12,26 +14,41 @@ import 'focus_frame.dart';
 import 'kept.dart';
 import 'picture_card.dart';
 import 'request_mark.dart';
+import 'room.dart';
 
 enum CardShape {
-  poster(Sizes.poster),
-  wide(Sizes.wide),
-  square(Sizes.square),
-  portrait(Sizes.portrait),
+  poster,
+  wide,
+  square,
+  portrait,
 
   /// For artists of music.
-  round(Sizes.square);
+  round;
 
-  const CardShape(this.size);
+  /// Of the picture on a card in a row.
+  Size sizeIn(Room room) => switch (this) {
+    poster => room.poster,
+    wide => room.wide,
+    square || round => room.square,
+    portrait => room.portrait,
+  };
 
-  final Size size;
+  /// How many cards of a grid go side by side on this screen, and how large their pictures are. Where there is little
+  /// room they take all of it, because what is left at the end of each row would look like a mistake.
+  ({int columns, Size card}) gridOn(BuildContext context) {
+    final room = Room.of(context);
+    final card = sizeIn(room);
+    final gap = room.cardGap;
+    final width = MediaQuery.sizeOf(context).width - Room.marginsOf(context).horizontal + gap;
+    final fitting = width / (card.width + gap);
+    if (room.isAmple) {
+      return (columns: fitting.floor(), card: card);
+    }
 
-  /// How many fit across a screen this wide.
-  int columnsIn(double width) => (width - 2 * Sizes.gutter + Sizes.cardGap) ~/ (size.width + Sizes.cardGap);
-
-  double get heightWithLabel => size.height + PictureCard.labelHeight;
-
-  double get radius => this == round ? size.width / 2 : Sizes.radius;
+    // Two large cards on a phone show less than three that are a little smaller.
+    final columns = max(1, room.isTight ? fitting.round() : fitting.floor());
+    return (columns: columns, card: card * ((width / columns - gap) / card.width));
+  }
 }
 
 /// One film, episode, series or folder in a shelf or grid.
@@ -41,6 +58,7 @@ class ItemCard extends StatelessWidget {
     required this.item,
     required this.shape,
     required this.isFocused,
+    required this.size,
     this.caption = captionAnywhere,
     this.artwork,
     this.hasTitle = true,
@@ -49,6 +67,9 @@ class ItemCard extends StatelessWidget {
 
   final BaseItemDto item;
   final CardShape shape;
+
+  /// Of the picture.
+  final Size size;
   final bool isFocused;
   final Captioner caption;
   final bool hasTitle;
@@ -75,7 +96,7 @@ class ItemCard extends StatelessWidget {
     final minute = now == null ? null : now.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute;
     final isUnaired = item.isMissing && item.isUnaired(ServicesScope.of(context).now());
     return Kept(
-      looks: (item, shape, isFocused, hasTitle, isCountingNew, caption, artwork, minute, isUnaired),
+      looks: (item, shape, size, isFocused, hasTitle, isCountingNew, caption, artwork, minute, isUnaired),
       builder: () => _card(caption),
     );
   }
@@ -83,7 +104,7 @@ class ItemCard extends StatelessWidget {
   Widget _card(Caption caption) {
     final (:title, :detail) = caption;
     return PictureCard(
-      size: shape.size,
+      size: size,
       title: title,
       detail: detail,
       hasTitle: hasTitle && !_isNamePicture,
@@ -94,7 +115,7 @@ class ItemCard extends StatelessWidget {
           : ItemPicture(
               item: item,
               artwork: artwork != null ? artwork!(item) : (shape == CardShape.wide ? item.wide : item.poster),
-              width: shape.size.width,
+              width: size.width,
               // A person's name fits only below.
               name: item.type == BaseItemKind.person || shape == CardShape.round ? null : item.name,
               isCountingNew: isCountingNew,
@@ -193,21 +214,25 @@ class _NamePicture extends StatelessWidget {
 
 /// Holds the place of a card that is still loading.
 class EmptyCard extends StatelessWidget {
-  const EmptyCard({super.key, required this.shape, this.isFocused = false});
+  const EmptyCard({super.key, required this.shape, required this.size, this.isFocused = false});
 
   final CardShape shape;
+  final Size size;
   final bool isFocused;
 
   @override
-  Widget build(BuildContext context) => FocusFrame(
-    isFocused: isFocused,
-    radius: shape.radius,
-    child: Container(
-      width: shape.size.width,
-      height: shape.size.height,
-      decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(shape.radius)),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final radius = shape == CardShape.round ? size.width / 2 : Sizes.radius;
+    return FocusFrame(
+      isFocused: isFocused,
+      radius: radius,
+      child: Container(
+        width: size.width,
+        height: size.height,
+        decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(radius)),
+      ),
+    );
+  }
 }
 
 /// Stands for an item without a picture.

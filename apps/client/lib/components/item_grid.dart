@@ -11,13 +11,14 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
-import '../theme.dart';
 import 'button_row.dart';
 import 'highlight_scroll.dart';
 import 'item_card.dart';
 import 'load_view.dart';
 import 'message_panel.dart';
+import 'picture_card.dart';
 import 'pressable.dart';
+import 'room.dart';
 import 'spinner.dart';
 
 /// A grid of cards that loads as you go, as one stop for the remote.
@@ -59,9 +60,11 @@ class ItemGrid extends StatefulWidget {
 
   /// How much room [count] cards with titles take.
   static double heightFor(BuildContext context, {required int count, required CardShape shape}) {
-    final columns = shape.columnsIn(MediaQuery.sizeOf(context).width);
+    final (:columns, :card) = shape.gridOn(context);
     final rows = (count + columns - 1) ~/ columns;
-    return ItemGridState._padding.vertical + rows * (shape.heightWithLabel + ItemGridState._rowGap);
+    return ItemGridState._top +
+        ItemGridState._bottom +
+        rows * (card.height + PictureCard.labelHeightOf(context) + ItemGridState._rowGap);
   }
 
   @override
@@ -70,7 +73,8 @@ class ItemGrid extends StatefulWidget {
 
 class ItemGridState extends State<ItemGrid> {
   /// Focused cards grow past the edge of the first row.
-  static const _padding = EdgeInsets.fromLTRB(Sizes.gutter, 10, Sizes.gutter, 40);
+  static const _top = 10.0;
+  static const _bottom = 40.0;
   static const _rowGap = 16.0;
 
   /// Rows moved by at once with the channel keys, about what a screen shows.
@@ -84,6 +88,8 @@ class ItemGridState extends State<ItemGrid> {
   Key _listKey = UniqueKey();
   int _index = 0;
   int _columns = 1;
+  Size _card = Size.zero;
+  double _labelHeight = 0;
 
   /// The highlighted item, to find it again when the list changes around it.
   String? _id;
@@ -94,7 +100,7 @@ class ItemGridState extends State<ItemGrid> {
 
   int get _total => widget.items.total ?? 0;
 
-  double get _cardExtent => widget.hasTitles ? widget.shape.heightWithLabel : widget.shape.size.height;
+  double get _cardExtent => _card.height + (widget.hasTitles ? _labelHeight : 0);
 
   double get _rowExtent => _cardExtent + _rowGap;
 
@@ -112,8 +118,11 @@ class ItemGridState extends State<ItemGrid> {
 
   /// The highlight stays on its card while the rows get other cards.
   void _arrange() {
-    final columns = widget.shape.columnsIn(MediaQuery.sizeOf(context).width);
-    if (columns != _columns) {
+    final extent = _rowExtent;
+    final (:columns, :card) = widget.shape.gridOn(context);
+    _card = card;
+    _labelHeight = PictureCard.labelHeightOf(context);
+    if (columns != _columns || _rowExtent != extent) {
       _columns = columns;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
@@ -279,7 +288,7 @@ class ItemGridState extends State<ItemGrid> {
   }
 
   void _stayInSight() {
-    final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _padding.top);
+    final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _top);
     _highlight(min(row * _columns + _index % _columns, max(0, _total - 1)), isPointed: true);
   }
 
@@ -319,12 +328,12 @@ class ItemGridState extends State<ItemGrid> {
   Widget _grid() => GridView.builder(
     key: _listKey,
     controller: _scroll,
-    padding: _padding,
+    padding: Room.marginsOf(context).copyWith(top: _top, bottom: _bottom),
     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: _columns,
       mainAxisExtent: _cardExtent,
       mainAxisSpacing: _rowGap,
-      crossAxisSpacing: Sizes.cardGap,
+      crossAxisSpacing: Room.of(context).cardGap,
     ),
     itemCount: _total,
     itemBuilder: (context, index) {
@@ -336,7 +345,7 @@ class ItemGridState extends State<ItemGrid> {
       return Align(
         alignment: AlignmentDirectional.topStart,
         child: item == null
-            ? EmptyCard(shape: widget.shape, isFocused: _hasFocus && index == _index)
+            ? EmptyCard(shape: widget.shape, size: _card, isFocused: _hasFocus && index == _index)
             : Pressable(
                 onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
                 onPress: () => widget.onSelect(item),
@@ -344,6 +353,7 @@ class ItemGridState extends State<ItemGrid> {
                 child: ItemCard(
                   item: item,
                   shape: widget.shape,
+                  size: _card,
                   isFocused: _hasFocus && index == _index,
                   hasTitle: widget.hasTitles,
                   caption: widget.caption,

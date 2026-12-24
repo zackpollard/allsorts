@@ -36,7 +36,7 @@ class SuggestionsView extends StatelessWidget {
                 for (final shelf in shelves)
                   Section(
                     id: shelf.kind,
-                    height: ShelfRow.heightFor(_shape(shelf)),
+                    height: ShelfRow.heightFor(context, _shape(shelf)),
                     builder: (node, {required isAutofocused}) => ShelfRow(
                       title: _title(shelf),
                       items: shelf.items,

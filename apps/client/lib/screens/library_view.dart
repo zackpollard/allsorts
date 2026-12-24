@@ -4,10 +4,10 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/item_card.dart';
 import '../components/load_view.dart';
+import '../components/room.dart';
 import '../components/tabbed_view.dart';
 import '../i18n.dart';
 import '../scope.dart';
-import '../theme.dart';
 import 'item_list_view.dart';
 import 'search_view.dart';
 import 'shelves_page.dart';
@@ -23,7 +23,7 @@ class LibraryView extends StatelessWidget {
   Widget build(BuildContext context) {
     final sections = LibrarySection.of(view);
     if (sections.length == 1) {
-      return _SectionView(view: view, section: sections.single, focusNode: focusNode, top: Sizes.topBar);
+      return _SectionView(view: view, section: sections.single, focusNode: focusNode, top: Room.of(context).topBar);
     }
 
     // The tab to start on, and how each list was left, come with the profile.

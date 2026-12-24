@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:client/components/artwork_image.dart';
+import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/item_heading.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tabbed_view.dart';
 import 'package:client/constants.dart';
@@ -90,6 +92,33 @@ void main() {
       await ctx.finish();
     });
   }
+
+  group('what is highlighted', () {
+    for (final window in const [Size(1280, 800), Size(820, 1180), Size(390, 844), Size(320, 640)]) {
+      testWidgets('is described above the rows in $window', (tester) async {
+        final ctx = TestContext(tester, const {});
+        await ctx.start(window: window);
+
+        final heading = tester.getRect(find.byType(ItemHeading));
+        expect(heading.right, lessThanOrEqualTo(window.width));
+        expect(heading.bottom, lessThan(tester.getRect(find.byType(ShelfTitle).first).top));
+        await ctx.finish();
+      });
+    }
+
+    for (final window in const [Size(844, 390), Size(853, 480), Size(568, 320)]) {
+      testWidgets('leaves the room to the rows in $window', (tester) async {
+        final ctx = TestContext(tester, const {});
+        await ctx.start(window: window);
+
+        expect(find.byType(ItemHeading), findsNothing);
+        final row = tester.getRect(find.byType(ShelfRow).first);
+        expect(row.top, greaterThan(tester.getRect(find.byType(ButtonRow).first).bottom));
+        expect(row.bottom, lessThanOrEqualTo(window.height));
+        await ctx.finish();
+      });
+    }
+  });
 
   testWidgets('says so when there is nothing, and still lets the remote out', (tester) async {
     final ctx = TestContext(tester, {_settings: newSections(const [])});

@@ -11,6 +11,8 @@ import '../../components/load_view.dart';
 import '../../components/markable.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/reading_page.dart';
+import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/section_column.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -163,9 +165,10 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final life = _describeLife(person, ServicesScope.of(context).now());
+    final photo = Room.of(context).poster;
     return Container(
-      height: DetailsHeading.height,
-      padding: const EdgeInsetsDirectional.only(start: Sizes.gutter, bottom: 20),
+      height: DetailsHeading.heightOf(context),
+      padding: Room.marginsOf(context).copyWith(bottom: 20),
       alignment: AlignmentDirectional.bottomStart,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -175,45 +178,47 @@ class _Heading extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(Sizes.radius),
             child: SizedBox.fromSize(
-              size: Sizes.poster,
-              child: ArtworkImage(artwork: person.poster, width: Sizes.poster.width, icon: AppIcons.person),
+              size: photo,
+              child: ArtworkImage(artwork: person.poster, width: photo.width, icon: AppIcons.person),
             ),
           ),
-          SizedBox(
-            width: 700,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _inInset(
-                  Markable(
-                    child: Text(
-                      person.name ?? '',
-                      style: TextStyles.display,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+          Flexible(
+            child: SizedBox(
+              width: 700,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _inInset(
+                    Markable(
+                      child: Text(
+                        person.name ?? '',
+                        style: TextStyles.display,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                ),
-                SizedBox(
-                  height: _roomForLife,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 10),
-                      for (final line in life) _inInset(Text(line, style: TextStyles.small.copyWith(fontSize: 17))),
-                      const SizedBox(height: 6),
-                      if (person.overview case final String overview when overview.isNotEmpty)
-                        Story(
-                          text: overview,
-                          lineCount: life.length > 2 ? 3 : 4,
-                          focusNode: focusNode,
-                          onSelect: () => _openBiography(context, person),
-                        ),
-                    ],
+                  SizedBox(
+                    height: _roomForLife * RoomText.growthOf(context),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 10),
+                        for (final line in life) _inInset(Text(line, style: TextStyles.small.copyWith(fontSize: 17))),
+                        const SizedBox(height: 6),
+                        if (person.overview case final String overview when overview.isNotEmpty)
+                          Story(
+                            text: overview,
+                            lineCount: life.length > 2 ? 3 : 4,
+                            focusNode: focusNode,
+                            onSelect: () => _openBiography(context, person),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

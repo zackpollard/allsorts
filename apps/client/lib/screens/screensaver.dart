@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/artwork_image.dart';
 import '../components/clock.dart';
 import '../components/observe.dart';
+import '../components/room.dart';
 import '../components/shade.dart';
 import '../constants.dart';
 import '../format.dart';
@@ -239,7 +240,7 @@ class _Caption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(Sizes.gutter),
+    padding: EdgeInsets.all(Room.of(context).margin),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: side < 0 ? CrossAxisAlignment.start : CrossAxisAlignment.end,

@@ -1,6 +1,7 @@
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:client/components/edges.dart';
+import 'package:client/components/item_card.dart';
 import 'package:client/components/room.dart';
 import 'package:client/components/room_text.dart';
 import 'package:client/components/tv_canvas.dart';
@@ -72,7 +73,7 @@ void main() {
 
   for (final screen in const [Size(1920, 1080), Size(3840, 2160), Size(2560, 1080)]) {
     testWidgets('a TV of $screen has all sizes as ever at every level', (tester) async {
-      const styles = [TextStyles.display, TextStyles.title, TextStyles.heading, TextStyles.body, TextStyles.label];
+      final styles = [TextStyles.display, TextStyles.title, TextStyles.heading, TextStyles.body, TextStyles.label];
       for (final zoom in [80, 90, 100, 110, 125, 150]) {
         final room = await readOn(tester, screen, Room.of, zoom: zoom, isNear: false);
         final margins = await readOn(tester, screen, Room.marginsOf, zoom: zoom, isNear: false);
@@ -113,6 +114,44 @@ void main() {
       expect(texts.scale(92), sizes.first * 2);
     });
   }
+
+  group('a grid', () {
+    for (final (screen, shape, count, width) in const [
+      // As ever, with what is left over at the end of the rows.
+      (Size(1280, 800), CardShape.poster, 7, 146.0),
+      (Size(1280, 800), CardShape.wide, 4, 262.0),
+      // Four large ones. A fifth would make them smaller than in a row.
+      (Size(820, 1180), CardShape.poster, 4, 774 / 4 - 18),
+      // A little smaller, rather than one less.
+      (Size(390, 844), CardShape.poster, 3, 370 / 3 - 12),
+      (Size(360, 640), CardShape.poster, 3, 340 / 3 - 12),
+      (Size(320, 640), CardShape.poster, 2, 300 / 2 - 12),
+      (Size(844, 390), CardShape.poster, 7, 816 / 7 - 12),
+      // Never less than one.
+      (Size(320, 640), CardShape.wide, 1, 288.0),
+    ]) {
+      testWidgets('has $count cards of a ${shape.name} side by side on $screen', (tester) async {
+        final (:columns, :card) = await readOn(tester, screen, shape.gridOn);
+
+        expect(columns, count);
+        expect(card.width, moreOrLessEquals(width));
+        final usual = shape.sizeIn(Room.on(screen));
+        expect(card.aspectRatio, moreOrLessEquals(usual.aspectRatio));
+      });
+    }
+
+    testWidgets('leaves its sides to a notch', (tester) async {
+      final (:columns, :card) = await readOn(
+        tester,
+        const Size(844, 390),
+        CardShape.poster.gridOn,
+        media: const MediaQueryData(viewPadding: EdgeInsets.symmetric(horizontal: 59)),
+      );
+
+      expect(columns, 6);
+      expect(card.width, moreOrLessEquals(698 / 6 - 12));
+    });
+  });
 
   group('a device that wants large texts', () {
     Future<(double units, double words, double growth)> read(
@@ -260,9 +299,9 @@ void main() {
   });
 
   test('without a canvas around it there is all the room of a TV', () {
-    expect(const Room().hasWideMargins, isTrue);
-    expect(const Room(isLow: true).hasWideMargins, isFalse);
-    expect(const Room(step: RoomStep.middle).hasWideMargins, isFalse);
+    expect(const Room().isAmple, isTrue);
+    expect(const Room(isLow: true).isAmple, isFalse);
+    expect(const Room(step: RoomStep.middle).isAmple, isFalse);
   });
 
   group('below what is at the top', () {

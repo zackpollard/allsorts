@@ -7,6 +7,8 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/facts_line.dart';
 import '../../components/markable.dart';
+import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/server_picture.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -29,7 +31,7 @@ class DetailsHeading extends StatefulWidget {
     required this.focusNode,
   });
 
-  static const height = 372.0;
+  static double heightOf(BuildContext context) => 372 * RoomText.growthOf(context);
 
   final BaseItemDto item;
 
@@ -73,6 +75,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
 
   @override
   Widget build(BuildContext context) {
+    final smallLine = _smallLine * RoomText.growthOf(context);
     final lines = [
       _title(),
       if (_item.type == BaseItemKind.episode) Text(_item.name ?? '', style: TextStyles.heading, maxLines: 1),
@@ -82,21 +85,21 @@ class _DetailsHeadingState extends State<DetailsHeading> {
       if (_item.taglines.firstOrNull ?? '' case final tagline when tagline.isNotEmpty || widget.keepsTagline)
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 1),
       SizedBox(
-        height: _smallLine,
+        height: smallLine,
         child: FactsLine(
           facts: describeFacts(_item, version: widget.version, now: _now(), isWaiting: widget.isWaiting),
         ),
       ),
       SizedBox(
-        height: _smallLine,
+        height: smallLine,
         child: Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 1),
       ),
     ];
     final lineCount = lines.length > 4 ? 2 : 3;
     return SizedBox(
-      height: DetailsHeading.height,
+      height: DetailsHeading.heightOf(context),
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - Story.inset, bottom: 12),
+        padding: Room.marginsOf(context, inset: Story.inset).copyWith(bottom: 12),
         child: SizedBox(
           width: Sizes.widestText,
           child: DefaultTextStyle.merge(
@@ -116,7 +119,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
                 ),
                 const SizedBox(height: 6),
                 SizedBox(
-                  height: Story.heightFor(lineCount),
+                  height: Story.heightFor(context, lineCount),
                   child: Align(
                     alignment: AlignmentDirectional.topStart,
                     child: _hasStory

@@ -5,19 +5,29 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../screens/shelves_view.dart';
-import '../theme.dart';
 import 'backdrop.dart';
 import 'item_card.dart';
 import 'item_heading.dart';
 import 'observe.dart';
+import 'room.dart';
+import 'room_text.dart';
 import 'shelf_row.dart';
 
-const _headingTop = 106.0;
 const _headingSpace = 10.0;
 
-/// Where the rows begin. The first one always fits on the screen, with the names under its cards.
-double _shelvesTop(BuildContext context) =>
-    min(340, MediaQuery.sizeOf(context).height - ShelfRow.heightFor(CardShape.poster));
+/// A title, what kind of thing it is and the facts.
+const _leastHeading = 112.0;
+
+double _headingTop(BuildContext context) => Room.of(context).topBar + 14;
+
+/// Where the rows begin. The first one always fits on the screen, with the names under its cards. On a low page they
+/// take the place of the heading.
+double _shelvesTop(BuildContext context) {
+  final headingTop = _headingTop(context);
+  final top = min(340.0, MediaQuery.sizeOf(context).height - ShelfRow.heightFor(context, CardShape.poster));
+  final hasHeading = top - headingTop - _headingSpace >= _leastHeading * RoomText.growthOf(context);
+  return hasHeading ? top : headingTop;
+}
 
 /// Rows with the highlighted item described above them. Only those near the screen are built.
 class ShelvesWithHeading extends StatefulWidget {
@@ -93,17 +103,20 @@ class _Highlight extends StatelessWidget {
   final BaseItemDto? item;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      Positioned.fill(child: Backdrop(artwork: item?.backdrop ?? item?.wide)),
-      if (item case final BaseItemDto item)
-        PositionedDirectional(
-          start: Sizes.gutter,
-          top: _headingTop,
-          width: 660,
-          height: _shelvesTop(context) - _headingTop - _headingSpace,
-          child: ItemHeading(item: item),
-        ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final margins = Room.marginsOf(context);
+    return Stack(
+      children: [
+        Positioned.fill(child: Backdrop(artwork: item?.backdrop ?? item?.wide)),
+        if (item case final BaseItemDto item when _shelvesTop(context) > _headingTop(context))
+          PositionedDirectional(
+            start: margins.start,
+            top: _headingTop(context),
+            width: min(660, MediaQuery.sizeOf(context).width - margins.horizontal),
+            height: _shelvesTop(context) - _headingTop(context) - _headingSpace,
+            child: ItemHeading(item: item),
+          ),
+      ],
+    );
+  }
 }

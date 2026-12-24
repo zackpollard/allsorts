@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/observe.dart';
+import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
@@ -29,7 +30,7 @@ class GroupBadge extends StatelessWidget {
               alignment: Alignment.topLeft,
               child: Container(
                 constraints: const BoxConstraints(maxWidth: _width),
-                margin: const EdgeInsets.fromLTRB(Sizes.gutter, 32, 0, 0),
+                margin: EdgeInsets.only(left: Room.sidesOf(context).left, top: 32),
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
                 child: Row(

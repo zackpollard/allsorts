@@ -49,15 +49,20 @@ class ItemHeading extends StatelessWidget {
         const SizedBox(height: 12),
         if (facts.isNotEmpty) FactsLine(facts: facts),
         if (item.overview case final String overview when overview.isNotEmpty)
-          Flexible(child: LayoutBuilder(builder: (context, constraints) => _overview(overview, constraints.maxHeight))),
+          Flexible(
+            child: LayoutBuilder(
+              builder: (context, constraints) => _overview(context, overview, constraints.maxHeight),
+            ),
+          ),
       ],
     );
   }
 
   /// As much of it as there is room for.
-  Widget _overview(String overview, double height) {
+  Widget _overview(BuildContext context, String overview, double height) {
     final style = TextStyles.body;
-    final lines = min(_overviewLines, (height - _overviewSpace) ~/ (style.fontSize! * style.height!));
+    final line = MediaQuery.textScalerOf(context).scale(style.fontSize!) * style.height!;
+    final lines = min(_overviewLines, (height - _overviewSpace) ~/ line);
     return lines < 1
         ? const SizedBox()
         : Padding(

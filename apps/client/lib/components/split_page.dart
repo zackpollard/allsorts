@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -6,6 +8,7 @@ import '../screens/screen_corner.dart';
 import '../theme.dart';
 import 'button_row.dart';
 import 'option_menu.dart';
+import 'room.dart';
 import 'theme_media.dart';
 import 'tv_canvas.dart';
 
@@ -28,6 +31,9 @@ class SplitPage extends StatelessWidget {
   });
 
   static const _sideWidth = 360.0;
+
+  /// Of the picture, however low the page is.
+  static const _leastShare = 0.5;
 
   final Widget picture;
   final Size pictureSize;
@@ -81,13 +87,16 @@ class SplitPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: Sizes.gutter + _sideWidth,
-              padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - 16, top: Sizes.titleTop),
+              width: Room.marginsOf(context).start + _sideWidth,
+              padding: EdgeInsetsDirectional.only(
+                start: Room.marginsOf(context, inset: 16).start,
+                top: Room.of(context).titleTop,
+              ),
               child: _side(context),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: 30, end: Sizes.gutter),
+                padding: Room.marginsOf(context).copyWith(start: 30),
                 child: Column(
                   children: [
                     const CornerSpace.above(),
@@ -113,7 +122,7 @@ class SplitPage extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(Sizes.radius),
               child: SizedBox.fromSize(
-                size: pictureSize * (1 - TvCanvas.missingHeight(context) / 2 / pictureSize.height),
+                size: pictureSize * max(_leastShare, 1 - TvCanvas.missingHeight(context) / 2 / pictureSize.height),
                 child: picture,
               ),
             ),

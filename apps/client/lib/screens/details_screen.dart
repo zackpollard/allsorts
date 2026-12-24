@@ -10,6 +10,7 @@ import '../components/item_card.dart';
 import '../components/load_view.dart';
 import '../components/option_menu.dart';
 import '../components/prepared_start.dart';
+import '../components/room.dart';
 import '../components/section_column.dart';
 import '../constants.dart';
 import '../format.dart';
@@ -465,7 +466,7 @@ class _DetailsViewState extends State<_DetailsView> {
         // Their row keeps its room until they are there.
         canFocus: _related.seasons.isNotEmpty || more != null,
         builder: (node, {required isAutofocused}) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 20),
+          padding: Room.marginsOf(context, inset: 20),
           child: ButtonRow(
             focusNode: node,
             isQuiet: true,
@@ -487,7 +488,7 @@ class _DetailsViewState extends State<_DetailsView> {
       if (seasonId != null)
         Section(
           id: 'episodes',
-          height: SeasonEpisodes.height,
+          height: SeasonEpisodes.heightOf(context),
           builder: (node, {required isAutofocused}) => SeasonEpisodes(
             // Each season keeps a place of its own in the row.
             key: PageStorageKey(seasonId),
@@ -543,7 +544,7 @@ class _DetailsViewState extends State<_DetailsView> {
       if (guests.isNotEmpty) creditSection(context, id: 'guests', title: t('guest_stars'), credits: guests),
       // The server makes these pictures only when it is told to. An audiobook has none, and its chapters matter more.
       if (_canPlay && (_version.chapters.firstOrNull?.imageTag != null || _item.isBook && _version.chapters.length > 1))
-        chapterSection(_version, onSelect: (start) => _play(_item, from: start)),
+        chapterSection(context, _version, onSelect: (start) => _play(_item, from: start)),
       if (_related.extras.isNotEmpty)
         itemSection(
           context,

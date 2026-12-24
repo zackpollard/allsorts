@@ -11,6 +11,7 @@ import '../components/letter_rail.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
+import '../components/room.dart';
 import '../components/setting_list.dart';
 import '../format.dart';
 import '../i18n.dart';
@@ -34,7 +35,7 @@ class ItemListView extends StatefulWidget {
     this.shape = CardShape.poster,
     this.focusNode,
     this.title,
-    this.top = Sizes.topBar,
+    required this.top,
     this.settingsName,
     this.onSearch,
   });
@@ -322,7 +323,7 @@ class _ItemListViewState extends State<ItemListView> {
       children: [
         SizedBox(height: widget.top),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+          padding: Room.marginsOf(context),
           child: Observe(_items.revision, builder: (_, _) => _bar()),
         ),
         const SizedBox(height: 14),
@@ -394,7 +395,7 @@ class _ItemListViewState extends State<ItemListView> {
           ),
         ),
         Text(_status, style: TextStyles.small),
-        if (widget.title != null) const CornerSpace.beside(),
+        if (widget.title != null) const CornerSpace.besideTitle(),
       ],
     );
   }

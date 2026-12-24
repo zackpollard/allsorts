@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/room.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../theme.dart';
@@ -40,7 +41,7 @@ class PhotoControls extends StatelessWidget {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(Sizes.gutter, 70, Sizes.gutter, 30),
+        padding: Room.marginsOf(context).copyWith(top: 70, bottom: 30),
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

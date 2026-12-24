@@ -13,6 +13,7 @@ import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
 import '../../components/observe.dart';
 import '../../components/option_menu.dart';
+import '../../components/room.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../dev/timing.dart';
@@ -514,7 +515,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
             SizedBox(
               height: ProgrammeBand.height,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+                padding: Room.sidesOf(context),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 30,
@@ -619,7 +620,8 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   }
 
   Widget _gridWithHours() => Padding(
-    padding: const EdgeInsets.only(left: _left),
+    // So that the numbers stand below the title.
+    padding: EdgeInsets.only(left: Room.sidesOf(context, inset: _ChannelCell.inset).left),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -726,9 +728,6 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       ),
     ),
   );
-
-  /// So that the numbers stand below the title.
-  static const double _left = Sizes.gutter - _ChannelCell.inset;
 
   void _fit(Size size) {
     if (size == _size) {

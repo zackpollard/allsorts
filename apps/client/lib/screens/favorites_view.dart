@@ -1,9 +1,9 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../components/room.dart';
 import '../i18n.dart';
 import '../scope.dart';
-import '../theme.dart';
 import 'shelves_page.dart';
 
 /// Everything someone marked as a favourite, with a row for each kind.
@@ -16,7 +16,7 @@ class FavoritesView extends StatelessWidget {
   Widget build(BuildContext context) {
     final Library library = SessionScope.of(context).library;
     return Padding(
-      padding: const EdgeInsets.only(top: Sizes.topBar + 14),
+      padding: EdgeInsets.only(top: Room.of(context).topBar + 14),
       child: ShelvesPage(
         focusNode: focusNode,
         load: () async => library.browse.getFavorites(),

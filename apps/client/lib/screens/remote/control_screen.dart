@@ -11,6 +11,7 @@ import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/item_heading.dart';
 import '../../components/option_menu.dart';
+import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
@@ -319,7 +320,7 @@ class _ControlsState extends State<_Controls> {
         children: [
           Backdrop(artwork: item?.backdrop),
           Padding(
-            padding: const EdgeInsets.fromLTRB(Sizes.gutter, Sizes.titleTop, Sizes.gutter, 0),
+            padding: Room.marginsOf(context).copyWith(top: Room.of(context).titleTop),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

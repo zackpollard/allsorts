@@ -9,6 +9,7 @@ import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/quiet_panel.dart';
+import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/split_page.dart';
 import '../../format.dart';
@@ -103,9 +104,10 @@ class _SeasonViewState extends State<_SeasonView> {
   @override
   Widget build(BuildContext context) {
     final season = widget.season;
+    final picture = Room.of(context).poster;
     return SplitPage(
-      picture: ArtworkImage(artwork: season.poster, width: Sizes.poster.width, icon: AppIcons.series),
-      pictureSize: Sizes.poster,
+      picture: ArtworkImage(artwork: season.poster, width: picture.width, icon: AppIcons.series),
+      pictureSize: picture,
       kicker: season.seriesName,
       title: season.name ?? '',
       facts: [

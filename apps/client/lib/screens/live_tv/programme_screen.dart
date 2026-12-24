@@ -10,6 +10,7 @@ import '../../components/clock.dart';
 import '../../components/load_view.dart';
 import '../../components/markable.dart';
 import '../../components/reading_page.dart';
+import '../../components/room.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
@@ -134,9 +135,9 @@ class _ProgrammePageState extends State<_ProgrammePage> {
       if (_item.genres.isNotEmpty) _item.genres.take(2).join(', '),
     ];
     return SizedBox(
-      height: DetailsHeading.height,
+      height: DetailsHeading.heightOf(context),
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: Sizes.gutter - Story.inset, bottom: 12),
+        padding: Room.marginsOf(context, inset: Story.inset).copyWith(bottom: 12),
         child: SizedBox(
           width: Sizes.widestText,
           child: Column(

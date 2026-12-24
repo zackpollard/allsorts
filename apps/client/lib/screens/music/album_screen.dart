@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/theme_media.dart';
 import '../../components/tv_canvas.dart';
@@ -56,6 +57,7 @@ class _AlbumViewState extends State<_AlbumView> {
   /// Leaves room for the sign of what is playing.
   static const _top = 80.0;
   static const _coverSize = 300.0;
+  static const _leastCover = 120.0;
   static const _sideWidth = 360.0;
   static const _height = 640.0;
 
@@ -167,13 +169,13 @@ class _AlbumViewState extends State<_AlbumView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(Sizes.gutter, _top, 30, 0),
+            padding: EdgeInsetsDirectional.only(start: Room.marginsOf(context).start, top: _top, end: 30),
             child: SizedBox(
               width: _sideWidth,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Cover(item: _album, size: _coverSize - TvCanvas.missingHeight(context) / 2),
+                  Cover(item: _album, size: max(_leastCover, _coverSize - TvCanvas.missingHeight(context) / 2)),
                   const SizedBox(height: 22),
                   Text(_album.name ?? '', style: TextStyles.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
@@ -224,7 +226,7 @@ class _AlbumViewState extends State<_AlbumView> {
       headings: {
         for (final MapEntry(key: index, value: disc) in mapDiscs(_tracks).entries) index: t('disc', {'number': disc}),
       },
-      padding: const EdgeInsetsDirectional.fromSTEB(0, _top, Sizes.gutter - SongRow.inset, 30),
+      padding: Room.marginsOf(context, inset: SongRow.inset).copyWith(start: 0, top: _top, bottom: 30),
       onSelect: (index) => unawaited(_music.playAll(_tracks, start: index)),
       onHold: (index) => unawaited(showItemMenu(context, _tracks[index], pageId: _album.id)),
       onPress: (press) {

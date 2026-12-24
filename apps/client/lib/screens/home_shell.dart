@@ -11,6 +11,7 @@ import '../components/highlight.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/quiet_panel.dart';
+import '../components/room.dart';
 import '../components/tabbed_view.dart';
 import '../components/while_in_front.dart';
 import '../constants.dart';
@@ -326,10 +327,10 @@ class _TabsState extends State<_Tabs> {
               child: KeyedSubtree(key: ValueKey(_tabs[_index].id), child: _tabs[_index].builder(_content)),
             ),
           ),
-          Positioned(
-            top: 24,
-            left: Sizes.gutter - 20,
-            right: Sizes.gutter - 20,
+          PositionedDirectional(
+            top: Room.of(context).barTop,
+            start: Room.marginsOf(context, inset: 20).start,
+            end: Room.marginsOf(context, inset: 20).end,
             child: Row(
               children: [
                 // Long rows of libraries end at the clock instead of running under it.

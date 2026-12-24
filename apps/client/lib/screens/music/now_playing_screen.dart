@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/load_view.dart';
+import '../../components/room.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
 import '../../components/volume.dart';
@@ -304,7 +305,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         children: [
           CoverGlow(artwork: _song.poster),
           Padding(
-            padding: const EdgeInsets.fromLTRB(Sizes.gutter, 44, Sizes.gutter, 22),
+            padding: Room.sidesOf(context).copyWith(top: 44, bottom: 22),
             child: Column(
               children: [
                 Expanded(
@@ -327,14 +328,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           if (ServicesScope.of(context).platform.isAtDesk)
             // In line with the buttons.
             Positioned(
-              right: Sizes.gutter,
+              right: Room.sidesOf(context).right,
               bottom: 64,
               child: VolumeControl(player: _player),
             ),
           if (_offer case final SleepOffer offer)
             Positioned(
               top: 44,
-              right: Sizes.gutter,
+              right: Room.sidesOf(context).right,
               child: OfferView(
                 offer: offer,
                 focusNode: _offerNode,
@@ -359,7 +360,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         children: [
           Cover(
             item: _song,
-            size: _coverSize(430, canvas: canvas, room: canvas.width - 2 * Sizes.gutter - 60 - _titleWidth),
+            size: _coverSize(
+              430,
+              canvas: canvas,
+              room: canvas.width - Room.sidesOf(context).horizontal - 60 - _titleWidth,
+            ),
           ),
           Flexible(
             child: SizedBox(width: _titleWidth, child: title),

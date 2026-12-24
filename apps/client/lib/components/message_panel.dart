@@ -5,6 +5,7 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'markable.dart';
 import 'pressable.dart';
+import 'room.dart';
 
 /// Says why there is nothing to see, with at most one thing to do about it. The area around it takes the presses.
 class MessagePanel extends StatelessWidget {
@@ -24,7 +25,7 @@ class MessagePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+      padding: Room.marginsOf(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         spacing: 20,

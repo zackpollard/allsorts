@@ -8,6 +8,7 @@ import '../../components/button_row.dart';
 import '../../components/dialog.dart';
 import '../../components/page_clicks.dart';
 import '../../components/question.dart';
+import '../../components/room.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
 import '../../components/way_back.dart';
@@ -250,7 +251,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
   );
 
   Widget _buildTitle() => Container(
-    padding: const EdgeInsets.fromLTRB(Sizes.gutter, 28, Sizes.gutter, 60),
+    padding: Room.marginsOf(context).copyWith(top: 28, bottom: 60),
     decoration: const BoxDecoration(gradient: _fromTop),
     child: Row(
       children: [
@@ -282,7 +283,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
   );
 
   Widget _buildControls() => Container(
-    padding: const EdgeInsets.fromLTRB(Sizes.gutter, 80, Sizes.gutter, 28),
+    padding: Room.marginsOf(context).copyWith(top: 80, bottom: 28),
     decoration: const BoxDecoration(gradient: _fromBottom),
     child: Column(
       mainAxisSize: MainAxisSize.min,

@@ -2,12 +2,12 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
+import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
-import '../../theme.dart';
 import 'about_page.dart';
 import '../music/music_settings.dart';
 import 'display_page.dart';
@@ -33,7 +33,7 @@ class SettingsView extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: Container(
         width: SettingsPage.width,
-        padding: const EdgeInsets.only(top: Sizes.topBar),
+        padding: EdgeInsets.only(top: Room.of(context).topBar),
         // Whoever adds a page puts it where people would look: the person, what they see, what they
         // play, then the TV and the server.
         child: SettingList(

@@ -135,9 +135,8 @@ class BackArrow extends StatefulWidget {
   static const _inset = (size - _iconSize) / 2;
   static const _iconSize = 22.0;
 
-  static ({double start, double top}) placeIn(Room room) => room.hasWideMargins
-      ? (start: (room.margin - size) / 2, top: 27)
-      : (start: room.margin - _inset, top: Room.lineTop);
+  static ({double start, double top}) placeIn(Room room) =>
+      room.isAmple ? (start: (room.margin - size) / 2, top: 27) : (start: room.margin - _inset, top: Room.lineTop);
 
   @override
   State<BackArrow> createState() => _BackArrowState();

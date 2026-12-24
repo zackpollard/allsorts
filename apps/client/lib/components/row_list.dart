@@ -8,6 +8,8 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'highlight_scroll.dart';
 import 'pressable.dart';
+import 'room.dart';
+import 'room_text.dart';
 
 /// Wide rows under each other, as one stop for the remote. They are built as they come into view, so there
 /// can be thousands. Whoever shows the list keeps [index], and can move the highlight with it.
@@ -24,13 +26,13 @@ class RowList extends StatefulWidget {
     this.onHold,
     this.onPlay,
     this.isAutofocused = false,
-    this.top = Sizes.titleTop,
+    this.top,
   });
 
   final int count;
   final int index;
 
-  /// Height of one row with the gap after it.
+  /// Height of one row with the gap after it, with texts of the usual size.
   final double extent;
 
   /// Builds a row. Null for one that is still loading.
@@ -44,8 +46,8 @@ class RowList extends StatefulWidget {
   final FocusNode focusNode;
   final bool isAutofocused;
 
-  /// Room above the first row.
-  final double top;
+  /// Room above the first row. As above the title of a page, unless told otherwise.
+  final double? top;
 
   @override
   State<RowList> createState() => _RowListState();
@@ -54,9 +56,22 @@ class RowList extends StatefulWidget {
 class _RowListState extends State<RowList> {
   late final _scroll = HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
   bool _hasFocus = false;
+  late Room _room;
+  late double _growth;
 
   /// The row that the mouse brought the highlight to. The list stays where it is for that.
   int? _pointed;
+
+  double get _top => widget.top ?? _room.titleTop;
+
+  double get _extent => widget.extent * _growth;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _room = Room.of(context);
+    _growth = RoomText.growthOf(context);
+  }
 
   @override
   void didUpdateWidget(RowList old) {
@@ -104,12 +119,12 @@ class _RowListState extends State<RowList> {
   }
 
   void _stayInSight() => _highlight(
-    min(_scroll.lineInSight(widget.index, extent: widget.extent, before: widget.top), max(0, widget.count - 1)),
+    min(_scroll.lineInSight(widget.index, extent: _extent, before: _top), max(0, widget.count - 1)),
     isPointed: true,
   );
 
   /// Keeps the highlighted row near the middle.
-  double _offsetIn(double viewport) => (widget.index + 0.5) * widget.extent - viewport / 2;
+  double _offsetIn(double viewport) => (widget.index + 0.5) * _extent - viewport / 2;
 
   @override
   Widget build(BuildContext context) => RemoteArea(
@@ -121,8 +136,8 @@ class _RowListState extends State<RowList> {
     child: RowWidth(
       child: ListView.builder(
         controller: _scroll,
-        padding: EdgeInsets.only(top: widget.top, bottom: Sizes.titleTop),
-        itemExtent: widget.extent,
+        padding: EdgeInsets.only(top: _top, bottom: Sizes.titleTop),
+        itemExtent: _extent,
         itemCount: widget.count,
         itemBuilder: (context, index) {
           final isFocused = _hasFocus && index == widget.index;

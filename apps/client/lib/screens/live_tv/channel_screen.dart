@@ -8,6 +8,7 @@ import '../../components/button_row.dart';
 import '../../components/channel_logo.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
+import '../../components/room.dart';
 import '../../components/spinner.dart';
 import '../../components/split_page.dart';
 import '../../i18n.dart';
@@ -115,7 +116,7 @@ class _ChannelPageState extends State<_ChannelPage> {
             count: _coming.total!,
             at: _at,
             hasChannel: false,
-            top: Sizes.titleTop,
+            top: Room.of(context).titleTop,
             focusNode: _rows,
             onSelect: (programme) => selectProgramme(context, programme),
             onHold: (programme) => unawaited(showProgrammeMenu(context, programme)),

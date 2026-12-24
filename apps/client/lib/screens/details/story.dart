@@ -20,8 +20,10 @@ class Story extends StatefulWidget {
   static const _space = 8.0;
 
   /// What it takes at most.
-  static double heightFor(int lineCount) =>
-      (TextStyles.body.fontSize! * TextStyles.body.height! * lineCount).ceilToDouble() + 2 * _space;
+  static double heightFor(BuildContext context, int lineCount) =>
+      (MediaQuery.textScalerOf(context).scale(TextStyles.body.fontSize!) * TextStyles.body.height! * lineCount)
+          .ceilToDouble() +
+      2 * _space;
 
   final String? text;
   final int lineCount;

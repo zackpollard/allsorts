@@ -9,6 +9,8 @@ import 'card_row.dart';
 import 'focus_frame.dart';
 import 'item_card.dart';
 import 'picture_card.dart';
+import 'room.dart';
+import 'room_text.dart';
 
 /// Where a row offers the whole list it is the start of.
 enum ShowAll { first, last }
@@ -45,7 +47,8 @@ class ShelfRow extends StatelessWidget {
   /// Stands for the card that shows all, see [CardRow.idOf].
   static const _allId = 'all';
 
-  static double heightFor(CardShape shape) => CardShelf.heightFor(shape.size);
+  static double heightFor(BuildContext context, CardShape shape) =>
+      CardShelf.heightFor(context, shape.sizeIn(Room.of(context)));
 
   final String title;
 
@@ -127,7 +130,7 @@ class ShelfRow extends StatelessWidget {
     title: title,
     note: failure,
     count: _count,
-    size: shape.size,
+    size: shape.sizeIn(Room.of(context)),
     focusNode: focusNode,
     isAutofocused: isAutofocused,
     initialIndex: initialIndex,
@@ -142,17 +145,19 @@ class ShelfRow extends StatelessWidget {
   );
 
   Widget _card(BuildContext context, int index, {required bool isFocused}) {
+    final size = shape.sizeIn(Room.of(context));
     if (items == null) {
-      return EmptyCard(shape: shape, isFocused: isFocused);
+      return EmptyCard(shape: shape, size: size, isFocused: isFocused);
     }
 
     markCards(items!);
     final item = _itemAt(index);
     return item == null
-        ? _AllCard(shape: shape, isFocused: isFocused)
+        ? _AllCard(size: size, isFocused: isFocused)
         : ItemCard(
             item: item,
             shape: shape,
+            size: size,
             isFocused: isFocused,
             caption: caption,
             artwork: artwork,
@@ -184,7 +189,8 @@ class CardShelf extends StatefulWidget {
 
   static const _bottomSpace = 14.0;
 
-  static double heightFor(Size size) => ShelfTitle.height + size.height + PictureCard.labelHeight + _bottomSpace;
+  static double heightFor(BuildContext context, Size size) =>
+      ShelfTitle.heightOf(context) + size.height + PictureCard.labelHeightOf(context) + _bottomSpace;
 
   final String title;
 
@@ -224,8 +230,8 @@ class _CardShelfState extends State<CardShelf> {
       ShelfTitle(widget.title, note: widget.note, isActive: _hasFocus),
       CardRow(
         count: widget.count,
-        extent: widget.size.width + Sizes.cardGap,
-        height: widget.size.height + PictureCard.labelHeight,
+        extent: widget.size.width + Room.of(context).cardGap,
+        height: widget.size.height + PictureCard.labelHeightOf(context),
         focusNode: widget.focusNode,
         isAutofocused: widget.isAutofocused,
         initialIndex: widget.initialIndex,
@@ -245,9 +251,9 @@ class _CardShelfState extends State<CardShelf> {
 
 /// Opens the whole list a row is the start of.
 class _AllCard extends StatelessWidget {
-  const _AllCard({required this.shape, required this.isFocused});
+  const _AllCard({required this.size, required this.isFocused});
 
-  final CardShape shape;
+  final Size size;
   final bool isFocused;
 
   @override
@@ -256,8 +262,8 @@ class _AllCard extends StatelessWidget {
     child: FocusFrame(
       isFocused: isFocused,
       child: Container(
-        width: shape.size.width,
-        height: shape.size.height,
+        width: size.width,
+        height: size.height,
         decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(Sizes.radius)),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -275,7 +281,7 @@ class _AllCard extends StatelessWidget {
 class ShelfTitle extends StatelessWidget {
   const ShelfTitle(this.title, {super.key, this.note, required this.isActive});
 
-  static const height = 40.0;
+  static double heightOf(BuildContext context) => 40 * RoomText.growthOf(context);
 
   final String title;
 
@@ -287,8 +293,8 @@ class ShelfTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: height,
-    padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+    height: heightOf(context),
+    padding: Room.marginsOf(context),
     child: Text.rich(
       TextSpan(
         text: title,

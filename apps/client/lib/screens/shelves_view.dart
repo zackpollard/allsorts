@@ -10,6 +10,8 @@ import '../components/item_card.dart';
 import '../components/load_view.dart';
 import '../components/message_panel.dart';
 import '../components/observe.dart';
+import '../components/room.dart';
+import '../components/room_text.dart';
 import '../components/section_column.dart';
 import '../components/shelf_row.dart';
 import '../components/spinner.dart';
@@ -19,7 +21,6 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
-import '../theme.dart';
 import 'item_menu.dart';
 import 'live_tv/live_tv_lists.dart';
 import 'live_tv/live_tv_texts.dart';
@@ -166,6 +167,7 @@ class _ShelvesViewState extends State<ShelvesView> {
 
   Section _section(Shelf shelf) => _isStrip(shelf.kind)
       ? buttonSection(
+          context,
           id: shelf.id,
           title: describeShelf(shelf, today: _today),
           actions: [
@@ -179,7 +181,7 @@ class _ShelvesViewState extends State<ShelvesView> {
         )
       : Section(
           id: shelf.id,
-          height: ShelfRow.heightFor(shapeOf(shelf)),
+          height: ShelfRow.heightFor(context, shapeOf(shelf)),
           builder: (node, {required isAutofocused}) => _ShelfView(
             shelf: shelf,
             title: describeShelf(shelf, today: _today),
@@ -335,15 +337,20 @@ class _ShelfViewState extends State<_ShelfView> {
 }
 
 /// A titled row of buttons.
-Section buttonSection({required Object id, required String title, required List<RowAction> actions}) => Section(
+Section buttonSection(
+  BuildContext context, {
+  required Object id,
+  required String title,
+  required List<RowAction> actions,
+}) => Section(
   id: id,
-  height: 116,
+  height: 116 * RoomText.growthOf(context),
   builder: (node, {required isAutofocused}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       ShelfTitle(title, isActive: false),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+        padding: Room.marginsOf(context),
         child: ButtonRow(focusNode: node, isAutofocused: isAutofocused, isOpenEnded: true, actions: actions),
       ),
     ],

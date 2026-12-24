@@ -6,6 +6,8 @@ import '../constants.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'button_row.dart';
+import 'room.dart';
+import 'way_back.dart';
 
 class ViewTab {
   const ViewTab({required this.id, required this.label, required this.builder, this.count = 0});
@@ -31,7 +33,7 @@ class PageNode extends FocusNode {
 
 /// Views of one library, chosen from a row above them.
 class TabbedView extends StatefulWidget {
-  const TabbedView({super.key, required this.tabs, this.initialId, this.focusNode, this.top = Sizes.topBar});
+  const TabbedView({super.key, required this.tabs, this.initialId, this.focusNode});
 
   final List<ViewTab> tabs;
 
@@ -40,9 +42,6 @@ class TabbedView extends StatefulWidget {
 
   /// The content. A [PageNode] knows the row as well.
   final FocusNode? focusNode;
-
-  /// Room for whatever is above.
-  final double top;
 
   @override
   State<TabbedView> createState() => _TabbedViewState();
@@ -128,9 +127,9 @@ class _TabbedViewState extends State<TabbedView> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      SizedBox(height: widget.top),
+      SizedBox(height: Room.of(context).topBar),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 20),
+        padding: Room.marginsOf(context, inset: 20),
         child: ButtonRow(
           focusNode: _row,
           isQuiet: true,
@@ -152,4 +151,24 @@ class _TabbedViewState extends State<TabbedView> {
       ),
     ],
   );
+}
+
+/// The name of a page that has what one of the first screen has: it stands where the places are there.
+class TitleAbove extends StatelessWidget {
+  const TitleAbove(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final margins = Room.marginsOf(context);
+    final isAmple = Room.of(context).isAmple;
+    return PositionedDirectional(
+      top: isAmple ? 32 : 14,
+      // In a small room the way back is in the same line.
+      start: margins.start + (isAmple ? 0 : BackArrow.size),
+      end: margins.end,
+      child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
 }

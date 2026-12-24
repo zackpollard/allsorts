@@ -8,6 +8,7 @@ import '../app.dart';
 import '../components/button_row.dart';
 import '../components/desk_field.dart';
 import '../components/observe.dart';
+import '../components/room.dart';
 import '../components/section_column.dart';
 import '../components/text_input.dart';
 import '../components/tv_keyboard.dart';
@@ -45,14 +46,14 @@ class _SearchScreenState extends State<_SearchScreen> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: SearchView(focusNode: _keyboard, library: widget.library, top: Sizes.titleTop),
+    child: SearchView(focusNode: _keyboard, library: widget.library, top: Room.of(context).titleTop),
   );
 }
 
 /// What was found appears while typing: beside the keyboard of a TV, or below the field at a desk. Until then there are
 /// earlier searches, and something to pick without typing.
 class SearchView extends StatefulWidget {
-  const SearchView({super.key, required this.focusNode, this.library, this.top = Sizes.topBar});
+  const SearchView({super.key, required this.focusNode, this.library, this.top});
 
   /// Goes to where the words are typed.
   final FocusNode focusNode;
@@ -61,7 +62,7 @@ class SearchView extends StatefulWidget {
   final BaseItemDto? library;
 
   /// Room for whatever is above.
-  final double top;
+  final double? top;
 
   @override
   State<SearchView> createState() => _SearchViewState();
@@ -241,7 +242,7 @@ class _SearchViewState extends State<SearchView> {
     canFocus: false,
     onPress: _isAtDesk ? _onPressAtDesk : _onPress,
     child: Padding(
-      padding: EdgeInsets.only(top: widget.top),
+      padding: EdgeInsets.only(top: widget.top ?? Room.of(context).topBar),
       child: _isAtDesk ? _belowField() : _besideKeyboard(),
     ),
   );
@@ -250,7 +251,7 @@ class _SearchViewState extends State<SearchView> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+        padding: Room.marginsOf(context),
         child: Row(
           spacing: 18,
           children: [
@@ -269,7 +270,7 @@ class _SearchViewState extends State<SearchView> {
             ),
             if (widget.library case final BaseItemDto library) ...[
               Flexible(child: _placeChoice(library)),
-              const CornerSpace.beside(),
+              const CornerSpace.besideTitle(),
             ],
           ],
         ),
@@ -284,7 +285,7 @@ class _SearchViewState extends State<SearchView> {
     children: [
       Container(
         width: 400,
-        padding: const EdgeInsetsDirectional.only(start: Sizes.gutter),
+        padding: EdgeInsetsDirectional.only(start: Room.marginsOf(context).start),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 18,
@@ -335,6 +336,7 @@ class _SearchViewState extends State<SearchView> {
   );
 
   Section _history(List<String> searches) => buttonSection(
+    context,
     id: 'history',
     title: t('search_history'),
     actions: [

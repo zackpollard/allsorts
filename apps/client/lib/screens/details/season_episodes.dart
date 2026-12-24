@@ -26,7 +26,7 @@ class SeasonEpisodes extends StatelessWidget {
     required this.onSelect,
   });
 
-  static final height = ShelfRow.heightFor(CardShape.wide);
+  static double heightOf(BuildContext context) => ShelfRow.heightFor(context, CardShape.wide);
 
   final String seriesId;
   final String seasonId;

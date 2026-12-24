@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/button_row.dart';
 import '../components/item_card.dart';
 import '../components/observe.dart';
+import '../components/room.dart';
 import '../components/volume.dart';
 import '../constants.dart';
 import '../format.dart';
@@ -84,7 +85,7 @@ class PlayerControls extends StatelessWidget {
             // A click up here is for the picture, and one that just misses a button is for nothing.
             IgnorePointer(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(Sizes.gutter, 90, Sizes.gutter, 0),
+                padding: Room.marginsOf(context).copyWith(top: 90),
                 // The preview above the timeline takes its place.
                 child: Observe(
                   scrubber.target,
@@ -95,7 +96,7 @@ class PlayerControls extends StatelessWidget {
             Listener(
               behavior: HitTestBehavior.opaque,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(Sizes.gutter, 0, Sizes.gutter, 34),
+                padding: Room.marginsOf(context).copyWith(bottom: 34),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

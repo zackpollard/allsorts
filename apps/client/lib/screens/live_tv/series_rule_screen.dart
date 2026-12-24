@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/reading_page.dart';
+import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -152,12 +153,15 @@ class _RulePageState extends State<_RulePage> {
     canFocus: false,
     onPress: _onPress,
     child: Padding(
-      padding: const EdgeInsetsDirectional.only(top: Sizes.titleTop, start: Sizes.gutter - 16),
+      padding: EdgeInsetsDirectional.only(
+        top: Room.of(context).titleTop,
+        start: Room.marginsOf(context, inset: 16).start,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: 16, end: Sizes.gutter, bottom: 18),
+            padding: EdgeInsetsDirectional.only(start: 16, end: Room.marginsOf(context).end, bottom: 18),
             child: Text(widget.rule.name ?? '', style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           Expanded(
@@ -171,7 +175,7 @@ class _RulePageState extends State<_RulePage> {
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: Sizes.gutter - TimerRows.inset),
+                    padding: EdgeInsetsDirectional.only(end: Room.marginsOf(context, inset: TimerRows.inset).end),
                     child: _timers(),
                   ),
                 ),

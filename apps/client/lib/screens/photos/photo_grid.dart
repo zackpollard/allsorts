@@ -11,6 +11,7 @@ import '../../components/highlight_scroll.dart';
 import '../../components/item_card.dart';
 import '../../components/kept.dart';
 import '../../components/pressable.dart';
+import '../../components/room.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../icons.dart';
@@ -72,7 +73,7 @@ class _PhotoGridState extends State<PhotoGrid> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final room = MediaQuery.sizeOf(context).width - 2 * Sizes.gutter + _gap;
+    final room = MediaQuery.sizeOf(context).width - Room.marginsOf(context).horizontal + _gap;
     final columns = max(_fewestColumns, (room / (PhotoTile.pictureWidth + _gap)).round());
     if (columns != _columns) {
       _columns = columns;
@@ -154,7 +155,7 @@ class _PhotoGridState extends State<PhotoGrid> {
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: GridView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(Sizes.gutter, _topSpace, Sizes.gutter, 40),
+      padding: Room.marginsOf(context).copyWith(top: _topSpace, bottom: 40),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: _columns,
         mainAxisExtent: PhotoTile.height,

@@ -9,6 +9,7 @@ import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
 import '../../components/quiet_panel.dart';
+import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -240,7 +241,7 @@ class _PhotoListState extends State<PhotoList> {
       children: [
         SizedBox(height: widget.top),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+          padding: Room.marginsOf(context),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -255,7 +256,7 @@ class _PhotoListState extends State<PhotoList> {
                   ],
                 ),
               ),
-              if (widget.title != null) const CornerSpace.beside(),
+              if (widget.title != null) const CornerSpace.besideTitle(),
             ],
           ),
         ),
@@ -297,6 +298,6 @@ class PhotoFolderScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: PhotoList(parentId: folder.id!, title: folder.name, top: Sizes.titleTop),
+    child: PhotoList(parentId: folder.id!, title: folder.name, top: Room.of(context).titleTop),
   );
 }

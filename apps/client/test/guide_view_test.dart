@@ -49,7 +49,7 @@ void main() {
 
   for (final (screen, window, halfHours) in const [
     ('a TV', null, 5),
-    ('a narrow window', Size(900, 600), 3),
+    ('a narrow window', Size(900, 600), 4),
     ('a window', Size(1280, 800), 6),
     ('a wide window', Size(2560, 1440), 8),
   ]) {

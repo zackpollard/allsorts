@@ -8,6 +8,7 @@ import '../../components/channel_logo.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
+import '../../components/room.dart';
 import '../../components/tv_keyboard.dart';
 import '../../components/way_back.dart';
 import '../../constants.dart';
@@ -118,7 +119,7 @@ class _DialScreenState extends State<_DialScreen> {
     child: Align(
       alignment: AlignmentDirectional.topEnd,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter, vertical: 40),
+        padding: Room.marginsOf(context).copyWith(top: 40, bottom: 40),
         child: RemoteArea(
           isAutofocused: !_hasKeys,
           canFocus: !_hasKeys,

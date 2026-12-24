@@ -12,6 +12,7 @@ import '../../components/observe.dart';
 import '../../components/outside_gate.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/request_mark.dart';
+import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/tabbed_view.dart';
 import '../../i18n.dart';
@@ -88,7 +89,7 @@ class _RequestListScreenState extends State<RequestListScreen> {
           Positioned.fill(
             child: _lists.length == 1
                 ? Padding(
-                    padding: const EdgeInsets.only(top: Sizes.topBar),
+                    padding: EdgeInsets.only(top: Room.of(context).topBar),
                     child: _list(RequestFilter.own, _content),
                   )
                 : Observe(
@@ -112,12 +113,7 @@ class _RequestListScreenState extends State<RequestListScreen> {
                     ),
                   ),
           ),
-          PositionedDirectional(
-            start: Sizes.gutter,
-            end: Sizes.gutter,
-            top: 32,
-            child: Text(t(_lists.length == 1 ? 'your_requests' : 'requests'), style: TextStyles.title),
-          ),
+          TitleAbove(t(_lists.length == 1 ? 'your_requests' : 'requests')),
         ],
       ),
     ),
@@ -256,7 +252,7 @@ class _RequestLinesState extends State<_RequestLines> {
           },
         )
       : Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 12),
+          padding: Room.marginsOf(context, inset: 12),
           child: RowList(
             count: _count,
             index: _index,

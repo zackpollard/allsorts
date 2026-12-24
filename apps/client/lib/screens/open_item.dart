@@ -6,6 +6,8 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../components/item_card.dart';
+import '../components/room.dart';
+import '../components/tabbed_view.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'details/collection_screen.dart';
@@ -125,12 +127,7 @@ class _LibraryScreenState extends State<_LibraryScreen> {
     child: Stack(
       children: [
         Positioned.fill(child: tabFor(widget.view, _content)),
-        PositionedDirectional(
-          start: Sizes.gutter,
-          end: Sizes.gutter,
-          top: 32,
-          child: Text(widget.view.name ?? '', style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
+        TitleAbove(widget.view.name ?? ''),
       ],
     ),
   );
@@ -146,6 +143,6 @@ class _ListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: ItemListView(query: query, title: title, shape: shape, top: Sizes.titleTop),
+    child: ItemListView(query: query, title: title, shape: shape, top: Room.of(context).titleTop),
   );
 }

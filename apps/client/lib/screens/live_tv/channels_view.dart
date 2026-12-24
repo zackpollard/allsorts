@@ -5,11 +5,11 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/button_row.dart';
 import '../../components/observe.dart';
+import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
-import '../../theme.dart';
 import 'channel_dial.dart';
 import 'channel_list.dart';
 import 'live_tv_actions.dart';
@@ -73,7 +73,7 @@ class _ChannelsViewState extends State<ChannelsView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+          padding: Room.marginsOf(context),
           child: Observe(
             _guide.filter,
             builder: (context, filter) => ButtonRow(
@@ -92,7 +92,7 @@ class _ChannelsViewState extends State<ChannelsView> {
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 17),
+            padding: Room.marginsOf(context, inset: 17),
             child: ChannelList(
               key: _list,
               focusNode: widget.focusNode,

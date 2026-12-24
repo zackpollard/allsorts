@@ -10,6 +10,7 @@ import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
 import '../../components/observe.dart';
 import '../../components/option_menu.dart';
+import '../../components/room.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -199,9 +200,9 @@ class _LiveTvListState extends State<_LiveTvList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: Sizes.titleTop),
+          SizedBox(height: Room.of(context).titleTop),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+            padding: Room.marginsOf(context),
             child: Row(
               spacing: 26,
               children: [

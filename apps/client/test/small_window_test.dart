@@ -84,8 +84,8 @@ void main() {
           expect(place.left, greaterThan(places[index].right), reason: '${icons[index + 1]} lies over ${icons[index]}');
         }
         expect(places.last.right, lessThan(window.width));
-        // The first ones keep their name.
-        expect(find.text('Audio'), findsOneWidget);
+        // The first ones keep their name, where there is any room for that.
+        expect(find.text('Audio'), window.width < 700 ? findsNothing : findsOneWidget);
         expect(find.text('More'), findsNothing);
         await ctx.finish();
       });
@@ -150,7 +150,7 @@ void main() {
       Future<double> lightIn(Rect area) async => (await ctx.brightestIn(area)).computeLuminance();
 
       final row = tester.getRect(find.byIcon(AppIcons.search));
-      expect(await lightIn(Rect.fromLTRB(arrow.left - 60, row.top, arrow.left - 25, row.bottom)), greaterThan(0.2));
+      expect(await lightIn(Rect.fromLTRB(arrow.left - 80, row.top, arrow.left - 25, row.bottom)), greaterThan(0.2));
       expect(await lightIn(Rect.fromLTRB(arrow.left - 4, row.top, arrow.left, row.bottom)), lessThan(0.05));
       await ctx.finish();
     });

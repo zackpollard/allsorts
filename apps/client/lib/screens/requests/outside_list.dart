@@ -8,6 +8,7 @@ import '../../app.dart';
 import '../../components/item_grid.dart';
 import '../../components/observe.dart';
 import '../../components/outside_gate.dart';
+import '../../components/room.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
@@ -39,9 +40,9 @@ class OutsideListScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: Sizes.titleTop),
+            SizedBox(height: Room.of(context).titleTop),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+              padding: Room.marginsOf(context),
               child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
             const SizedBox(height: Sizes.listTop),

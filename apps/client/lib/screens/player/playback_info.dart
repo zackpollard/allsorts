@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -12,6 +13,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../live_tv/live_controls.dart';
 import 'live_graphs.dart';
 
 /// What is played and what the server does to it, for people who want to know why.
@@ -32,6 +34,10 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
   /// The graphs beside the facts, where both below each other would reach down to the controls.
   static const _graphsWidth = 344.0;
   static const _graphLabelWidth = 84.0;
+
+  /// Above the controls of a low window it is drawn smaller, down to this.
+  static const _leastHeight = 160.0;
+  static const _space = 8.0;
 
   late final VideoExtras _extras = VideoExtras(
     client: SessionScope.of(context).client,
@@ -122,31 +128,37 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
 
     // A window can be lower than a TV, and has the way back in this corner.
     final isLow = platform.isAtDesk && TvCanvas.missingHeight(context) > 0;
+    final screen = MediaQuery.sizeOf(context);
     final room = Room.of(context);
+    final arrow = BackArrow.placeIn(room);
+    final left = arrow.start + BackArrow.size + _space;
+    final panel = Container(
+      width: min(isLow ? _width + _graphsWidth : _width, screen.width - left - room.margin),
+      padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
+      decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
+      child: isLow
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 24,
+              children: [
+                Expanded(child: facts),
+                SizedBox(width: _graphsWidth, child: graphs(_graphLabelWidth)),
+              ],
+            )
+          : Column(mainAxisSize: MainAxisSize.min, spacing: _gap, children: [facts, graphs(_labelWidth)]),
+    );
     return Align(
       alignment: Alignment.topLeft,
-      child: Container(
-        width: isLow ? _width + _graphsWidth : _width,
-        margin: platform.isAtDesk
-            ? EdgeInsets.fromLTRB(
-                room.margin,
-                room.hasWideMargins ? BackArrow.placeIn(room).top : room.titleTop,
-                room.margin,
-                0,
-              )
-            : const EdgeInsets.all(40),
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 16),
-        decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
+      child: Padding(
+        padding: platform.isAtDesk ? EdgeInsets.only(left: left, top: arrow.top) : const EdgeInsets.all(40),
         child: isLow
-            ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 24,
-                children: [
-                  Expanded(child: facts),
-                  SizedBox(width: _graphsWidth, child: graphs(_graphLabelWidth)),
-                ],
+            ? ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: max(_leastHeight, screen.height - LiveControls.height - arrow.top - _space),
+                ),
+                child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: panel),
               )
-            : Column(mainAxisSize: MainAxisSize.min, spacing: _gap, children: [facts, graphs(_labelWidth)]),
+            : panel,
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
 import 'focus_frame.dart';
+import 'room_text.dart';
 import 'running_text.dart';
 
 /// A picture with a name under it, as every row and grid shows its things.
@@ -17,7 +18,8 @@ class PictureCard extends StatelessWidget {
     this.isRound = false,
   });
 
-  static const labelHeight = 54.0;
+  /// What the names below it take.
+  static double labelHeightOf(BuildContext context) => 54 * RoomText.growthOf(context);
 
   /// Of the picture alone.
   final Size size;

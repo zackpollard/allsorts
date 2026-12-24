@@ -240,6 +240,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
   }
 
   Section _seasonSection(OutsideFacts facts) => buttonSection(
+    context,
     id: 'seasons',
     title: t('seasons'),
     actions: [

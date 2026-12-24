@@ -6,9 +6,9 @@ import '../constants.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
-import '../theme.dart';
 import 'highlight_scroll.dart';
 import 'pressable.dart';
+import 'room.dart';
 import 'row_ends.dart';
 
 /// Things side by side, as one stop for the remote. Keeps its place when you leave and come back.
@@ -86,6 +86,7 @@ class _CardRowState extends State<CardRow> {
   /// The card the remote was on last. While cards are loading, this is still the one from before.
   Object? _id;
   bool _hasFocus = false;
+  late EdgeInsetsDirectional _margins;
 
   /// Whether the remote was ever here. Until then the row stays at its start.
   bool _isUsed = false;
@@ -105,6 +106,12 @@ class _CardRowState extends State<CardRow> {
       _index = _clamp(widget.initialIndex);
     }
     _noteCard();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _margins = Room.marginsOf(context);
   }
 
   @override
@@ -171,7 +178,7 @@ class _CardRowState extends State<CardRow> {
   /// The list learns how long it is only when it is laid out, and does not do that for cards out of sight. So this
   /// counts for itself.
   double _offsetIn(double viewport) {
-    final end = widget.count * widget.extent + 2 * Sizes.gutter - viewport;
+    final end = widget.count * widget.extent + _margins.horizontal - viewport;
     return min(_index * widget.extent, max(0, end));
   }
 
@@ -222,7 +229,7 @@ class _CardRowState extends State<CardRow> {
   }
 
   void _stayInSight() => _highlight(
-    min(_scroll.lineInSight(_index, extent: widget.extent, before: Sizes.gutter), max(0, widget.count - 1)),
+    min(_scroll.lineInSight(_index, extent: widget.extent, before: _margins.start), max(0, widget.count - 1)),
     isPointed: true,
   );
 
@@ -264,7 +271,7 @@ class _CardRowState extends State<CardRow> {
             shrinkWrap: widget.isCentred,
             // Focused cards grow past the edge of the row.
             clipBehavior: Clip.none,
-            padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter),
+            padding: _margins,
             itemExtent: widget.extent,
             itemCount: widget.count,
             itemBuilder: (context, index) => Align(

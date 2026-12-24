@@ -40,7 +40,7 @@ class Room {
   bool get isWide => step == RoomStep.wide;
 
   /// Whether cards are smaller and closer together than on a TV.
-  bool get _isTight => isLow || isNarrow;
+  bool get isTight => isLow || isNarrow;
 
   /// Beside everything on a page. See [marginsOf].
   double get margin => switch (step) {
@@ -50,19 +50,25 @@ class Room {
     RoomStep.wide => Sizes.gutter,
   };
 
-  /// Whether the margin has room for the way back beside the page. Where it has not, that has a line of its own above it,
-  /// with what is in the corner of the screen.
-  bool get hasWideMargins => isWide && !isLow;
+  /// Whether there is as much as a TV has. Where there is less, the margin has no room for the way back beside a page, so
+  /// that has a line of its own above it, with what is in the corner of the screen.
+  bool get isAmple => isWide && !isLow;
 
   /// Above that line.
   static const lineTop = 6.0;
 
   /// Above the title of a page of its own.
-  double get titleTop => hasWideMargins ? Sizes.titleTop : lineTop + Sizes.corner;
+  double get titleTop => isAmple ? Sizes.titleTop : lineTop + Sizes.corner;
 
-  double get cardGap => _isTight ? 12 : Sizes.cardGap;
+  /// Above the places of the first screen.
+  double get barTop => isAmple ? 24 : lineTop + 3;
 
-  Size get poster => _isTight ? const Size(112, 168) : Sizes.poster;
+  /// See [Sizes.topBar].
+  double get topBar => isAmple ? Sizes.topBar : titleTop + 8;
+
+  double get cardGap => isTight ? 12 : Sizes.cardGap;
+
+  Size get poster => isTight ? const Size(112, 168) : Sizes.poster;
 
   Size get wide => switch (this) {
     Room(isLow: true) => const Size(200, 112),
@@ -79,7 +85,7 @@ class Room {
     _ => Sizes.square,
   };
 
-  Size get portrait => _isTight ? const Size(104, 136) : Sizes.portrait;
+  Size get portrait => isTight ? const Size(104, 136) : Sizes.portrait;
 
   /// Whoever asks is only built again when the answer is another one, and not with every point that a window is pulled.
   static Room of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<RoomScope>()?.room ?? const Room();
@@ -91,6 +97,10 @@ class Room {
     final margin = max(0.0, of(context).margin - inset);
     return EdgeInsetsDirectional.only(start: margin + edges.start, end: margin + edges.end);
   }
+
+  /// The same for where time runs from left to right, whatever people read.
+  static EdgeInsets sidesOf(BuildContext context, {double inset = 0}) =>
+      marginsOf(context, inset: inset).resolve(Directionality.of(context));
 
   /// Where the screen is folded or has a gap, in units of the canvas, so that nothing should lie across it. Null on almost
   /// every one.

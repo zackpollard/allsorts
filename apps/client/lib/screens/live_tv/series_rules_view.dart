@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/option_menu.dart';
 import '../../components/quiet_panel.dart';
+import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -89,7 +90,7 @@ class _RulesState extends State<_Rules> {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: Sizes.gutter - 12),
+    padding: Room.marginsOf(context, inset: 12),
     child: RowList(
       count: widget.rules.length,
       index: _index,

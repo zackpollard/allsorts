@@ -9,6 +9,7 @@ import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
+import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/split_page.dart';
 import '../../format.dart';
@@ -298,8 +299,12 @@ class _PlaylistViewState extends State<_PlaylistView> {
       }
     },
     child: SplitPage(
-      picture: ArtworkImage(artwork: widget.playlist.poster, width: Sizes.square.width, icon: AppIcons.playlist),
-      pictureSize: Sizes.square,
+      picture: ArtworkImage(
+        artwork: widget.playlist.poster,
+        width: Room.of(context).square.width,
+        icon: AppIcons.playlist,
+      ),
+      pictureSize: Room.of(context).square,
       kicker: t('playlist'),
       title: widget.playlist.name ?? '',
       facts: [
