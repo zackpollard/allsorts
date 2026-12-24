@@ -269,6 +269,7 @@ class PlainFetcher implements Fetcher {
   /// Has the server begin anew, under another name each time.
   Future<PieceList> _convert(_File file) async {
     _endConversion(file);
+    await _checkWay(file);
     final uri = file.order.uri;
     file.conversion = '${uri.queryParameters['DeviceId']}-${_now().millisecondsSinceEpoch}-${++_conversions}';
     final entry = uri.replace(query: '${uri.query}&PlaySessionId=${file.conversion}');

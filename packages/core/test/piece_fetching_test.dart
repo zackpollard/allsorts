@@ -304,6 +304,18 @@ void main() {
     });
   });
 
+  test('the server is not asked at all while the line costs something, or there is no room', () async {
+    isCostly = true;
+    await want(newFetcher(), [order()]);
+    expect(reports.last.problem, FetchProblem.costlyNetwork);
+
+    isCostly = false;
+    folder.space = roomToKeep + 100;
+    await want(newFetcher(), [order(about: 101)]);
+    expect(reports.last.problem, FetchProblem.noRoom);
+    expect(source.asked, isEmpty);
+  });
+
   test('waits when the line costs something by now', () async {
     source.hold = () {
       isCostly = source.pieces.length == 3;
