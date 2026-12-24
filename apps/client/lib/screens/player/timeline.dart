@@ -106,6 +106,9 @@ class _TimelineState extends State<Timeline> {
                 child: Text(
                   programme == null ? formatClock(target ?? _playback.position.value) : formatTime(programme.start),
                   style: style,
+                  // "10:00 am" is a little too wide for that, and may reach into the gap beside it.
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
                 ),
               ),
               Expanded(

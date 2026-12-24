@@ -69,6 +69,23 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('the times beside the line stay in one line with every clock', (tester) async {
+    final server = LiveTvServer(tester, ahead: const Duration(hours: 10, minutes: 30));
+    server.context.platform.relay = FakeRelay();
+    final ctx = await watch(server);
+    await ctx.press([select]);
+    final height = tester.getSize(find.text('10:20')).height;
+    final line = tester.getRect(find.byType(TimelineTrack));
+
+    addTearDown(loadStrings);
+    ctx.session.preferences.reading.clock.value = ClockFormat.hours12;
+    await ctx.settle();
+
+    expect(tester.getSize(find.text('10:20 am')).height, height);
+    expect(tester.getRect(find.byType(TimelineTrack)), line);
+    await ctx.finish();
+  });
+
   group('the server hears that nobody watches before the line to it goes away', () {
     Future<void> hide(TestContext ctx) async => hideApp(ctx.tester);
     for (final (name, leave, canClose) in [
