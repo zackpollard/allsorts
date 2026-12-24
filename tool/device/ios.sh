@@ -8,6 +8,12 @@
 #   ios.sh iphone shot <file.png>  what is on its screen
 #   ios.sh iphone log [minutes]    what the app and Flutter wrote down in the last ones, 5 at first
 #   ios.sh iphone low-memory       tells all apps that there is too little
+#   ios.sh iphone hand <words>     fingers and keys, in points of the screen, on the app that was built last:
+#     tap 100 200 | tap <what it says there> | double-tap 100 200 | hold 100 200 [seconds]
+#     drag 100 700 100 200 | throw 100 700 100 200
+#     point 100 200 | click 100 200 | other-click 100 200 | scroll 100 200 0 -300      a mouse or a trackpad
+#     type <words> | key up|return|escape|f|... [cmd] [shift] [alt] [ctrl]              a keyboard
+#     turn upright|left|right|over | home | back | lock                                the device itself
 #   ios.sh iphone shutdown         when all is done: it takes much of the Mac's memory
 #   ios.sh iphone simctl <words>   anything else, with DEVICE for the device
 # MAC and MAC_FOLDER are the same as for tool/build_ios.sh. The devices are made in that folder too, apart from those of
@@ -46,6 +52,63 @@ there() {
 }
 simctl() { there xcrun simctl --set simulators "$@"; }
 
+# On the Mac: orders for ios_hands, which is built when it is not yet, and woken when iOS has put it to sleep. That
+# happens as soon as nobody asked it for anything for half a minute.
+hand=$(
+  cat <<'THERE'
+set -euo pipefail
+code=$1/tool/device/ios_hands device=$2 app=$3
+shift 3
+runner=simulators/hands/Build/Products/Debug-iphonesimulator/Hands-Runner.app
+work=$PWD/simulators/hands/$device
+
+ask() {
+  rm -f "$work/answer"
+  printf '%s' "$(printf '%s\n' "$@")" >"$work/new"
+  mv "$work/new" "$work/order"
+  for _ in {1..40}; do
+    [[ -e $work/order ]] || return 0
+    sleep 0.05
+  done
+  return 1
+}
+
+wait_for() {
+  for _ in {1..600}; do
+    [[ ! -e $1 ]] || return 0
+    sleep 0.1
+  done
+  echo "No answer"
+  exit 1
+}
+
+if [[ ! -d $runner || -n $(find "$code" -type f -newer "$runner") ]]; then
+  [[ ! -d home ]] || export HOME=$PWD/home CFFIXED_USER_HOME=$PWD/home TMPDIR=$PWD/tmp
+  nice xcodebuild build-for-testing -quiet -project "$code/Hands.xcodeproj" -scheme Hands -sdk iphonesimulator \
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath simulators/hands \
+    CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" >simulators/hands.log 2>&1 || { cat simulators/hands.log >&2; exit 1; }
+  touch "$runner"
+  rm -rf "$work"
+fi
+mkdir -p "$work"
+if ! ask "$@"; then
+  rm -f "$work"/{order,ready}
+  developer=$(xcrun --sdk iphonesimulator --show-sdk-platform-path)/Developer
+  export SIMCTL_CHILD_HANDS=$work SIMCTL_CHILD_APP=$app
+  export SIMCTL_CHILD_DYLD_LIBRARY_PATH=$developer/usr/lib
+  export SIMCTL_CHILD_DYLD_FRAMEWORK_PATH=$developer/Library/Frameworks:$developer/Library/PrivateFrameworks
+  xcrun simctl --set simulators install "$device" "$runner"
+  xcrun simctl --set simulators launch --terminate-running-process "$device" \
+    io.github.zackpollard.allsorts.hands.xctrunner >&2
+  wait_for "$work/ready"
+  ask "$@"
+fi
+wait_for "$work/answer"
+cat "$work/answer"
+grep -qx "done" "$work/answer"
+THERE
+)
+
 there mkdir -p simulators
 device=$(simctl list devices | awk -v kind="    $kind (" 'index($0, kind) == 1 { print substr($0, length(kind) + 1, 36); exit }')
 if [[ $what == boot && -z $device ]]; then
@@ -71,6 +134,7 @@ case $what in
     ;;
   log) simctl spawn "$device" log show --style compact --last "${1:-5}m" --predicate 'processImagePath CONTAINS "Allsorts"' ;;
   low-memory) simctl spawn "$device" notifyutil -p UISimulatedMemoryWarningNotification ;;
+  hand) there /bin/bash -c "$hand" hand "$code" "$device" "$app" "${@:?What the hand does}" ;;
   shutdown) simctl shutdown "$device" ;;
   simctl) simctl "${@//DEVICE/$device}" ;;
   *) usage ;;
