@@ -551,7 +551,7 @@
   "next_up_within": "Watched in the last {time}",
   "no_guide": "No information",
   "no_hdr": "This {device} doesn't show HDR",
-  "no_hdr_on_computer": "This version shows HDR in normal brightness",
+  "no_hdr_on_computer": "HDR is shown in normal brightness here",
   "no_preference": "No preference",
   "no_sound_output": "No speakers or headphones found. The sound comes by itself once there are some",
   "not_in_library": "Not in your library",

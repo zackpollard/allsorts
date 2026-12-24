@@ -16,7 +16,7 @@ Install the next version the same way, over the old one, and everybody stays sig
 
 ## Trying it on a Mac
 
-There is no download for it yet: the app runs on a Mac, but plays nothing there so far. `tool/build_macos.sh` makes it. This is how a download will go. It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.
+There is no download for it yet. `tool/build_macos.sh` makes it. This is how a download will go. It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.
 
 1. Open `allsorts-<version>.dmg` and drag Allsorts onto the folder beside it.
 2. Open Allsorts from your Applications. macOS says that it could not check the app, because nobody paid Apple for that. Press Done, not Move to Bin.
@@ -75,7 +75,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the packages for a release | `tool/release.sh` |
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV | `tool/build_android.sh` |
-| Build the app for a Mac, on one with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
+| Build the app for a Mac, with a player of its own, on a Mac with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
 | Build the app for Windows from Linux, on a PC with Microsoft's Build Tools that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
 | The same on that PC, with the player that `tool/build_player.sh windows` made on Linux | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
 | Try a real player with real videos | `tool/test_players.sh` |

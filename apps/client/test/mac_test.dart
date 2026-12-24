@@ -44,7 +44,7 @@ void main() {
       });
       addTearDown(() => messenger.setMockMethodCallHandler(_menus, null));
     });
-    Future<MacPlatform> load() => MacPlatform.load(MemoryLogger(), http: HttpClient());
+    Future<MacPlatform> load() => MacPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
 
     test('is known by the name that its owner gave the Mac', () async {
       expect((await load()).deviceName, "Anna's MacBook Air");
@@ -61,7 +61,7 @@ void main() {
       expect(sut.whileHidden, WhileHidden.everything);
     });
 
-    test('says that nothing plays yet', () async {
+    test('says so where there is no player', () async {
       final sut = await load();
 
       await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));

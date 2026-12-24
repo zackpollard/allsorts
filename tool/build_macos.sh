@@ -13,6 +13,7 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   export FLUTTER_XCODE_PRODUCT_NAME=$name FLUTTER_XCODE_PRODUCT_BUNDLE_IDENTIFIER=io.github.zackpollard.allsorts.$suffix
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
+"$root/tool/build_mac_player.sh"
 # Nothing for Intel. Without the last one, Flutter would fetch the history of all its versions.
 export FLUTTER_MACOS_ARM64_ONLY=true
 flutter=("$flutter" --no-version-check)
@@ -31,6 +32,13 @@ app=$folder/$name.app
 rm -rf "$folder"
 mkdir -p "$folder"
 ditto "$copy/apps/client/build/macos/Build/Products/Release/$name.app" "$app"
+ditto "$root/.toolchain/mac_player/lib" "$app/Contents/Frameworks"
+licences=$app/Contents/Resources/licences
+ditto "$root/.toolchain/mac_player/licences" "$licences"
+# The LGPL asks to say what was changed, and to hand out the scripts that built it.
+cp "$root"/tool/toolchain/{mac_player{.sh,_ffmpeg.patch,_mpv.patch},player_parts.sh} "$licences/"
+# What counts as the app is all that is in it now.
+codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 if grep -rlF "$root" "$app"; then
   echo "The files above name the Mac that they were built on"

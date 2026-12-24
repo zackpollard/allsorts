@@ -565,7 +565,7 @@ void main() {
 
       await ctx.openSettings('About Allsorts');
 
-      const words = 'This version shows HDR in normal brightness';
+      const words = 'HDR is shown in normal brightness here';
       expect(find.textContaining(words), findsOneWidget);
       const shown = (range: VideoRangeType.sdr, isConverted: true);
       expect(describePlayback(const PlaybackState(), null, shown).single.$2, endsWith(words));

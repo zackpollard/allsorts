@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:core/core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
@@ -9,25 +10,64 @@ import '../shared/computer_platform.dart';
 import '../shared/input_methods.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/missing_player.dart';
+import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
+import '../shared/mpv/mpv_player.dart';
+import '../shared/mpv/player_licences.dart';
+import '../shared/video_hole.dart';
 import 'mac_clock.dart';
 import 'mac_computer.dart';
 import 'mac_menus.dart';
+import 'mpv_library.dart';
+import 'video_layer.dart';
 
 class MacPlatform extends ComputerPlatform {
-  MacPlatform._({required this.deviceName, required MacComputer computer, required super.files, required super.http})
-    : _mac = computer,
-      super(computer: computer);
+  MacPlatform._({
+    required this.deviceName,
+    required MacComputer computer,
+    required super.files,
+    required super.http,
+    required Mpv? mpv,
+    required VideoLayer video,
+    required Logger logger,
+  }) : _mac = computer,
+       _video = video,
+       _abilities = mpv?.abilities ?? ComputerPlatform.withoutPlayer,
+       _player = mpv == null ? null : MpvPlayer(mpv, screen: video, logger: logger),
+       super(computer: computer) {
+    if (_player case final MpvPlayer player) {
+      video.follow(player);
+    }
+  }
 
   /// [http] fetches the pictures.
-  static Future<MacPlatform> load(Logger logger, {required HttpClient http}) async {
+  static Future<MacPlatform> load(
+    Logger logger, {
+    required HttpClient http,
+    Future<Mpv?> Function(Logger logger) openMpv = openMpv,
+  }) async {
+    final opening = openMpv(logger);
+    final program = File(Platform.resolvedExecutable).parent.parent.path;
+    LicenseRegistry.addLicense(() => readPlayerLicences(Directory('$program/Resources/licences')));
     final computer = MacComputer(logger);
     InputMethods().follow();
     final (deviceName, files) = await (computer.findName(), computer.openFolders()).wait;
-    return MacPlatform._(deviceName: deviceName, computer: computer, files: files, http: http);
+    final mpv = await opening;
+    return MacPlatform._(
+      deviceName: deviceName,
+      computer: computer,
+      files: files,
+      http: http,
+      mpv: mpv,
+      video: await VideoLayer.open(),
+      logger: logger,
+    );
   }
 
   final MacComputer _mac;
+  final VideoLayer _video;
+  final MpvAbilities _abilities;
+  final MpvPlayer? _player;
 
   @override
   final String deviceName;
@@ -36,7 +76,7 @@ class MacPlatform extends ComputerPlatform {
   final DeviceClock clock = MacClock();
 
   @override
-  VideoPlayer get player => const MissingPlayer();
+  VideoPlayer get player => _player ?? const MissingPlayer();
 
   @override
   Observable<bool> get hasWindow => _mac.hasWindow;
@@ -48,12 +88,15 @@ class MacPlatform extends ComputerPlatform {
   final AppMenus menus = MacMenus();
 
   @override
-  final PlaybackCapabilities capabilities = mpvCapabilities(ComputerPlatform.withoutPlayer);
+  PlaybackCapabilities get capabilities => mpvCapabilities(_abilities, hdr: _video.hdr);
 
   /// Each build is another app to a Mac, which would ask every time whether this one may look around at home.
   @override
   ServerDiscovery get discovery => devBridgeUrl.isEmpty ? super.discovery : const NoDiscovery();
 
   @override
-  Widget buildVideo(BuildContext context) => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand());
+  Widget buildVideo(BuildContext context) => switch (_player) {
+    MpvPlayer(:final pictureSize, :final shape) => VideoHole(picture: pictureSize, shape: shape),
+    null => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand()),
+  };
 }

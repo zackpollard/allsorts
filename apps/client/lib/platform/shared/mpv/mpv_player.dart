@@ -317,7 +317,7 @@ class MpvSession implements PlayerSession {
       _position = _readDuration(await _run(() => _mpv.get('time-pos'))) ?? _position;
 
   /// mpv makes ordinary colours of HDR where it draws on something that has no more than those. It turns every kind of HDR
-  /// into the one that screens have.
+  /// into the one that screens have. Where the app shows its pictures, it only knows what it was told to make of them.
   @override
   Future<ShownRange?> getShownRange() async {
     final picture = _picture;
@@ -326,14 +326,15 @@ class MpvSession implements PlayerSession {
     }
 
     final drawn = jsonDecode(await _ask('video-target-params') ?? '{}') as Map<String, Object?>;
-    final (isHdr, isDrawnInHdr) = (_isHdr(picture), _isHdr(drawn));
+    final isHdr = _isHdr(picture['gamma']);
+    final isDrawnInHdr = _isHdr(drawn['gamma'] ?? await _ask('target-trc'));
     return (
       range: isHdr && isDrawnInHdr ? VideoRangeType.hdr10 : VideoRangeType.sdr,
       isConverted: isHdr && !isDrawnInHdr,
     );
   }
 
-  static bool _isHdr(Map<String, Object?> picture) => const {'pq', 'hlg'}.contains(picture['gamma']);
+  static bool _isHdr(Object? gamma) => const {'pq', 'hlg'}.contains(gamma);
 
   @override
   Future<PictureWork?> getPictureWork() async {

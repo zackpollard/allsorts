@@ -26,20 +26,34 @@ final class MainWindow: NSWindow {
     titlebarAppearsTransparent = true
     appearance = NSAppearance(named: .darkAqua)
     backgroundColor = background
-    flutter.backgroundColor = background
+    // The window has the colour of the app itself, because the video is seen through this.
+    flutter.backgroundColor = .clear
     // Closed, it only waits for the next click in the Dock.
     isReleasedWhenClosed = false
     isRestorable = false
     tabbingMode = .disallowed
 
-    contentViewController = flutter
+    let messenger = flutter.engine.binaryMessenger
+    contentViewController = stack(VideoView(messenger), below: flutter)
+    initialFirstResponder = flutter.view
     contentMinSize = smallestSize
     place()
 
     RegisterGeneratedPlugins(registry: flutter)
-    let messenger = flutter.engine.binaryMessenger
     device = Device(messenger, window: self)
     parts = [FullScreen(messenger, window: self), MenuBar(messenger, window: self), SleepWatch(messenger)]
+  }
+
+  private func stack(_ video: NSView, below app: NSViewController) -> NSViewController {
+    let both = NSViewController()
+    both.view = NSView()
+    both.addChild(app)
+    for view in [video, app.view] {
+      view.frame = both.view.bounds
+      view.autoresizingMask = [.width, .height]
+      both.view.addSubview(view)
+    }
+    return both
   }
 
   /// Where it was, or else in a size that fits the largest screen. The system keeps it on a screen that is there.
