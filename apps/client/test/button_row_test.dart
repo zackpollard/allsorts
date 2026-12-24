@@ -1,9 +1,17 @@
 import 'package:client/components/button_row.dart';
+import 'package:client/components/button_tiles.dart';
+import 'package:client/components/option_menu.dart';
+import 'package:client/components/pressable.dart';
+import 'package:client/components/room.dart';
+import 'package:client/components/room_text.dart';
 import 'package:client/components/section_column.dart';
+import 'package:client/icons.dart';
+import 'package:client/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 
 RowAction newAction(String label) => RowAction(label: label, onSelect: () {});
@@ -211,5 +219,254 @@ void main() {
     await show(tester, newRow(1));
 
     expect(highlighted(tester), '2');
+  });
+
+  group('on a narrow page', () {
+    final done = <String>[];
+    setUp(done.clear);
+
+    /// As wide as what a phone of 390 has between its margins.
+    Future<void> showNarrow(
+      WidgetTester tester,
+      List<RowAction> actions, {
+      RowKind kind = RowKind.actions,
+      double growth = 1,
+      FocusNode? focusNode,
+    }) async {
+      tester.view
+        ..physicalSize = const Size(390, 844)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.runAsync(TestContext.loadRealText);
+      const room = Room(step: RoomStep.narrow);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: MediaQueryData(
+              size: tester.view.physicalSize,
+              textScaler: RoomText.scaler(room, growth: growth),
+            ),
+            child: TypefaceScope(
+              child: RoomScope(
+                room: room,
+                child: Navigator(
+                  key: UniqueKey(),
+                  onGenerateRoute: (_) => PageRouteBuilder<void>(
+                    pageBuilder: (_, _, _) => Align(
+                      alignment: Alignment.topLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: ButtonRow(
+                          kind: kind,
+                          focusNode: focusNode,
+                          isAutofocused: focusNode == null,
+                          actions: actions,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    RowAction newWork(String label, {bool isMain = false}) =>
+        RowAction(label: label, icon: AppIcons.play, isMain: isMain, onSelect: () => done.add(label));
+
+    List<RowAction> newFilm(int others) => [
+      newWork('Play', isMain: true),
+      for (final label in [
+        'Download',
+        'Mark as watched',
+        'Favourite',
+        'From the start',
+        'Trailer',
+        'Play on another device',
+        'Shuffle',
+        'About', //
+      ].take(others))
+        newWork(label),
+    ];
+
+    Rect placeOf(WidgetTester tester, String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((w) => w is ButtonTile || w is BroadButton)),
+    );
+
+    testWidgets('the main action takes the whole line, and up to four others are equal tiles below it', (tester) async {
+      await showNarrow(tester, newFilm(4));
+
+      expect(placeOf(tester, 'Play'), const Rect.fromLTRB(16, 16, 374, 68));
+      final tiles = [
+        for (final label in ['Download', 'Mark as watched', 'Favourite', 'From the start']) placeOf(tester, label),
+      ];
+      expect({for (final tile in tiles) (tile.top, tile.size)}, hasLength(1));
+      expect((tiles.first.left, tiles.last.right), (16, 374));
+      expect(tiles[1].left - tiles[0].right, 8);
+      expect(find.text('More'), findsNothing);
+      expectTargets(tester);
+    });
+
+    testWidgets('of more than four, the last tile opens the rest', (tester) async {
+      await showNarrow(tester, newFilm(8));
+
+      expect(find.byType(ButtonTile), findsNWidgets(4));
+      expect(find.text('From the start'), findsNothing);
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      expect(
+        [for (final row in tester.widgetList<OptionRow>(find.byType(OptionRow))) row.option.label],
+        ['From the start', 'Trailer', 'Play on another device', 'Shuffle', 'About'],
+      );
+
+      await tester.tap(find.text('Shuffle'));
+      await tester.pumpAndSettle();
+      expect(done, ['Shuffle']);
+      expect(find.byType(OptionRow), findsNothing);
+    });
+
+    testWidgets('without a main action there are only tiles, and without others only that', (tester) async {
+      await showNarrow(tester, newFilm(3).sublist(1));
+      expect((find.byType(ButtonTile).evaluate().length, find.byType(BroadButton).evaluate().length), (3, 0));
+
+      await showNarrow(tester, newFilm(0));
+      expect((find.byType(ButtonTile).evaluate().length, find.byType(BroadButton).evaluate().length), (0, 1));
+
+      await showNarrow(tester, const []);
+      expect(find.byType(Pressable), findsNothing);
+    });
+
+    testWidgets('large texts make full buttons of the tiles, below each other', (tester) async {
+      await showNarrow(tester, newFilm(8), growth: 1.6);
+
+      expect(find.byType(ButtonTile), findsNothing);
+      final places = [
+        for (final label in ['Play', 'Download', 'Mark as watched', 'Favourite', 'More']) placeOf(tester, label),
+      ];
+      for (final (index, place) in places.indexed) {
+        expect((place.left, place.right), (16, 374));
+        expect(place.height, greaterThanOrEqualTo(52));
+        expect(place.top, index == 0 ? 16 : places[index - 1].bottom + 10);
+      }
+      await tester.tap(find.text('Favourite'));
+      expect(done, ['Favourite']);
+    });
+
+    testWidgets('a word that does not fit on a tile is never taken apart', (tester) async {
+      await showNarrow(tester, [newWork('Rekommendationen'), newWork('b'), newWork('c'), newWork('d')]);
+
+      expect(find.byType(ButtonTile), findsNothing);
+      expect(find.byType(BroadButton), findsNWidgets(4));
+    });
+
+    testWidgets('keys go from line to line and through each of them, and leave at the ends', (tester) async {
+      final unused = <LogicalKeyboardKey>[];
+      await showNarrow(tester, newFilm(8));
+      Focus.of(tester.element(find.byType(ButtonTile).first)).parent!.onKeyEvent = (_, event) {
+        if (event is KeyDownEvent) {
+          unused.add(event.logicalKey);
+        }
+        return KeyEventResult.handled;
+      };
+      String lit() => [
+        for (final widget in tester.widgetList(find.byWidgetPredicate((w) => w is ButtonTile || w is BroadButton)))
+          if (widget case ButtonTile(isFocused: true, :final label) || BroadButton(isFocused: true, :final label))
+            label,
+      ].join(', ');
+
+      expect(lit(), 'Play');
+      for (final (key, expected) in [
+        (down, 'Download'),
+        (right, 'Mark as watched'),
+        (right, 'Favourite'),
+        (right, 'More'),
+        (right, 'More'),
+        (up, 'Play'),
+        (down, 'Download'),
+        (left, 'Download'),
+      ]) {
+        await press(tester, key);
+        expect(lit(), expected);
+      }
+      expect(unused, isEmpty);
+
+      await press(tester, down);
+      await press(tester, up);
+      await press(tester, up);
+      expect(unused, [down, up]);
+
+      await press(tester, down);
+      for (var i = 0; i < 3; i++) {
+        await press(tester, right);
+      }
+      await press(tester, select);
+      expect(find.byType(OptionRow), findsNWidgets(5));
+    });
+
+    testWidgets('only one button is white: the main one, or the one the keys are on', (tester) async {
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      List<bool> white() => [
+        for (final widget in tester.widgetList(find.byWidgetPredicate((w) => w is ButtonTile || w is BroadButton)))
+          switch (widget) {
+            ButtonTile(:final isFocused) || BroadButton(:final isFocused) => isFocused,
+            _ => false,
+          },
+      ];
+      await showNarrow(tester, newFilm(2), focusNode: node);
+      expect(white(), [true, false, false]);
+
+      node.requestFocus();
+      await tester.pumpAndSettle();
+      await press(tester, down);
+      expect(white(), [false, true, false]);
+    });
+
+    testWidgets('answers are beside each other as long as they fit, and all of them are there', (tester) async {
+      await showNarrow(tester, [newWork('Sign out'), newWork('Cancel')], kind: RowKind.choices);
+      expect(placeOf(tester, 'Sign out').size, placeOf(tester, 'Cancel').size);
+      expect(placeOf(tester, 'Sign out').top, placeOf(tester, 'Cancel').top);
+      expect(tester.widget<BroadButton>(find.byType(BroadButton).first).isFocused, isTrue);
+
+      const long = ['Try again', 'Open the settings', 'Enter another address', 'Look for others', 'Cancel'];
+      await showNarrow(tester, [for (final label in long) newWork(label)], kind: RowKind.choices);
+      final tops = [for (final label in long) placeOf(tester, label).top];
+      expect(tops, [for (var i = 0; i < 5; i++) 16 + 62 * i]);
+      expect(find.text('More'), findsNothing);
+    });
+
+    testWidgets('tools stay in one line that scrolls', (tester) async {
+      await showNarrow(tester, newFilm(8), kind: RowKind.tools);
+
+      expect(find.byType(ButtonTile), findsNothing);
+      expect(find.text('More'), findsNothing);
+      expect(tester.getCenter(find.text('About')).dy, tester.getCenter(find.text('Play')).dy);
+      expect(tester.getRect(find.text('About')).left, greaterThan(390));
+    });
+  });
+
+  testWidgets('with more room every row is one line, whatever it is for', (tester) async {
+    for (final kind in RowKind.values) {
+      await show(
+        tester,
+        RoomScope(
+          room: const Room(step: RoomStep.middle),
+          child: ButtonRow(
+            kind: kind,
+            actions: [
+              for (final label in ['Play', 'Shuffle', 'More']) newAction(label),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.byType(ButtonTile), findsNothing);
+      expect(find.byType(BroadButton), findsNothing);
+      expect(tester.getCenter(find.text('Play')).dy, tester.getCenter(find.text('More')).dy);
+    }
   });
 }

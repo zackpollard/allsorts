@@ -5,12 +5,16 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../i18n.dart';
+import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../theme.dart';
+import 'button_tiles.dart';
 import 'highlight.dart';
+import 'option_menu.dart';
 import 'pressable.dart';
+import 'room.dart';
 import 'room_text.dart';
 import 'row_ends.dart';
 
@@ -23,6 +27,7 @@ class RowAction {
     this.picture,
     this.count = 0,
     this.isOn = false,
+    this.isMain = false,
     this.isIconOnly = false,
     this.beside,
     this.summons,
@@ -44,7 +49,10 @@ class RowAction {
   /// Marks a choice that is in force, such as the open library.
   final bool isOn;
 
-  /// Shows just the icon. The label is still read aloud.
+  /// Whether it is the one thing that most people want on this page. See [RowKind.actions].
+  final bool isMain;
+
+  /// Shows just the icon, where buttons are in one line. The label is still read aloud.
   final bool isIconOnly;
 
   /// Stands after it, for the mouse alone. Only for those at the other end of the line, see [ButtonRow.trailing].
@@ -54,16 +62,35 @@ class RowAction {
   final Object? summons;
 
   String get _key => id ?? label;
+
+  /// Its name, and how much waits behind it.
+  String get _words => [label, if (count > 0) formatNumber(count)].join(' ');
+
+  Widget? get _sign => picture ?? (icon == null ? null : Icon(icon));
+}
+
+/// What buttons are for. That says how they lie on a narrow page, where few of them fit beside each other.
+enum RowKind {
+  /// Tools of a list, or places to go. They stay in one line everywhere.
+  tools,
+
+  /// What can be done with the one thing that a page is about. The main one takes a line of its own there. The others are
+  /// tiles below it, as many as fit, and the rest is under More.
+  actions,
+
+  /// Answers to a question, the most likely one first. All are in sight everywhere.
+  choices,
 }
 
 /// Buttons side by side, as one stop for the remote.
 ///
 /// The remote brings along what does not fit. For a mouse everything has to be in sight, so where it is used the names
-/// give way, the last ones first, and leave their icons.
+/// give way, the last ones first, and leave their icons. On a narrow page it goes by their [kind].
 class ButtonRow extends StatefulWidget {
   const ButtonRow({
     super.key,
     required this.actions,
+    this.kind = RowKind.tools,
     this.focusNode,
     this.isAutofocused = false,
     this.isQuiet = false,
@@ -75,6 +102,7 @@ class ButtonRow extends StatefulWidget {
   });
 
   final List<RowAction> actions;
+  final RowKind kind;
   final FocusNode? focusNode;
   final bool isAutofocused;
 
@@ -101,6 +129,9 @@ class ButtonRow extends StatefulWidget {
 }
 
 class _ButtonRowState extends State<ButtonRow> {
+  /// As many tiles as fit beside each other on the narrowest page.
+  static const _mostTiles = 4;
+
   late int _index = _start;
   late List<GlobalKey> _keys = _newKeys();
   bool _hasFocus = false;
@@ -111,6 +142,9 @@ class _ButtonRowState extends State<ButtonRow> {
 
   /// Whether the highlight has moved since the last frame.
   bool _isMoving = false;
+
+  /// Where they lie on a page that is too narrow for one line.
+  _Places? _places;
 
   List<GlobalKey> _newKeys() => [for (final _ in widget.actions) GlobalKey()];
 
@@ -175,16 +209,17 @@ class _ButtonRowState extends State<ButtonRow> {
       return true;
     }
 
+    if (_neighbour(press.key) case final int next) {
+      _highlight(next);
+      return true;
+    }
+
     switch (press.key) {
-      case RemoteKey.left when _index > 0:
-        _highlight(_index - 1);
-      case RemoteKey.right when _index < widget.actions.length - 1:
-        _highlight(_index + 1);
       case RemoteKey.left || RemoteKey.right when !widget.isOpenEnded:
         break;
       case RemoteKey.select when widget.actions.isNotEmpty:
         if (!press.isRepeat) {
-          widget.actions[_index].onSelect();
+          _select(_index);
         }
       case _:
         return false;
@@ -192,14 +227,40 @@ class _ButtonRowState extends State<ButtonRow> {
     return true;
   }
 
+  /// The button that a press goes to. Null when there is none on that side.
+  int? _neighbour(RemoteKey key) => _places == null
+      ? switch (key) {
+          RemoteKey.left when _index > 0 => _index - 1,
+          RemoteKey.right when _index < widget.actions.length - 1 => _index + 1,
+          _ => null,
+        }
+      : _places!.neighbourOf(_index, key);
+
+  void _select(int index) =>
+      _places?.isMore(index) ?? false ? unawaited(_openMore()) : widget.actions[index].onSelect();
+
+  Future<void> _openMore() async {
+    final chosen = await showOptions(
+      context,
+      title: t('more'),
+      options: [
+        for (final index in _places!.underMore)
+          if (widget.actions[index] case final action)
+            Option(value: action, label: action._words, icon: action.icon, picture: action.picture),
+      ],
+    );
+    chosen?.value.onSelect();
+  }
+
   bool _onTab(TabPress press) {
     if (_openIn(widget) != null) {
       return _onTabAmongPages(press);
     }
 
-    final next = press.from(_index, count: widget.actions.length);
+    final stops = _places?.stops ?? [for (var index = 0; index < widget.actions.length; index++) index];
+    final next = press.from(stops.indexOf(_places?.standIn(_index) ?? _index), count: stops.length);
     if (next != null) {
-      _highlight(next);
+      _highlight(stops[next]);
     }
     return next != null;
   }
@@ -239,7 +300,7 @@ class _ButtonRowState extends State<ButtonRow> {
 
   /// Rows longer than the screen follow the highlight. Only the row moves, not the page it is on.
   void _reveal({Duration duration = scrollDuration}) {
-    if (_isPointed) {
+    if (_isPointed || _places != null) {
       return;
     }
 
@@ -268,39 +329,135 @@ class _ButtonRowState extends State<ButtonRow> {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RemoteArea(
+    focusNode: widget.focusNode,
+    isAutofocused: widget.isAutofocused,
+    onPress: _onPress,
+    onTab: _onTab,
+    onFocusChange: (hasFocus) {
+      setState(() {
+        _hasFocus = hasFocus;
+        _wasReached = _wasReached || hasFocus;
+        // What the mouse only went over is not where someone was.
+        _index = _isPointed && !hasFocus && _openIn(widget) != null ? _start : _index;
+        _isPointed = _isPointed && hasFocus;
+      });
+      _revealAfterLayout();
+    },
+    child: widget.kind == RowKind.tools || !Room.of(context).isNarrow ? _buildLine() : _buildLines(),
+  );
+
+  Widget _buildLine() {
+    _places = null;
     final pinned = min(widget.pinned, widget.actions.length);
-    final hasMouse = Hands.of(context) != null;
-    return RemoteArea(
-      focusNode: widget.focusNode,
-      isAutofocused: widget.isAutofocused,
-      onPress: _onPress,
-      onTab: _onTab,
-      onFocusChange: (hasFocus) {
-        setState(() {
-          _hasFocus = hasFocus;
-          _wasReached = _wasReached || hasFocus;
-          // What the mouse only went over is not where someone was.
-          _index = _isPointed && !hasFocus && _openIn(widget) != null ? _start : _index;
-          _isPointed = _isPointed && hasFocus;
-        });
-        _revealAfterLayout();
-      },
-      child: _line([
-        for (var index = 0; index < pinned; index++) _button(index),
-        Flexible(
-          fit: widget.trailing > 0 ? FlexFit.tight : FlexFit.loose,
-          child: hasMouse
-              ? LayoutBuilder(
-                  builder: (context, room) => _buildMiddle(pinned, named: _countNames(pinned, room.maxWidth)),
-                )
-              : _buildMiddle(pinned),
-        ),
-        for (var index = _trailingStart; index < widget.actions.length; index++) ...[
-          _button(index),
-          ?widget.actions[index].beside,
+    return _line([
+      for (var index = 0; index < pinned; index++) _button(index),
+      Flexible(
+        fit: widget.trailing > 0 ? FlexFit.tight : FlexFit.loose,
+        child: Hands.of(context) == null
+            ? _buildMiddle(pinned)
+            : LayoutBuilder(
+                builder: (context, room) => _buildMiddle(pinned, named: _countNames(pinned, room.maxWidth)),
+              ),
+      ),
+      for (var index = _trailingStart; index < widget.actions.length; index++) ...[
+        _button(index),
+        ?widget.actions[index].beside,
+      ],
+    ]);
+  }
+
+  /// More than one line of them, on a narrow page.
+  Widget _buildLines() => LayoutBuilder(
+    builder: (context, room) {
+      final places = _places = widget.kind == RowKind.actions
+          ? _placeActions(room.maxWidth)
+          : _placeChoices(room.maxWidth);
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: BroadButton.gap,
+        children: [
+          for (final line in places.lines)
+            if (line.length == 1)
+              _placed(line.single)
+            else
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: places.hasTiles ? ButtonTile.gap : BroadButton.gap,
+                  children: [for (final index in line) Expanded(child: _placed(index))],
+                ),
+              ),
         ],
-      ]),
+      );
+    },
+  );
+
+  _Places _placeActions(double width) {
+    final others = [
+      for (final (index, action) in widget.actions.indexed)
+        if (!action.isMain) index,
+    ];
+    final hasMore = others.length > _mostTiles;
+    final shown = others.take(hasMore ? _mostTiles - 1 : _mostTiles).toList();
+    final underMore = others.skip(shown.length).toList();
+    final tiles = [...shown, ...underMore.take(1)];
+    final hasTiles = ButtonTile.canHold(
+      [for (final index in shown) widget.actions[index]._words, if (hasMore) t('more')],
+      wide: (width - ButtonTile.gap * (tiles.length - 1)) / max(1, tiles.length),
+      around: context,
+    );
+    return _Places(
+      [
+        for (final (index, action) in widget.actions.indexed)
+          if (action.isMain) [index],
+        if (hasTiles && tiles.isNotEmpty) tiles else for (final index in tiles) [index],
+      ],
+      underMore: underMore,
+      hasTiles: hasTiles,
+    );
+  }
+
+  /// Beside each other as long as all answers can be read there.
+  _Places _placeChoices(double width) {
+    final all = [for (var index = 0; index < widget.actions.length; index++) index];
+    final isOneLine = BroadButton.canHold(
+      [for (final action in widget.actions) action._words],
+      wide: (width - BroadButton.gap * (all.length - 1)) / max(1, all.length),
+      around: context,
+    );
+    return _Places(
+      isOneLine
+          ? [all]
+          : [
+              for (final index in all) [index],
+            ],
+    );
+  }
+
+  Widget _placed(int index) {
+    final places = _places!;
+    final action = widget.actions[index];
+    final isMore = places.isMore(index);
+    final isMain = widget.kind == RowKind.choices ? index == 0 : action.isMain;
+    // Whoever goes over the others with the keys sees one white button and not two.
+    final isFocused = _hasFocus ? places.standIn(_index) == index : isMain;
+    final label = isMore ? t('more') : action._words;
+    final icon = isMore ? const Icon(AppIcons.more) : action._sign;
+    return Pressable(
+      key: _keys[index],
+      onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
+      onPress: () => _select(index),
+      child: places.hasTiles && !isMain
+          ? ButtonTile(icon: icon, label: label, isFocused: isFocused, isOn: !isMore && action.isOn)
+          : BroadButton(
+              icon: icon,
+              label: label,
+              isFocused: isFocused,
+              isOn: !isMore && action.isOn,
+              isCentered: isMain || widget.kind == RowKind.choices,
+            ),
     );
   }
 
@@ -357,6 +514,42 @@ class _ButtonRowState extends State<ButtonRow> {
   }
 }
 
+/// Which buttons lie in which line of a narrow page.
+class _Places {
+  const _Places(this.lines, {this.underMore = const [], this.hasTiles = false});
+
+  final List<List<int>> lines;
+
+  /// The first of them stands in its line for them all.
+  final List<int> underMore;
+  final bool hasTiles;
+
+  List<int> get stops => [for (final line in lines) ...line];
+
+  bool isMore(int index) => underMore.contains(index);
+
+  int standIn(int index) => isMore(index) ? underMore.first : index;
+
+  int? neighbourOf(int index, RemoteKey key) {
+    final from = standIn(index);
+    final line = lines.indexWhere((line) => line.contains(from));
+    if (line < 0) {
+      return null;
+    }
+
+    final column = lines[line].indexOf(from);
+    return switch (key) {
+      RemoteKey.left when column > 0 => lines[line][column - 1],
+      RemoteKey.right => lines[line].elementAtOrNull(column + 1),
+      RemoteKey.up when line > 0 => _across(lines[line - 1], column),
+      RemoteKey.down when line < lines.length - 1 => _across(lines[line + 1], column),
+      _ => null,
+    };
+  }
+
+  static int _across(List<int> line, int column) => line[min(column, line.length - 1)];
+}
+
 class _Button extends StatelessWidget {
   const _Button({required this.action, required this.isFocused, required this.isQuiet, required this.isNameless});
 
@@ -397,7 +590,7 @@ class _Button extends StatelessWidget {
     return Semantics(
       button: true,
       selected: action.isOn,
-      label: [action.label, if (action.count > 0) formatNumber(action.count)].join(' '),
+      label: action._words,
       excludeSemantics: true,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: _paddingOf(action, isNameless: isNameless), vertical: 11),
