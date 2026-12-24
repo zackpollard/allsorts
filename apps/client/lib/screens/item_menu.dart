@@ -24,9 +24,10 @@ import 'requests/request_actions.dart';
 import 'subtitle_files.dart';
 
 class ItemAction {
-  const ItemAction({required this.label, required this.icon, required this.onSelect});
+  const ItemAction({required this.label, required this.icon, required this.onSelect, this.detail});
 
   final String label;
+  final String? detail;
   final IconData icon;
   final FutureOr<void> Function() onSelect;
 }
@@ -312,7 +313,7 @@ Future<void> showActionMenu(
 }) async {
   final logger = ServicesScope.of(context).logger;
   List<Option<ItemAction>> list(List<ItemAction> actions) => [
-    for (final action in actions) Option(value: action, label: action.label, icon: action.icon),
+    for (final action in actions) Option(value: action, label: action.label, detail: action.detail, icon: action.icon),
   ];
 
   Future<List<Option<ItemAction>>> update(Future<List<ItemAction>> Function() complete) async {
