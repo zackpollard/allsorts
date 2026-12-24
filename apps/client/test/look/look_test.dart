@@ -79,7 +79,8 @@ void main() {
     final look = await LookApp.signIn();
     look.platform
       ..isAtDesk = isAtDesk
-      ..followsMouse = isAtDesk;
+      ..followsMouse = isAtDesk
+      ..fullScreen = isAtDesk ? FakeFullScreen() : null;
     thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();

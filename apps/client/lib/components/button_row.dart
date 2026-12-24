@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../i18n.dart';
+import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../theme.dart';
@@ -55,6 +56,9 @@ class RowAction {
 }
 
 /// Buttons side by side, as one stop for the remote.
+///
+/// The remote brings along what does not fit. For a mouse everything has to be in sight, so where it is used the names
+/// give way, the last ones first, and leave their icons.
 class ButtonRow extends StatefulWidget {
   const ButtonRow({
     super.key,
@@ -265,6 +269,7 @@ class _ButtonRowState extends State<ButtonRow> {
   @override
   Widget build(BuildContext context) {
     final pinned = min(widget.pinned, widget.actions.length);
+    final hasMouse = Mouse.of(context) != null;
     return RemoteArea(
       focusNode: widget.focusNode,
       isAutofocused: widget.isAutofocused,
@@ -284,15 +289,11 @@ class _ButtonRowState extends State<ButtonRow> {
         for (var index = 0; index < pinned; index++) _button(index),
         Flexible(
           fit: widget.trailing > 0 ? FlexFit.tight : FlexFit.loose,
-          child: RowEnds(
-            size: 32,
-            margin: 0,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              clipBehavior: pinned + widget.trailing > 0 ? Clip.hardEdge : Clip.none,
-              child: _line([for (var index = pinned; index < _trailingStart; index++) _button(index)]),
-            ),
-          ),
+          child: hasMouse
+              ? LayoutBuilder(
+                  builder: (context, room) => _buildMiddle(pinned, named: _countNames(pinned, room.maxWidth)),
+                )
+              : _buildMiddle(pinned),
         ),
         for (var index = _trailingStart; index < widget.actions.length; index++) ...[
           _button(index),
@@ -302,26 +303,100 @@ class _ButtonRowState extends State<ButtonRow> {
     );
   }
 
-  Widget _line(List<Widget> children) =>
-      Row(mainAxisSize: MainAxisSize.min, spacing: widget.isQuiet ? 4 : 14, children: children);
+  /// The buttons that move along when there is no room for all. Of those with an icon, only the ones before [named] keep
+  /// their name.
+  Widget _buildMiddle(int pinned, {int? named}) => RowEnds(
+    size: 32,
+    margin: 0,
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: pinned + widget.trailing > 0 ? Clip.hardEdge : Clip.none,
+      child: _line([
+        for (var index = pinned; index < _trailingStart; index++)
+          _button(index, isNameless: named != null && index >= named),
+      ]),
+    ),
+  );
 
-  Widget _button(int index) {
+  /// Up to which button there is room for the names.
+  int _countNames(int pinned, double room) {
+    final style = DefaultTextStyle.of(context).style;
+    var excess = _gap * (_trailingStart - pinned - 1) - room;
+    for (var index = pinned; index < _trailingStart; index++) {
+      excess += _Button.measure(widget.actions[index], style);
+    }
+
+    var named = _trailingStart;
+    while (excess > 0 && named > pinned) {
+      named--;
+      excess -=
+          _Button.measure(widget.actions[named], style) -
+          _Button.measure(widget.actions[named], style, isNameless: true);
+    }
+    return named;
+  }
+
+  double get _gap => widget.isQuiet ? 4 : 14;
+
+  Widget _line(List<Widget> children) => Row(mainAxisSize: MainAxisSize.min, spacing: _gap, children: children);
+
+  Widget _button(int index, {bool isNameless = false}) {
     final action = widget.actions[index];
     return Pressable(
       key: _keys[index],
       onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
       onPress: action.onSelect,
-      child: _Button(action: action, isFocused: _hasFocus && index == _index, isQuiet: widget.isQuiet),
+      child: _Button(
+        action: action,
+        isFocused: _hasFocus && index == _index,
+        isQuiet: widget.isQuiet,
+        isNameless: isNameless,
+      ),
     );
   }
 }
 
 class _Button extends StatelessWidget {
-  const _Button({required this.action, required this.isFocused, required this.isQuiet});
+  const _Button({required this.action, required this.isFocused, required this.isQuiet, required this.isNameless});
+
+  static const _iconSize = 22.0;
+  static const _gap = 9.0;
 
   final RowAction action;
   final bool isFocused;
   final bool isQuiet;
+
+  /// Whether there is no room for its name. Without an icon it keeps it all the same.
+  final bool isNameless;
+
+  static bool _isShort(RowAction action, {required bool isNameless}) =>
+      action.isIconOnly || isNameless && action.icon != null;
+
+  static double _paddingOf(RowAction action, {required bool isNameless}) =>
+      _isShort(action, isNameless: isNameless) ? 13 : 20;
+
+  /// How wide it is, with [around] for the typeface.
+  static double measure(RowAction action, TextStyle around, {bool isNameless = false}) {
+    final widths = [
+      if (action.icon != null) _iconSize,
+      if (!_isShort(action, isNameless: isNameless)) _measureText(action.label, around),
+      if (action.count > 0) _measureText(formatNumber(action.count), around),
+    ];
+    return widths.fold(0.0, (sum, width) => sum + width) +
+        _gap * (widths.length - 1) +
+        2 * _paddingOf(action, isNameless: isNameless);
+  }
+
+  static double _measureText(String text, TextStyle around) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: around.merge(TextStyles.label)),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -331,20 +406,21 @@ class _Button extends StatelessWidget {
       selected: action.isOn,
       label: [action.label, if (action.count > 0) formatNumber(action.count)].join(' '),
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: action.isIconOnly ? 13 : 20, vertical: 11),
+        padding: EdgeInsets.symmetric(horizontal: _paddingOf(action, isNameless: isNameless), vertical: 11),
         decoration: BoxDecoration(
           color: isFocused ? Palette.focus : (isQuiet ? Palette.clear : Palette.surfaceRaised),
           borderRadius: BorderRadius.circular(Sizes.radius),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          spacing: 9,
+          spacing: _gap,
           children: [
             if (action.picture case final Widget picture)
               picture
             else if (action.icon case final IconData icon)
-              Icon(icon, size: 22, color: color),
-            if (!action.isIconOnly) Text(action.label, style: TextStyles.label.copyWith(color: color)),
+              Icon(icon, size: _iconSize, color: color),
+            if (!_isShort(action, isNameless: isNameless))
+              Text(action.label, style: TextStyles.label.copyWith(color: color)),
             if (action.count > 0) Text(formatNumber(action.count), style: TextStyles.label.copyWith(color: color)),
           ],
         ),
