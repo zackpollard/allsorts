@@ -125,6 +125,9 @@ class Services {
 
   Duration get sinceLastPress => clock.steady - _lastPress;
 
+  /// The last press counts from now on, because it has just brought the app back.
+  void renewPress() => _lastPress = clock.steady;
+
   void _noteSecrets() {
     for (final account in accounts.all.value) {
       _tokens.add(account.token);

@@ -102,6 +102,39 @@ void main() {
       });
     }
 
+    testWidgets('not while nobody can see the app, nor as soon as somebody can again', (tester) async {
+      final ctx = await open(tester);
+      hideApp(tester);
+      await ctx.settle(const Duration(seconds: 28));
+      expect(ctx.releases!.questions, 0);
+
+      showApp(tester);
+      await ctx.settle(const Duration(seconds: 3));
+      expect(ctx.releases!.questions, 0);
+
+      await rest(ctx);
+      expect(ctx.releases!.questions, 1);
+      expect(find.text(_offer), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('not when the app has gone out of sight while the answer took its time', (tester) async {
+      final ctx = await open(tester);
+      ctx.releases!.held = Completer();
+      await rest(ctx);
+
+      hideApp(tester);
+      ctx.releases!.held!.complete();
+      await rest(ctx);
+      showApp(tester);
+      await ctx.settle(const Duration(seconds: 3));
+      expect(find.text(_offer), findsNothing);
+
+      await rest(ctx);
+      expect(find.text(_offer), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('not over what somebody has opened while the answer took its time', (tester) async {
       final ctx = await open(tester);
       ctx.releases!.held = Completer();
