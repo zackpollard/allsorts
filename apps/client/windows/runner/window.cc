@@ -94,6 +94,7 @@ Window::Window(int show) : show_(show) {
 Window::~Window() {
   full_screen_->PlaceWithout().Save();
   UnregisterPowerSettingNotification(display_);
+  video_.reset();
   sleep_.reset();
   full_screen_.reset();
   device_.reset();
@@ -121,6 +122,7 @@ void Window::AddFlutter() {
   device_ = std::make_unique<Device>(engine->messenger(), view);
   full_screen_ = std::make_unique<FullScreen>(engine->messenger(), handle_);
   sleep_ = std::make_unique<SleepWatch>(engine->messenger());
+  video_ = std::make_unique<VideoLayer>(engine->messenger(), handle_, view);
 
   SetParent(view, handle_);
   SetWindowSubclass(view, pass_commands_on, 0, 0);
@@ -229,9 +231,18 @@ LRESULT Window::Answer(UINT message, WPARAM wide, LPARAM low) {
     }
 
     case WM_MOVE:
+      full_screen_->Follow();
+      video_->Follow();
+      break;
+
     case WM_DISPLAYCHANGE:
       full_screen_->Follow();
+      video_->LookAgain();
       break;
+
+    case VideoLayer::kSurfaceMessage:
+      video_->ShowApp();
+      return 0;
 
     case WM_SYSCOMMAND: {
       const WPARAM command = wide & 0xFFF0;

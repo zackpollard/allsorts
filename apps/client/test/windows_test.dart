@@ -140,8 +140,8 @@ void main() {
   });
 
   test('keeps sign-ins sealed, and says that nothing plays yet', () async {
-    final computer = PretendComputer();
-    final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient());
+    final computer = PretendComputer(answers: const {'isInHdr': false});
+    final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
 
     await sut.store.write('token', 'secret');
 
@@ -152,8 +152,8 @@ void main() {
   });
 
   test('closes its window to end the app', () async {
-    final computer = PretendComputer();
-    final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient());
+    final computer = PretendComputer(answers: const {'isInHdr': false});
+    final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
 
     await sut.exit();
 

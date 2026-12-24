@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:io';
 
-/// What every program on Linux and on a Mac has at hand. For the little that Dart itself cannot do.
-final cLibrary = DynamicLibrary.process();
+/// What every program has at hand. For the little that Dart itself cannot do.
+final cLibrary = Platform.isWindows ? DynamicLibrary.open('ucrtbase.dll') : DynamicLibrary.process();
 
 final allocate = cLibrary.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('malloc');
 final _release = cLibrary.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('free');

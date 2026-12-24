@@ -8,14 +8,20 @@ import 'package:flutter_test/flutter_test.dart';
 /// Stands in for the program around the app, until the test is over.
 class PretendComputer {
   PretendComputer({this.answers = const {}}) {
-    final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
-      ..setMockMethodCallHandler(Computer.channel, _answer);
+    final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    for (final channel in _channels) {
+      messenger.setMockMethodCallHandler(channel, _answer);
+    }
     addTearDown(() {
-      messenger.setMockMethodCallHandler(Computer.channel, null);
+      for (final channel in _channels) {
+        messenger.setMockMethodCallHandler(channel, null);
+      }
       unlockFolders();
       home.deleteSync(recursive: true);
     });
   }
+
+  static const _channels = [Computer.channel, MethodChannel('client/video')];
 
   /// Of what only one kind of computer is asked.
   final Map<String, Object?> answers;

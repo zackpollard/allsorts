@@ -44,6 +44,8 @@ bool become_only_copy() {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int show) {
+  // Libraries come from the folder of the app or from Windows, and never from wherever someone started it.
+  SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (!become_only_copy()) {
     return EXIT_SUCCESS;
   }

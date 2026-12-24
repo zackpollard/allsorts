@@ -7,7 +7,9 @@ add_executable(${BINARY_NAME} WIN32
   "full_screen.cc"
   "message_loop.cc"
   "screen_keeper.cc"
+  "see_through.cc"
   "sleep_watch.cc"
+  "video_layer.cc"
   "window.cc"
   "window_place.cc"
   "allsorts.rc"
@@ -20,6 +22,9 @@ target_compile_definitions(${BINARY_NAME} PRIVATE
   "APPLICATION_ID=L\"${APPLICATION_ID}\"" "APPLICATION_NAME=L\"${APPLICATION_NAME}\""
   "APPLICATION_VERSION=\"${FLUTTER_VERSION}\""
   "APPLICATION_VERSION_NUMBERS=${FLUTTER_VERSION_MAJOR},${FLUTTER_VERSION_MINOR},${FLUTTER_VERSION_PATCH},${FLUTTER_VERSION_BUILD}")
-target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app comctl32.lib dwmapi.lib imm32.lib shcore.lib)
+target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app comctl32.lib CoreMessaging.lib
+  delayimp.lib dwmapi.lib dxgi.lib imm32.lib runtimeobject.lib shcore.lib)
+# Only for videos, so that nothing waits for it when the app starts.
+target_link_options(${BINARY_NAME} PRIVATE "/DELAYLOAD:CoreMessaging.dll")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 add_dependencies(${BINARY_NAME} flutter_assemble)
