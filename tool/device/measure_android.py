@@ -353,12 +353,16 @@ class Evening:
             traceback.print_exc()
             self.wrong.append(f"{what}: {error}")
 
+    @property
+    def minutes(self):
+        return PARTS
+
     def go_through(self):
         """Each has its time, so that a long one does not take it from the last."""
         began = time.monotonic()
         while self.ahead:
             part, *later = self.ahead
-            self.until = began + 60 * (sum(PARTS.values()) - sum(PARTS[name] for name in later))
+            self.until = began + 60 * (sum(self.minutes.values()) - sum(self.minutes[name] for name in later))
             self.attempt(part, getattr(self, part))
             self.ahead = later
 
@@ -772,26 +776,32 @@ class Evening:
         lines = [f"# {self.about[0] if self.about else self.device.address}, {time.strftime('%Y-%m-%d %H:%M')}", *(f"- {line}" for line in self.about[1:])]
         if self.broken_off:
             lines += ["", "## Broken off", f"- {self.broken_off}", f"- Not done, or not to its end: {', '.join(self.ahead)}"]
-        if self.ways:
-            lines += ["", "## Ways of drawing", "Milliseconds, except for what is counted: missed by the app, and late in the film.", "", *draw_table([{"": what, **{way: write_number(found.get(what)) for way, found in self.ways.items()}} for what in max(self.ways.values(), key=len)])]
-        if self.channels_seen:
-            lines += ["", "## Channels", "Of a picture in halves the device may make one or two.", "", *draw_table(self.channels_seen)]
-        if self.recording_seen:
-            lines += ["", "## A recording that is still running", "", *draw_table(self.recording_seen)]
-        if self.films_seen:
-            lines += ["", "## Films", "Late are the pictures of the film that came after a gap.", "", *draw_table(self.films_seen)]
-        if self.next_seen:
-            lines += ["", "## Next, from one film to another", "", *draw_table(self.next_seen)]
-        if self.away_seen:
-            lines += ["", "## Left with Home", "", *draw_table(self.away_seen)]
-        if self.music_seen:
-            lines += ["", "## Music", *(f"- {line}" for line in self.music_seen)]
+        for title, *found in self.list_tables():
+            lines += ["", f"## {title}", *found]
         if self.left_out:
             lines += ["", "## What there was no time for", *(f"- {line}" for line in self.left_out)]
         if self.wrong:
             lines += ["", "## What went wrong", *(f"- {line}" for line in self.wrong)]
         lines += ["", "## What only eyes and ears can tell", *(f"{number}. {question}" for number, question in enumerate(self.ask_people(), 1))]
         return "\n".join(lines) + "\n"
+
+    def list_tables(self):
+        """Each with its title and its lines, as far as there is something in it."""
+        if self.ways:
+            rows = [{"": what, **{way: write_number(found.get(what)) for way, found in self.ways.items()}} for what in max(self.ways.values(), key=len)]
+            yield "Ways of drawing", "Milliseconds, except for what is counted: missed by the app, and late in the film.", "", *draw_table(rows)
+        if self.channels_seen:
+            yield "Channels", "Of a picture in halves the device may make one or two.", "", *draw_table(self.channels_seen)
+        if self.recording_seen:
+            yield "A recording that is still running", "", *draw_table(self.recording_seen)
+        if self.films_seen:
+            yield "Films", "Late are the pictures of the film that came after a gap.", "", *draw_table(self.films_seen)
+        if self.next_seen:
+            yield "Next, from one film to another", "", *draw_table(self.next_seen)
+        if self.away_seen:
+            yield "Left with Home", "", *draw_table(self.away_seen)
+        if self.music_seen:
+            yield "Music", *(f"- {line}" for line in self.music_seen)
 
     def ask_people(self):
         wide = [found["film"] for found in self.films_seen if found["played"] != "Transcode" and "SDR" not in found["video"].split()]
