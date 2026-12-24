@@ -220,7 +220,7 @@ class PlainFetcher implements Fetcher {
     file.conversion ??= recalled?.conversion;
     var list = await _convert(file);
     final canGoOn = recalled != null && (recalled.hasPictures || list.length > longestSong);
-    final made = canGoOn ? recalled : await PieceFile.begin(_folder, part, await _get(file, list.head));
+    final made = canGoOn ? recalled : await PieceFile.begin(_folder, part, await _getHead(file, list));
     await made.noteConversion(file.conversion!);
     var isSameKind = made.isEmpty;
     // How many pieces before the likely one it looks for the place to go on from. Null while it just goes on.
@@ -245,7 +245,7 @@ class PlainFetcher implements Fetcher {
       await _checkWay(file);
       final piece = await _open(file, list[next]);
       // Only now does the server have the head that belongs to them.
-      if (!isSameKind && !made.isOf(await _get(file, list.head))) {
+      if (!isSameKind && !made.isOf(await _getHead(file, list))) {
         _refuse(piece);
         return false;
       }
@@ -292,6 +292,13 @@ class PlainFetcher implements Fetcher {
     final entry = uri.replace(query: '${uri.query}&PlaySessionId=${file.conversion}');
     final address = findPieceList(await _getText(file, entry), of: entry);
     return PieceList.read(await _getText(file, address), of: address);
+  }
+
+  /// To someone who may not have sound converted the server hands out all the same what was asked for, with the sound as it
+  /// is. This device cannot play that, or it would have asked for it.
+  Future<Uint8List> _getHead(_File file, PieceList list) async {
+    final head = await _get(file, list.head);
+    return PieceFile.isAskedFor(head, file.order.uri) ? head : throw const _Trouble(FetchProblem.notAllowed);
   }
 
   /// The same list once there is more in it.

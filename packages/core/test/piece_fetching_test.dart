@@ -41,7 +41,9 @@ void main() {
     int? originalSize,
   }) => FetchOrder(
     name: name,
-    uri: Uri.parse('http://$host/videos/1/master.m3u8?DeviceId=phone&MediaSourceId=1'),
+    uri: Uri.parse(
+      'http://$host/videos/1/master.m3u8?DeviceId=phone&MediaSourceId=1&VideoCodec=h264,hevc&AudioCodec=aac,ac3',
+    ),
     authorization: token,
     lane: lane,
     isInPieces: true,
@@ -347,6 +349,46 @@ void main() {
       expect(source.running, isEmpty);
     });
   });
+
+  // That is what someone gets who may not have sound converted any more, and it is silent then.
+  group('sound that nobody asked for', () {
+    test('is not taken along', () async {
+      source.film = FakeFilm(soundKind: 0xa9);
+      await want(newFetcher(), [order()]);
+      expect(reports.last.problem, FetchProblem.notAllowed);
+      expect(source.pieces, isEmpty);
+      expect(source.running, isEmpty);
+      expect(folder.files, isEmpty);
+    });
+
+    test('does not take the place of what was there before a break', () async {
+      source.breakAt = (piece: 3, after: 1000);
+      final sut = newFetcher();
+      await want(sut, [order()]);
+      final part = folder.files['film.part']!.length;
+
+      source
+        ..breakAt = null
+        ..film = FakeFilm(soundKind: 0xa9);
+      await time.run(sut.retry);
+      await untilItRests();
+      expect(reports.last.problem, FetchProblem.notAllowed);
+      expect(folder.files['film.part'], hasLength(greaterThan(part ~/ 2)));
+
+      source.film = film;
+      await time.run(sut.retry);
+      await untilItRests();
+      expectFilm();
+    });
+  });
+
+  for (final (codec, soundCodec) in [('avc1', 'ac-3'), ('hev1', 'mp4a')]) {
+    test('takes a film that consists of $codec and $soundCodec', () async {
+      source.film = film = FakeFilm(codec: codec, soundCodec: soundCodec);
+      await want(newFetcher(), [order()]);
+      expectFilm();
+    });
+  }
 
   group('the server', () {
     test('is told that somebody still wants more, until all is there', () async {

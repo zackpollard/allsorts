@@ -142,6 +142,15 @@ class PieceFile {
     return index != null && _describe(index) == _describe(readBoxes(_head).single);
   }
 
+  /// Whether [head] is that of a video as [address] asks for it, by its picture and its sound. Throws [FormatException].
+  static bool isAskedFor(Uint8List head, Uri address) {
+    final index = readBoxes(head).where((box) => box.type == _index).expand(readTracks);
+    return index.every((track) {
+      final asked = address.queryParameters[track.isVideo ? 'VideoCodec' : 'AudioCodec']?.split(',');
+      return asked == null || asked.contains(SampleKind.of(track).codec);
+    });
+  }
+
   static String _describe(Mp4Box index) => readTracks(index).map((track) => SampleKind.of(track).facts).join(', ');
 
   /// Whether nothing comes any more, as far as the pieces themselves tell. See [PieceJoiner.isOver].

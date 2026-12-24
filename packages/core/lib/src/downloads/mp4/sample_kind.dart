@@ -47,6 +47,26 @@ class SampleKind {
   /// Several kinds share the name `mp4a`, and have a number then.
   final int? number;
 
+  /// What the server calls it. Null for what it never makes.
+  String? get codec => number == null ? _codecs[name] : _numbered[number];
+
+  static const _codecs = {
+    'avc1': 'h264',
+    'avc3': 'h264',
+    'hvc1': 'hevc',
+    'hev1': 'hevc',
+    'dvh1': 'hevc',
+    'dvhe': 'hevc',
+    'av01': 'av1',
+    'dav1': 'av1',
+    'ac-3': 'ac3',
+    'ec-3': 'eac3',
+    'fLaC': 'flac',
+    'alac': 'alac',
+    'Opus': 'opus',
+  };
+  static const _numbered = {0x40: 'aac', 0x69: 'mp3', 0x6b: 'mp3'};
+
   /// All that a decoder has to know. The bitrates are left out, which the server guesses anew whenever it begins.
   final String facts;
 
