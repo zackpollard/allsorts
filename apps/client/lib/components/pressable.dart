@@ -1,9 +1,9 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
 import '../input/mouse.dart';
 import 'desk_text.dart';
+import 'finger_hold.dart';
 
 /// One of the things in an area that a mouse or a finger can press. The remote moves the highlight of the area instead,
 /// so this has no focus of its own.
@@ -30,8 +30,6 @@ class Pressable extends StatelessWidget {
   /// Whether it types something, which goes on from one page to the next.
   final bool isTyping;
   final Widget child;
-
-  static const _fingers = {PointerDeviceKind.touch, PointerDeviceKind.stylus};
 
   /// Going over it leaves someone's typing alone. A click does not.
   void _point(BuildContext context, {bool isClick = false}) {
@@ -79,10 +77,8 @@ class Pressable extends StatelessWidget {
       cursor: onPress == null ? MouseCursor.defer : SystemMouseCursors.click,
       onEnter: (_) => mouse.isScrolling ? _point(context) : null,
       onHover: (event) => event.delta == Offset.zero ? null : _point(context),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        supportedDevices: _fingers,
-        onLongPress: onHold == null ? null : () => _hold(context),
+      child: FingerHold(
+        onHold: onHold == null ? null : () => _hold(context),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onPress == null ? null : () => _press(context),
