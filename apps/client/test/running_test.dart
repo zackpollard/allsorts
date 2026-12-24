@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:client/i18n.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/player_screen.dart';
@@ -173,6 +176,139 @@ void main() {
 
       expect(find.text('Film 1'), findsWidgets);
       expect(find.byType(NowPlayingScreen), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('out of sight', () {
+    /// Three songs and a film, any of which can be asked for by its ID.
+    Future<TestContext> given(WidgetTester tester, {WhileHidden goesOn = WhileHidden.music, FakeSleep? sleep}) async {
+      final titles = {for (var i = 1; i <= 3; i++) 's$i': newSong(i), 'm1': newFilm(1)};
+      final ctx = TestContext(tester, {
+        ...MusicServer(songs: 3).all(),
+        'GET /Items': (ApiRequest request) =>
+            newPage([for (final id in request.uri.queryParametersAll['ids'] ?? const <String>[]) ?titles[id]]),
+      });
+      ctx.platform
+        ..whileHidden = goesOn
+        ..sleep = sleep;
+      await ctx.start();
+      return ctx;
+    }
+
+    Future<void> ask(TestContext ctx, List<String> ids) async {
+      unawaited(ctx.session.entrance.play(ids));
+      await ctx.settle();
+    }
+
+    testWidgets('a film that another device asks for during music waits until someone looks', (tester) async {
+      final ctx = await given(tester);
+      await ask(ctx, ['s1', 's2']);
+      hideApp(tester);
+      await ctx.settle();
+      expect(ctx.session.player.isMoving, isTrue);
+
+      ctx.socket.emit(SessionMessageType.play, {
+        'PlayCommand': 'PlayNow',
+        'ItemIds': ['m1'],
+      });
+      await ctx.settle();
+
+      expect(ctx.platform.player.sessions, hasLength(1));
+      expect(ctx.platform.player.sessions.single.log, contains('close'));
+      expect(ctx.platform.isScreenKeptOn, isFalse);
+      expect(ctx.socket.isOpen, isFalse);
+
+      showApp(tester);
+      await ctx.settle();
+      expect(ctx.platform.player.sessions, hasLength(2));
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(ctx.socket.isOpen, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('a film after a song in the same queue waits as well', (tester) async {
+      final ctx = await given(tester);
+      await ask(ctx, ['s1', 'm1']);
+      hideApp(tester);
+
+      ctx.platform.player.sessions.single.sink.add(const PlayerEnded());
+      await ctx.settle();
+
+      expect(_playing(ctx), 'm1');
+      expect(ctx.platform.player.sessions, hasLength(1));
+      showApp(tester);
+      await ctx.settle();
+      expect(ctx.platform.player.sessions, hasLength(2));
+      await ctx.finish();
+    });
+
+    testWidgets('a film that was left is not played by a button that nobody sees the result of', (tester) async {
+      final ctx = await given(tester);
+      await ask(ctx, ['m1']);
+      hideApp(tester);
+      await ctx.settle();
+
+      unawaited(ctx.session.entrance.press(const ControlPress(ControlButton.play)));
+      await ctx.settle();
+
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+      showApp(tester);
+      await ctx.finish();
+    });
+
+    testWidgets('music that is asked for has sound at once, however long nobody was there', (tester) async {
+      final ctx = await given(tester);
+      hideApp(tester);
+      await ctx.settle(musicReturnLimit * 2);
+      expect(ctx.socket.isOpen, isFalse);
+
+      await ask(ctx, ['s1', 's2']);
+
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      expect(ctx.socket.isOpen, isTrue);
+      ctx.server.requests.clear();
+      await ctx.settle(const Duration(seconds: 30));
+      expect(ctx.server.to('/Sessions/Playing/Progress'), isNotEmpty);
+
+      final sessions = [...ctx.platform.player.sessions];
+      showApp(tester);
+      await ctx.settle();
+      expect(ctx.platform.player.sessions, sessions);
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('music that is asked for waits where nothing may go on', (tester) async {
+      final ctx = await given(tester, goesOn: WhileHidden.nothing);
+      hideApp(tester);
+      await ctx.settle();
+
+      await ask(ctx, ['s1']);
+
+      expect(ctx.platform.player.sessions, isEmpty);
+      expect(ctx.socket.isOpen, isFalse);
+      showApp(tester);
+      await ctx.settle();
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    testWidgets('nothing begins while the device sleeps, and music does once it is awake', (tester) async {
+      final sleep = FakeSleep();
+      final ctx = await given(tester, sleep: sleep);
+      hideApp(tester);
+      await sleep.fallAsleep();
+
+      await ask(ctx, ['s1']);
+      expect(ctx.platform.player.sessions, isEmpty);
+
+      sleep.wakeUp();
+      await ctx.settle();
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      expect(ctx.socket.isOpen, isTrue);
+      showApp(tester);
       await ctx.finish();
     });
   });

@@ -29,6 +29,7 @@ class SessionKeeper {
 
   /// Whether nobody here needs the line to the server any longer.
   bool _isLeaving = false;
+  bool _isAsleep = false;
 
   /// What happened on the server and is not on screen yet.
   LibraryChange? _pending;
@@ -38,8 +39,14 @@ class SessionKeeper {
   void start() {
     unawaited(_session.loadProfile());
     _stops = [
-      _player.state.listen((_) => _follow()),
-      _player.playback.state.listen((_) => _stayAwake()),
+      _player.state.listen((_) {
+        _keepUnseen();
+        _follow();
+      }),
+      _player.playback.state.listen((_) {
+        _keepUnseen();
+        _stayAwake();
+      }),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.all.listen(_onEvent).cancel,
       _session.changes.stream.listen(_onChange).cancel,
@@ -85,8 +92,16 @@ class SessionKeeper {
     }
   }
 
-  /// The device has the player back, or sleeps, so from out there nothing could go on. Completes when the server knows.
+  /// The device goes to sleep. Completes when the server knows.
+  Future<void> sleep() {
+    _isAsleep = true;
+    return suspend();
+  }
+
+  /// The device has the player back, so from out there nothing could go on. Completes when the server knows.
   Future<void> suspend() async {
+    // First, because the player tells of every step on the way.
+    _isLeaving = true;
     _session.controls?.stop();
     final suspended = [_hangUp(_player.suspend()), _session.theme.stop(), ?_session.comeback?.leave()].wait;
     _follow();
@@ -99,18 +114,43 @@ class SessionKeeper {
       return;
     }
 
-    _isLeaving = false;
-    _player.resume();
-    _follow();
+    _isAsleep = false;
+    _resume();
     unawaited(_session.comeback?.comeBack());
-    _session.controls?.start();
-    _session.events.open();
   }
 
   /// The device has slept. Out of sight there is only something to do where something goes on.
   void wake() {
+    _isAsleep = false;
     if (_isInSight() || _goesOn) {
       show();
+    }
+  }
+
+  void _resume() {
+    _isLeaving = false;
+    _player.resume();
+    _follow();
+    _session.controls?.start();
+    _session.events.open();
+  }
+
+  /// Something may be asked for while nobody sees the app. Music has all it needs back then. A video waits until someone
+  /// looks, also one that comes after music.
+  void _keepUnseen() {
+    if (_isInSight() || _isAsleep || !_player.isMoving || _session.isOver) {
+      return;
+    }
+
+    if (_goesOn) {
+      return _isLeaving ? _resume() : null;
+    }
+
+    if (!_isLeaving) {
+      unawaited(suspend());
+    } else if (_player.state.value.phase == QueuePhase.open) {
+      // Someone pressed play. What is not open yet waits by itself.
+      unawaited(_player.suspend());
     }
   }
 
@@ -180,10 +220,11 @@ class SessionKeeper {
     _stayAwake();
   }
 
-  /// A paused film does not hold the screensaver back, because that is when a picture burns in.
+  /// A paused film does not hold the screensaver back, because that is when a picture burns in. Nor does one that waits
+  /// to be seen.
   void _stayAwake() {
     final isVideo = _player.hasVideo;
-    if (!_player.isMoving || !(isVideo || _platform.screensaverHidesApp)) {
+    if (_isLeaving || !_player.isMoving || !(isVideo || _platform.screensaverHidesApp)) {
       return _rest();
     }
 

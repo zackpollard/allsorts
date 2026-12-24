@@ -94,7 +94,7 @@ class Running with WidgetsBindingObserver {
     _keeper?.show();
   }
 
-  Future<void> _onSleep() async => await _keeper?.suspend();
+  Future<void> _onSleep() async => await _keeper?.sleep();
 
   void _onWake() => _keeper?.wake();
 
