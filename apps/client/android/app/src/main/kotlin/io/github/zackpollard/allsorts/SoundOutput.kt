@@ -14,6 +14,8 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 
 /** Where the sound goes: as it is to whatever takes it, such as a receiver, and else decoded. */
@@ -38,9 +40,22 @@ class SoundOutput(private val sink: AudioSink) : ForwardingAudioSink(sink) {
 class Renderers(context: Context, decoders: MediaCodecSelector) : DefaultRenderersFactory(context) {
     val sound = SoundOutput(DefaultAudioSink.Builder(context).build())
 
+    /** What makes the pictures. Media3 itself only tells its name, and some chips have the same one for every kind of video. */
+    @Volatile
+    var pictureDecoder: MediaCodecInfo? = null
+        private set
+
     init {
         setMediaCodecSelector(decoders)
         setEnableDecoderFallback(true)
+    }
+
+    override fun getCodecAdapterFactory() = MediaCodecAdapter.Factory { wanted ->
+        super.getCodecAdapterFactory().createAdapter(wanted).also {
+            if (MimeTypes.isVideo(wanted.codecInfo.mimeType)) {
+                pictureDecoder = wanted.codecInfo
+            }
+        }
     }
 
     override fun buildAudioRenderers(
@@ -55,7 +70,7 @@ class Renderers(context: Context, decoders: MediaCodecSelector) : DefaultRendere
     ) {
         out += object : MediaCodecAudioRenderer(
             context,
-            codecAdapterFactory,
+            getCodecAdapterFactory(),
             mediaCodecSelector,
             enableDecoderFallback,
             eventHandler,

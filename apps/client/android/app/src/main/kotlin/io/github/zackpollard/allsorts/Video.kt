@@ -94,11 +94,12 @@ class Video(
     private val context: Context,
     looper: Looper,
     private val wish: Wish,
-    private val choice: DecoderChoice,
+    private val blind: BlindDecoders,
     private val onFirstPicture: () -> Unit,
     private val tell: (what: String, about: Map<String, Any?>) -> Unit,
 ) : Player.Listener, AnalyticsListener {
     private val clock = Handler(looper)
+    private val choice = DecoderChoice(blind)
     private val renderers = Renderers(context, choice)
     private val player = newPlayer(looper)
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
@@ -117,7 +118,6 @@ class Video(
     private var isWanted = false
     private var isEndTold = false
     private var isPassedOn = false
-    private var decoder: String? = null
     private var dropped = 0
 
     /** Whether the screen is busy changing its rate. Until it is done, nobody would see how the video begins. */
@@ -301,9 +301,9 @@ class Video(
 
     fun describe() = mapOf(
         "hasPicture" to hasShown,
-        "decoder" to decoder,
-        "isChip" to choice.find(decoder)?.hardwareAccelerated,
-        "isDolbyVision" to (choice.find(decoder)?.codecMimeType == MimeTypes.VIDEO_DOLBY_VISION),
+        "decoder" to renderers.pictureDecoder?.name,
+        "isChip" to renderers.pictureDecoder?.hardwareAccelerated,
+        "isDolbyVision" to (renderers.pictureDecoder?.isForDolbyVision == true),
         "dropped" to dropped,
         "colours" to when (player.videoFormat?.colorInfo?.colorTransfer) {
             C.COLOR_TRANSFER_ST2084 -> "pq"
@@ -374,14 +374,14 @@ class Video(
             return
         }
 
-        val failed = decoder
+        val failed = renderers.pictureDecoder
         if (failed == null || !choice.exclude(failed)) {
             return fail("No picture came out of ${failed ?: "the decoder"}", isRefusal = true)
         }
 
         // A file that somebody has packed anew can be the reason itself.
         if (!isList && pictures == 0 && counts.queuedInputBufferCount >= FED) {
-            choice.remember(failed)
+            blind.add(failed)
         }
 
         // Another decoder may do better, and without one Media3 says that the picture cannot be decoded.
@@ -419,10 +419,6 @@ class Video(
     }
 
     override fun onPlayerError(error: PlaybackException) = fail(describe(error), isRefusal(error.errorCode))
-
-    override fun onVideoDecoderInitialized(time: AnalyticsListener.EventTime, name: String, at: Long, took: Long) {
-        decoder = name
-    }
 
     override fun onDroppedVideoFrames(time: AnalyticsListener.EventTime, count: Int, over: Long) {
         dropped += count

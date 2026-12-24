@@ -132,7 +132,7 @@ class Abilities(private val activity: Activity, messenger: BinaryMessenger, priv
     }
 
     private fun decodersOf(type: String) =
-        MediaCodecUtil.getDecoderInfos(type, false, false).filter { it.name !in blind.names }
+        MediaCodecUtil.getDecoderInfos(type, false, false).filter { it !in blind }
 
     private fun describe(decoder: MediaCodecInfo) = mapOf(
         "type" to decoder.mimeType,

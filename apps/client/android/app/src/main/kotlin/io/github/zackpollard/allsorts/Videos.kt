@@ -118,7 +118,7 @@ class Videos(
             activity.applicationContext,
             thread.looper,
             wish,
-            DecoderChoice(blind),
+            blind,
             onFirstPicture = { main.post(rate::onFirstPicture) },
             tell = { what, about -> main.post { channel.invokeMethod(what, about + ("id" to id)) } },
         ).also {
