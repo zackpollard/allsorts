@@ -27,6 +27,7 @@ import 'styled/position_clock.dart';
 import 'styled/styled_subtitles.dart';
 import 'subtitle_shifts.dart';
 import 'subtitles.dart';
+import 'title_copy.dart';
 import 'track_memory.dart';
 import 'video_extras.dart';
 
@@ -86,6 +87,7 @@ class PlaybackState {
     this.maxBitrate,
     this.speed = 1,
     this.method,
+    this.copy,
     this.problem,
   });
 
@@ -107,6 +109,9 @@ class PlaybackState {
   /// The limit someone chose, or null for the best the device can play.
   final int? maxBitrate;
   final PlayMethod? method;
+
+  /// What plays from this device instead of [source] itself.
+  final TitleCopy? copy;
   final PlaybackProblem? problem;
 
   MediaStream? get subtitleStream => subtitleStreams.where((stream) => stream.index == subtitleIndex).firstOrNull;
@@ -1601,7 +1606,7 @@ class Playback {
     _isStarted = true;
     _refusals = 0;
     _startedAt = _movedAt = _seenAt = _reportedAt = _now();
-    _set(phase: isPaused.value ? PlaybackPhase.paused : PlaybackPhase.playing, method: _plan!.method);
+    _set(phase: isPaused.value ? PlaybackPhase.paused : PlaybackPhase.playing, plan: _plan);
     unawaited(_reporter.start(_snapshot(_plan!)));
     unawaited(_applySpeed());
     if (_session case GrowingSession(hasMissedStart: true)) {
@@ -2372,7 +2377,7 @@ class Playback {
     int? Function()? secondSubtitleIndex,
     int? Function()? maxBitrate,
     double? speed,
-    PlayMethod? method,
+    PlaybackPlan? plan,
     PlaybackProblem? problem,
   }) {
     final old = state.value;
@@ -2386,7 +2391,8 @@ class Playback {
       secondSubtitleIndex: secondSubtitleIndex == null ? old.secondSubtitleIndex : secondSubtitleIndex(),
       maxBitrate: maxBitrate == null ? old.maxBitrate : maxBitrate(),
       speed: speed ?? old.speed,
-      method: method ?? old.method,
+      method: plan == null ? old.method : plan.method,
+      copy: plan == null ? old.copy : plan.copy,
       problem: problem,
     );
   }

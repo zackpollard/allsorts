@@ -144,6 +144,15 @@ void main() {
       final [(label, words)] = describePlayback(const PlaybackState(), null, null, hasSoundOutput: false);
       expect(label, 'Audio');
       expect(words, startsWith('No speakers or headphones found'));
+      for (final (isPictureKept, words) in const [
+        (null, 'The original file'),
+        (true, 'Repackaged by your server'),
+        (false, 'Picture converted by your server'),
+      ]) {
+        final copy = isPictureKept == null ? null : TitleCopy(recipe: '', size: 1, isPictureKept: isPictureKept);
+        final state = PlaybackState(method: PlayMethod.directPlay, copy: copy);
+        expect(describePlayback(state, null, null), [('Playing', words)]);
+      }
       await ctx.finish();
     });
 

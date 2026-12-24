@@ -387,6 +387,7 @@ void main() {
       expect(sut.uri, copyUri);
       expect(sut.device.current.log.where((entry) => entry.startsWith('audio')), isEmpty);
       expect((state().audioIndex, state().audioStreams.length, state().method), (1, 2, PlayMethod.directPlay));
+      expect(state().copy?.isPictureKept, isTrue);
       expect(questions(), isEmpty);
       expect(sut.player.playback.isHere('film'), isTrue);
       expect(sut.player.findSound(BaseItemDto(home.items['film']!), state().source!), 1);
@@ -403,7 +404,7 @@ void main() {
       await sut.goTo(const Duration(seconds: 7));
       await ctx.run(() => sut.player.playback.selectAudio(2));
       expect(sut.uri.host, 'home');
-      expect(state().audioIndex, 2);
+      expect((state().audioIndex, state().copy), (2, null));
       expect(sut.player.playback.position.value, const Duration(seconds: 7));
 
       await ctx.run(() => sut.player.playback.selectAudio(1));

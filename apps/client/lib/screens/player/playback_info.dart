@@ -210,7 +210,7 @@ List<(String label, String value)> describePlayback(
   final isPictureKept = conversion?.isVideoDirect ?? true;
   final audio = state.audioStreams.where((stream) => stream.index == state.audioIndex).firstOrNull;
   final rows = [
-    (t('info_delivery'), [_describeDelivery(state.method, conversion)]),
+    (t('info_delivery'), [_describeDelivery(state, conversion)]),
     (
       t('info_file'),
       [
@@ -283,9 +283,14 @@ List<(String label, String value)> describePlayback(
 /// A number stays in one line with its unit.
 String _keepTogether(String fact) => fact.startsWith(RegExp('[0-9]')) ? fact.replaceAll(' ', '\u00a0') : fact;
 
-String? _describeDelivery(PlayMethod? method, TranscodingInfo? conversion) => switch (method) {
-  PlayMethod.directPlay => t('info_original'),
-  _ when method == null || conversion == null => null,
+String? _describeDelivery(PlaybackState state, TranscodingInfo? conversion) => switch (state.method) {
+  PlayMethod.directPlay => switch (state.copy?.isPictureKept) {
+    null => t('info_original'),
+    true => t('info_repackaged'),
+    false => t('info_picture_converted'),
+  },
+  null => null,
+  _ when conversion == null => null,
   _ when conversion.isVideoDirect != true => t('info_picture_converted'),
   _ => conversion.isAudioDirect ?? false ? t('info_repackaged') : t('info_audio_converted'),
 };
