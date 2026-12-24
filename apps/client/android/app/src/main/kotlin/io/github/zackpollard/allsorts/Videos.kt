@@ -19,7 +19,7 @@ private const val LET_GO_MS = 1_000L
 /**
  * The videos of the app, each by a number that the app gives it. Everything about one goes to a thread of its own, in the
  * order in which the app has said it, so the next one is not opened before the last has let go of its decoder. The names are
- * those of `android_player.dart`.
+ * those of `system_player.dart`.
  */
 class Videos(
     private val activity: Activity,
