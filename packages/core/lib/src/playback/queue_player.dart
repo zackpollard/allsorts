@@ -1295,8 +1295,10 @@ class QueuePlayer {
   /// Remotes on other devices show how the queue plays, so tell them when that changes.
   void _onQueue(QueueState queue) {
     final isSameEntry = queue.current != null && queue.current?.id == _reported.current?.id;
+    // The server answers some reports with what it now knows about the item. Reporting that would go on for ever.
+    final isNews = !queue.isLike(_reported);
     _reported = queue;
-    if (isSameEntry && state.value.phase == QueuePhase.open) {
+    if (isSameEntry && isNews && state.value.phase == QueuePhase.open) {
       playback.report();
     }
 

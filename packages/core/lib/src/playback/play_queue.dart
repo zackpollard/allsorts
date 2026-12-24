@@ -52,6 +52,15 @@ class QueueState {
 
   QueueEntry? get before =>
       index > 0 ? entries[index - 1] : (repeat == RepeatMode.repeatAll ? entries.lastOrNull : null);
+
+  /// Whether [others] are the entries in here, in this order. What is known about their items does not count.
+  bool hasEntries(List<QueueEntry>? others) =>
+      identical(others, entries) ||
+      (others?.length == entries.length && entries.indexed.every((entry) => entry.$2 == others![entry.$1]));
+
+  /// Whether nothing is different that others see of a queue.
+  bool isLike(QueueState other) =>
+      index == other.index && repeat == other.repeat && order == other.order && hasEntries(other.entries);
 }
 
 /// What plays now and what comes after it. Knows nothing about playing.

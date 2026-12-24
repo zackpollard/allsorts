@@ -250,7 +250,7 @@ class PlaybackReporter {
   /// Start and progress reports carry the same facts.
   PlaybackProgressInfo _mapProgress(PlaybackSnapshot snapshot) {
     final queue = _queue.state.value;
-    final isNewQueue = queue.entries != _sentEntries;
+    final isNewQueue = !queue.hasEntries(_sentEntries);
     _sentEntries = queue.entries;
     return PlaybackProgressInfo.of(
       itemId: snapshot.itemId,

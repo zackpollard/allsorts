@@ -113,6 +113,28 @@ class TestContext {
 }
 
 void main() {
+  group('the server', () {
+    test('hears at once of a change to the queue, and not of what it said about an item itself', () async {
+      final ctx = TestContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.playUpTo(const Duration(minutes: 5));
+      int count() => ctx.server.to('/Sessions/Playing/Progress').length;
+      final before = count();
+
+      ctx.sut.queue.update((item) => item.id == 'e1' ? BaseItemDto({...item.json, 'UserData': const {}}) : item);
+      await pumpEventQueue();
+      expect(count(), before);
+
+      ctx.sut.queue.setRepeat(RepeatMode.repeatAll);
+      await pumpEventQueue();
+      expect(count(), before + 1);
+
+      ctx.sut.queue.move(ctx.sut.queue.state.value.entries[2].id, 1);
+      await pumpEventQueue();
+      expect(count(), before + 2);
+    });
+  });
+
   group('sleep', () {
     Map<String, Object?> lastStopped(TestContext ctx) =>
         ctx.server.to('/Sessions/Playing/Stopped').last.body! as Map<String, Object?>;
