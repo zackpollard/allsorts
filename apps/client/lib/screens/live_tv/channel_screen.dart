@@ -13,6 +13,7 @@ import '../../components/room.dart';
 import '../../components/spinner.dart';
 import '../../components/split_page.dart';
 import '../../i18n.dart';
+import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'live_tv_actions.dart';
@@ -78,7 +79,12 @@ class _ChannelPageState extends State<_ChannelPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PullToLoad(
+    onLoad: _coming.renew,
+    child: Observe(_coming.revision, builder: (context, _) => _buildPage(context)),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final channel = widget.channel;
     return SplitPage(
       picture: ChannelLogo(
@@ -95,35 +101,32 @@ class _ChannelPageState extends State<_ChannelPage> {
       actionsNode: _actions,
       actions: [
         for (final action in channelActions(context, channel, isOwnPage: true))
-          RowAction(label: action.label, icon: action.icon, onSelect: () => unawaited(Future.sync(action.onSelect))),
+          RowAction(
+            label: action.label,
+            icon: action.icon,
+            // Whoever may not watch has none.
+            isMain: action.icon == AppIcons.play,
+            onSelect: () => unawaited(Future.sync(action.onSelect)),
+          ),
       ],
       rowsNode: _rows,
-      rows: PullToLoad(
-        onLoad: _coming.renew,
-        child: Observe(_coming.revision, builder: (context, _) => _list()),
+      instead: switch (_coming.total) {
+        null when _coming.failure == null => const Center(child: Spinner()),
+        null => ErrorPanel.of(_coming.failure!, focusNode: _rows, onRetry: () => unawaited(_coming.retry(0))),
+        0 => Center(
+          child: Text(t('channel_no_guide'), style: TextStyles.heading, textAlign: TextAlign.center),
+        ),
+        _ => null,
+      },
+      rows: (context) => ProgrammeRows(
+        count: _coming.total!,
+        at: _at,
+        hasChannel: false,
+        top: Room.of(context).titleTop,
+        focusNode: _rows,
+        onSelect: (programme) => selectProgramme(context, programme),
+        onHold: (programme) => unawaited(showProgrammeMenu(context, programme)),
       ),
     );
-  }
-
-  Widget _list() {
-    if (_coming.total == null) {
-      return _coming.failure == null
-          ? const Center(child: Spinner())
-          : ErrorPanel.of(_coming.failure!, focusNode: _rows, onRetry: () => unawaited(_coming.retry(0)));
-    }
-
-    return _coming.total == 0
-        ? Center(
-            child: Text(t('channel_no_guide'), style: TextStyles.heading, textAlign: TextAlign.center),
-          )
-        : ProgrammeRows(
-            count: _coming.total!,
-            at: _at,
-            hasChannel: false,
-            top: Room.of(context).titleTop,
-            focusNode: _rows,
-            onSelect: (programme) => selectProgramme(context, programme),
-            onHold: (programme) => unawaited(showProgrammeMenu(context, programme)),
-          );
   }
 }

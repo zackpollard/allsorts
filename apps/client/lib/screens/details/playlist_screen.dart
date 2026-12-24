@@ -316,21 +316,22 @@ class _PlaylistViewState extends State<_PlaylistView> {
       onPlay: () => playWithKey(context, widget.playlist),
       rowsNode: _rowsNode,
       isAutofocused: _total == 0,
-      rows: _total == 0
-          ? Center(
+      instead: _total > 0
+          ? null
+          : Center(
               child: Text(
                 t(widget.access.canEdit ? 'playlist_empty' : 'nothing_in_it'),
                 style: TextStyles.heading,
                 textAlign: TextAlign.center,
               ),
-            )
-          : _rows(),
+            ),
+      rows: (_) => _rows(),
     ),
   );
 
   List<RowAction> _actions() => [
     if (_total > 0 && canPlayItem(context, widget.playlist)) ...[
-      RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => _playFrom(0)),
+      RowAction(label: t('play'), icon: AppIcons.play, isMain: true, onSelect: () => _playFrom(0)),
       RowAction(
         label: t('shuffle'),
         icon: AppIcons.shuffle,

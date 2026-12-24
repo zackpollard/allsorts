@@ -9,11 +9,13 @@ import '../theme.dart';
 import 'button_row.dart';
 import 'option_menu.dart';
 import 'room.dart';
+import 'row_list.dart';
 import 'theme_media.dart';
 import 'tv_canvas.dart';
 
-/// A long list with what it belongs to beside it. Left and right move between the two.
-class SplitPage extends StatelessWidget {
+/// A long list with what it belongs to beside it. Left and right move between the two. Where the list would get too little
+/// room that way, what it belongs to is above it and scrolls away with it, and up and down move between them.
+class SplitPage extends StatefulWidget {
   const SplitPage({
     super.key,
     required this.picture,
@@ -24,19 +26,12 @@ class SplitPage extends StatelessWidget {
     required this.actionsNode,
     required this.rows,
     required this.rowsNode,
+    this.instead,
     this.onPlay,
     this.kicker,
     this.theme,
     this.isAutofocused = false,
   });
-
-  static const _sideWidth = 360.0;
-
-  /// The most of a narrow page that this takes.
-  static const _sideShare = 0.4;
-
-  /// Of the picture, however low the page is.
-  static const _leastShare = 0.5;
 
   final Widget picture;
   final Size pictureSize;
@@ -50,23 +45,72 @@ class SplitPage extends StatelessWidget {
 
   /// For the play key on the actions. The rows have their own. Returns whether it was used.
   final bool Function()? onPlay;
-  final Widget rows;
+
+  /// The list, which is a [RowList].
+  final WidgetBuilder rows;
   final FocusNode rowsNode;
+
+  /// Takes the place of the list while there is none: that it is on its way, empty, or did not come.
+  final Widget? instead;
 
   /// Whose song or video goes with the page.
   final BaseItemDto? theme;
 
-  /// Whether the remote starts on the actions.
+  /// Whether the remote starts on the actions. Above the list it always does.
   final bool isAutofocused;
 
+  @override
+  State<SplitPage> createState() => _SplitPageState();
+}
+
+class _SplitPageState extends State<SplitPage> {
+  static const _sideWidth = 360.0;
+
+  /// The most of a narrow page that this takes.
+  static const _sideShare = 0.4;
+
+  /// Of the picture, however low the page is.
+  static const _leastShare = 0.5;
+
+  /// What the list has to get for the rest to be beside it.
+  static const _leastList = 700.0;
+
+  /// On a page that is wide and lower than this, too little of the list would be left below the rest. A TV with
+  /// everything larger is such a page.
+  static const _leastHeight = 600.0;
+
+  /// Rows are lit up a little further than their pictures go.
+  static const _rowInset = 12.0;
+
+  final _head = GlobalKey();
+
+  double get _side => Room.marginsOf(context).start + min(_sideWidth, MediaQuery.sizeOf(context).width * _sideShare);
+
+  bool get _isBeside {
+    final Size(:width, :height) = MediaQuery.sizeOf(context);
+    return width - _side >= _leastList || Room.of(context).isAmple && height < _leastHeight;
+  }
+
+  @override
+  void didUpdateWidget(SplitPage old) {
+    super.didUpdateWidget(old);
+    if (old.instead != null && widget.instead == null && widget.rowsNode.hasFocus && !_isBeside) {
+      // They were not there yet when the page opened.
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? widget.actionsNode.requestFocus() : null);
+    }
+  }
+
   bool _onPress(RemotePress press) {
+    final isBeside = _isBeside;
     switch (press.key) {
-      case RemoteKey.left when rowsNode.hasFocus:
-        actionsNode.requestFocus();
-      case RemoteKey.right when actionsNode.hasFocus && rowsNode.context != null:
-        rowsNode.requestFocus();
-      case RemoteKey.play || RemoteKey.playPause when actionsNode.hasFocus && !press.isRepeat:
-        return onPlay?.call() ?? false;
+      case RemoteKey.left when isBeside && widget.rowsNode.hasFocus:
+      case RemoteKey.up when !isBeside && widget.rowsNode.hasFocus && widget.actions.isNotEmpty:
+        widget.actionsNode.requestFocus();
+      case RemoteKey.right when isBeside && widget.actionsNode.hasFocus && widget.rowsNode.context != null:
+      case RemoteKey.down when !isBeside && widget.actionsNode.hasFocus && widget.rowsNode.context != null:
+        widget.rowsNode.requestFocus();
+      case RemoteKey.play || RemoteKey.playPause when widget.actionsNode.hasFocus && !press.isRepeat:
+        return widget.onPlay?.call() ?? false;
       case _:
         return false;
     }
@@ -78,76 +122,136 @@ class SplitPage extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       const ColoredBox(color: Palette.background),
-      if (theme case final BaseItemDto theme) ...[
+      if (widget.theme case final BaseItemDto theme) ...[
         ThemeMedia(item: theme),
         // The rows are to be read, whatever moves behind them.
         const ColoredBox(color: Palette.scrim),
       ],
-      RemoteArea(
-        canFocus: false,
-        onPress: _onPress,
-        child: Row(
+      RemoteArea(canFocus: false, onPress: _onPress, child: _isBeside ? _buildBeside() : _buildAbove()),
+    ],
+  );
+
+  Widget _buildBeside() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        width: _side,
+        padding: EdgeInsetsDirectional.only(
+          start: Room.marginsOf(context, inset: 16).start,
+          top: Room.of(context).titleTop,
+        ),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: Room.marginsOf(context).start + min(_sideWidth, MediaQuery.sizeOf(context).width * _sideShare),
-              padding: EdgeInsetsDirectional.only(
-                start: Room.marginsOf(context, inset: 16).start,
-                top: Room.of(context).titleTop,
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildPicture(max(_leastShare, 1 - TvCanvas.missingHeight(context) / 2 / widget.pictureSize.height)),
+                  const SizedBox(height: 16),
+                  ..._buildWords(titleLines: 2),
+                ],
               ),
-              child: _side(context),
             ),
             Expanded(
-              child: Padding(
-                padding: Room.marginsOf(context).copyWith(start: 30),
-                child: Column(
-                  children: [
-                    const CornerSpace.above(),
-                    Expanded(child: rows),
-                  ],
-                ),
+              child: OptionList(
+                focusNode: widget.actionsNode,
+                isAutofocused: widget.isAutofocused,
+                onSelect: (option) => option.value.onSelect(),
+                options: [
+                  for (final action in widget.actions) Option(value: action, label: action.label, icon: action.icon),
+                ],
               ),
             ),
           ],
+        ),
+      ),
+      Expanded(
+        child: Padding(
+          padding: Room.marginsOf(context).copyWith(start: 30),
+          child: Column(
+            children: [
+              const CornerSpace.above(),
+              Expanded(child: widget.instead ?? Builder(builder: widget.rows)),
+            ],
+          ),
         ),
       ),
     ],
   );
 
-  Widget _side(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsetsDirectional.only(start: 16, bottom: 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(Sizes.radius),
-              child: SizedBox.fromSize(
-                size: pictureSize * max(_leastShare, 1 - TvCanvas.missingHeight(context) / 2 / pictureSize.height),
-                child: picture,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (kicker case final String kicker)
-              Text(kicker, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(title, style: TextStyles.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-            if (facts.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(facts, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ],
+  Widget _buildAbove() {
+    final head = KeyedSubtree(key: _head, child: _buildHead());
+    return Padding(
+      padding: Room.marginsOf(context, inset: _rowInset),
+      child: switch (widget.instead) {
+        null => ListHead(
+          head: head,
+          child: Builder(builder: widget.rows),
+        ),
+        final instead => CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: head),
+            SliverFillRemaining(hasScrollBody: false, child: instead),
           ],
         ),
-      ),
-      Expanded(
-        child: OptionList(
-          focusNode: actionsNode,
-          isAutofocused: isAutofocused,
-          onSelect: (option) => option.value.onSelect(),
-          options: [for (final action in actions) Option(value: action, label: action.label, icon: action.icon)],
+      },
+    );
+  }
+
+  Widget _buildHead() {
+    final room = Room.of(context);
+    final actions = widget.actions.isEmpty
+        ? null
+        : ButtonRow(kind: RowKind.actions, focusNode: widget.actionsNode, isAutofocused: true, actions: widget.actions);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const CornerSpace.above(),
+        Padding(
+          padding: EdgeInsets.fromLTRB(_rowInset, room.titleTop, _rowInset, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 18,
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  spacing: room.isNarrow ? 16 : 28,
+                  children: [
+                    _buildPicture(min(1, constraints.maxWidth * _sideShare / widget.pictureSize.width)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ..._buildWords(titleLines: 3),
+                          if (!room.isNarrow && actions != null) ...[const SizedBox(height: 18), actions],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (room.isNarrow) ?actions,
+            ],
+          ),
         ),
-      ),
-    ],
+      ],
+    );
+  }
+
+  Widget _buildPicture(double share) => ClipRRect(
+    borderRadius: BorderRadius.circular(Sizes.radius),
+    child: SizedBox.fromSize(size: widget.pictureSize * share, child: widget.picture),
   );
+
+  List<Widget> _buildWords({required int titleLines}) => [
+    if (widget.kicker case final String kicker)
+      Text(kicker, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+    Text(widget.title, style: TextStyles.title, maxLines: titleLines, overflow: TextOverflow.ellipsis),
+    if (widget.facts.isNotEmpty) ...[
+      const SizedBox(height: 6),
+      Text(widget.facts, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+    ],
+  ];
 }

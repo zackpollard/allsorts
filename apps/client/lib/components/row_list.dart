@@ -13,6 +13,19 @@ import 'pressable.dart';
 import 'room.dart';
 import 'room_text.dart';
 
+/// Has the [RowList] in it begin with a [head] that scrolls away with the rows. The remote goes there by itself, and the
+/// list stays at its top until someone is on its rows.
+class ListHead extends InheritedWidget {
+  const ListHead({super.key, required this.head, required super.child});
+
+  final Widget head;
+
+  static Widget? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ListHead>()?.head;
+
+  @override
+  bool updateShouldNotify(ListHead old) => head != old.head;
+}
+
 /// Wide rows under each other, as one stop for the remote. They are built as they come into view, so there
 /// can be thousands. Whoever shows the list keeps [index], and can move the highlight with it.
 class RowList extends StatefulWidget {
@@ -48,7 +61,7 @@ class RowList extends StatefulWidget {
   final FocusNode focusNode;
   final bool isAutofocused;
 
-  /// Room above the first row. As above the title of a page, unless told otherwise.
+  /// Room above the first row. As above the title of a page, unless told otherwise. A [ListHead] has its own.
   final double? top;
 
   @override
@@ -60,11 +73,16 @@ class _RowListState extends State<RowList> {
   bool _hasFocus = false;
   late Room _room;
   late double _growth;
+  Widget? _head;
+  final _headNode = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  /// Of what the list begins with, once that was laid out.
+  double _headHeight = 0;
 
   /// The row that the mouse brought the highlight to. The list stays where it is for that.
   int? _pointed;
 
-  double get _top => widget.top ?? _room.titleTop;
+  double get _top => _head == null ? widget.top ?? _room.titleTop : _headHeight;
 
   double get _extent => widget.extent * _growth;
 
@@ -73,6 +91,7 @@ class _RowListState extends State<RowList> {
     super.didChangeDependencies();
     _room = Room.of(context);
     _growth = RoomText.growthOf(context);
+    _head = ListHead.of(context);
     _scroll.lower = WithinEdges.lowerOf(context);
   }
 
@@ -88,6 +107,7 @@ class _RowListState extends State<RowList> {
 
   @override
   void dispose() {
+    _headNode.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -98,6 +118,9 @@ class _RowListState extends State<RowList> {
     switch (press.key) {
       case RemoteKey.up when index > 0:
         widget.onMove(index - 1);
+      case RemoteKey.up when _head != null:
+        _scroll.moveBy(-_scroll.destination);
+        return false;
       case RemoteKey.down when index < widget.count - 1:
         widget.onMove(index + 1);
       case RemoteKey.down:
@@ -121,39 +144,100 @@ class _RowListState extends State<RowList> {
     }
   }
 
-  void _stayInSight() => _highlight(
-    min(_scroll.lineInSight(widget.index, extent: _extent, before: _top), max(0, widget.count - 1)),
-    isPointed: true,
-  );
+  void _stayInSight() {
+    _highlight(
+      min(_scroll.lineInSight(widget.index, extent: _extent, before: _top), max(0, widget.count - 1)),
+      isPointed: true,
+    );
+    if (_headNode.hasFocus && _hasGone(primaryFocus!)) {
+      widget.focusNode.requestFocus();
+    }
+  }
 
-  /// Keeps the highlighted row near the middle.
-  double _offsetIn(double viewport) => (widget.index + 0.5) * _extent - viewport / 2;
+  /// Whether it begins above what is in sight of the list.
+  bool _hasGone(FocusNode node) =>
+      node.rect.top < (context.findRenderObject()! as RenderBox).localToGlobal(Offset.zero).dy;
+
+  /// Keeps the highlighted row near the middle. A list with a head stays where it is while nobody is on its rows.
+  double _offsetIn(double viewport) => switch (_head) {
+    null => (widget.index + 0.5) * _extent - viewport / 2,
+    _ when _hasFocus => _headHeight + (widget.index + 0.5) * _extent - viewport / 2,
+    _ => _scroll.position.hasPixels ? _scroll.offset : 0,
+  };
+
+  void _onFocusChange(bool hasFocus) {
+    setState(() => _hasFocus = hasFocus);
+    if (_head != null && hasFocus && _pointed == null) {
+      _scroll.reveal();
+    }
+  }
+
+  void _onHeadHeight(double height) {
+    final isOther = height != _headHeight;
+    _headHeight = height;
+    if (isOther && _hasFocus && _pointed == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => RemoteArea(
-    focusNode: widget.focusNode,
-    isAutofocused: widget.isAutofocused,
-    onPress: _onPress,
-    onHold: widget.onHold == null || widget.count == 0 ? null : () => widget.onHold!(widget.index),
-    onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-    child: RowWidth(
-      child: ListView.builder(
-        controller: _scroll,
-        padding: EdgeInsets.only(top: _top, bottom: Sizes.titleTop + _scroll.lower),
-        itemExtent: _extent,
-        itemCount: widget.count,
-        itemBuilder: (context, index) {
-          final isFocused = _hasFocus && index == widget.index;
-          return Pressable(
-            onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
-            onPress: () => widget.onSelect(index),
-            onHold: widget.onHold == null ? null : () => widget.onHold!(index),
-            child: widget.builder(context, index, isFocused: isFocused) ?? EmptyRow(isFocused: isFocused),
-          );
+  Widget build(BuildContext context) {
+    final bottom = Sizes.titleTop + _scroll.lower;
+    return RemoteArea(
+      focusNode: widget.focusNode,
+      isAutofocused: widget.isAutofocused && _head == null,
+      onPress: _onPress,
+      onHold: widget.onHold == null || widget.count == 0 ? null : () => widget.onHold!(widget.index),
+      onFocusChange: _onFocusChange,
+      child: RowWidth(
+        child: switch (_head) {
+          null => ListView.builder(
+            controller: _scroll,
+            padding: EdgeInsets.only(top: _top, bottom: bottom),
+            itemExtent: _extent,
+            itemCount: widget.count,
+            itemBuilder: _buildRow,
+          ),
+          final head => CustomScrollView(
+            controller: _scroll,
+            slivers: [
+              SliverToBoxAdapter(
+                // What has the remote there does not have it on the rows.
+                child: Focus(
+                  focusNode: _headNode,
+                  parentNode: Focus.maybeOf(context, createDependency: false),
+                  child: head,
+                ),
+              ),
+              SliverLayoutBuilder(
+                builder: (context, constraints) {
+                  _onHeadHeight(constraints.precedingScrollExtent);
+                  return SliverPadding(
+                    padding: EdgeInsets.only(bottom: bottom),
+                    sliver: SliverFixedExtentList.builder(
+                      itemExtent: _extent,
+                      itemCount: widget.count,
+                      itemBuilder: _buildRow,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
         },
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _buildRow(BuildContext context, int index) {
+    final isFocused = _hasFocus && index == widget.index;
+    return Pressable(
+      onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+      onPress: () => widget.onSelect(index),
+      onHold: widget.onHold == null ? null : () => widget.onHold!(index),
+      child: widget.builder(context, index, isFocused: isFocused) ?? EmptyRow(isFocused: isFocused),
+    );
+  }
 }
 
 /// Keeps rows from getting too wide to be read across, at the start of the room there is.

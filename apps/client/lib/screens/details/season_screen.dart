@@ -120,22 +120,23 @@ class _SeasonViewState extends State<_SeasonView> {
       onPlay: () => playWithKey(context, season),
       rowsNode: _rowsNode,
       isAutofocused: !_isWaiting && _episodes.isEmpty,
-      rows: switch (_episodes) {
+      instead: switch (_episodes) {
         _ when _isWaiting => LoadingPanel(focusNode: _rowsNode),
         [] => Center(child: Text(t('library_empty'), style: TextStyles.heading)),
-        final episodes => RowList(
-          count: episodes.length,
-          index: _index,
-          extent: _picture.height + 34,
-          focusNode: _rowsNode,
-          isAutofocused: true,
-          onMove: (index) => setState(() => _index = index),
-          onSelect: (index) => openItem(context, episodes[index]),
-          onHold: (index) => unawaited(showItemMenu(context, episodes[index])),
-          onPlay: (index) => playWithKey(context, episodes[index]),
-          builder: (context, index, {required isFocused}) => _row(episodes[index], isFocused: isFocused),
-        ),
+        _ => null,
       },
+      rows: (context) => RowList(
+        count: _episodes.length,
+        index: _index,
+        extent: _picture.height + 34,
+        focusNode: _rowsNode,
+        isAutofocused: true,
+        onMove: (index) => setState(() => _index = index),
+        onSelect: (index) => openItem(context, _episodes[index]),
+        onHold: (index) => unawaited(showItemMenu(context, _episodes[index])),
+        onPlay: (index) => playWithKey(context, _episodes[index]),
+        builder: (context, index, {required isFocused}) => _row(_episodes[index], isFocused: isFocused),
+      ),
     );
   }
 
@@ -143,7 +144,12 @@ class _SeasonViewState extends State<_SeasonView> {
     final played = playedAction(context, season);
     return [
       if (_episodes.any((episode) => canPlayItem(context, episode))) ...[
-        RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(playItem(context, season))),
+        RowAction(
+          label: t('play'),
+          icon: AppIcons.play,
+          isMain: true,
+          onSelect: () => unawaited(playItem(context, season)),
+        ),
         RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, season))),
       ],
       RowAction(label: played.label, icon: played.icon, onSelect: played.onSelect),
