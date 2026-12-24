@@ -6,6 +6,7 @@ import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/screensaver.dart';
 import 'observe.dart';
+import 'sight_listener.dart';
 
 /// Puts the screensaver over the app when nobody is there, and takes it away at the first press.
 class ScreensaverHost extends StatefulWidget {
@@ -38,7 +39,7 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
   late final Services _services = ServicesScope.of(context);
   late final IdleWatch _idle = _services.idle;
   late final List<void Function()> _stops;
-  late final AppLifecycleListener _visibility;
+  late final SightListener _sight;
 
   /// The key that ended the screensaver, until it is let go. The app beneath must not feel it.
   LogicalKeyboardKey? _waking;
@@ -57,13 +58,13 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
       if (_services.platform.fullScreen case final FullScreen screen) screen.isOn.listen((_) => _idle.touch()),
     ];
     FocusManager.instance.addEarlyKeyEventHandler(_onKey);
-    _visibility = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
+    _sight = SightListener(_services.platform, onHide: _onHide, onShow: _onShow);
     _idle.touch();
   }
 
   @override
   void dispose() {
-    _visibility.dispose();
+    _sight.dispose();
     FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
     for (final stop in _stops) {
       stop();

@@ -8,6 +8,7 @@ import 'components/hdr_shade.dart';
 import 'components/observe.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
+import 'components/sight_listener.dart';
 import 'components/toasts.dart';
 import 'components/way_back.dart';
 import 'components/zoom_host.dart';
@@ -42,7 +43,8 @@ class ClientApp extends StatefulWidget {
 
 class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   late final List<void Function()> _stops;
-  late final AppLifecycleListener _visibility;
+  late final AppLifecycleListener _exit;
+  late final SightListener _sight;
   void Function()? _stopReading;
   late LanguageTag _language;
   late Observable<int> _zoom;
@@ -56,12 +58,13 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     _enter();
     final accounts = widget.services.accounts;
     _stops = [accounts.active.listen((_) => unawaited(_changePerson())), reading.listen(_onReading)];
-    _visibility = AppLifecycleListener(
+    _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
+    _sight = SightListener(
+      widget.services.platform,
       onHide: _onHide,
       onShow: () => accounts
         ..lookAround()
         ..comeBack(Absence.outOfSight),
-      onExitRequested: _onExitRequested,
     );
     WidgetsBinding.instance.addObserver(this);
   }
@@ -69,7 +72,8 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _visibility.dispose();
+    _exit.dispose();
+    _sight.dispose();
     for (final stop in _stops) {
       stop();
     }

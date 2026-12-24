@@ -330,6 +330,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   WhileHidden whileHidden = WhileHidden.nothing;
 
   @override
+  Observable<bool>? hasWindow;
+
+  @override
   FakeSleep? sleep;
 
   @override
@@ -404,6 +407,14 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   Future<void> exit() async => exits++;
+}
+
+/// As on a Mac, where the app goes on without its window.
+extension PretendWindow on FakePlatform {
+  void setWindow({required bool isThere}) {
+    whileHidden = isThere ? WhileHidden.everything : WhileHidden.music;
+    (hasWindow ??= Observable(true)).value = isThere;
+  }
 }
 
 /// The line to the server. Tests send events with [emit].

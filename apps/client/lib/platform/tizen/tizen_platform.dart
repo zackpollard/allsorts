@@ -97,6 +97,9 @@ class TizenPlatform implements ClientPlatform {
   WhileHidden get whileHidden => WhileHidden.nothing;
 
   @override
+  Observable<bool>? get hasWindow => null;
+
+  @override
   SleepWatch? get sleep => null;
 
   @override

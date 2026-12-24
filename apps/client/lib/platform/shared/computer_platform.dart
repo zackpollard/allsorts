@@ -55,6 +55,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   WhileHidden get whileHidden => WhileHidden.everything;
 
   @override
+  Observable<bool>? get hasWindow => null;
+
+  @override
   AppMenus? get menus => null;
 
   @override

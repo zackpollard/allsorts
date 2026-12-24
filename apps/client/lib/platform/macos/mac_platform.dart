@@ -39,7 +39,10 @@ class MacPlatform extends ComputerPlatform {
   VideoPlayer get player => const MissingPlayer();
 
   @override
-  WhileHidden get whileHidden => _mac.hasWindow ? super.whileHidden : WhileHidden.music;
+  Observable<bool> get hasWindow => _mac.hasWindow;
+
+  @override
+  WhileHidden get whileHidden => hasWindow.value ? super.whileHidden : WhileHidden.music;
 
   @override
   final AppMenus menus = MacMenus();

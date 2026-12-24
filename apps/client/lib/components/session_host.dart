@@ -15,6 +15,7 @@ import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/music/now_playing_screen.dart';
 import '../screens/player_screen.dart';
+import 'sight_listener.dart';
 import 'toasts.dart';
 import 'volume.dart';
 
@@ -41,7 +42,7 @@ class _SessionHostState extends State<SessionHost> {
   late final ClientPlatform _platform = _services.platform;
   late final MusicPlayer _music = _session.music;
   late final List<void Function()> _stops;
-  late final AppLifecycleListener _visibility;
+  late final SightListener _sight;
   Timer? _ticker;
   Timer? _refresh;
   Route<void>? _video;
@@ -86,12 +87,12 @@ class _SessionHostState extends State<SessionHost> {
     if (_session.comeback case final Comeback comeback) {
       unawaited(_platform.isComingBack! ? comeback.startAgain() : comeback.forget());
     }
-    _visibility = AppLifecycleListener(onHide: _onHide, onShow: _onShow);
+    _sight = SightListener(_platform, onHide: _onHide, onShow: _onShow);
   }
 
   @override
   void dispose() {
-    _visibility.dispose();
+    _sight.dispose();
     for (final stop in _stops) {
       stop();
     }

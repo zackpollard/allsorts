@@ -147,6 +147,82 @@ void main() {
     });
   }
 
+  group('a window that closes', () {
+    /// On a Mac where a film or a song plays. The app still has another window, so Flutter says nothing of all this.
+    Future<TestContext> given(WidgetTester tester, {bool isMusic = false}) async {
+      final title = _newTitle(isMusic: isMusic);
+      final ctx = TestContext(tester, {
+        'POST /Items/title/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': title['MediaSources']},
+      });
+      ctx.platform.setWindow(isThere: true);
+      await ctx.start();
+      await ctx.play(title);
+      await ctx.settle();
+      return ctx;
+    }
+
+    for (final (isMusic, isCovered) in [(false, false), (false, true), (true, false), (true, true)]) {
+      testWidgets('${isMusic ? 'leaves a song on' : 'stops a film'}${isCovered ? ' behind other windows' : ''}', (
+        tester,
+      ) async {
+        final ctx = await given(tester, isMusic: isMusic);
+        if (isCovered) {
+          hideApp(tester);
+          await ctx.settle();
+        }
+        expect(ctx.session.player.isMoving, isTrue);
+
+        ctx.platform.setWindow(isThere: false);
+        await ctx.settle();
+
+        expect(ctx.session.player.isMoving, isMusic);
+        expect(ctx.socket.isOpen, isMusic);
+        expect(ctx.platform.isScreenKeptOn, isFalse);
+        expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(isMusic ? 0 : 1));
+
+        ctx.platform.setWindow(isThere: true);
+        await ctx.settle();
+
+        expect(ctx.session.player.isMoving, isMusic);
+        expect(ctx.session.player.hasVideo, !isMusic);
+        expect(ctx.socket.isOpen, isTrue);
+        if (isCovered) {
+          showApp(tester);
+        }
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('is still gone when another window of the app comes to the front', (tester) async {
+      final ctx = await given(tester);
+      hideApp(tester);
+      ctx.platform.setWindow(isThere: false);
+      await ctx.settle();
+
+      showApp(tester);
+      await ctx.settle();
+      expect(ctx.socket.isOpen, isFalse);
+
+      ctx.platform.setWindow(isThere: true);
+      await ctx.settle();
+      expect(ctx.socket.isOpen, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('has whoever has a PIN asked for it when it is back', (tester) async {
+      final ctx = await given(tester);
+      await ctx.services.accounts.update(ctx.session.account, (known) => known.copyWith(pin: () => '1234'));
+
+      ctx.platform.setWindow(isThere: false);
+      await tester.pump(lockedReturnLimit);
+      ctx.platform.setWindow(isThere: true);
+      await ctx.settle();
+
+      expect(find.byType(PeopleScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
   testWidgets('a computer sleeps once the server knows where the film stopped, and it waits there', (tester) async {
     final report = Completer<Object?>();
     final title = _newTitle(isMusic: false);
