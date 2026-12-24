@@ -57,14 +57,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int show) {
     return EXIT_FAILURE;
   }
 
-  {
-    Window window(show);
-    MSG message;
-    while (GetMessage(&message, nullptr, 0, 0) > 0) {
-      TranslateMessage(&message);
-      DispatchMessage(&message);
-    }
+  Window window(show);
+  MSG message;
+  while (GetMessage(&message, nullptr, 0, 0) > 0) {
+    TranslateMessage(&message);
+    DispatchMessage(&message);
   }
-  CoUninitialize();
+  window.End();
   return EXIT_SUCCESS;
 }

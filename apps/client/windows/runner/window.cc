@@ -88,20 +88,15 @@ Window::Window(int show) : show_(show) {
                area.right - area.left, area.bottom - area.top, nullptr, nullptr, program, this);
   make_dark(handle_);
   AddFlutter();
-  display_ = RegisterPowerSettingNotification(handle_, &GUID_SESSION_DISPLAY_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE);
+  RegisterPowerSettingNotification(handle_, &GUID_SESSION_DISPLAY_STATUS, DEVICE_NOTIFY_WINDOW_HANDLE);
 }
 
-Window::~Window() {
+void Window::End() {
   full_screen_->PlaceWithout().Save();
-  UnregisterPowerSettingNotification(display_);
   controls_.reset();
-  video_.reset();
-  sleep_.reset();
-  full_screen_.reset();
-  device_.reset();
-  flutter_.reset();
-  SetWindowLongPtr(handle_, GWLP_USERDATA, 0);
-  DestroyWindow(handle_);
+  // Windows takes back all the rest. To take Flutter down first would be a crash whenever mpv, on threads of its own,
+  // still has something to tell Dart.
+  TerminateProcess(GetCurrentProcess(), EXIT_SUCCESS);
 }
 
 UINT Window::ShowMessage() {

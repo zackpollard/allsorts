@@ -16,7 +16,9 @@ class Window {
  public:
   // [show] is how whoever starts the app wants to have it, such as put away.
   explicit Window(int show);
-  ~Window();
+
+  // Ends the app, once the messages are over.
+  void End();
 
   // Asks for the window to come to the front. The answer is false when it is about to go.
   static UINT ShowMessage();
@@ -38,7 +40,6 @@ class Window {
 
   HWND handle_ = nullptr;
   int show_;
-  HPOWERNOTIFY display_ = nullptr;
   bool is_leaving_ = false;
   bool has_left_ = false;
   std::unique_ptr<flutter::FlutterViewController> flutter_;
