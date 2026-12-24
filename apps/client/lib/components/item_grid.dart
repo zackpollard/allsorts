@@ -12,6 +12,7 @@ import '../icons.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
 import 'button_row.dart';
+import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'item_card.dart';
 import 'load_view.dart';
@@ -113,6 +114,7 @@ class ItemGridState extends State<ItemGrid> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _scroll.lower = WithinEdges.lowerOf(context);
     _arrange();
   }
 
@@ -328,7 +330,7 @@ class ItemGridState extends State<ItemGrid> {
   Widget _grid() => GridView.builder(
     key: _listKey,
     controller: _scroll,
-    padding: Room.marginsOf(context).copyWith(top: _top, bottom: _bottom),
+    padding: Room.marginsOf(context).copyWith(top: _top, bottom: _bottom + _scroll.lower),
     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: _columns,
       mainAxisExtent: _cardExtent,

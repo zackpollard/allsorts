@@ -14,6 +14,7 @@ import 'highlight.dart';
 import 'highlight_scroll.dart';
 import 'pressable.dart';
 import 'way_back.dart';
+import 'room_text.dart';
 import 'running_text.dart';
 
 class Option<T> {
@@ -140,6 +141,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   late final _scroll = HighlightScroll(_offsetIn, onHand: Mouse.follow(context, _stayInSight));
   bool _hasFocus = false;
   bool _hasMoved = false;
+  late double _rowHeight;
 
   int get _selectedIndex {
     final index = widget.options.indexWhere((option) => option.value == widget.selected);
@@ -147,8 +149,20 @@ class _OptionListState<T> extends State<OptionList<T>> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _measure();
+  }
+
+  void _measure() {
+    _rowHeight = widget.rowHeight * RoomText.growthOf(context);
+    _scroll.lower = WithinEdges.lowerOf(context);
+  }
+
+  @override
   void didUpdateWidget(OptionList<T> old) {
     super.didUpdateWidget(old);
+    _measure();
     final before = _index;
     // Someone who has not moved yet is offered the choice in force, or whatever comes first now.
     _index = _hasMoved
@@ -208,12 +222,12 @@ class _OptionListState<T> extends State<OptionList<T>> {
   }
 
   void _stayInSight() => _highlight(
-    min(_scroll.lineInSight(_index, extent: widget.rowHeight), max(0, widget.options.length - 1)),
+    min(_scroll.lineInSight(_index, extent: _rowHeight), max(0, widget.options.length - 1)),
     isPointed: true,
   );
 
   /// Keeps the highlighted row near the middle.
-  double _offsetIn(double viewport) => (_index + 0.5) * widget.rowHeight - viewport / 2;
+  double _offsetIn(double viewport) => (_index + 0.5) * _rowHeight - viewport / 2;
 
   @override
   Widget build(BuildContext context) {
@@ -227,7 +241,8 @@ class _OptionListState<T> extends State<OptionList<T>> {
       child: ListView.builder(
         controller: _scroll,
         shrinkWrap: true,
-        itemExtent: widget.rowHeight,
+        padding: EdgeInsets.only(bottom: _scroll.lower),
+        itemExtent: _rowHeight,
         itemCount: widget.options.length,
         itemBuilder: (context, index) => Pressable(
           onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),

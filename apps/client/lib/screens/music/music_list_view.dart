@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/edges.dart';
 import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
 import '../../components/letter_rail.dart';
@@ -243,7 +244,7 @@ class _MusicListViewState extends State<MusicListView> {
               Positioned.fill(child: _content()),
               PositionedDirectional(
                 top: 0,
-                bottom: 20,
+                bottom: 20 + WithinEdges.lowerOf(context),
                 end: 4,
                 child: Observe(_items.revision, builder: (_, _) => _letters()),
               ),

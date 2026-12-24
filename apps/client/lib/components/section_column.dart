@@ -6,6 +6,7 @@ import '../constants.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
+import 'edges.dart';
 import 'highlight_scroll.dart';
 
 typedef SectionBuilder = Widget Function(FocusNode focusNode, {required bool isAutofocused});
@@ -81,6 +82,12 @@ class _SectionColumnState extends State<SectionColumn> {
     _addNodes();
     // What takes the place of something with focus has it from the start, and is not told.
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _forward() : null);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scroll.lower = WithinEdges.lowerOf(context);
   }
 
   @override
@@ -179,7 +186,7 @@ class _SectionColumnState extends State<SectionColumn> {
 
   /// Goes on from a section in sight. The one before may be gone once it is scrolled away, and focus with it.
   void _stayInSight() {
-    final height = _scroll.position.viewportDimension;
+    final height = _scroll.position.viewportDimension - _scroll.lower;
     final seen = [
       for (final (index, section) in widget.sections.indexed)
         if (_topIn(widget.sections, index) - _scroll.offset case final top
@@ -267,9 +274,9 @@ class _SectionColumnState extends State<SectionColumn> {
     _scroll.animateTo(offset, duration: scrollDuration, curve: Curves.easeOutCubic);
   }
 
-  /// Lets the last section come up as far as the others.
+  /// Lets the last section come up as far as the others, and always above the lower edge.
   double _spaceBelow(double viewport) =>
-      widget.sections.isEmpty ? 0 : (viewport - widget.peek - widget.sections.last.height).clamp(0, double.infinity);
+      widget.sections.isEmpty ? 0 : max(_scroll.lower, viewport - widget.peek - widget.sections.last.height);
 
   Widget _section(int index) => SizedBox(
     // Only sections that are built again have to remember anything.
@@ -287,34 +294,39 @@ class _SectionColumnState extends State<SectionColumn> {
     isAutofocused: widget.isAutofocused,
     onPress: _onPress,
     onTab: _onTab,
-    child: PageStorage(
-      bucket: _places,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final padding = EdgeInsets.only(bottom: _spaceBelow(constraints.maxHeight));
-          return widget.isLazy
-              ? ListView.builder(
-                  controller: _scroll,
-                  padding: padding,
-                  scrollCacheExtent: _readyAhead,
-                  itemCount: widget.sections.length,
-                  itemExtentBuilder: (index, _) =>
-                      index < widget.sections.length ? widget.sections[index].height : null,
-                  findChildIndexCallback: (key) {
-                    final index = _indexOf((key as PageStorageKey<Object>).value);
-                    return index < 0 ? null : index;
-                  },
-                  itemBuilder: (context, index) => _section(index),
-                )
-              : SingleChildScrollView(
-                  controller: _scroll,
-                  padding: padding,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [for (final (index, _) in widget.sections.indexed) _section(index)],
-                  ),
-                );
-        },
+    // A list in a section is somewhere in the middle of this one, and has nothing to keep free at its end.
+    child: MediaQuery.removeViewPadding(
+      context: context,
+      removeBottom: true,
+      child: PageStorage(
+        bucket: _places,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final padding = EdgeInsets.only(bottom: _spaceBelow(constraints.maxHeight));
+            return widget.isLazy
+                ? ListView.builder(
+                    controller: _scroll,
+                    padding: padding,
+                    scrollCacheExtent: _readyAhead,
+                    itemCount: widget.sections.length,
+                    itemExtentBuilder: (index, _) =>
+                        index < widget.sections.length ? widget.sections[index].height : null,
+                    findChildIndexCallback: (key) {
+                      final index = _indexOf((key as PageStorageKey<Object>).value);
+                      return index < 0 ? null : index;
+                    },
+                    itemBuilder: (context, index) => _section(index),
+                  )
+                : SingleChildScrollView(
+                    controller: _scroll,
+                    padding: padding,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [for (final (index, _) in widget.sections.indexed) _section(index)],
+                    ),
+                  );
+          },
+        ),
       ),
     ),
   );

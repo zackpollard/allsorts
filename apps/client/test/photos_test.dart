@@ -278,7 +278,7 @@ void main() {
       await ctx.press([for (var i = 0; i < 10; i++) down]);
       final before = highlighted(tester);
 
-      for (final (width, count) in [(2560.0, 12), (1000.0, 6)]) {
+      for (final (width, count) in [(2560.0, 12), (1000.0, 6), (820.0, 4), (390.0, 3)]) {
         tester.view.physicalSize = Size(width, 720);
         await ctx.settle();
 

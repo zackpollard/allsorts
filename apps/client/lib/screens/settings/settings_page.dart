@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../app.dart';
 import '../../components/markable.dart';
+import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../theme.dart';
 
@@ -46,53 +47,51 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: Center(
-      child: SizedBox(
-        width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 60),
-            Row(
-              spacing: 24,
-              children: [
-                ?picture,
-                Expanded(
-                  child: Markable(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        MarkableLine(
-                          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.title),
-                        ),
-                        if (detail case final String detail)
-                          Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyles.small),
-                      ],
-                    ),
+    child: PageColumn(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 60),
+          Row(
+            spacing: 24,
+            children: [
+              ?picture,
+              Expanded(
+                child: Markable(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MarkableLine(
+                        child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.title),
+                      ),
+                      if (detail case final String detail)
+                        Text(detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            if (text case final String text)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 24),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 40,
-                  children: [
-                    Expanded(
-                      child: Markable(
-                        child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
-                      ),
-                    ),
-                    ?aside,
-                  ],
-                ),
               ),
-            Expanded(child: child),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          if (text case final String text)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 40,
+                children: [
+                  Expanded(
+                    child: Markable(
+                      child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                    ),
+                  ),
+                  ?aside,
+                ],
+              ),
+            ),
+          Expanded(child: child),
+        ],
       ),
     ),
   );

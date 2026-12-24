@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
+import '../../components/edges.dart';
 import '../../components/highlight_scroll.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
@@ -146,8 +147,9 @@ class _SongListState extends State<SongList> {
   void _measure() {
     _rowHeight = SongList.rowHeightOf(context);
     _headingHeight = 46 * RoomText.growthOf(context);
+    _scroll.lower = WithinEdges.lowerOf(context);
     final padding = widget.padding ?? Room.marginsOf(context, inset: SongRow.inset).copyWith(bottom: 40);
-    _padding = padding.resolve(Directionality.of(context));
+    _padding = padding.resolve(Directionality.of(context)) + EdgeInsets.only(bottom: _scroll.lower);
   }
 
   @override

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
+import '../components/edges.dart';
 import '../components/item_card.dart';
 import '../components/item_grid.dart';
 import '../components/letter_rail.dart';
@@ -348,7 +349,7 @@ class _ItemListViewState extends State<ItemListView> {
               ),
               PositionedDirectional(
                 top: 0,
-                bottom: 20,
+                bottom: 20 + WithinEdges.lowerOf(context),
                 // The bar of the list is outside of it.
                 end: ServicesScope.of(context).platform.isAtDesk ? ListBehavior.barRoom : 4,
                 child: Observe(

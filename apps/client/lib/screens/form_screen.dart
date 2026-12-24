@@ -6,6 +6,7 @@ import '../app.dart';
 import '../components/button_row.dart';
 import '../components/desk_field.dart';
 import '../components/markable.dart';
+import '../components/room.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
@@ -135,35 +136,33 @@ class _FormScreenState extends State<_FormScreen> {
     child: RemoteArea(
       canFocus: false,
       onPress: _onPress,
-      child: Center(
-        child: SizedBox(
-          width: _width,
-          child: AutofillGroup(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(widget.title, style: TextStyles.title),
-                if (widget.detail.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Markable(
-                      child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
-                    ),
+      child: PageColumn(
+        width: _width,
+        child: AutofillGroup(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.title, style: TextStyles.title),
+              if (widget.detail.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Markable(
+                    child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
                   ),
-                for (final (index, line) in widget.lines.indexed) ..._line(index, line),
-                const SizedBox(height: 26),
-                Row(
-                  spacing: 18,
-                  children: [
-                    ButtonRow(
-                      actions: [RowAction(label: t('done'), onSelect: _finish)],
-                    ),
-                    if (_problem case FormProblem(line: null, :final text)) Expanded(child: _ProblemText(text)),
-                  ],
                 ),
-              ],
-            ),
+              for (final (index, line) in widget.lines.indexed) ..._line(index, line),
+              const SizedBox(height: 26),
+              Row(
+                spacing: 18,
+                children: [
+                  ButtonRow(
+                    actions: [RowAction(label: t('done'), onSelect: _finish)],
+                  ),
+                  if (_problem case FormProblem(line: null, :final text)) Expanded(child: _ProblemText(text)),
+                ],
+              ),
+            ],
           ),
         ),
       ),

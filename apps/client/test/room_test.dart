@@ -298,6 +298,31 @@ void main() {
     expect(built, 2);
   });
 
+  for (final (screen, sides, left, right) in const [
+    (Size(1280, 800), EdgeInsets.zero, 300.0, 980.0),
+    (Size(390, 844), EdgeInsets.zero, 16.0, 374.0),
+    (Size(844, 390), EdgeInsets.symmetric(horizontal: 100), 120.0, 724.0),
+  ]) {
+    testWidgets('a column is in the middle of $screen, and clear of its sides', (tester) async {
+      tester.view
+        ..physicalSize = screen
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(viewPadding: sides),
+          child: const Directionality(
+            textDirection: TextDirection.ltr,
+            child: TvCanvas(isNear: true, zoom: 100, child: PageColumn(width: 680, child: Placeholder())),
+          ),
+        ),
+      );
+
+      final column = tester.getRect(find.byType(Placeholder));
+      expect((column.left, column.right), (left, right));
+    });
+  }
+
   test('without a canvas around it there is all the room of a TV', () {
     expect(const Room().isAmple, isTrue);
     expect(const Room(isLow: true).isAmple, isFalse);

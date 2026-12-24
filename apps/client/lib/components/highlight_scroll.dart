@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import 'edges.dart';
 
 /// Knows whether a list was scrolled by hand, with the wheel, a finger or its bar, and not to show something.
 class ListScroll extends ScrollController {
@@ -13,6 +14,10 @@ class ListScroll extends ScrollController {
 
   /// Called each time it was. Whoever scrolls a list wants to go on from what they see now.
   final VoidCallback? onHand;
+
+  /// How much at the foot of the list lies under something else, see [WithinEdges.lowerOf]. What is highlighted stays above
+  /// that, and the list goes on for as much after its last line.
+  double lower = 0;
   int _ownMoves = 0;
 
   /// Where the last own move goes.
@@ -34,7 +39,7 @@ class ListScroll extends ScrollController {
   /// the nearest that is there whole. Each takes [extent], and [before] is above the first.
   int lineInSight(int line, {required double extent, double before = 0}) {
     final top = (offset - before) / extent;
-    final bottom = top + position.viewportDimension / extent;
+    final bottom = top + (position.viewportDimension - lower) / extent;
     if (line + 0.5 > top && line + 0.5 < bottom) {
       return line;
     }
@@ -68,10 +73,12 @@ class ListScroll extends ScrollController {
 class HighlightScroll extends ListScroll {
   HighlightScroll(this._offsetIn, {super.onHand}) : super(keepScrollOffset: false);
 
-  /// Where the list belongs, for how much of it is in view. May be past an end.
-  final double Function(double viewport) _offsetIn;
+  /// Where the list belongs, for how much of it is in sight. May be past an end.
+  final double Function(double height) _offsetIn;
 
-  double get target => _offsetIn(position.viewportDimension).clamp(0, position.maxScrollExtent);
+  double _offsetFor(double viewport) => _offsetIn(viewport - lower);
+
+  double get target => _offsetFor(position.viewportDimension).clamp(0, position.maxScrollExtent);
 
   /// Does nothing while there is no list.
   void reveal({Duration duration = scrollDuration}) {
@@ -86,7 +93,7 @@ class HighlightScroll extends ListScroll {
 
   @override
   ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
-      _HighlightPosition(physics: physics, context: context, oldPosition: oldPosition, offsetIn: _offsetIn);
+      _HighlightPosition(physics: physics, context: context, oldPosition: oldPosition, offsetIn: _offsetFor);
 }
 
 class _HighlightPosition extends ScrollPositionWithSingleContext {

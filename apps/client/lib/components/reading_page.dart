@@ -7,8 +7,10 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'markable.dart';
+import 'room.dart';
 import 'stay_awake.dart';
 
 void openReadingPage(BuildContext context, {required String title, required List<Widget> children}) {
@@ -34,6 +36,9 @@ class ReadingPage extends StatefulWidget {
 class _ReadingPageState extends State<ReadingPage> {
   static const _width = 860.0;
   static const _step = 260.0;
+
+  /// Above the text and below it.
+  static const _around = 60.0;
 
   /// Further than any text goes. A list cannot count with infinity here.
   static const _farAway = ScrollCacheExtent.pixels(1e9);
@@ -72,20 +77,18 @@ class _ReadingPageState extends State<ReadingPage> {
       onPress: _onPress,
       child: StayAwake(
         limit: readingLimit,
-        child: Center(
-          child: SizedBox(
-            width: _width,
-            child: Markable(
-              buildAll: () => setState(() => _isWhole = true),
-              child: ListView.separated(
-                controller: _scroll,
-                scrollCacheExtent: _isWhole ? _farAway : null,
-                padding: const EdgeInsets.symmetric(vertical: 60),
-                itemCount: widget.children.length + 1,
-                separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
-                itemBuilder: (_, index) => MarkableLine(
-                  child: index == 0 ? Text(widget.title, style: TextStyles.title) : widget.children[index - 1],
-                ),
+        child: PageColumn(
+          width: _width,
+          child: Markable(
+            buildAll: () => setState(() => _isWhole = true),
+            child: ListView.separated(
+              controller: _scroll,
+              scrollCacheExtent: _isWhole ? _farAway : null,
+              padding: EdgeInsets.only(top: _around, bottom: _around + WithinEdges.lowerOf(context)),
+              itemCount: widget.children.length + 1,
+              separatorBuilder: (_, _) => SizedBox(height: widget.spacing),
+              itemBuilder: (_, index) => MarkableLine(
+                child: index == 0 ? Text(widget.title, style: TextStyles.title) : widget.children[index - 1],
               ),
             ),
           ),

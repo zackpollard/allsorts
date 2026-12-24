@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
+import '../../components/edges.dart';
 import '../../components/focus_frame.dart';
 import '../../components/highlight_scroll.dart';
 import '../../components/item_card.dart';
@@ -44,7 +45,7 @@ class PhotoGrid extends StatefulWidget {
 }
 
 class _PhotoGridState extends State<PhotoGrid> {
-  static const _fewestColumns = 6;
+  static const _onTv = 6;
   static const _gap = 10.0;
   static const _rowExtent = PhotoTile.height + _gap;
 
@@ -62,7 +63,7 @@ class _PhotoGridState extends State<PhotoGrid> {
 
   /// The photo that the mouse brought the highlight to. The grid stays where it is for that.
   int? _pointed;
-  int _columns = _fewestColumns;
+  int _columns = _onTv;
   bool _hasFocus = false;
   int _held = 0;
 
@@ -73,8 +74,10 @@ class _PhotoGridState extends State<PhotoGrid> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _scroll.lower = WithinEdges.lowerOf(context);
     final room = MediaQuery.sizeOf(context).width - Room.marginsOf(context).horizontal + _gap;
-    final columns = max(_fewestColumns, (room / (PhotoTile.pictureWidth + _gap)).round());
+    final fewest = Room.of(context).isAmple ? _onTv : 3;
+    final columns = max(fewest, (room / (PhotoTile.pictureWidth + _gap)).round());
     if (columns != _columns) {
       _columns = columns;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
@@ -155,7 +158,7 @@ class _PhotoGridState extends State<PhotoGrid> {
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: GridView.builder(
       controller: _scroll,
-      padding: Room.marginsOf(context).copyWith(top: _topSpace, bottom: 40),
+      padding: Room.marginsOf(context).copyWith(top: _topSpace, bottom: 40 + _scroll.lower),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: _columns,
         mainAxisExtent: PhotoTile.height,

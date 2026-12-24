@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../components/markable.dart';
 import '../components/option_menu.dart';
+import '../components/room.dart';
 import '../components/sight_listener.dart';
 import '../components/spinner.dart';
 import '../constants.dart';
@@ -152,54 +153,52 @@ class _ConnectScreenState extends State<ConnectScreen> {
     final known = {for (final account in accounts) account.serverId: account};
     return ColoredBox(
       color: Palette.background,
-      child: Center(
-        child: SizedBox(
-          width: 620,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 90),
-              Text(t('connect_title'), style: TextStyles.display),
-              const SizedBox(height: 10),
-              SizedBox(height: 34, child: _status()),
-              const SizedBox(height: 18),
-              Expanded(
-                child: OptionList<_Choice>(
-                  isAutofocused: true,
-                  onSelect: (option) => unawaited(_choose(option.value)),
-                  options: [
-                    for (final account in known.values)
-                      Option(
-                        value: _Known(account),
-                        label: account.serverName,
-                        detail: '${addressesOf(context, account).address}',
-                        icon: AppIcons.server,
-                      ),
-                    for (final server in _servers.values.where((server) => !known.containsKey(server.id)))
-                      Option(
-                        value: _Found(server.address),
-                        label: server.name,
-                        detail: server.address,
-                        icon: AppIcons.server,
-                      ),
-                    if (_refusal case final SearchRefused refusal)
-                      Option(
-                        value: _Allowed(refusal),
-                        label: t('open_settings'),
-                        detail: t('open_settings_detail', {'app': appName}),
-                        icon: AppIcons.settings,
-                      ),
+      child: PageColumn(
+        width: 620,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 90),
+            Text(t('connect_title'), style: TextStyles.display),
+            const SizedBox(height: 10),
+            SizedBox(height: 34, child: _status()),
+            const SizedBox(height: 18),
+            Expanded(
+              child: OptionList<_Choice>(
+                isAutofocused: true,
+                onSelect: (option) => unawaited(_choose(option.value)),
+                options: [
+                  for (final account in known.values)
                     Option(
-                      value: const _Typed(),
-                      label: t('connect_enter_address'),
-                      detail: t('connect_enter_address_detail'),
-                      icon: AppIcons.add,
+                      value: _Known(account),
+                      label: account.serverName,
+                      detail: '${addressesOf(context, account).address}',
+                      icon: AppIcons.server,
                     ),
-                  ],
-                ),
+                  for (final server in _servers.values.where((server) => !known.containsKey(server.id)))
+                    Option(
+                      value: _Found(server.address),
+                      label: server.name,
+                      detail: server.address,
+                      icon: AppIcons.server,
+                    ),
+                  if (_refusal case final SearchRefused refusal)
+                    Option(
+                      value: _Allowed(refusal),
+                      label: t('open_settings'),
+                      detail: t('open_settings_detail', {'app': appName}),
+                      icon: AppIcons.settings,
+                    ),
+                  Option(
+                    value: const _Typed(),
+                    label: t('connect_enter_address'),
+                    detail: t('connect_enter_address_detail'),
+                    icon: AppIcons.add,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

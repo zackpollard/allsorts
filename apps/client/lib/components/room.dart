@@ -119,6 +119,22 @@ class Room {
   int get hashCode => Object.hash(step, isLow);
 }
 
+/// One column in the middle of a page. It is no wider than reads well, and keeps clear of the sides where there is less.
+class PageColumn extends StatelessWidget {
+  const PageColumn({super.key, required this.width, required this.child});
+
+  final double width;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: Room.marginsOf(context),
+    child: Center(
+      child: SizedBox(width: width, child: child),
+    ),
+  );
+}
+
 class RoomScope extends InheritedWidget {
   const RoomScope({super.key, required this.room, required super.child});
 

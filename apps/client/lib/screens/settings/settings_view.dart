@@ -29,11 +29,11 @@ class SettingsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = ServicesScope.of(context);
-    return Align(
+    return Container(
       alignment: Alignment.topCenter,
-      child: Container(
+      padding: Room.marginsOf(context).copyWith(top: Room.of(context).topBar),
+      child: SizedBox(
         width: SettingsPage.width,
-        padding: EdgeInsets.only(top: Room.of(context).topBar),
         // Whoever adds a page puts it where people would look: the person, what they see, what they
         // play, then the TV and the server.
         child: SettingList(

@@ -6,6 +6,7 @@ import '../constants.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../theme.dart';
+import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'pressable.dart';
 import 'room.dart';
@@ -71,6 +72,7 @@ class _RowListState extends State<RowList> {
     super.didChangeDependencies();
     _room = Room.of(context);
     _growth = RoomText.growthOf(context);
+    _scroll.lower = WithinEdges.lowerOf(context);
   }
 
   @override
@@ -136,7 +138,7 @@ class _RowListState extends State<RowList> {
     child: RowWidth(
       child: ListView.builder(
         controller: _scroll,
-        padding: EdgeInsets.only(top: _top, bottom: Sizes.titleTop),
+        padding: EdgeInsets.only(top: _top, bottom: Sizes.titleTop + _scroll.lower),
         itemExtent: _extent,
         itemCount: widget.count,
         itemBuilder: (context, index) {

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
+import '../components/room.dart';
 import '../components/text_input.dart';
 import '../components/tv_keyboard.dart';
 import '../scope.dart';
@@ -70,28 +71,26 @@ class _TextEntryScreenState extends State<TextEntryScreen> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: Center(
-      child: SizedBox(
-        width: 760,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.title, style: TextStyles.title),
-            if (widget.detail.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
-              ),
-            const SizedBox(height: 18),
-            TextInput(
-              controller: _text,
-              shortcuts: widget.shortcuts,
-              isSecret: widget.isSecret,
-              onDone: () => Navigator.of(context).pop(_text.text),
+    child: PageColumn(
+      width: 760,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.title, style: TextStyles.title),
+          if (widget.detail.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
             ),
-          ],
-        ),
+          const SizedBox(height: 18),
+          TextInput(
+            controller: _text,
+            shortcuts: widget.shortcuts,
+            isSecret: widget.isSecret,
+            onDone: () => Navigator.of(context).pop(_text.text),
+          ),
+        ],
       ),
     ),
   );
