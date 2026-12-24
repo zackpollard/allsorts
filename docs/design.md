@@ -152,7 +152,7 @@ On Android a call, another app or pulled out headphones pause the player without
 
 ### The media controls of a device
 
-Android, Linux, Windows and the Mac each show what plays in any app, and pass on what is pressed there. One small interface (`MediaControls`) serves all four: it is shown the whole of what plays (`NowPlaying`), and hands back what someone asked for. `ControlsLink` in `core` does the rest, so an adapter only translates.
+Android, Linux, Windows and the Mac each show what plays in any app, and pass on what is pressed there. One small interface (`MediaControls`) serves all four: it is shown the whole of what plays (`NowPlaying`), and hands back what someone asked for. `ControlsLink` in `core` does the rest, so an adapter only translates. That of a computer is the same everywhere (`HostControls`), and talks to the program around the app. So far only the one for Linux answers.
 
 - All four work out the place by themselves from where it was, when that was and how fast it goes. So they are told only when that would be wrong by a second or more, or when something else changes. `PlayingTitle` stays the same object for as long as it says the same, so an adapter sees at once whether the words, the length or the picture have to go over again.
 - The picture goes over as the bytes of its file, and not as an address. A Mac takes no address at all. On Android and Linux an address is handed on to other programs, which would then ask the server themselves. The addresses of pictures hold no token, but they do say where someone's server is.
@@ -162,7 +162,7 @@ Android, Linux, Windows and the Mac each show what plays in any app, and pass on
 | | What its adapter has to see to |
 | --- | --- |
 | Android (`MediaSession`) | The picture becomes a bitmap, no length is -1, and `waiting` is buffering. Its buttons for forward and back say no distance: `skipForward` and `skipBack` do |
-| Linux (MPRIS) | It is reached over D-Bus, which the runner already is on through GTK, so it needs no dependency. The picture is written to a file that only this person can read, below `XDG_RUNTIME_DIR`, and goes when it is taken away. Others ask for the place at any time, so it is worked out then, and `Seeked` is sent when it was told anew. A place asked for under another `id` than the current one is for the song before and is left. A speed of 0 means pause |
+| Linux (MPRIS, `media_controls.cc`) | It is reached over D-Bus, which the runner already is on through GTK, so it needs no dependency. The app has its name there only while something plays, so there is nothing left to read afterwards. When another copy has that name, it takes the one with the number of its process, as the standard says. The picture is written to a file that only this person can read, below `XDG_RUNTIME_DIR`. It goes with the name, and what a killed app left goes at the next start. Others ask for the place at any time, so it is worked out then, and `Seeked` is sent when they would be more than half a second off. A place asked for under another `id` than the current one is for the song before and is left. A speed of 0 means pause |
 | Windows (`SystemMediaTransportControls`) | The picture goes over as a stream in memory. Its time line is to be told anew every 5 seconds, which the adapter does with a timer of its own |
 | Mac (`MPNowPlayingInfoCenter`) | The picture becomes an image. A channel is marked as live. The distances of its two buttons are given beforehand, from `skipForward` and `skipBack` |
 
