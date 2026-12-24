@@ -77,6 +77,16 @@ class ServiceBookTest {
     }
 
     @Test
+    fun `does not ask about one that has gone before its turn`() {
+        sut.find("one")
+        sut.find("two")
+        sut.lose("two")
+        sut.answer("one", newNotice(1))
+
+        assertEquals(listOf("one"), asked)
+    }
+
+    @Test
     fun `says nothing when somebody goes of whom it knew nothing`() {
         sut.find("one")
         sut.lose("one")
