@@ -145,6 +145,7 @@ export 'src/playback/viewing_settings.dart';
 export 'src/realtime/server_events.dart';
 export 'src/realtime/server_notices.dart';
 export 'src/remote/cast_address.dart';
+export 'src/remote/cast_sign_in.dart';
 export 'src/remote/controls_link.dart';
 export 'src/remote/entrance.dart';
 export 'src/remote/media_controls.dart';

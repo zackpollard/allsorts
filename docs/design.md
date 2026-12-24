@@ -553,6 +553,10 @@ The app does not cast yet. There is the line to a device, a walk that shows what
   - Of several, such as those of Docker and of a tunnel, the system says which one leads there: `SystemWays` names the device for a socket, sends nothing, and reads where the system put its own end. Dart does not tell that end. Where the device is only known by an address of its own network (`fe80::`), the way out to the internet has to do.
   - No address goes out before the server with the right ID has answered at it. Where none answers, the name stays, because what stands before the server may listen to nothing else.
   - A server that answers only its own computer has no address for a device. That is known before anything starts on the TV.
+- **For whom it plays** (`CastSignIn`): a device gets a token of its own, by Quick Connect, with the app standing for both sides. It is kept for each person on each phone, under a device ID made of both. So the server itself ends the last one when it makes the next, and nobody ends what somebody else plays.
+  - It ends when the cast is ended here and when the person signs out, also one that is still being made then. While the server cannot be reached it is kept, and the next one ends it.
+  - Where the server makes none, the device gets that of the person, as in the official app: Quick Connect is off (401 when asking for a code), or they may not have another device or session (403 when letting it in). A 401 when letting it in means that their own sign-in has ended.
+  - Whoever joins what plays already uses the token that is there. A new one would stop the film.
 
 `tool/device/cast_try.sh` walks one device through what the app would ask of it, with the films of test servers, and writes a table of what the device and the servers said. It gives up on whatever hangs, stops when somebody uses the device, and leaves it as it was. It has only been through pretended devices on this PC, one of which reads and writes with Google's own library. No real device has seen it yet.
 
