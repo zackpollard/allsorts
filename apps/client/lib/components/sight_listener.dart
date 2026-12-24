@@ -29,6 +29,8 @@ class SightListener {
   late final void Function()? _stop;
   bool _isInSight;
 
+  bool get isInSight => _isInSight;
+
   bool get _hasWindow => _platform.hasWindow?.value ?? true;
 
   void _hide() {

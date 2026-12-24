@@ -73,7 +73,7 @@ class _SessionHostState extends State<SessionHost> {
         output.listen((hasOne) => hasOne ? null : _services.toasts.show(newSilenceToast())),
       if (_platform.fullScreen case final FullScreen screen)
         screen.isOn.listen((isOn) => _isFilled = isOn && _video != null),
-      if (_platform.sleep case final SleepWatch sleep) sleep.listen(onSleep: _suspend, onWake: _onShow),
+      if (_platform.sleep case final SleepWatch sleep) sleep.listen(onSleep: _suspend, onWake: _onWake),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _music.starts.listen((_) => _onMusicStart()),
       _music.song.listen((song) => song == null ? _hideMusic() : null),
@@ -158,6 +158,13 @@ class _SessionHostState extends State<SessionHost> {
     unawaited(_session.comeback?.comeBack());
     _session.controls?.start();
     _session.events.open();
+  }
+
+  /// Without its window, a computer that wakes up has only music to go on with.
+  void _onWake() {
+    if (_sight.isInSight || _goesOn) {
+      _onShow();
+    }
   }
 
   /// The server counts someone who hangs up before the last report as two viewers of a channel. With them it takes

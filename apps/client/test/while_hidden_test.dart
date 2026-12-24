@@ -154,7 +154,9 @@ void main() {
       final ctx = TestContext(tester, {
         'POST /Items/title/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': title['MediaSources']},
       });
-      ctx.platform.setWindow(isThere: true);
+      ctx.platform
+        ..setWindow(isThere: true)
+        ..sleep = FakeSleep();
       await ctx.start();
       await ctx.play(title);
       await ctx.settle();
@@ -221,6 +223,30 @@ void main() {
       expect(find.byType(PeopleScreen), findsOneWidget);
       await ctx.finish();
     });
+
+    for (final isMusic in [false, true]) {
+      testWidgets('leaves ${isMusic ? 'only music' : 'nothing'} to go on with once the computer is awake', (
+        tester,
+      ) async {
+        final ctx = await given(tester, isMusic: isMusic);
+        ctx.platform.setWindow(isThere: false);
+        await ctx.settle();
+        await ctx.platform.sleep!.fallAsleep();
+        await ctx.settle();
+        expect(ctx.socket.isOpen, isFalse);
+
+        ctx.platform.sleep!.wakeUp();
+        await ctx.settle();
+
+        expect(ctx.socket.isOpen, isMusic);
+        expect(ctx.session.player.isMoving, isMusic);
+
+        ctx.platform.setWindow(isThere: true);
+        await ctx.settle();
+        expect(ctx.socket.isOpen, isTrue);
+        await ctx.finish();
+      });
+    }
   });
 
   testWidgets('a computer sleeps once the server knows where the film stopped, and it waits there', (tester) async {
@@ -252,6 +278,21 @@ void main() {
     expect(ctx.socket.isOpen, isTrue);
     expect(ctx.session.player.isMoving, isFalse);
     expect(find.byType(PlayerScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a computer that wakes up in sight has its line to the server back', (tester) async {
+    final ctx = TestContext(tester, const {});
+    final sleep = ctx.platform.sleep = FakeSleep();
+    ctx.platform.whileHidden = WhileHidden.music;
+    await ctx.start();
+    await sleep.fallAsleep();
+    expect(ctx.socket.isOpen, isFalse);
+
+    sleep.wakeUp();
+    await ctx.settle();
+
+    expect(ctx.socket.isOpen, isTrue);
     await ctx.finish();
   });
 }

@@ -276,7 +276,7 @@ The window, the menus and whatever else Dart cannot do by itself are in a small 
 - **Quitting.** macOS asks the app, which hides the window and then lets Dart tell the server where someone stopped. Flutter's own way answers "no" first and ends later, which stops a Mac from logging out. After 5 seconds the system ends the program (`alarm`). Someone who opens the app in that time gets a new one.
 - **Keys** go to the app first. What it has no use for goes on to the menus, so Cmd+, and Cmd+W only stand there. Only the app knows what can be chosen, so it says so whenever that changes (`AppMenus`, `lib/input/menus.dart`). The menus of Flutter were no help: there, what the system could grey out by itself, such as closing a window that is not there, never is.
 - **Two copies** never run side by side. The second one brings the first to the front and ends.
-- **Before the Mac sleeps** it waits for every program. The app takes 3 seconds of that at most to tell the server.
+- **Before the Mac sleeps** it waits for every program. The app takes 3 seconds of that at most to tell the server. What it does once the Mac is awake is what it would do without the sleep: without a window, only music goes on.
 - **The clock** that goes on while a Mac sleeps has another number than on Linux (`CLOCK_MONOTONIC_RAW`).
 
 To watch it without getting in anyone's way, open the development version with `open -g`: it stays behind, and draws nothing where it is covered.
