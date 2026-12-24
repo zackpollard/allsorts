@@ -777,6 +777,7 @@
   "quality": "Quality",
   "quality_automatic": "As fast as the connection allows",
   "quality_away": "Quality away from home",
+  "quality_costly": "Quality on mobile data",
   "quality_home": "Quality at home",
   "quality_up_to": "Up to {rate}",
   "queue": "Queue",

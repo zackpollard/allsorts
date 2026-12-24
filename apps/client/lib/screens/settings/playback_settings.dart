@@ -33,6 +33,8 @@ class PlaybackSettings extends StatelessWidget {
           if (canConvert) ...[
             _qualityRow(device.maxBitrate, label: t('quality_home'), best: t('best_quality')),
             _qualityRow(device.maxBitrateAway, label: t('quality_away'), best: t('quality_automatic')),
+            if (platform.network != null)
+              _qualityRow(device.maxBitrateCostly, label: t('quality_costly'), best: t('best_quality')),
             SettingRow(label: t('converting'), icon: AppIcons.settings, onSelect: _openConverting),
           ],
           if (profile.canChange) SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),

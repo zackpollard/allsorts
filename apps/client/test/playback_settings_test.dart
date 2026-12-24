@@ -8,6 +8,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 
+const _smallWindow = 'Go on in a small window when you leave the app';
+const _levels = 'Pull up or down on a video for brightness and volume';
+
 void main() {
   Future<TestContext> open(
     WidgetTester tester,
@@ -15,6 +18,7 @@ void main() {
     bool canChange = true,
     bool canConvert = true,
     bool hasScreenRates = false,
+    void Function(FakePlatform platform)? prepare,
     Map<String, Object?> configuration = const {},
   }) async {
     final ctx = TestContext(tester, {
@@ -36,6 +40,7 @@ void main() {
       ],
     });
     ctx.platform.hasScreenRates = hasScreenRates;
+    prepare?.call(ctx.platform);
     await ctx.start();
     await ctx.openSettings(page);
     return ctx;
@@ -47,6 +52,7 @@ void main() {
   group('playback', () {
     testWidgets('keeps for the person what the server keeps for them', (tester) async {
       final ctx = await open(tester, 'Playback');
+      expect(find.text('Quality on mobile data'), findsNothing);
       await ctx.shoot('playback');
 
       await ctx.choose('Play the next episode by itself');
@@ -94,7 +100,47 @@ void main() {
 
       expect(ctx.isHighlighted('What this TV can play'), isTrue);
       expect(find.text('Go back when resuming'), findsOneWidget);
-      expect(find.text('Match the screen to the film'), findsNothing);
+      for (final row in ['Match the screen to the film', _smallWindow, _levels]) {
+        expect(find.text(row), findsNothing);
+      }
+      await ctx.finish();
+    });
+
+    testWidgets('asks about mobile data, gestures and the small window where there are any', (tester) async {
+      final ctx = await open(
+        tester,
+        'Playback',
+        prepare: (platform) => platform
+          ..network = FakeNetwork()
+          ..screenCare = FakeScreenCare()
+          ..smallWindow = FakeSmallWindow(),
+      );
+      final DevicePreferences(:maxBitrate, :maxBitrateCostly, :isGoingSmall, :hasLevelPulls) = ctx.services.preferences;
+      expect(isGoingSmall.value, isTrue);
+      expect(hasLevelPulls.value, isTrue);
+
+      await ctx.choose('Quality on mobile data');
+      await ctx.choose('Best for this TV');
+      await ctx.choose(_smallWindow);
+      await ctx.choose(_levels);
+
+      expect(maxBitrateCostly.value, isNull);
+      expect(maxBitrate.value, isNull);
+      expect(isGoingSmall.value, isFalse);
+      expect(hasLevelPulls.value, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('offers no gesture for a volume that only the keys may change', (tester) async {
+      final ctx = await open(
+        tester,
+        'Playback',
+        prepare: (platform) => platform.screenCare = (FakeScreenCare()..volume = null),
+      );
+
+      await ctx.press([for (var i = 0; i < 20; i++) down]);
+
+      expect(find.text('Pull up or down on a video for brightness'), findsOneWidget);
       await ctx.finish();
     });
 
