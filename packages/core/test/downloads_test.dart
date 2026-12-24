@@ -1,0 +1,712 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'fake_folder.dart';
+import 'fake_home.dart';
+
+void main() {
+  late DownloadsContext ctx;
+  late FakeHome home;
+
+  Future<void> begin({List<String> people = const ['ann']}) async {
+    ctx = await DownloadsContext.start(people: people);
+    home = ctx.home;
+    await ctx.open();
+  }
+
+  setUp(begin);
+
+  DownloadWish wishOf(String id, [String name = 'ann']) =>
+      ctx.of(name).wishes.singleWhere((wish) => wish.item.id == id);
+
+  group('taking along', () {
+    test('a film brings its file, what is shown with it, and all that is known of it', () async {
+      home
+        ..add({
+          'Id': 'film',
+          'Type': 'Movie',
+          'Overview': 'Long ago',
+          'ImageTags': {'Primary': 'p'},
+        }, bytes: 1000)
+        ..addFile('/Items/film/Images/Primary', 20)
+        ..addFile('/MediaSegments/film', 5);
+      await ctx.take('film');
+
+      expect(ctx.folder.files.keys, {
+        'wish-srv-ann-title-film.json',
+        'srv-film.mkv',
+        'srv-Items-film-Images-Primary',
+        'srv-MediaSegments-film',
+      });
+      expect(ctx.file('srv-film.mkv'), home.source.files['/Items/film/Download']);
+      expect(ctx.of().find('film')?.overview, 'Long ago');
+      expect(ctx.of().findFile('film')?.uri, Uri.parse('file:///kept/srv-film.mkv'));
+      expect(ctx.of().sumUp(wishOf('film')), (
+        here: 1,
+        count: 1,
+        received: 1000,
+        total: 1000,
+        phase: FetchPhase.done,
+        problem: null,
+      ));
+    });
+
+    test('a film in two parts brings both', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie', 'PartCount': 2}, bytes: 100)
+        ..add({'Id': 'rest', 'Type': 'Movie', 'PartOf': 'film'}, bytes: 100);
+      await ctx.take('film');
+      expect(ctx.files, {'srv-film.mkv', 'srv-rest.mkv'});
+      expect([for (final title in wishOf('film').titles) title.id], ['film', 'rest']);
+    });
+
+    test('a season brings every episode in order, and what they belong to', () async {
+      home.addSeries(episodes: 3);
+      await ctx.take('season1', kind: DownloadKind.whole);
+      expect(home.source.asked.where((entry) => entry.contains('Download')), [
+        '0 /Items/s1e1/Download',
+        '0 /Items/s1e2/Download',
+        '0 /Items/s1e3/Download',
+      ]);
+      expect(ctx.of().find('series')?.type, BaseItemKind.series);
+      expect(ctx.of().find('season1')?.type, BaseItemKind.season);
+      expect(ctx.file('srv-Items-series-Images-Primary'), isNotNull);
+      expect(ctx.of().find('season2'), isNull);
+    });
+
+    test('an album of 500 songs brings them all, three at a time, with one picture', () async {
+      home
+        ..addAlbum(500)
+        ..source.hold = () => Future.microtask(() {});
+      await ctx.take('album', kind: DownloadKind.whole);
+      await pumpEventQueue(times: 5000);
+      expect(ctx.files, hasLength(500));
+      expect(home.source.busiest, lessThanOrEqualTo(FetchLane.songs.atOnce + FetchLane.extras.atOnce));
+      expect(home.source.asked.where((entry) => entry.contains('Images')), hasLength(1));
+      expect(ctx.of().sumUp(wishOf('album')).here, 500);
+      expect(ctx.of().find('artist'), isNotNull);
+      // Written down once, and not again with every song.
+      expect(ctx.folder.log.where((entry) => entry.startsWith('write wish')), hasLength(1));
+    });
+
+    test('a playlist brings its songs in its order, however many there are', () async {
+      home
+        ..addAlbum(230)
+        ..add({'Id': 'list', 'Type': 'Playlist'})
+        ..playlists['list'] = [for (var song = 230; song > 0; song--) 'song$song'];
+      await ctx.take('list', kind: DownloadKind.whole);
+      final titles = wishOf('list').titles;
+      expect(titles, hasLength(230));
+      expect((titles.first.id, titles.last.id), ('song230', 'song1'));
+    });
+
+    test('a book brings the file it is read from', () async {
+      home
+        ..items['book'] = {'Id': 'book', 'Type': 'Book', 'Path': '/books/One.epub'}
+        ..addFile('/Items/book/Download', 300);
+      await ctx.take('book');
+      expect(ctx.files, {'srv-book.epub'});
+      expect(ctx.of().findCopy(Uri.parse('http://home/Items/book/File')), 'srv-book.epub');
+    });
+
+    test('says before what it would take', () async {
+      home
+        ..addSeries(episodes: 3, bytes: 1000)
+        ..items['s1e2']!['MediaSources'] = [
+          {'Id': 's1e2', 'Container': 'wmv', 'Size': 5000},
+        ];
+      await ctx.take('s1e1');
+      final offer = await ctx.run(() => ctx.of().look(BaseItemDto(home.items['season1']!), DownloadKind.whole));
+      expect(offer.titles, hasLength(3));
+      expect(offer.unplayableCount, 1);
+      // One is here, and one is counted although it does not play, for whoever takes it by itself.
+      expect(offer.size, 6000);
+      expect(offer.room, lessThan(ctx.folder.space - roomToKeep));
+      expect(offer.isAllowed, isTrue);
+      expect(ctx.of().wishes, hasLength(1));
+    });
+
+    test('leaves out of a season what does not play here', () async {
+      home
+        ..addSeries(episodes: 2)
+        ..items['s1e2']!['MediaSources'] = [
+          {'Id': 's1e2', 'Container': 'wmv', 'Size': 100},
+        ];
+      await ctx.take('season1', kind: DownloadKind.whole);
+      expect(ctx.files, {'srv-s1e1.mkv'});
+    });
+
+    test('brings a film that does not play here only because someone asked for just that', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100, container: 'wmv')
+        ..items['film']!['MediaSources'] = [
+          {'Id': 'film', 'Container': 'wmv', 'Size': 100},
+        ];
+      await ctx.take('film');
+      expect(ctx.folder.files.keys, contains('srv-film.wmv'));
+    });
+
+    test('takes the version someone chose, with the chapters of that one', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      final small = {'Id': 'small', 'Container': 'mp4', 'Size': 50, 'MediaStreams': <Object?>[]};
+      (home.items['film']!['MediaSources']! as List<Object?>).add(small);
+      home
+        ..add({
+          'Id': 'small',
+          'Type': 'Movie',
+          'Chapters': [
+            {'Name': 'Its own', 'StartPositionTicks': 0},
+          ],
+        })
+        ..addFile('/Items/small/Download', 50);
+
+      final person = ctx.of();
+      await ctx.run(() async {
+        final offer = await person.look(BaseItemDto(home.items['film']!), DownloadKind.title);
+        await person.add(offer, file: offer.titles.single.files.last.source);
+      });
+      expect(ctx.files, {'srv-small.mp4'});
+      expect(person.find('film')?.chapters.single.name, 'Its own');
+      expect(person.findFile('film')?.source.id, 'small');
+    });
+
+    test('puts another version in the place of the one that is here', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      home.items['film']!['MediaSources'] = [
+        {'Id': 'better', 'Container': 'mkv', 'Size': 200, 'MediaStreams': <Object?>[]},
+      ];
+      home.addFile('/Items/better/Download', 200);
+      await ctx.take('film');
+      expect(ctx.of().wishes, hasLength(1));
+      expect(ctx.files, {'srv-better.mkv'});
+    });
+
+    test('does nothing that the server does not allow', () async {
+      home
+        ..addSeries(episodes: 2)
+        ..items['s1e1']!['CanDownload'] = false;
+      await ctx.take('season1', kind: DownloadKind.whole);
+      expect(ctx.files, {'srv-s1e2.mkv'});
+
+      home.items['s1e2']!['CanDownload'] = false;
+      final offer = await ctx.run(() => ctx.of().look(BaseItemDto(home.items['season1']!), DownloadKind.whole));
+      expect(offer.isAllowed, isFalse);
+      await ctx.take('s1e1');
+      expect(ctx.of().wishes, hasLength(1));
+    });
+
+    test('says when the server cannot be asked', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
+        ..isAway = true;
+      await expectLater(ctx.take('film'), throwsA(isA<ServerUnreachable>()));
+      expect(ctx.of().wishes, isEmpty);
+    });
+
+    test('says when there is no room even for the facts', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      ctx.folder.failure = const NoRoomLeft();
+      await expectLater(ctx.take('film'), throwsA(isA<NoRoomLeft>()));
+      ctx.folder.failure = null;
+      expect(ctx.of().wishes, isEmpty);
+    });
+
+    test('goes over a costly network only when that is allowed, and that can change', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
+        ..isAway = false;
+      final orders = <List<FetchOrder>>[];
+      ctx
+        ..fetcher = _Recorder(orders)
+        ..downloads = ctx.newDownloads();
+      await ctx.open();
+      await ctx.take('film');
+      expect(orders.last, isNotEmpty);
+      expect(orders.last.map((order) => order.mayCost), everyElement(isFalse));
+
+      await ctx.run(() => ctx.of().allowCost(wishOf('film'), isAllowed: true));
+      expect(orders.last.map((order) => order.mayCost), everyElement(isTrue));
+      expect(orders.last.map((order) => '${order.uri}'), everyElement(isNot(contains('ann'))));
+      expect(orders.last.first.authorization, contains('ann'));
+    });
+
+    test('knows no less of a title once a costly network is allowed', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      final wish = wishOf('film');
+      home.mark('film', {'IsFavorite': true});
+      await ctx.run(ctx.of().refresh);
+      await ctx.run(() => ctx.of().allowCost(wish, isAllowed: true));
+      expect(ctx.of().find('film')?.isFavorite, isTrue);
+    });
+  });
+
+  group('after a restart', () {
+    test('everything is still here, and nothing is asked again', () async {
+      home.addSeries(episodes: 2);
+      await ctx.take('season1', kind: DownloadKind.whole);
+      final asked = [...home.source.asked.where((entry) => entry.contains('Download'))];
+      home.requests.clear();
+      await ctx.restart();
+
+      expect(home.requests, isEmpty);
+      expect(home.source.asked.where((entry) => entry.contains('Download')), asked);
+      expect(wishOf('season1').titles, hasLength(2));
+      expect(ctx.of().sumUp(wishOf('season1')).phase, FetchPhase.done);
+      expect(ctx.of().find('s1e1')?.seriesId, 'series');
+    });
+
+    for (final at in [0, 1, 400, 999]) {
+      test('in the middle of a film it goes on from byte $at', () async {
+        home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000);
+        home.source
+          ..chunk = 1
+          ..cutAfter = at;
+        await ctx.take('film');
+        await pumpEventQueue(times: 3000);
+        expect(ctx.of().sumUp(wishOf('film')).received, at);
+        expect(ctx.files, isEmpty);
+
+        home.source
+          ..chunk = 100
+          ..cutAfter = null;
+        await ctx.restart();
+        expect(home.source.asked.where((entry) => entry.contains('Download')).last, '$at /Items/film/Download');
+        expect(ctx.file('srv-film.mkv'), home.source.files['/Items/film/Download']);
+      });
+    }
+
+    test('in the middle of an album only the rest comes', () async {
+      home
+        ..addAlbum(10)
+        ..source.hold = () =>
+            home.source.asked.where((entry) => entry.contains('Download')).length > 5 ? Completer<void>().future : null;
+      await ctx.take('album', kind: DownloadKind.whole);
+      final here = ctx.of().sumUp(wishOf('album')).here;
+      expect(here, inInclusiveRange(1, 9));
+
+      home.source
+        ..hold = null
+        ..asked.clear();
+      await ctx.restart();
+      expect(home.source.asked.where((entry) => entry.contains('Download')), hasLength(10 - here));
+      expect(ctx.of().sumUp(wishOf('album')).phase, FetchPhase.done);
+    });
+
+    test('an album of 500 songs is all there', () async {
+      home
+        ..addAlbum(500)
+        ..source.chunk = 10000;
+      await ctx.take('album', kind: DownloadKind.whole);
+      await pumpEventQueue(times: 5000);
+      home.source.asked.clear();
+      await ctx.restart();
+      expect(ctx.of().sumUp(wishOf('album')).here, 500);
+      expect(home.source.asked, isEmpty);
+    });
+
+    test('a file that is gone comes again', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      ctx.folder.files.remove('srv-film.mkv');
+      await ctx.restart();
+      expect(ctx.files, {'srv-film.mkv'});
+    });
+
+    test('files that nobody wants go, whatever they are', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      ctx.folder.files.addAll({
+        'srv-other.mkv': bytesOf(10),
+        'srv-other.mkv.100.part': bytesOf(5),
+        'srv-Items-other-Images-Primary': bytesOf(3),
+      });
+      await ctx.restart();
+      expect(ctx.folder.files.keys, {'wish-srv-ann-title-film.json', 'srv-film.mkv'});
+    });
+
+    test('a wish that makes no sense goes with its files, and the others stay', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
+        ..add({'Id': 'other', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      await ctx.take('other');
+      ctx.folder.files['wish-srv-ann-title-film.json'] = utf8.encode('{"account": "srv/ann", "wish": {"ki');
+      await ctx.restart();
+      expect(ctx.files, {'srv-other.mkv'});
+      expect(ctx.logger.errors.single, contains('A wish cannot be read'));
+    });
+
+    test('a folder that cannot be read loses nothing', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      final before = {...ctx.folder.files};
+      ctx.folder.failReads = true;
+      await expectLater(ctx.restart(), throwsException);
+      ctx.folder.failReads = false;
+      expect(ctx.folder.files, before);
+      await ctx.restart();
+      expect(ctx.of().wishes, hasLength(1));
+    });
+
+    test('what became of a file meanwhile is known at once', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      home.source.isAway = true;
+      await ctx.take('film');
+      final recorder = _Recorder([])
+        ..remembered = const [
+          FetchReport(
+            name: 'srv-film.mkv',
+            phase: FetchPhase.waiting,
+            received: 40,
+            total: 100,
+            problem: FetchProblem.costlyNetwork,
+          ),
+        ];
+      ctx
+        ..fetcher = recorder
+        ..downloads = ctx.newDownloads();
+      await ctx.open();
+      final sum = ctx.of().sumUp(wishOf('film'));
+      expect((sum.received, sum.total, sum.problem), (40, 100, FetchProblem.costlyNetwork));
+      expect(sum.phase, FetchPhase.waiting);
+
+      // Done by somebody else, while the app watches.
+      final revision = ctx.downloads.revision.value;
+      recorder.told.add(const FetchReport(name: 'srv-film.mkv', phase: FetchPhase.done, received: 100, total: 100));
+      expect(ctx.of().sumUp(wishOf('film')).phase, FetchPhase.done);
+      expect(ctx.downloads.revision.value, greaterThan(revision));
+    });
+  });
+
+  group('taking away', () {
+    setUp(() async {
+      home.addSeries(episodes: 3);
+      await ctx.take('season1', kind: DownloadKind.whole);
+      await ctx.take('s1e1');
+    });
+
+    test('an episode by itself leaves it with its season', () async {
+      await ctx.run(() => ctx.of().remove(wishOf('s1e1')));
+      expect(ctx.files, hasLength(3));
+      expect(ctx.of().wishes.single.item.id, 'season1');
+    });
+
+    test('some titles takes them from everything they were chosen with', () async {
+      await ctx.run(() => ctx.of().removeTitles({'s1e1', 's1e2'}));
+      expect(ctx.files, {'srv-s1e3.mkv'});
+      expect([for (final title in ctx.of().wishes.single.titles) title.id], ['s1e3']);
+      await ctx.restart();
+      expect(ctx.files, {'srv-s1e3.mkv'});
+    });
+
+    test('the last episode takes the season with it', () async {
+      await ctx.run(() => ctx.of().removeTitles({'s1e1', 's1e2', 's1e3'}));
+      expect(ctx.of().wishes, isEmpty);
+      expect(ctx.folder.files, isEmpty);
+    });
+
+    test('everything leaves nothing behind', () async {
+      await ctx.run(ctx.of().removeAll);
+      expect(ctx.folder.files, isEmpty);
+      expect(ctx.of().titles, isEmpty);
+    });
+
+    test('a film that is on its way stops it', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000)
+        ..source.cutAfter = 300;
+      await ctx.take('film');
+      expect(ctx.folder.files.keys, contains('srv-film.mkv.1000.part'));
+      await ctx.run(() => ctx.of().remove(wishOf('film')));
+      expect(ctx.folder.files.keys.where((name) => name.contains('film')), isEmpty);
+    });
+
+    test('a film takes its other half along', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie', 'PartCount': 2}, bytes: 100)
+        ..add({'Id': 'rest', 'Type': 'Movie', 'PartOf': 'film'}, bytes: 100);
+      await ctx.take('film');
+      await ctx.run(() => ctx.of().removeTitles({'film'}));
+      expect(ctx.files.where((name) => !name.contains('s1e')), isEmpty);
+    });
+  });
+
+  group('two people', () {
+    setUp(() async {
+      await begin(people: ['ann', 'ben']);
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+    });
+
+    test('share a file, and it stays until neither wants it', () async {
+      await ctx.take('film');
+      await ctx.take('film', by: 'ben');
+      expect(home.source.asked.where((entry) => entry.contains('Download')), hasLength(1));
+      expect(ctx.of('ben').findFile('film'), isNotNull);
+
+      await ctx.run(() => ctx.of().remove(wishOf('film')));
+      expect(ctx.files, {'srv-film.mkv'});
+      expect(ctx.of().findFile('film'), isNull);
+
+      await ctx.run(() => ctx.of('ben').remove(wishOf('film', 'ben')));
+      expect(ctx.folder.files, isEmpty);
+    });
+
+    test('do not see what the other has', () async {
+      await ctx.take('film');
+      expect(ctx.of('ben').wishes, isEmpty);
+      expect(ctx.of('ben').find('film'), isNull);
+      expect(ctx.of('ben').hasTitle('film'), isFalse);
+    });
+
+    test('who signs out takes theirs along', () async {
+      home.add({'Id': 'hers', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      await ctx.take('hers');
+      await ctx.take('film', by: 'ben');
+      await ctx.run(() => ctx.accounts.remove(ctx.accounts.find('srv/ann')!));
+      expect(ctx.folder.files.keys, {'wish-srv-ben-title-film.json', 'srv-film.mkv'});
+    });
+
+    test('who was removed while the app was ended takes theirs along as well', () async {
+      await ctx.take('film');
+      await AccountStore(ctx.store).remove(personOf('ann'));
+      await ctx.restart();
+      expect(ctx.folder.files, isEmpty);
+    });
+
+    test('whom the server has signed out keeps theirs, and gets the rest after signing in', () async {
+      home.source.cutAfter = 50;
+      await ctx.take('film');
+      await ctx.run(() => ctx.accounts.expire('ann'));
+      home.source.cutAfter = null;
+      await ctx.time.pass(fetchFirstPause);
+      expect(ctx.files, isEmpty);
+      expect(ctx.of().wishes, hasLength(1));
+
+      await ctx.run(() => ctx.accounts.signIn(personOf('ann', token: 'ann2'), address: homeAddress));
+      expect(ctx.files, {'srv-film.mkv'});
+    });
+
+    test('on two servers have two files', () async {
+      await ctx.accounts.signIn(personOf('ann', server: 'other'), address: Uri.parse('http://other'));
+      await ctx.take('film');
+      final other = ctx.downloads.of(ctx.accounts.find('other/ann')!);
+      await ctx.run(() async => other.add(await other.look(BaseItemDto(home.items['film']!), DownloadKind.title)));
+      expect(ctx.files, {'srv-film.mkv', 'other-film.mkv'});
+    });
+  });
+
+  group('when the server has changed', () {
+    test('a film with another file by now begins again', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000)
+        ..source.cutAfter = 400;
+      await ctx.take('film');
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 1200)
+        ..addFile('/Items/film/Download', 1200, seed: 3)
+        ..source.cutAfter = null;
+      await ctx.time.pass(fetchFirstPause);
+      await pumpEventQueue(times: 200);
+      expect(ctx.file('srv-film.mkv'), bytesOf(1200, seed: 3));
+      expect(ctx.folder.files.keys.where((name) => name.endsWith('.part')), isEmpty);
+    });
+
+    test('a file that was changed and that the server has not looked at yet waits', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000)
+        ..addFile('/Items/film/Download', 1200);
+      await ctx.take('film');
+      expect(ctx.of().sumUp(wishOf('film')).problem, FetchProblem.changed);
+      expect(ctx.of().sumUp(wishOf('film')).phase, FetchPhase.failed);
+      expect(home.source.asked.where((entry) => entry.contains('Download')), hasLength(1));
+    });
+
+    test('a title that is gone before it was here says so, and one that is here stays', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
+        ..add({'Id': 'other', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      home.source.files.remove('/Items/other/Download');
+      await ctx.take('other');
+      expect(ctx.of().sumUp(wishOf('other')).problem, FetchProblem.gone);
+
+      home.items.clear();
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, {'srv-film.mkv'});
+      expect(ctx.of().find('film'), isNotNull);
+    });
+
+    test('a title that someone may not have any more goes', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
+        ..add({'Id': 'other', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      await ctx.take('other');
+      home.items['film']!['CanDownload'] = false;
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, {'srv-other.mkv'});
+    });
+
+    test('a title that is hidden from a child goes', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      home
+        ..items.clear()
+        ..policy = {'MaxParentalRating': 6};
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.folder.files, isEmpty);
+    });
+
+    test('nothing goes because it cannot be asked', () async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      home.isAway = true;
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, {'srv-film.mkv'});
+      expect(ctx.logger.errors, isEmpty);
+    });
+
+    test('files come from its new address', () async {
+      home
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000)
+        ..source.cutAfter = 100;
+      final orders = <List<FetchOrder>>[];
+      ctx
+        ..fetcher = _Recorder(orders)
+        ..downloads = ctx.newDownloads();
+      await ctx.open();
+      await ctx.take('film');
+      expect(orders.last.first.uri.host, 'home');
+      await ctx.run(() async => ctx.accounts.addressesOf('srv')!.moveTo(Uri.parse('https://away.example')));
+      expect(orders.last.first.uri.host, 'away.example');
+    });
+  });
+
+  group('the next episodes', () {
+    setUp(() async {
+      home.addSeries(episodes: 6);
+      await ctx.take('series', kind: DownloadKind.next);
+    });
+
+    test('are three, from where this person is', () async {
+      expect(ctx.files, {'srv-s1e1.mkv', 'srv-s1e2.mkv', 'srv-s1e3.mkv'});
+      expect(ctx.of().find('season1'), isNotNull);
+    });
+
+    test('move on with what was watched elsewhere, and keep what is here', () async {
+      home
+        ..mark('s1e1', {'Played': true})
+        ..mark('s1e2', {'Played': true});
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, {for (var episode = 1; episode <= 5; episode++) 'srv-s1e$episode.mkv'});
+      expect([for (final title in ctx.of().watched) title.id], ['s1e1', 's1e2']);
+    });
+
+    test('go over into the next season', () async {
+      for (var episode = 1; episode <= 5; episode++) {
+        home.mark('s1e$episode', {'Played': true});
+      }
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, containsAll(['srv-s1e6.mkv', 'srv-s2e1.mkv', 'srv-s2e2.mkv']));
+      expect(ctx.of().find('season2'), isNotNull);
+    });
+
+    test('that were taken away do not come back', () async {
+      await ctx.run(() => ctx.of().removeTitles({'s1e2'}));
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, {'srv-s1e1.mkv', 'srv-s1e3.mkv', 'srv-s1e4.mkv'});
+      expect([for (final title in ctx.of().wishes.single.titles) title.id], ['s1e1', 's1e3', 's1e4']);
+    });
+
+    for (final (name, remove, left) in [
+      ('all of them', (PersonDownloads person) => person.removeAll(), <String>[]),
+      ('one of them', (PersonDownloads person) => person.removeTitles({'s1e2'}), ['s1e1', 's1e3', 's1e4']),
+    ]) {
+      test('stay away when someone takes away $name while the server is asked', () async {
+        home.mark('s1e1', {'Played': true});
+        final answer = Completer<void>();
+        home.hold = (request) =>
+            request.uri.path.contains('Items') && home.to('GET /Shows/NextUp').length > 1 ? answer.future : null;
+        unawaited(ctx.run(ctx.of().refresh));
+        await pumpEventQueue();
+        await ctx.run(() => remove(ctx.of()));
+        answer.complete();
+        await ctx.run(() async {});
+        expect([
+          for (final wish in ctx.of().wishes)
+            for (final title in wish.titles) title.id,
+        ], left);
+      });
+    }
+
+    test('that were seen elsewhere before they came need not come any more', () async {
+      home.source.isAway = true;
+      await ctx.run(ctx.of().removeAll);
+      await ctx.take('series', kind: DownloadKind.next);
+      home.mark('s1e1', {'Played': true});
+      await ctx.run(ctx.of().refresh);
+      expect([for (final title in ctx.of().wishes.single.titles) title.id], ['s1e2', 's1e3', 's1e4']);
+    });
+
+    test('are waited for when a series has no more', () async {
+      for (final id in [...home.items.keys.where((id) => id.startsWith('s1e') || id.startsWith('s2e'))]) {
+        home.mark(id, {'Played': true});
+      }
+      await ctx.run(ctx.of().refresh);
+      await ctx.run(() => ctx.of().removeTitles({for (final title in ctx.of().titles) title.id!}));
+      expect(ctx.files, isEmpty);
+      expect(ctx.of().wishes, hasLength(1));
+
+      home.add({
+        'Id': 's2e7',
+        'Type': 'Episode',
+        'SeriesId': 'series',
+        'SeasonId': 'season2',
+        'ParentIndexNumber': 2,
+        'IndexNumber': 7,
+      }, bytes: 100);
+      await ctx.run(ctx.of().refresh);
+      expect(ctx.files, {'srv-s2e7.mkv'});
+    });
+  });
+
+  test('music that is here can be shown and played in a car', () async {
+    home
+      ..addAlbum(2)
+      ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+    await ctx.take('film');
+    await ctx.take('album', kind: DownloadKind.whole);
+    expect([for (final item in await ctx.of().getTitles()) item.id], ['album']);
+    expect([for (final item in await ctx.of().getSongs('album')) item.id], ['song1', 'song2']);
+    expect(await ctx.of().getSongs('film'), isEmpty);
+    expect(await ctx.of().getSongs('other'), isEmpty);
+  });
+}
+
+/// Fetches nothing, and remembers what it was to fetch.
+class _Recorder implements Fetcher {
+  _Recorder(this.orders);
+
+  final List<List<FetchOrder>> orders;
+  final told = StreamController<FetchReport>.broadcast(sync: true);
+  List<FetchReport> remembered = const [];
+
+  @override
+  Stream<FetchReport> get reports => told.stream;
+
+  @override
+  Future<List<FetchReport>> recall() async => remembered;
+
+  @override
+  Future<void> want(List<FetchOrder> wanted) async => orders.add(wanted);
+
+  @override
+  Future<void> retry() async {}
+}

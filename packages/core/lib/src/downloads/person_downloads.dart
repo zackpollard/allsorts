@@ -1,0 +1,475 @@
+import 'dart:async';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../accounts/account.dart';
+import '../accounts/profile.dart';
+import '../library/item_facts.dart';
+import '../library/library.dart';
+import '../library/library_change.dart';
+import '../music/media_tree.dart';
+import '../playback/capabilities.dart';
+import '../playback/device_profile.dart';
+import '../playback/titles_here.dart';
+import '../ports.dart';
+import '../same_json.dart';
+import 'download_wish.dart';
+import 'downloads.dart';
+import 'note_teller.dart';
+import 'title_files.dart';
+import 'title_finder.dart';
+import 'watch_note.dart';
+
+/// A title that could be taken along, with all the files there are of it.
+typedef OfferedTitle = ({BaseItemDto item, List<TitleFile> files, bool isHere});
+
+/// What taking something along would mean, to be shown before it is done.
+class DownloadOffer {
+  const DownloadOffer({
+    required this.kind,
+    required this.titles,
+    required this.room,
+    this.holder,
+    this.parents = const [],
+  });
+
+  final DownloadKind kind;
+  final List<OfferedTitle> titles;
+
+  /// How many bytes may still be put on this device.
+  final int room;
+  final BaseItemDto? holder;
+  final List<BaseItemDto> parents;
+
+  /// Whether the server lets this person have any of it.
+  bool get isAllowed => titles.isEmpty || titles.any((title) => title.item.canDownload ?? true);
+
+  /// How many titles have no file that this device plays. Of a season and the like they are left out.
+  int get unplayableCount => titles.where((title) => chooseFile(title.files) == null).length;
+
+  /// How many bytes are still to come, with the files that are taken unless someone chooses others.
+  int get size => [
+    for (final title in titles)
+      if (!title.isHere) (chooseFile(title.files) ?? title.files.firstOrNull)?.source.size ?? 0,
+  ].fold(0, (sum, size) => sum + size);
+}
+
+/// How far something is that someone wants: titles that are here, and bytes.
+typedef DownloadProgress = ({int here, int count, int received, int total, FetchPhase phase, FetchProblem? problem});
+
+/// The order of episodes.
+int byNumber(BaseItemDto a, BaseItemDto b) {
+  final seasons = (a.parentIndexNumber ?? 0).compareTo(b.parentIndexNumber ?? 0);
+  return seasons == 0 ? (a.indexNumber ?? 0).compareTo(b.indexNumber ?? 0) : seasons;
+}
+
+/// What one person has on this device, or wants to have.
+class PersonDownloads implements MediaOnDevice, TitlesHere {
+  PersonDownloads({
+    required Account account,
+    required Downloads downloads,
+    required JellyfinClient? Function() newClient,
+    required PlaybackCapabilities Function() findCapabilities,
+    required ConversionChoices Function() findChoices,
+    required KeyValueStore store,
+    required bool Function() isKnown,
+    required Logger logger,
+    required DateTime Function() now,
+  }) : _account = account,
+       _downloads = downloads,
+       _newClient = newClient,
+       _findCapabilities = findCapabilities,
+       _findChoices = findChoices,
+       _logger = logger,
+       _now = now,
+       _notes = WatchNotes(store: store, accountId: account.id, isKnown: isKnown, now: now);
+
+  final Account _account;
+  final Downloads _downloads;
+  final JellyfinClient? Function() _newClient;
+  final PlaybackCapabilities Function() _findCapabilities;
+  final ConversionChoices Function() _findChoices;
+  final Logger _logger;
+  final DateTime Function() _now;
+  final WatchNotes _notes;
+  final _changes = StreamController<LibraryChange>.broadcast(sync: true);
+  Future<void>? _refreshing;
+
+  /// Everything known by its ID, for as long as [Downloads.revision] stays the same.
+  ({int revision, Map<String, BaseItemDto> titles, Map<String, BaseItemDto> others})? _index;
+
+  /// What the server knows better since it was asked or told, for lists to load again.
+  Stream<LibraryChange> get changes => _changes.stream;
+
+  /// Oldest first.
+  List<DownloadWish> get wishes => _downloads.wishesOf(_account.id);
+
+  ({Map<String, BaseItemDto> titles, Map<String, BaseItemDto> others}) get _known {
+    final revision = _downloads.revision.value;
+    if (_index case final known? when known.revision == revision) {
+      return (titles: known.titles, others: known.others);
+    }
+
+    final titles = <String, BaseItemDto>{};
+    final others = <String, BaseItemDto>{};
+    for (final wish in wishes) {
+      for (final title in wish.titles) {
+        // The same one may be wanted twice, once with a file that is not here yet.
+        if (!titles.containsKey(title.id) || _isHere(title)) {
+          titles[title.id!] = title;
+        }
+      }
+      for (final other in [?wish.holder, ...wish.parents]) {
+        others[other.id!] = other;
+      }
+    }
+    _index = (revision: revision, titles: titles, others: others);
+    return (titles: titles, others: others);
+  }
+
+  String _nameOf(BaseItemDto title) => nameOfFile(title, serverId: _account.serverId);
+
+  bool _isHere(BaseItemDto title) => _downloads.isHere(_nameOf(title));
+
+  BaseItemDto _withNote(BaseItemDto title) => switch (_notes[title.id!]) {
+    final WatchNote note => BaseItemDto({
+      ...title.json,
+      'UserData': note.applyTo(title.userData, runtime: title.runTimeTicks).json,
+    }),
+    null => title,
+  };
+
+  /// Everything that plays from here, with what has happened to it here.
+  List<BaseItemDto> get titles => [..._known.titles.values.where(_isHere).map(_withNote)];
+
+  /// All that is known of a title, or of what one belongs to. Null when that is nothing.
+  BaseItemDto? find(String id) => switch (_known.titles[id]) {
+    final BaseItemDto title => _withNote(title),
+    null => _known.others[id],
+  };
+
+  /// What the titles belong to: seasons and series, albums and artists.
+  Iterable<BaseItemDto> get parents => _known.others.values;
+
+  bool hasTitle(String id) => _known.titles.containsKey(id);
+
+  FetchReport reportOf(BaseItemDto title) => _downloads.reportOf(_nameOf(title));
+
+  DownloadProgress sumUp(DownloadWish wish) {
+    final reports = [for (final title in wish.titles) reportOf(title)];
+    int count(FetchPhase phase) => reports.where((report) => report.phase == phase).length;
+    final here = count(FetchPhase.done);
+    return (
+      here: here,
+      count: reports.length,
+      received: reports.fold(0, (sum, report) => sum + report.received),
+      total: [
+        for (final (index, report) in reports.indexed)
+          report.total ?? wish.titles[index].mediaSources.first.size ?? report.received,
+      ].fold(0, (sum, size) => sum + size),
+      phase: switch (reports.length) {
+        final count when count == here => FetchPhase.done,
+        _ when count(FetchPhase.running) > 0 => FetchPhase.running,
+        _ when count(FetchPhase.waiting) > 0 => FetchPhase.waiting,
+        _ => FetchPhase.failed,
+      },
+      problem: reports.map((report) => report.problem).nonNulls.firstOrNull,
+    );
+  }
+
+  /// Asks the server what there is to take. Throws [ApiException].
+  Future<DownloadOffer> look(BaseItemDto item, DownloadKind kind) async {
+    final finder = _newFinder();
+    final titles = await finder.getTitles(item, kind);
+    final holder = kind == DownloadKind.title ? null : (await finder.getFacts([item.id!])).firstOrNull ?? item;
+    return DownloadOffer(
+      kind: kind,
+      titles: [for (final title in titles) _offer(title)],
+      room: await _downloads.getRoom(),
+      holder: holder,
+      parents: await finder.getParents(titles, holder: holder),
+    );
+  }
+
+  OfferedTitle _offer(BaseItemDto title) => (
+    item: title,
+    files: listFiles(title, _findCapabilities(), choices: _findChoices()),
+    isHere: switch (_known.titles[title.id]) {
+      final BaseItemDto known => _isHere(known),
+      null => false,
+    },
+  );
+
+  /// Has [offer] brought here. [file] is for a title with several of them. Without one it is the first that plays here.
+  /// Throws [NoRoomLeft] when there is not even room to write that down.
+  Future<void> add(DownloadOffer offer, {MediaSourceInfo? file, bool mayCost = false}) async {
+    final titles = await _choose(offer.titles, isAnyFine: offer.kind == DownloadKind.title, wanted: file);
+    if (titles.isEmpty && offer.kind != DownloadKind.next) {
+      return;
+    }
+
+    await _downloads.put(
+      _account.id,
+      DownloadWish(
+        kind: offer.kind,
+        titles: titles,
+        addedAt: _now(),
+        holder: offer.holder,
+        parents: offer.parents,
+        mayCost: mayCost,
+      ),
+    );
+  }
+
+  /// Without those that this person may not have, and unless [isAnyFine] without those that do not play here.
+  Future<List<BaseItemDto>> _choose(
+    List<OfferedTitle> titles, {
+    bool isAnyFine = false,
+    MediaSourceInfo? wanted,
+  }) async {
+    final chosen = <BaseItemDto>[];
+    for (final (:item, :files, isHere: _) in titles.where((title) => title.item.canDownload ?? true)) {
+      final file =
+          files.where((file) => wanted != null && file.source.id == wanted.id).firstOrNull ??
+          chooseFile(files) ??
+          (isAnyFine ? files.firstOrNull : null);
+      if (file case (:final source, canPlay: _)) {
+        chosen.add(keepFile(item, source, version: await _findVersion(item, source)));
+      }
+    }
+    return chosen;
+  }
+
+  /// Null for the first one, whose facts are those of the title.
+  Future<BaseItemDto?> _findVersion(BaseItemDto item, MediaSourceInfo source) async {
+    if (source.id == item.id || item.mediaSources.length < 2) {
+      return null;
+    }
+
+    try {
+      return await _newFinder().getVersion(source.id!);
+    } on RequestRejected catch (error) {
+      _logger.debug('Nothing known of that version: $error');
+      return null;
+    }
+  }
+
+  /// Whether [wish] may go over networks where every byte costs something.
+  Future<void> allowCost(DownloadWish wish, {required bool isAllowed}) =>
+      _downloads.change(_account.id, wish.key, (wish) => wish.copyWith(mayCost: isAllowed));
+
+  Future<void> remove(DownloadWish wish) => _downloads.drop(_account.id, {wish.key});
+
+  Future<void> removeAll() => _downloads.drop(_account.id, {for (final wish in wishes) wish.key});
+
+  /// Those that were watched to the end, which someone may want to have the room of.
+  List<BaseItemDto> get watched => [...titles.where((title) => title.isPlayed)];
+
+  /// Takes these away, whoever chose them: by themselves, or with a season.
+  Future<void> removeTitles(Set<String> ids) async {
+    List<BaseItemDto> leave(DownloadWish wish) => [...wish.titles.where((title) => !ids.contains(title.id))];
+    bool isOver(DownloadWish wish) => switch (wish.kind) {
+      DownloadKind.title => ids.contains(wish.item.id),
+      DownloadKind.whole => leave(wish).isEmpty,
+      DownloadKind.next => false,
+    };
+    await _downloads.drop(_account.id, {
+      for (final wish in wishes)
+        if (isOver(wish)) wish.key,
+    });
+    for (final wish in wishes) {
+      await _downloads.change(_account.id, wish.key, (wish) {
+        final left = leave(wish);
+        return left.length == wish.titles.length
+            ? wish
+            : wish.copyWith(titles: left, refused: {...wish.refused, ...ids});
+      });
+    }
+  }
+
+  /// Takes down what has happened to a title that is here. See [WatchNotes.change].
+  Future<void> note(
+    String id,
+    WatchNote Function(WatchNote note) change, {
+    required bool isTold,
+    bool isMoving = false,
+  }) async {
+    await _notes.change(id, change, isTold: isTold, isMoving: isMoving);
+    final isNext = wishes.any((wish) => wish.kind == DownloadKind.next && wish.titles.any((title) => title.id == id));
+    if (isTold && isNext && (_notes[id]?.isPlayed ?? false)) {
+      unawaited(refresh());
+    }
+  }
+
+  /// Tells the server what it has missed, asks what has changed there, and finds the next episodes. To be done whenever
+  /// the app comes into view and when the server is back.
+  Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+
+  Future<void> _refresh() async {
+    if (wishes.isEmpty || (_newClient()?.token == null)) {
+      return;
+    }
+
+    try {
+      await _tell();
+      await _renew();
+      await _findNext();
+    } on ServerUnreachable catch (error) {
+      _logger.debug('What is here was not compared: $error');
+    } on Exception catch (error, stack) {
+      _logger.error('Could not compare what is here', error, stack);
+    }
+  }
+
+  Future<void> _tell() async {
+    final untold = _notes.untold;
+    final told = await NoteTeller(client: _newClient()!, logger: _logger, now: _now).tell(untold);
+    if (told.isEmpty) {
+      return;
+    }
+
+    await _setMarks({for (final MapEntry(key: id, value: marks) in told.entries) id: ?marks});
+    await _notes.forget({for (final id in told.keys) id: untold[id]!});
+    _changes.add(LibraryChange.marked({...told.keys}));
+  }
+
+  /// Writes down what the server knows of each title, where that is news.
+  Future<void> _setMarks(Map<String, UserItemDataDto> marks) => _change((title) {
+    final own = marks[title.id];
+    return own == null || isSameJson(own.json, title.userData?.json)
+        ? title
+        : BaseItemDto({...title.json, 'UserData': own.json});
+  });
+
+  Future<void> _change(BaseItemDto Function(BaseItemDto title) change) async {
+    for (final wish in wishes) {
+      await _downloads.change(_account.id, wish.key, (wish) {
+        final titles = [...wish.titles.map(change)];
+        final parents = [...wish.parents.map(change)];
+        final isSame = _isSame(titles, wish.titles) && _isSame(parents, wish.parents);
+        return isSame ? wish : wish.copyWith(titles: titles, parents: parents);
+      });
+    }
+  }
+
+  static bool _isSame(List<BaseItemDto> a, List<BaseItemDto> b) =>
+      a.indexed.every((entry) => identical(entry.$2.json, b[entry.$1].json));
+
+  Future<void> _renew() async {
+    final (:titles, :others) = _known;
+    final finder = _newFinder();
+    final before = {for (final id in titles.keys) id: ?_notes[id]};
+    final found = {
+      for (final item in await finder.getMarks({...titles.keys, ...others.keys})) item.id!: item,
+    };
+    final gone = titles.keys.toSet().difference(found.keys.toSet());
+    final forbidden = {
+      ...titles.keys.where((id) => found[id]?.canDownload == false),
+      if (gone.isNotEmpty && await _isLimited()) ...gone,
+    };
+    if (forbidden.isNotEmpty) {
+      _logger.debug('The server no longer allows ${forbidden.length} titles');
+      await removeTitles(forbidden);
+    }
+
+    await _setMarks({for (final MapEntry(key: id, value: item) in found.entries) id: ?item.userData});
+    await _notes.forget({
+      for (final MapEntry(key: id, value: note) in before.entries)
+        if (note.isTold) id: note,
+    });
+    await _renewFiles({
+      for (final MapEntry(key: id, value: title) in titles.entries)
+        if (!_isHere(title) && found.containsKey(id)) id,
+    });
+  }
+
+  /// Whether some titles are kept from this person, so that one they cannot see any more is one they should not.
+  Future<bool> _isLimited() async => (await _newClient()!.user.getCurrentUser()).policy?.hasAgeLimit ?? false;
+
+  /// The server may have other files by now for what is still to come.
+  Future<void> _renewFiles(Set<String> ids) async {
+    if (ids.isEmpty) {
+      return;
+    }
+
+    final found = {for (final item in await _newFinder().getFacts(ids)) item.id!: item};
+    final renewed = <String, BaseItemDto>{};
+    for (final MapEntry(key: id, value: item) in found.entries) {
+      final own = _known.titles[id]?.mediaSources.first;
+      if (await _choose([_offer(item)], isAnyFine: true, wanted: own) case [final title]) {
+        renewed[id] = title;
+      }
+    }
+    await _change((title) {
+      final item = renewed[title.id];
+      return item == null || _isHere(title) || isSameJson(item.json, title.json) ? title : item;
+    });
+  }
+
+  Future<void> _findNext() async {
+    for (final wish in wishes.where((wish) => wish.kind == DownloadKind.next)) {
+      final finder = _newFinder();
+      final next = await finder.getTitles(wish.holder!, DownloadKind.next, refused: wish.refused);
+      final ids = {for (final title in next) title.id};
+      final known = {for (final title in wish.titles) title.id};
+      final added = await _choose([
+        for (final title in next)
+          if (!known.contains(title.id)) _offer(title),
+      ]);
+      // Those seen elsewhere before they were here need not come any more.
+      bool isWanted(BaseItemDto title) => ids.contains(title.id) || _isHere(title);
+      if (added.isEmpty && wish.titles.every(isWanted)) {
+        continue;
+      }
+
+      final parents = await finder.getParents([...wish.titles.where(isWanted), ...added], holder: wish.holder);
+      await _downloads.change(_account.id, wish.key, (wish) {
+        final titles = [...wish.titles.where(isWanted), ...added];
+        return wish.copyWith(titles: titles..sort(byNumber), parents: parents);
+      });
+    }
+  }
+
+  TitleFinder _newFinder() {
+    final client = _newClient() ?? (throw const ServerUnreachable('Nobody is signed in', wasHeard: false));
+    return TitleFinder(
+      client: client,
+      library: Library(client: client, logger: _logger),
+    );
+  }
+
+  @override
+  ({MediaSourceInfo source, Uri uri})? findFile(String itemId) {
+    final title = _known.titles[itemId];
+    final uri = title == null ? null : _downloads.locate(_nameOf(title));
+    return uri == null ? null : (source: title!.mediaSources.first, uri: uri);
+  }
+
+  /// The name of what is at [uri] on the server, when there is a copy of that here.
+  String? findCopy(Uri uri) {
+    final book = findBook(uri);
+    final name = switch (book == null ? null : _known.titles[book]) {
+      final BaseItemDto title => _nameOf(title),
+      null => nameOfCopy(uri, serverId: _account.serverId),
+    };
+    return name != null && _downloads.isHere(name) ? name : null;
+  }
+
+  @override
+  Future<List<BaseItemDto>> getTitles() async => [
+    for (final wish in wishes)
+      if (wish.titles.any((title) => _isHeard(title) && _isHere(title))) wish.item,
+  ];
+
+  @override
+  Future<List<BaseItemDto>> getSongs(String id) async => [
+    ...?wishes
+        .where((wish) => wish.item.id == id)
+        .firstOrNull
+        ?.titles
+        .where((title) => _isHeard(title) && _isHere(title))
+        .map(_withNote),
+  ];
+
+  static bool _isHeard(BaseItemDto title) => title.type == BaseItemKind.audio || title.type == BaseItemKind.audioBook;
+}

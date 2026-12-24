@@ -707,3 +707,6 @@ const watchedFrom = 0.05;
 const watchedTo = 0.9;
 const shortestWithPlace = Duration(minutes: 5);
 const heardBookMargin = Duration(minutes: 5);
+
+/// How many episodes someone has who always wants the next ones.
+const nextEpisodeCount = 3;

@@ -1,0 +1,315 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../accounts/account.dart';
+import '../background.dart';
+import '../constants.dart';
+import '../observable.dart';
+import '../playback/capabilities.dart';
+import '../playback/device_profile.dart';
+import '../ports.dart';
+import '../preferences.dart';
+import 'download_wish.dart';
+import 'person_downloads.dart';
+import 'title_files.dart';
+
+/// What is on this device for its people, or on its way: what each of them wants, and the files that takes. Two who want
+/// the same title share its file.
+///
+/// Every wish is a file of its own in the folder, with all that is known of its titles. What is there and what still has
+/// to come follows from what the folder holds, so nothing else has to be kept in step with it.
+class Downloads {
+  Downloads({
+    required AccountStore accounts,
+    required ClientFactory newClient,
+    required DownloadFolder folder,
+    required Fetcher fetcher,
+    required KeyValueStore store,
+    required PlaybackCapabilities Function() findCapabilities,
+    required DevicePreferences device,
+    required Logger logger,
+    required DateTime Function() now,
+  }) : _accounts = accounts,
+       _newClient = newClient,
+       _folder = folder,
+       _fetcher = fetcher,
+       _store = store,
+       _findCapabilities = findCapabilities,
+       _device = device,
+       _logger = logger,
+       _now = now;
+
+  static const _wishPrefix = 'wish-';
+
+  final AccountStore _accounts;
+  final ClientFactory _newClient;
+  final DownloadFolder _folder;
+  final Fetcher _fetcher;
+  final KeyValueStore _store;
+  final PlaybackCapabilities Function() _findCapabilities;
+  final DevicePreferences _device;
+  final Logger _logger;
+  final DateTime Function() _now;
+
+  /// By the ID of their account.
+  final _wishes = <String, List<DownloadWish>>{};
+  final _people = <String, PersonDownloads>{};
+
+  /// Everything that is in the folder and whole.
+  final _present = <String, int>{};
+  final _reports = <String, FetchReport>{};
+
+  /// Changes with what is here, or meant to be.
+  final revision = Observable(0);
+
+  /// Changes whenever there is more of a file, or something is in its way.
+  final progress = Observable(0);
+
+  /// The servers whose address is watched.
+  final _servers = <String>{};
+
+  /// One thing at a time is done in the folder.
+  Future<void> _work = Future.value();
+  Future<void>? _opened;
+
+  /// Reads what there is, and goes on with what is missing. Nothing is here before that.
+  Future<void> open() => _opened ??= _add(() async {
+    _present.addAll(await _folder.list());
+    await _readWishes();
+    _fetcher.reports.listen(_onReport);
+    (await _fetcher.recall()).forEach(_note);
+    _accounts.all.listen((_) => settle().ignore());
+    await _settle();
+  });
+
+  /// Everything of one person. Their notes are kept here as well, see [PersonDownloads.note].
+  PersonDownloads of(Account account) => _people[account.id] ??= PersonDownloads(
+    account: account,
+    downloads: this,
+    newClient: () => _clientOf(account.id),
+    findCapabilities: _findCapabilities,
+    findChoices: () => ConversionChoices.of(_device),
+    store: _store,
+    isKnown: () => _accounts.find(account.id) != null,
+    logger: _logger,
+    now: _now,
+  );
+
+  /// How much may still be put here.
+  Future<int> getRoom() async => await _folder.getRoom() - roomToKeep;
+
+  List<DownloadWish> wishesOf(String accountId) => List.unmodifiable(_wishes[accountId] ?? const []);
+
+  /// Whether the file is here as a whole.
+  bool isHere(String name) => _present.containsKey(name);
+
+  FetchReport reportOf(String name) => switch (_present[name]) {
+    final int size => FetchReport(name: name, phase: FetchPhase.done, received: size, total: size),
+    null => _reports[name] ?? FetchReport(name: name, phase: FetchPhase.waiting),
+  };
+
+  /// Null when it is not here.
+  Uri? locate(String name) => isHere(name) ? _folder.locate(name) : null;
+
+  Future<FilePart> read(String name, {required int start, required int end}) async =>
+      FilePart(bytes: await _folder.read(name, start, end), start: start, total: _present[name]!);
+
+  /// Tries again at once, such as when someone asks for it or there is another network.
+  Future<void> retry() => _fetcher.retry();
+
+  /// Puts [wish] in the place of the same one, or at the end. Throws [NoRoomLeft] when it cannot be kept.
+  Future<void> put(String accountId, DownloadWish wish) => _add(() async {
+    if (_accounts.find(accountId) == null) {
+      return;
+    }
+
+    await _writeWish(accountId, wish);
+    final wishes = _wishes[accountId] ??= [];
+    final place = wishes.indexWhere((other) => other.key == wish.key);
+    place < 0 ? wishes.add(wish) : wishes[place] = wish;
+    await _settle();
+  });
+
+  /// Makes something else of a wish as it is by then. Nothing happens to one that was dropped meanwhile, or when [change]
+  /// returns the same.
+  Future<void> change(String accountId, String key, DownloadWish Function(DownloadWish wish) change) => _add(() async {
+    final wishes = _wishes[accountId] ?? const [];
+    final place = wishes.indexWhere((wish) => wish.key == key);
+    final changed = place < 0 ? null : change(wishes[place]);
+    if (changed == null || identical(changed, wishes[place])) {
+      return;
+    }
+
+    await _writeWish(accountId, changed);
+    wishes[place] = changed;
+    await _settle();
+  });
+
+  Future<void> drop(String accountId, Set<String> keys) => _add(() async {
+    _wishes[accountId]?.removeWhere((wish) => keys.contains(wish.key));
+    await _settle();
+  });
+
+  /// Throws away what nobody here wants, and has everything else fetched.
+  Future<void> settle() => _add(_settle);
+
+  Future<void> _settle() async {
+    _wishes.removeWhere((accountId, _) => _accounts.find(accountId) == null);
+    _people.removeWhere((accountId, _) => _accounts.find(accountId) == null);
+    final orders = _listOrders();
+    final named = {
+      for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)
+        for (final wish in wishes) _nameOfWish(accountId, wish),
+      ...orders.keys,
+    };
+    // Those that are not whole are the business of who fetches them.
+    final unnamed = _present.keys.where((name) => !named.contains(name) && !name.endsWith(unfinishedEnding)).toList();
+    _reports.removeWhere((name, _) => !named.contains(name));
+    // Nothing plays from a file that is about to go.
+    unnamed.forEach(_present.remove);
+    revision.value++;
+    // What is not wanted any more makes room for the rest.
+    for (final name in unnamed) {
+      await _folder.delete(name);
+    }
+    await _fetcher.want([...orders.entries.where((entry) => !isHere(entry.key)).map((entry) => entry.value).nonNulls]);
+  }
+
+  /// Every file that belongs to a wish, by its name. In the order of the wishes, whoever they are from. Null for what
+  /// cannot be asked for, because the server has signed that person out.
+  Map<String, FetchOrder?> _listOrders() {
+    final all = [
+      for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)
+        for (final wish in wishes) (accountId: accountId, wish: wish),
+    ]..sort((a, b) => a.wish.addedAt.compareTo(b.wish.addedAt));
+    final orders = <String, FetchOrder?>{};
+    for (final (:accountId, :wish) in all) {
+      final client = _clientOf(accountId)!;
+      final serverId = _accounts.find(accountId)!.serverId;
+      void add(String name, Uri uri, {required FetchLane lane, int? size}) {
+        final known = orders[name];
+        orders[name] = client.token == null
+            ? known
+            : FetchOrder(
+                name: name,
+                uri: known?.uri ?? uri,
+                authorization: known?.authorization ?? client.authorization,
+                lane: lane,
+                size: known?.size ?? size,
+                mayCost: wish.mayCost || (known?.mayCost ?? false),
+              );
+      }
+
+      final extras = {
+        for (final item in [?wish.holder, ...wish.parents]) ...listPictures(client, item),
+      };
+      for (final title in wish.titles) {
+        final file = title.mediaSources.first;
+        add(
+          nameOfFile(title, serverId: serverId),
+          client.library.getDownloadUri(itemId: file.id!),
+          lane: laneOf(title),
+          size: file.size,
+        );
+        extras.addAll(listExtras(client, title));
+      }
+      for (final uri in extras) {
+        add(nameOfCopy(uri, serverId: serverId)!, uri, lane: FetchLane.extras);
+      }
+    }
+    return orders;
+  }
+
+  /// Null for someone who is not on this device any more.
+  JellyfinClient? _clientOf(String accountId) {
+    final account = _accounts.find(accountId);
+    final addresses = _accounts.addressesOf(account?.serverId ?? '');
+    if (account == null || addresses == null) {
+      return null;
+    }
+
+    if (_servers.add(account.serverId)) {
+      // What is on its way comes from there from then on.
+      addresses.all.listen((_) => settle().ignore());
+    }
+    return _newClient(addresses, token: account.token);
+  }
+
+  /// Throws when the folder cannot be read, because then nobody knows what is in there, and nothing may go.
+  Future<void> _readWishes() async {
+    final files = await Future.wait([
+      for (final MapEntry(key: name, value: size) in _present.entries)
+        if (name.startsWith(_wishPrefix)) _folder.read(name, 0, size),
+    ]);
+    final bytes = files.fold(0, (sum, file) => sum + file.length);
+    for (final (:accountId, :wish, :error) in await runHeavy(bytes, () => [...files.map(_parseWish)])) {
+      if (error != null) {
+        // One less is better than none. What belongs to it goes, or nobody would ever find it.
+        _logger.error('A wish cannot be read', error);
+        continue;
+      }
+
+      (_wishes[accountId!] ??= []).add(wish!);
+    }
+    for (final wishes in _wishes.values) {
+      wishes.sort((a, b) => a.addedAt.compareTo(b.addedAt));
+    }
+  }
+
+  static ({String? accountId, DownloadWish? wish, String? error}) _parseWish(Uint8List file) {
+    try {
+      final json = jsonDecode(utf8.decode(file)) as Map<String, Object?>;
+      return (
+        accountId: json['account']! as String,
+        wish: DownloadWish.fromJson(json['wish']! as Map<String, Object?>),
+        error: null,
+      );
+    } on Object catch (error) {
+      return (accountId: null, wish: null, error: '$error');
+    }
+  }
+
+  Future<void> _writeWish(String accountId, DownloadWish wish) async {
+    final name = _nameOfWish(accountId, wish);
+    final bytes = utf8.encode(jsonEncode({'account': accountId, 'wish': wish.toJson()}));
+    await _folder.write(name, bytes);
+    _present[name] = bytes.length;
+  }
+
+  static String _nameOfWish(String accountId, DownloadWish wish) =>
+      '$_wishPrefix${accountId.replaceAll('/', '-')}-${wish.key}.json';
+
+  void _onReport(FetchReport report) {
+    _note(report);
+    if (report.phase == FetchPhase.done) {
+      revision.value++;
+    }
+    progress.value++;
+    if (report.problem == FetchProblem.changed) {
+      unawaited(refresh());
+    }
+  }
+
+  /// See [PersonDownloads.refresh]. For everyone, because nobody else tells the server what they have watched.
+  Future<void> refresh() async {
+    for (final account in [..._wishes.keys].map(_accounts.find).nonNulls) {
+      await of(account).refresh();
+    }
+  }
+
+  void _note(FetchReport report) {
+    _reports[report.name] = report;
+    if (report.phase == FetchPhase.done) {
+      _present[report.name] = report.received;
+    }
+  }
+
+  Future<void> _add(Future<void> Function() work) {
+    final done = _work.then((_) => work());
+    _work = done.onError((error, stack) => _logger.error('The folder failed', error, stack));
+    return done;
+  }
+}

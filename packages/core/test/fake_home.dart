@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
 
 import 'fake_folder.dart';
+import 'fake_time.dart';
+import 'fakes.dart';
 
 Map<String, Object?> _stream(String type, String codec) => {'Type': type, 'Codec': codec, 'Index': 0};
 
@@ -228,3 +233,137 @@ final homeAddress = Uri.parse('http://home');
 
 Account personOf(String name, {String server = 'srv', String? token}) =>
     Account(serverId: server, serverName: 'Home', userId: name, userName: name, token: token ?? name);
+
+/// People on one device, with a folder that outlives the app.
+class DownloadsContext {
+  DownloadsContext._(this.home, this.folder, this.store, this.time);
+
+  static Future<DownloadsContext> start({List<String> people = const ['ann']}) async {
+    final ctx = DownloadsContext._(FakeHome(), MemoryFolder(), MemoryStore(), FakeTime());
+    ctx.home.clock = () => ctx.time.now();
+    for (final name in people) {
+      await ctx.accounts.signIn(personOf(name), address: homeAddress);
+    }
+    return ctx;
+  }
+
+  final FakeHome home;
+  final MemoryFolder folder;
+  final MemoryStore store;
+  final FakeTime time;
+  final logger = MemoryLogger();
+
+  /// How far the clock of the device is off.
+  Duration off = Duration.zero;
+  PlaybackCapabilities capabilities = const PlaybackCapabilities(
+    containers: ['mkv', 'mp4'],
+    video: [VideoSupport(codec: 'h264')],
+    audioCodecs: ['aac'],
+    segmentFormat: SegmentFormat.ts,
+    segmentVideoCodecs: ['h264'],
+    segmentAudioCodecs: ['aac'],
+  );
+  late var _lease = _Lease(folder);
+  late AccountStore accounts = AccountStore(store);
+  late Fetcher fetcher = newFetcher();
+  late Downloads downloads = newDownloads();
+
+  DateTime now() => time.now().add(off);
+
+  PlainFetcher newFetcher() => PlainFetcher(folder: _lease, source: home.source, logger: logger, now: now);
+
+  Downloads newDownloads() => Downloads(
+    accounts: accounts,
+    newClient: newClient,
+    folder: _lease,
+    fetcher: fetcher,
+    store: store,
+    findCapabilities: () => capabilities,
+    device: DevicePreferences(MemoryStore()),
+    logger: logger,
+    now: now,
+  );
+
+  JellyfinClient newClient(ServerRoute route, {String? token}) => JellyfinClient(
+    route: route,
+    identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
+    transport: home,
+    token: token,
+  );
+
+  /// The device ends the app, in the middle of whatever it does, and someone opens it again.
+  Future<void> restart() async {
+    _lease.isOver = true;
+    _lease = _Lease(folder);
+    accounts = AccountStore(store);
+    fetcher = newFetcher();
+    downloads = newDownloads();
+    await open();
+  }
+
+  Future<void> open() => run(downloads.open);
+
+  PersonDownloads of([String name = 'ann']) => downloads.of(accounts.find('srv/$name')!);
+
+  /// Runs [body] with the clock of the test, and waits for what it starts.
+  Future<T> run<T>(Future<T> Function() body) async {
+    final result = await time.run(body);
+    await pumpEventQueue(times: 100);
+    return result;
+  }
+
+  Future<void> take(String id, {DownloadKind kind = DownloadKind.title, String by = 'ann', bool mayCost = false}) =>
+      run(() async {
+        final person = of(by);
+        await person.add(await person.look(BaseItemDto(home.items[id]!), kind), mayCost: mayCost);
+      });
+
+  /// The files that are whole, without what else belongs to a title.
+  Set<String> get files => {
+    for (final name in folder.files.keys)
+      if (RegExp(r'\.(mkv|mp4|mp3|epub)$').hasMatch(name)) name,
+  };
+
+  Map<String, Object?> readWish(String name) =>
+      jsonDecode(utf8.decode(folder.files.entries.singleWhere((entry) => entry.key.contains(name)).value))
+          as Map<String, Object?>;
+
+  Uint8List? file(String name) => folder.files[name];
+}
+
+/// The folder for as long as one app runs. After that nothing it does comes to an end any more.
+class _Lease implements DownloadFolder {
+  _Lease(this._folder);
+
+  final DownloadFolder _folder;
+  bool isOver = false;
+
+  Future<T> _do<T>(Future<T> Function() work) => isOver ? Completer<T>().future : work();
+
+  @override
+  Future<Map<String, int>> list() => _do(_folder.list);
+
+  @override
+  Future<int?> getSize(String name) => _do(() => _folder.getSize(name));
+
+  @override
+  Future<int> getRoom() => _do(_folder.getRoom);
+
+  @override
+  Future<Uint8List> read(String name, int start, int end) => _do(() => _folder.read(name, start, end));
+
+  @override
+  Future<void> write(String name, Uint8List bytes) => _do(() => _folder.write(name, bytes));
+
+  @override
+  Future<void> append(String name, Uint8List bytes) => _do(() => _folder.append(name, bytes));
+
+  @override
+  Future<void> rename(String name, String to) => _do(() => _folder.rename(name, to));
+
+  @override
+  Future<void> delete(String name) => _do(() => _folder.delete(name));
+
+  @override
+  Uri locate(String name) => _folder.locate(name);
+}
