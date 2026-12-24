@@ -297,7 +297,7 @@ class DownloadsContext {
     segmentAudioCodecs: ['aac'],
   );
   FindSound? findSound;
-  late var _lease = _Lease(folder);
+  late var _lease = FolderLease(folder);
   late AccountStore accounts = AccountStore(store);
   late Fetcher fetcher = newFetcher();
   late Downloads downloads = newDownloads();
@@ -330,7 +330,7 @@ class DownloadsContext {
   Future<void> restart() async {
     _lease.isOver = true;
     await time.pass(const Duration(milliseconds: 1));
-    _lease = _Lease(folder);
+    _lease = FolderLease(folder);
     accounts = AccountStore(store);
     fetcher = newFetcher();
     downloads = newDownloads();
@@ -373,44 +373,4 @@ class DownloadsContext {
           as Map<String, Object?>;
 
   Uint8List? file(String name) => folder.files[name];
-}
-
-/// The folder for as long as one app runs. After that nothing it does comes to an end any more.
-class _Lease implements DownloadFolder {
-  _Lease(this._folder);
-
-  final DownloadFolder _folder;
-  bool isOver = false;
-
-  Future<T> _do<T>(Future<T> Function() work) => isOver ? Completer<T>().future : work();
-
-  @override
-  Future<Map<String, int>> list() => _do(_folder.list);
-
-  @override
-  Future<int?> getSize(String name) => _do(() => _folder.getSize(name));
-
-  @override
-  Future<int> getRoom() => _do(_folder.getRoom);
-
-  @override
-  Future<Uint8List> read(String name, int start, int end) => _do(() => _folder.read(name, start, end));
-
-  @override
-  Future<void> write(String name, Uint8List bytes) => _do(() => _folder.write(name, bytes));
-
-  @override
-  Future<void> append(String name, Uint8List bytes) => _do(() => _folder.append(name, bytes));
-
-  @override
-  Future<void> cut(String name, int size) => _do(() => _folder.cut(name, size));
-
-  @override
-  Future<void> rename(String name, String to) => _do(() => _folder.rename(name, to));
-
-  @override
-  Future<void> delete(String name) => _do(() => _folder.delete(name));
-
-  @override
-  Uri locate(String name) => _folder.locate(name);
 }

@@ -86,10 +86,7 @@ class IoSource implements FileSource {
   @override
   Future<FileAnswer> open(Uri uri, {required String authorization, required int start}) async {
     starts.add('$start ${uri.path}');
-    if (cutAfter == 0) {
-      throw const ServerUnreachable('cut');
-    }
-
+    _requireLine();
     try {
       final request = await _http.getUrl(uri);
       request.headers
@@ -108,11 +105,9 @@ class IoSource implements FileSource {
         statusCode: response.statusCode,
         start: int.parse(range?[1] ?? '0'),
         total: range == null ? (response.contentLength < 0 ? null : response.contentLength) : int.parse(range[2]!),
-        bytes: !isFile
-            ? const Stream.empty()
-            : uri.path.endsWith('/Download') || uri.path.contains('/hls1/')
-            ? _handOn(response)
-            : response,
+        bytes: isFile
+            ? _handOn(response, isCounted: uri.path.endsWith('/Download') || uri.path.contains('/hls1/'))
+            : const Stream.empty(),
       );
     } on IOException catch (error) {
       throw ServerUnreachable('$error');
@@ -121,6 +116,7 @@ class IoSource implements FileSource {
 
   @override
   Future<void> tell(String method, Uri uri, {required String authorization}) async {
+    _requireLine();
     try {
       final request = await _http.openUrl(method, uri);
       request.headers.set(HttpHeaders.authorizationHeader, authorization);
@@ -132,19 +128,32 @@ class IoSource implements FileSource {
 
   static final _range = RegExp(r'bytes (\d+)-\d+/(\d+)');
 
-  Stream<List<int>> _handOn(Stream<List<int>> bytes) async* {
-    await for (final block in bytes) {
-      if (cutAfter case final int left) {
-        if (block.length >= left) {
-          cutAfter = 0;
-          yield block.sublist(0, left);
-          throw const ServerUnreachable('cut');
-        }
-        cutAfter = left - block.length;
-      }
-      yield block;
+  void _requireLine() {
+    if (cutAfter == 0) {
+      throw const ServerUnreachable('cut');
     }
   }
 
-  void close() => _http.close(force: true);
+  Stream<List<int>> _handOn(Stream<List<int>> bytes, {required bool isCounted}) async* {
+    try {
+      await for (final block in bytes) {
+        if (cutAfter case final int left when isCounted) {
+          if (block.length >= left) {
+            cutAfter = 0;
+            yield block.sublist(0, left);
+            throw const ServerUnreachable('cut');
+          }
+          cutAfter = left - block.length;
+        }
+        yield block;
+      }
+    } on IOException catch (error) {
+      throw ServerUnreachable('$error');
+    }
+  }
+
+  void close() {
+    cutAfter = 0;
+    _http.close(force: true);
+  }
 }

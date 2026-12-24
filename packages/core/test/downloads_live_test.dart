@@ -12,6 +12,7 @@ import 'package:core/src/downloads/mp4/mp4_fragment.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fake_folder.dart';
 import 'fakes.dart';
 import 'io_downloads.dart';
 import 'live.dart';
@@ -81,6 +82,7 @@ void main() => withServer('downloads', (find) {
   );
   late Directory root;
   late IoSource source;
+  late FolderLease lease;
   late _Line line;
   late MemoryStore store;
   late AccountStore accounts;
@@ -92,18 +94,25 @@ void main() => withServer('downloads', (find) {
       JellyfinClient(route: route, identity: find().client.identity, transport: line, token: token);
 
   Downloads newDownloads() {
-    final folder = IoFolder(root);
+    source = IoSource();
+    lease = FolderLease(IoFolder(root));
     return Downloads(
       accounts: accounts,
       newClient: newClient,
-      folder: folder,
-      fetcher: PlainFetcher(folder: folder, source: source, logger: find().logger, now: DateTime.now),
+      folder: lease,
+      fetcher: PlainFetcher(folder: lease, source: source, logger: find().logger, now: DateTime.now),
       store: store,
       findCapabilities: () => capabilities,
       device: DevicePreferences(MemoryStore()),
       logger: find().logger,
       now: DateTime.now,
     );
+  }
+
+  /// As when the device ends it: nothing that is on its way gets anywhere.
+  void endApp() {
+    lease.isOver = true;
+    source.close();
   }
 
   setUp(() async {
@@ -113,7 +122,6 @@ void main() => withServer('downloads', (find) {
     await for (final left in root.list()) {
       await left.delete(recursive: true);
     }
-    source = IoSource();
     line = _Line(client.transport);
     store = MemoryStore();
     accounts = AccountStore(store);
@@ -129,7 +137,7 @@ void main() => withServer('downloads', (find) {
     await downloads.open();
   });
   tearDown(() async {
-    source.close();
+    endApp();
     await root.delete(recursive: true);
   });
 
@@ -140,9 +148,49 @@ void main() => withServer('downloads', (find) {
     limit: 50,
   )).items;
 
+  /// The longest film that comes as the file it is, or the shortest. Copies have tests of their own.
+  Future<BaseItemDto?> findWhole({bool isLongest = true}) async {
+    final films = await list(BaseItemKind.movie);
+    films.sort((a, b) => a.runTimeTicks!.compareTo(b.runTimeTicks!));
+    for (final film in isLongest ? films.reversed : films) {
+      final offer = await downloads.of(account).look(film, DownloadKind.title);
+      if (offer.copyCount == 0 && offer.unplayableCount == 0) {
+        return film;
+      }
+    }
+    return null;
+  }
+
   Future<void> untilHere(DownloadWish Function() find, {FetchPhase phase = FetchPhase.done}) async {
     for (var tries = 0; downloads.of(account).sumUp(find()).phase != phase; tries++) {
       expect(tries, lessThan(1200), reason: '${downloads.of(account).sumUp(find())}');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
+  /// Waits until the server is away, see [IoSource.cutAfter], or until everything came before that.
+  Future<void> untilCut() async {
+    final person = downloads.of(account);
+    final watch = Stopwatch()..start();
+    while (source.cutAfter != 0 && person.sumUp(person.wishes.single).phase != FetchPhase.done) {
+      expect(watch.elapsed, lessThan(const Duration(minutes: 5)));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  }
+
+  /// The device ends the app, and someone opens it again.
+  Future<void> restart() async {
+    endApp();
+    // What is being written at that moment is written.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    downloads = newDownloads();
+    await downloads.open();
+  }
+
+  /// What was on its way goes as soon as it has stopped.
+  Future<void> untilEmpty() async {
+    for (var tries = 0; root.listSync().isNotEmpty; tries++) {
+      expect(tries, lessThan(200), reason: '${root.listSync()}');
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
   }
@@ -195,13 +243,12 @@ void main() => withServer('downloads', (find) {
   }
 
   test('a film comes in two goes, plays from its file without the server, and is told of later', () async {
-    final films = await list(BaseItemKind.movie);
-    if (films.isEmpty) {
-      return markTestSkipped('No films on this server');
+    final film = await findWhole();
+    if (film == null) {
+      return markTestSkipped('No films on this server that play as they are');
     }
 
     final LiveContext(:client) = find();
-    final film = films.reduce((a, b) => b.runTimeTicks! > a.runTimeTicks! ? b : a);
     final isLong = film.runTimeTicks!.ticks >= shortestWithPlace;
     final offer = await downloads.of(account).look(film, DownloadKind.title);
     final file = offer.titles.single.files.single.source;
@@ -212,20 +259,8 @@ void main() => withServer('downloads', (find) {
     final half = file.size! ~/ 2;
     source.cutAfter = half;
     await downloads.of(account).add(offer);
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    while (source.cutAfter != 0) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-
-    // The app is ended, and begins again.
-    source
-      ..cutAfter = null
-      ..starts.clear();
-    downloads = newDownloads();
-    final watch = Stopwatch()..start();
-    await downloads.open();
-    printOnFailure('Opened in ${watch.elapsed}');
+    await untilCut();
+    await restart();
     await untilHere(() => downloads.of(account).wishes.single);
     final start = int.parse(source.starts.singleWhere((entry) => entry.endsWith('/Download')).split(' ').first);
     expect(start, inInclusiveRange(half - fetchBlockBytes, half + fetchBlockBytes));
@@ -280,17 +315,16 @@ void main() => withServer('downloads', (find) {
       expect(downloads.of(account).find(film.id!)?.userData?.playbackPositionTicks, middle.inTicks + 1000);
     });
     await downloads.of(account).removeAll();
-    expect(root.listSync(), isEmpty);
+    await untilEmpty();
   });
 
   test('a watched film that is only looked at stays watched once the server is told', () async {
-    final films = await list(BaseItemKind.movie);
-    if (films.isEmpty) {
-      return markTestSkipped('No films on this server');
+    final film = await findWhole();
+    if (film == null) {
+      return markTestSkipped('No films on this server that play as they are');
     }
 
     final LiveContext(:client) = find();
-    final film = films.reduce((a, b) => b.runTimeTicks! > a.runTimeTicks! ? b : a);
     final person = downloads.of(account);
     await person.add(await person.look(film, DownloadKind.title));
     await untilHere(() => person.wishes.single);
@@ -325,10 +359,10 @@ void main() => withServer('downloads', (find) {
   });
 
   test('a film goes with its library', () async {
-    final films = await list(BaseItemKind.movie);
+    final film = await findWhole(isLongest: false);
     final LiveContext(:client, :user) = find();
-    if (films.isEmpty || user.policy?.isAdministrator != true) {
-      return markTestSkipped('No films on this server, or nobody who can add people');
+    if (film == null || user.policy?.isAdministrator != true) {
+      return markTestSkipped('No films on this server that play as they are, or nobody who can add people');
     }
 
     const name = 'core-live-downloads';
@@ -348,7 +382,6 @@ void main() => withServer('downloads', (find) {
       );
       await accounts.signIn(account, address: client.baseUrl);
       final person = downloads.of(account);
-      final film = films.reduce((a, b) => b.runTimeTicks! < a.runTimeTicks! ? b : a);
       await person.add(await person.look(film, DownloadKind.title));
       for (var tries = 0; person.titles.isEmpty; tries++) {
         expect(tries, lessThan(1200));
@@ -363,7 +396,7 @@ void main() => withServer('downloads', (find) {
       );
       await person.refresh();
       expect(person.wishes, isEmpty);
-      expect(root.listSync(), isEmpty);
+      await untilEmpty();
     } finally {
       await client.user.deleteUser(userId: guest.id!);
     }
@@ -482,15 +515,8 @@ void main() => withServer('downloads', (find) {
         source.cutAfter = offer.size ~/ 2;
         final watch = Stopwatch()..start();
         await person.add(offer);
-        while (source.cutAfter != 0) {
-          expect(watch.elapsed, lessThan(const Duration(minutes: 5)));
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
-
-        // The app is ended, and begins again.
-        source = IoSource();
-        downloads = newDownloads();
-        await downloads.open();
+        await untilCut();
+        await restart();
         await untilHere(() => downloads.of(account).wishes.single);
         printOnFailure('${title.name} came in ${watch.elapsed}');
         for (final OfferedTitle(:item, files: _) in offer.titles) {
@@ -512,7 +538,7 @@ void main() => withServer('downloads', (find) {
           }
         }
         await downloads.of(account).removeAll();
-        expect(root.listSync(), isEmpty);
+        await untilEmpty();
       }
       expect(find().logger.errors, isEmpty);
     });

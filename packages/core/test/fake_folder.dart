@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:core/core.dart';
@@ -92,6 +93,46 @@ class MemoryFolder implements DownloadFolder {
 
   @override
   Uri locate(String name) => Uri.file('/kept/$name');
+}
+
+/// The folder for as long as one app runs. After that nothing it does comes to an end any more.
+class FolderLease implements DownloadFolder {
+  FolderLease(this._folder);
+
+  final DownloadFolder _folder;
+  bool isOver = false;
+
+  Future<T> _do<T>(Future<T> Function() work) => isOver ? Completer<T>().future : work();
+
+  @override
+  Future<Map<String, int>> list() => _do(_folder.list);
+
+  @override
+  Future<int?> getSize(String name) => _do(() => _folder.getSize(name));
+
+  @override
+  Future<int> getRoom() => _do(_folder.getRoom);
+
+  @override
+  Future<Uint8List> read(String name, int start, int end) => _do(() => _folder.read(name, start, end));
+
+  @override
+  Future<void> write(String name, Uint8List bytes) => _do(() => _folder.write(name, bytes));
+
+  @override
+  Future<void> append(String name, Uint8List bytes) => _do(() => _folder.append(name, bytes));
+
+  @override
+  Future<void> cut(String name, int size) => _do(() => _folder.cut(name, size));
+
+  @override
+  Future<void> rename(String name, String to) => _do(() => _folder.rename(name, to));
+
+  @override
+  Future<void> delete(String name) => _do(() => _folder.delete(name));
+
+  @override
+  Uri locate(String name) => _folder.locate(name);
 }
 
 /// A server with files, by the path they are asked for with.
