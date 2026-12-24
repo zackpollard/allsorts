@@ -229,7 +229,8 @@ class MpvSession implements PlayerSession {
         'speed': '1',
         'volume': '100',
         'aid': 'auto',
-        'start': _toSeconds(_start!),
+        // To begin at the beginning, mpv would first read the end of the file, where most say what is where.
+        if (_start! > Duration.zero) 'start': _toSeconds(_start!),
         // Of a list that still grows, FFmpeg would begin near the end.
         if (_uri.path.endsWith('.m3u8')) 'demuxer-lavf-o': 'live_start_index=0',
       },
