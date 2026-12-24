@@ -81,10 +81,11 @@ Future<TestContext> openBookOf(
   required Object file,
   Map<String, Object?> extra = const {},
   Size? window,
+  Size? phone,
 }) async {
   final ctx = TestContext(tester, {'GET /Items/${item['Id']}': item, ...extra});
   ctx.server.files['/Items/${item['Id']}/File'] = file is Map<String, Object> ? newZip(file) : file;
-  await ctx.start(window: window);
+  await ctx.start(window: window, phone: phone);
   openBook(tester.element(find.byType(HomeShell)), BaseItemDto(item));
   await ctx.settle();
   return ctx;
@@ -344,6 +345,20 @@ void main() {
 
       expect(find.byType(PlaceBar), findsOneWidget);
       expect(firstLine(tester), '1.1');
+      await ctx.finish();
+    });
+
+    testWidgets('goes anywhere with a finger on that line, also right after keys', (tester) async {
+      final ctx = await openBookOf(tester, item: newBook('b1'), file: newStory(), phone: const Size(1180, 820));
+      await ctx.press([down, up]);
+      final line = tester.getRect(find.byType(PlaceBar));
+      expect(tester.widget<PlaceBar>(find.byType(PlaceBar)).focusNode.hasFocus, isTrue);
+
+      await tester.tapAt(line.centerLeft + Offset(line.width * 0.8, 0));
+      await ctx.settle();
+
+      expect(find.byType(PlaceBar), findsNothing);
+      expect(firstLine(tester), isNot(startsWith('1.')));
       await ctx.finish();
     });
 

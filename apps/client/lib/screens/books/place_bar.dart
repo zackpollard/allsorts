@@ -84,7 +84,8 @@ class _PlaceBarState extends State<PlaceBar> {
       onPress: _onPress,
       onFocusChange: (hasFocus) => setState(() {
         _hasFocus = hasFocus;
-        _target = null;
+        // With its first press after keys a finger takes the highlight away, and has hold of the mark already.
+        _target = _isPointed ? _target : null;
       }),
       child: LineMouse(
         describe: (_, spot) => (share: _share(_placeAt(spot)), child: LineLabel(_places.describe(_placeAt(spot)))),
