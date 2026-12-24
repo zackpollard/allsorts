@@ -64,6 +64,9 @@ final _keys = {
   LogicalKeyboardKey.mediaStop: RemoteKey.stop,
   LogicalKeyboardKey.mediaFastForward: RemoteKey.forward,
   LogicalKeyboardKey.mediaRewind: RemoteKey.rewind,
+  // Some remotes for Android have these in place of the two above.
+  LogicalKeyboardKey.mediaSkipForward: RemoteKey.forward,
+  LogicalKeyboardKey.mediaSkipBackward: RemoteKey.rewind,
   LogicalKeyboardKey.mediaTrackNext: RemoteKey.next,
   LogicalKeyboardKey.mediaTrackPrevious: RemoteKey.previous,
   LogicalKeyboardKey.channelUp: RemoteKey.channelUp,

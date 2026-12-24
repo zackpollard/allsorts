@@ -936,7 +936,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### ATV-2: the remote
 
-- Everything can be done with the arrows, OK and Back. Where a remote has more keys they work too: play, pause, stop, forward, rewind, the next and the previous title, the next and the previous channel, and digits (LTV-1).
+- Everything can be done with the arrows, OK and Back. Where a remote has more keys they work too: play, pause, stop, forward, rewind or their skips, the next and the previous title, the next and the previous channel, and digits (LTV-1).
 - The menu key does what holding OK does. Keyboards have one as well.
 - With a key held down, the highlight goes as fast as on a Samsung TV. Android repeats a key twice as often.
 

@@ -58,6 +58,31 @@ void main() {
     expect(typed, ['7', '0']);
   });
 
+  testWidgets('keys that skip do what those for winding do', (tester) async {
+    final pressed = <RemoteKey>[];
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: RemoteArea(
+          isAutofocused: true,
+          onPress: (press) {
+            pressed.add(press.key);
+            return true;
+          },
+          child: const SizedBox(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Flutter's test tools know no place on a keyboard for them.
+    const place = PhysicalKeyboardKey.f24;
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaSkipForward, physicalKey: place);
+    await tester.sendKeyEvent(LogicalKeyboardKey.mediaSkipBackward, physicalKey: place);
+
+    expect(pressed, [RemoteKey.forward, RemoteKey.rewind]);
+  });
+
   testWidgets('the menu key is what holding select is', (tester) async {
     final pressed = <String>[];
     Future<void> pumpHold({VoidCallback? onHold}) async {
