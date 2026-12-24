@@ -155,8 +155,40 @@ class _TrackIndex {
         chunks.length,
         for (final (:offset, count: _) in chunks) ...isFar ? [offset >>> 32, offset & 0xffffffff] : [offset],
       ]);
+      if (_isOverlapping(description)) {
+        _writeOverlap(sizes.length).forEach(stbl.addBytes);
+      }
     });
   }
+
+  /// Whether each sample is only right with what came out of the one before it, as with AAC.
+  static bool _isOverlapping(Mp4Box description) {
+    final kinds = readBoxes((BoxReader(description)..skip(4)).rest);
+    return kinds.any((kind) => kind.type == 'mp4a');
+  }
+
+  /// Says so of all [count] samples. Otherwise the players of Apple take the beginning for the lead-in of their own
+  /// encoder, and leave out 44 milliseconds more than the edits say.
+  static List<Uint8List> _writeOverlap(int count) {
+    const oneBefore = [0xff, 0xff];
+    return [
+      writeBox('sgpd', (groups) {
+        groups
+          ..addVersion(1)
+          ..addBytes(_overlap)
+          ..addAll32([oneBefore.length, 1])
+          ..addBytes(oneBefore);
+      }),
+      writeBox('sbgp', (samples) {
+        samples
+          ..addVersion(0)
+          ..addBytes(_overlap)
+          ..addAll32([1, count, 1]);
+      }),
+    ];
+  }
+
+  static final List<int> _overlap = 'roll'.codeUnits;
 
   /// How often each value follows itself, and the value.
   static List<int> _pack(Iterable<int> values) {

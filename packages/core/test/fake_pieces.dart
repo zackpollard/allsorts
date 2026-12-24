@@ -24,6 +24,7 @@ class FakeFilm {
     this.tail = 0,
     this.isSong = false,
     this.codec = 'hvc1',
+    this.soundCodec = 'mp4a',
     this.lead = 0,
     this.lostShift,
     this.findSoundLag,
@@ -44,6 +45,7 @@ class FakeFilm {
   /// Whether it has no pictures. Then the server counts from 0 again whenever it begins anew.
   final bool isSong;
   final String codec;
+  final String soundCodec;
 
   /// How much earlier than the picture the sound sets in.
   final int lead;
@@ -131,7 +133,7 @@ class FakeFilm {
       moov
         ..addBytes(_header('mvhd', [0, 0, 1000, 0, 7]))
         ..addBytes(isSong ? const [] : _track(_video, 'vide', codec, _delay))
-        ..addBytes(_track(_audio, 'soun', 'mp4a', 0))
+        ..addBytes(_track(_audio, 'soun', soundCodec, 0))
         ..addBytes(
           writeBox('mvex', (box) {
             for (final track in [_video, _audio]) {
@@ -171,7 +173,14 @@ class FakeFilm {
                   ..addBytes(
                     writeBox('stbl', (stbl) {
                       stbl
-                        ..addBytes(writeBox('stsd', (box) => box.addBytes(utf8.encode(codec))))
+                        ..addBytes(
+                          writeBox('stsd', (box) {
+                            box
+                              ..addVersion(0)
+                              ..add32(1)
+                              ..addBytes(writeBox(codec, (_) {}));
+                          }),
+                        )
                         ..addBytes(_header('stts', [0]));
                     }),
                   );

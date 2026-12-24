@@ -98,8 +98,30 @@ void main() {
     test('keeps what the server said of the pictures', () async {
       await (await make(1)).finish();
       final description = readBoxes(folder.files['film']!).last.find(['trak', 'mdia', 'minf', 'stbl', 'stsd']);
-      expect(String.fromCharCodes(description.content), 'hvc1');
+      expect(String.fromCharCodes(description.content), endsWith('hvc1'));
     });
+
+    // Players of Apple leave out the first 44 milliseconds of such sound when nothing is said of it.
+    for (final (codec, isSaid) in [('mp4a', true), ('ec-3', false)]) {
+      test('${isSaid ? 'says' : 'does not say'} that sound in $codec needs the bit before it', () async {
+        film = FakeFilm(soundCodec: codec);
+        await (await make(6)).finish();
+        final [video, audio] = [
+          ...readBoxes(folder.files['film']!).last.findAll(['trak']),
+        ];
+        List<List<int>> read(Mp4Box track, String type) => [
+          for (final box in track.findAll(['mdia', 'minf', 'stbl', type])) box.content,
+        ];
+        expect(read(video, 'sgpd'), isEmpty);
+        expect(read(video, 'sbgp'), isEmpty);
+        expect(read(audio, 'sgpd'), [
+          if (isSaid) [1, 0, 0, 0, ...'roll'.codeUnits, 0, 0, 0, 2, 0, 0, 0, 1, 0xff, 0xff],
+        ]);
+        expect(read(audio, 'sbgp'), [
+          if (isSaid) [0, 0, 0, 0, ...'roll'.codeUnits, 0, 0, 0, 1, 0, 0, 900 >> 8, 900 & 0xff, 0, 0, 0, 1],
+        ]);
+      });
+    }
 
     test('is the same whatever comes at a time', () async {
       await (await make(2)).finish();
