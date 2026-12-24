@@ -106,7 +106,8 @@ class PlaybackPlanner {
        _device = device,
        _here = here,
        _findPolicy = findPolicy,
-       _early = Beforehand(now: now ?? DateTime.now);
+       _early = Beforehand(now: now ?? DateTime.now),
+       _foreseen = Beforehand(now: now ?? DateTime.now);
 
   final JellyfinClient _client;
 
@@ -114,7 +115,12 @@ class PlaybackPlanner {
   final PlaybackCapabilities Function() _findCapabilities;
   final Beforehand<_Question, PlaybackInfoResponse> _early;
 
+  /// See [foresee]. Kept apart, because someone may look at a film while music plays.
+  final Beforehand<_Question, PlaybackInfoResponse> _foreseen;
+
   PlaybackCapabilities get _capabilities => _findCapabilities();
+
+  bool get isGapless => _capabilities.isGapless;
 
   bool get canSeekGrowing => _capabilities.canSeekGrowing;
 
@@ -221,6 +227,13 @@ class PlaybackPlanner {
     }
   }
 
+  /// Where [plan] will find it, as far as that is a file. What the server makes anew each time has no address yet.
+  Future<Uri?> foresee(PlaybackRequest request) async {
+    final plan =
+        _planHere(request) ?? await _read(request, await _foreseen.ask(_describe(request), () => _ask(request)));
+    return plan.method == PlayMethod.directPlay ? plan.uri : null;
+  }
+
   _Question _describe(PlaybackRequest request) => (
     server: _client.baseUrl,
     itemId: request.itemId,
@@ -314,9 +327,13 @@ class PlaybackPlanner {
   }
 
   Future<PlaybackPlan> _planThere(PlaybackRequest request) async {
+    final question = _describe(request);
+    return _read(request, await _foreseen.take(question, () => _early.take(question, () => _ask(request))));
+  }
+
+  Future<PlaybackPlan> _read(PlaybackRequest request, PlaybackInfoResponse answer) async {
     final isOriginal = request.delivery == Delivery.original;
     final isCopyAllowed = request.delivery != Delivery.converted;
-    final answer = await _early.take(_describe(request), () => _ask(request));
     final source = answer.mediaSources.firstOrNull;
     if (source == null) {
       throw NoPlayableStream(answer.errorCode);

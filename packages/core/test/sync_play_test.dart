@@ -69,6 +69,9 @@ class _ClockPlayer implements VideoPlayer {
   @override
   void rest() {}
 
+  @override
+  void expect(NextSong? next) {}
+
   Future<void> _wait(Duration duration) async => duration > Duration.zero ? await Future<void>.delayed(duration) : null;
 }
 

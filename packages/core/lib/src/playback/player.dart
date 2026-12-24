@@ -156,6 +156,9 @@ enum PictureShape {
 /// player. The screen changes to suit the rate only where it [mayScreenFollow], because some go black for that.
 typedef ExpectedPicture = ({double? aspectRatio, double? frameRate, bool mayScreenFollow});
 
+/// A song that will be opened at this address, once the one before is over. See [PlayerSession.setVolume].
+typedef NextSong = ({Uri uri, double volume});
+
 /// The device's own video player. Each platform supplies one.
 abstract interface class VideoPlayer {
   /// [isGrowing] says that the video is still being made, so that it comes in no faster than it is watched and may take
@@ -166,6 +169,10 @@ abstract interface class VideoPlayer {
 
   /// Holds for the video that plays now and all that follow.
   void setPictureShape(PictureShape shape);
+
+  /// The [next] song begins by itself at the very end of the one that is open now, and goes on when it is opened soon
+  /// after. Null takes that back. Only asked of players that are [PlaybackCapabilities.isGapless].
+  void expect(NextSong? next);
 
   /// Nothing follows for now, so the screen may go back to how it was before the first video. Between two of them this is
   /// not called, however long that takes.

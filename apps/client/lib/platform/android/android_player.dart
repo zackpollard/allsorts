@@ -1,3 +1,4 @@
+import 'package:core/core.dart' show NextSong;
 import 'package:flutter/widgets.dart';
 
 import '../../picture_area.dart';
@@ -11,6 +12,9 @@ class AndroidPlayer extends SystemPlayer with WidgetsBindingObserver {
 
   @override
   void rest() => SystemPlayer.channel.invokeMethod<void>('rest').ignore();
+
+  @override
+  void expect(NextSong? next) {}
 
   @override
   void placePicture() {

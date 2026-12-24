@@ -17,4 +17,7 @@ class MissingPlayer implements VideoPlayer {
 
   @override
   void rest() {}
+
+  @override
+  void expect(NextSong? next) {}
 }

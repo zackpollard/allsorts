@@ -357,6 +357,9 @@ class Playback {
   /// Where the video last ended too early.
   Duration? _cutAt;
 
+  /// Every [expect] takes a new number.
+  int _expectation = 0;
+
   String? _entryId;
 
   /// See [PlaybackSnapshot.marks].
@@ -449,17 +452,51 @@ class Playback {
     }
 
     _planner.askBeforehand(
-      _mapRequest(
-        _mapStart(item, source, tracks, maxBitrate: maxBitrate),
-        maxBitrate: maxBitrate ?? measuredBitrate ?? qualitySteps.first,
-        delivery: _findDelivery(item, source, look: _expectLook(source)),
-      ),
+      _mapExpected(item, source, tracks, maxBitrate: maxBitrate, measuredBitrate: measuredBitrate),
     );
   }
 
-  bool _isVideoFile(MediaSourceInfo source) =>
+  PlaybackRequest _mapExpected(
+    BaseItemDto item,
+    MediaSourceInfo source,
+    TrackChoice tracks, {
+    int? maxBitrate,
+    int? measuredBitrate,
+  }) => _mapRequest(
+    _mapStart(item, source, tracks, maxBitrate: maxBitrate),
+    maxBitrate: maxBitrate ?? measuredBitrate ?? qualitySteps.first,
+    delivery: _findDelivery(item, source, look: _expectLook(source)),
+  );
+
+  /// Whether one song can go over into the next. See [expect].
+  bool get isGapless => _planner.isGapless;
+
+  /// Has the player ready for the song that will [start] when this one is over. Null takes that back. [loudness] is that
+  /// of [setLoudness].
+  Future<void> expect(
+    BaseItemDto? song, {
+    TrackChoice tracks = const TrackChoice(),
+    int? maxBitrate,
+    int? measuredBitrate,
+    double loudness = 1,
+  }) async {
+    final attempt = _attempt;
+    final expectation = ++_expectation;
+    final source = song == null ? null : _findSource(song, tracks);
+    final uri = source == null || !_isFile(source)
+        ? null
+        : await _planner.foresee(
+            _mapExpected(song!, source, tracks, maxBitrate: maxBitrate, measuredBitrate: measuredBitrate),
+          );
+    if (attempt == _attempt && expectation == _expectation) {
+      _player.expect(uri == null ? null : (uri: uri, volume: volume.value.factor * loudness));
+    }
+  }
+
+  bool _isVideoFile(MediaSourceInfo source) => _isFile(source) && source.videoStream != null;
+
+  bool _isFile(MediaSourceInfo source) =>
       source.protocol == MediaProtocol.file &&
-      source.videoStream != null &&
       !(source.isRemote ?? false) &&
       !(source.requiresOpening ?? false) &&
       !(source.isInfiniteStream ?? false);

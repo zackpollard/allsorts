@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/fake.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
@@ -18,6 +19,7 @@ Map<String, Object?> newSong(int number, {Map<String, Object?> extra = const {}}
   'MediaSources': [
     {
       'Id': 's$number',
+      'Protocol': 'File',
       'Container': 'flac',
       'RunTimeTicks': _length.inTicks,
       'SupportsDirectPlay': true,
@@ -29,12 +31,13 @@ Map<String, Object?> newSong(int number, {Map<String, Object?> extra = const {}}
 
 /// The one player with music on it.
 class MusicContext {
-  MusicContext({int songs = 4}) {
+  MusicContext({int songs = 4, this.isGapless = false}) {
     for (var number = 1; number <= songs; number++) {
       addSong(newSong(number));
     }
   }
 
+  final bool isGapless;
   final server = FakeServer({
     'POST /Sessions/Playing': 204,
     'POST /Sessions/Playing/Progress': 204,
@@ -63,7 +66,10 @@ class MusicContext {
     playback: Playback(
       client: client,
       player: device,
-      planner: PlaybackPlanner(client: client, findCapabilities: () => testCapabilities),
+      planner: PlaybackPlanner(
+        client: client,
+        findCapabilities: () => isGapless ? _gaplessCapabilities : testCapabilities,
+      ),
       reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
       files: FakeFiles(const {}),
       logger: logger,
@@ -90,6 +96,31 @@ class MusicContext {
 
   List<String?> get queued => [for (final entry in queue.state.value.entries) entry.item.id];
 
+  /// For someone who looks at its page.
+  void addFilm() {
+    final sources = [
+      {
+        'Id': 'film',
+        'Protocol': 'File',
+        'Container': 'mp4',
+        'SupportsDirectPlay': true,
+        'MediaStreams': [
+          {'Index': 0, 'Type': 'Video', 'Codec': 'h264'},
+        ],
+      },
+    ];
+    server.answers['GET /Items/film'] = {'Id': 'film', 'Type': 'Movie', 'MediaSources': sources};
+    server.answers['POST /Items/film/PlaybackInfo'] = {'PlaySessionId': 'film', 'MediaSources': sources};
+  }
+
+  Future<void> goTo(Duration position) async {
+    device.current.position = position;
+    await player.tick();
+    await pumpEventQueue();
+    await player.tick();
+    await pumpEventQueue();
+  }
+
   Future<void> finishSong() async {
     now = now.add(_length);
     device.current.position = _length;
@@ -99,7 +130,103 @@ class MusicContext {
   }
 }
 
+const _gaplessCapabilities = PlaybackCapabilities(
+  containers: ['mp4'],
+  video: [VideoSupport(codec: 'h264')],
+  audioCodecs: ['aac'],
+  segmentFormat: SegmentFormat.fmp4,
+  segmentVideoCodecs: ['h264'],
+  segmentAudioCodecs: ['aac'],
+  isGapless: true,
+);
+
+class _Director extends Fake implements PlaybackDirector {}
+
 void main() {
+  group('a player that goes on without a gap', () {
+    late MusicContext ctx;
+    setUp(() async {
+      ctx = MusicContext(isGapless: true);
+      await ctx.player.playAll(ctx.songs);
+    });
+
+    List<String?> expected() => [for (final song in ctx.device.expected) song?.uri.pathSegments[1]];
+
+    test('hears which song is next shortly before the end, and gets it at the same address', () async {
+      await ctx.goTo(_length - const Duration(seconds: 16));
+      expect(expected(), isEmpty);
+
+      await ctx.goTo(_length - const Duration(seconds: 14));
+      expect(expected(), ['s2']);
+      ctx.addFilm();
+      await ctx.player.prepare(BaseItemDto(const {'Id': 'film'}));
+      await ctx.finishSong();
+
+      expect(ctx.device.sessions.map((session) => session.uri).last, ctx.device.expected.single!.uri);
+      expect(ctx.server.to('/Items/s2/PlaybackInfo'), hasLength(1));
+      expect(ctx.server.to('/Items/film/PlaybackInfo'), hasLength(1));
+    });
+
+    test('hears how loud that song will be', () async {
+      ctx
+        ..addSong(newSong(2, extra: {'NormalizationGain': -6}))
+        ..player.setLevel(50);
+
+      await ctx.goTo(_length);
+
+      expect(ctx.device.expected.single!.volume, closeTo(0.25, 0.01));
+    });
+
+    test('hears of another one when the queue changes', () async {
+      await ctx.goTo(_length - const Duration(seconds: 10));
+
+      ctx.queue.remove(ctx.queue.state.value.next!.id);
+      await ctx.goTo(_length - const Duration(seconds: 9));
+
+      expect(expected(), ['s2', 's3']);
+    });
+
+    test('hears that nothing follows any more once it is to stop after this song', () async {
+      await ctx.goTo(_length - const Duration(seconds: 10));
+
+      ctx.player.sleep.stopAfterThis();
+      await ctx.goTo(_length - const Duration(seconds: 9));
+
+      expect(expected(), ['s2', null]);
+    });
+
+    test('hears nothing of a song that the server has to convert', () async {
+      ctx.server.answers['POST /Items/s2/PlaybackInfo'] = {
+        'PlaySessionId': 's2',
+        'MediaSources': [
+          {'Id': 's2', 'Protocol': 'File', 'TranscodingUrl': '/audio/s2/universal.m3u8'},
+        ],
+      };
+
+      await ctx.goTo(_length - const Duration(seconds: 10));
+
+      expect(ctx.device.expected.whereType<NextSong>(), isEmpty);
+    });
+
+    test('hears nothing while a group decides what comes next', () async {
+      ctx.player.director = _Director();
+
+      await ctx.goTo(_length - const Duration(seconds: 10));
+
+      expect(expected(), isEmpty);
+    });
+  });
+
+  test('a player that cannot go on without a gap is told nothing, and the server not asked', () async {
+    final ctx = MusicContext();
+    await ctx.player.playAll(ctx.songs);
+
+    await ctx.goTo(_length - const Duration(seconds: 10));
+
+    expect(ctx.device.expected, isEmpty);
+    expect(ctx.server.to('/Items/s2/PlaybackInfo'), isEmpty);
+  });
+
   group('loudness', () {
     test('is set before the first sound, and again for the next song', () async {
       final ctx = MusicContext(songs: 0)

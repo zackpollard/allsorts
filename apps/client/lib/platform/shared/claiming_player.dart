@@ -38,6 +38,9 @@ class ClaimingPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _player.setPictureShape(shape);
 
   @override
+  void expect(NextSong? next) => _player.expect(next);
+
+  @override
   void rest() {
     _player.rest();
     if (_waitsForRest && _open.isEmpty) {

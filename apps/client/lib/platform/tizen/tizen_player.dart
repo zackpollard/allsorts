@@ -34,6 +34,9 @@ class TizenVideoPlayer implements VideoPlayer {
   void rest() {}
 
   @override
+  void expect(NextSong? next) {}
+
+  @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     _pictureSize.value = null;
     mark(Moment.answered);

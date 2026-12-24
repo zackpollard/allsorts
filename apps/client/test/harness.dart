@@ -184,6 +184,9 @@ class FakePlayer implements VideoPlayer {
   void rest() => rests++;
 
   @override
+  void expect(NextSong? next) {}
+
+  @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
     if (isMissing) {
       throw const PlayerMissing();

@@ -8,6 +8,9 @@ class IosPlayer extends SystemPlayer {
   @override
   void rest() {}
 
+  @override
+  void expect(NextSong? next) {}
+
   /// `PictureView.swift` finds the place for it, so that the picture turns together with the device.
   @override
   void placePicture() {

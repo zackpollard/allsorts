@@ -213,6 +213,9 @@ class QueuePlayer {
   bool _isMusicCut = false;
   int _brokenSongs = 0;
 
+  /// The song that the player goes on with by itself.
+  QueueEntry? _expected;
+
   bool get isIdle => state.value.phase == QueuePhase.idle;
 
   bool get hasVideo => !isIdle && !(state.value.item?.isHeard ?? false);
@@ -944,7 +947,49 @@ class QueuePlayer {
     _count();
     await playback.tick();
     _followOffers();
+    _followSong();
     unawaited(_followOutage());
+  }
+
+  /// Tells the player which song comes next, as soon as this one is nearly over.
+  void _followSong() {
+    final QueueState(:next) = queue.state.value;
+    final PlaybackState(:phase, :duration) = playback.state.value;
+    final isDue =
+        playback.isGapless &&
+        _isHeard &&
+        next?.item.type == BaseItemKind.audio &&
+        director == null &&
+        !_isStoppingAfterThis &&
+        phase == PlaybackPhase.playing &&
+        duration - playback.position.value <= songLookahead;
+    final expected = isDue ? next : null;
+    if (expected != _expected) {
+      _expected = expected;
+      unawaited(_expect(expected?.item));
+    }
+  }
+
+  Future<void> _expect(BaseItemDto? song) async {
+    if (song == null) {
+      return playback.expect(null);
+    }
+
+    try {
+      final found = await _titles.ask(_describe(song.id!), () => _library.getItem(song.id!));
+      final limit = await _getLimit(found);
+      if (_expected?.item == song) {
+        await playback.expect(
+          found,
+          tracks: _findTracks(found, picked: const TrackChoice(), previous: playback.state.value),
+          maxBitrate: limit.chosen,
+          measuredBitrate: limit.measured,
+          loudness: volumeOf(found, _person.loudness.value),
+        );
+      }
+    } on Exception catch (error) {
+      _logger.debug('The next song will not come without a gap: $error');
+    }
   }
 
   /// Without [from], a file of an audiobook goes on where it was left. Anything else starts at its beginning.
@@ -965,6 +1010,7 @@ class QueuePlayer {
         _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
     _hasExtras = false;
     _isNextChosen = false;
+    _expected = null;
     _offers.begin();
     offer.value = null;
     chapters.value = const [];

@@ -106,6 +106,7 @@ class PlaybackCapabilities {
     this.codecsIn = const {},
     this.maxAudioChannels = 6,
     this.audioContainers = const ['mp3', 'flac', 'm4a', 'm4b', 'aac'],
+    this.isGapless = false,
     this.canSeekGrowing = false,
     this.opensPieceLists = false,
     this.piecesAhead,
@@ -144,6 +145,9 @@ class PlaybackCapabilities {
 
   /// For music, which has files of its own. Audiobooks come as M4B, which is M4A by another name.
   final List<String> audioContainers;
+
+  /// Whether one song can go over into the next. See [VideoPlayer.expect].
+  final bool isGapless;
 
   /// Whether the player can move around in a video that is still being made, counting from its first piece.
   /// If not, it is opened again instead.

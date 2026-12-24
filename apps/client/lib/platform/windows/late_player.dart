@@ -43,4 +43,7 @@ class LatePlayer implements VideoPlayer {
 
   @override
   void rest() => _loaded.value?.rest();
+
+  @override
+  void expect(NextSong? next) => _loaded.value?.expect(next);
 }

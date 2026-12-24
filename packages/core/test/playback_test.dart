@@ -172,6 +172,9 @@ class FakePlayer implements VideoPlayer {
 
   /// How often it was told that nothing follows.
   int rests = 0;
+
+  /// Everything it was told about what follows.
+  final expected = <NextSong?>[];
   ShownRange? shown;
 
   FakeSession get current => sessions.last;
@@ -186,6 +189,9 @@ class FakePlayer implements VideoPlayer {
 
   @override
   void rest() => rests++;
+
+  @override
+  void expect(NextSong? next) => expected.add(next);
 
   @override
   Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
