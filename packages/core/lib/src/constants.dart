@@ -709,6 +709,10 @@ const fetchBlockBytes = 1024 * 1024;
 const fetchSilenceLimit = Duration(seconds: 30);
 const fetchAnswerLimit = Duration(minutes: 3);
 
+/// How often to look whether the server has made more of a video whose length it does not know. A new piece takes it a
+/// tenth of that.
+const growingListPause = Duration(seconds: 1);
+
 /// How often to say how much of a file is there.
 const fetchReportInterval = Duration(milliseconds: 500);
 

@@ -107,6 +107,71 @@ void main() {
     });
   });
 
+  group('a film whose length the server does not know', () {
+    setUp(() => source.film = film = FakeFilm(isUntimed: true));
+
+    Future<void> untilItIsOver() async {
+      while (reports.last.phase == FetchPhase.running) {
+        await time.pass(const Duration(seconds: 1));
+        await pumpEventQueue();
+      }
+    }
+
+    test('comes to its end, while the server is still at work on it', () async {
+      await want(newFetcher(), [order(about: 100000)]);
+      expect(source.pieces, [0, 1]);
+      await time.pass(const Duration(seconds: 1));
+      expect(source.pieces, [0, 1, 2, 3]);
+      // Not that this is all of it.
+      expect(reports.last.total, 100000);
+      await untilItIsOver();
+      expectFilm();
+      expect(source.pieces, [0, 1, 2, 3, 4, 5]);
+    });
+
+    test('goes on after a break, once the server has come that far again', () async {
+      for (final piece in [0, 1, 3, 5]) {
+        folder.files.clear();
+        source.breakAt = (piece: piece, after: 700);
+        final sut = newFetcher();
+        await want(sut, [order()]);
+        await untilItIsOver();
+        expect(reports.last.problem, FetchProblem.serverAway);
+
+        source.breakAt = null;
+        await time.run(sut.retry);
+        await untilItIsOver();
+        expectFilm();
+      }
+    });
+
+    test('is not whole when the server makes no more of it', () async {
+      source.hold = () {
+        source.listedAtOnce = source.pieces.isEmpty ? 2 : 0;
+        return null;
+      };
+      await want(newFetcher(), [order()]);
+      await time.pass(fetchAnswerLimit - const Duration(seconds: 5));
+      expect(reports.last.phase, FetchPhase.running);
+      await time.pass(const Duration(seconds: 10));
+      expect(reports.last.problem, FetchProblem.serverAway);
+      expect(folder.files.keys, ['film.part']);
+      expect(source.running, isEmpty);
+    });
+
+    test('is not waited for any more once nobody wants it', () async {
+      final sut = newFetcher();
+      await want(sut, [order()]);
+      await want(sut, []);
+      await time.pass(const Duration(seconds: 5));
+      final asked = source.asked.length;
+      expect(source.running, isEmpty);
+      expect(folder.files, isEmpty);
+      await time.pass(const Duration(seconds: 5));
+      expect(source.asked, hasLength(asked));
+    });
+  });
+
   test('says how much there will be by how far it is', () async {
     source
       ..chunk = fetchBlockBytes

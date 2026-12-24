@@ -7,6 +7,8 @@ import '../playback/growing_list.dart';
 ///
 /// Their times are only true where the server has looked for the places at which a video can be cut, as it does with MKV.
 /// Otherwise it lists pieces of six seconds, sends longer ones, and is at its end before the list is.
+///
+/// Where the server does not know how long the video is, it makes all of it at once, and lists what it has so far.
 class PieceList {
   /// Throws [FormatException].
   factory PieceList.read(String text, {required Uri of}) {
@@ -16,12 +18,18 @@ class PieceList {
       throw const FormatException('No list of pieces that belong into an MP4');
     }
 
-    return PieceList._(of.resolve(head), pieces);
+    return PieceList._(of, of.resolve(head), pieces, isWhole: isWholeList(text));
   }
 
-  PieceList._(this.head, this._pieces);
+  PieceList._(this.uri, this.head, this._pieces, {required this.isWhole});
 
   static final _head = RegExp('#EXT-X-MAP:URI="([^"]+)"');
+
+  /// Where the list itself is.
+  final Uri uri;
+
+  /// Whether no more are added to it.
+  final bool isWhole;
 
   /// What comes before all pieces.
   final Uri head;
@@ -42,9 +50,10 @@ class PieceList {
   /// When the server begins that is asked for this one first. That is never behind the list.
   Duration startOf(int index) => _pieces[min(index, count - 1)].start;
 
-  /// Whether there can be one at [index] when the server began at [first]. Only from the start on it needs no more of them
-  /// than it has listed.
-  bool mayHave(int index, {required int first}) => index < count || first > 0;
+  /// Whether a video may go on at [index] of which there is everything up to [end], when the server began at [first]. Only
+  /// from the start on it needs no more pieces than it has listed.
+  bool goesOn(int index, {required int first, required Duration end}) =>
+      !isWhole || (end < length - unseenEnd && (index < count || (first > 0 && !isGrowingList(uri))));
 
   /// The piece with the last bit before [moment], or [back] pieces before that one.
   int findBefore(Duration moment, {int back = 0}) {

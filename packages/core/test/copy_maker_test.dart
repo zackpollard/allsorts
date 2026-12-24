@@ -46,15 +46,19 @@ Map<String, Object?> _sound(
   'IsExternal': isExternal,
 };
 
-MediaSourceInfo _file(List<Map<String, Object?>> streams, {String container = 'mkv', int size = 12000000000}) =>
-    MediaSourceInfo({
-      'Id': 'film',
-      'Container': container,
-      'Size': size,
-      'RunTimeTicks': _hour * 10000000,
-      'DefaultAudioStreamIndex': 1,
-      'MediaStreams': streams,
-    });
+MediaSourceInfo _file(
+  List<Map<String, Object?>> streams, {
+  String container = 'mkv',
+  int size = 12000000000,
+  int? seconds = _hour,
+}) => MediaSourceInfo({
+  'Id': 'film',
+  'Container': container,
+  'Size': size,
+  'RunTimeTicks': ?(seconds == null ? null : seconds * 10000000),
+  'DefaultAudioStreamIndex': 1,
+  'MediaStreams': streams,
+});
 
 void main() {
   const question = 'POST /Items/film/PlaybackInfo';
@@ -309,6 +313,11 @@ void main() {
       expect(wide.copy?.size, closeTo(1920 * 1080 * 24 * 0.1 * _hour / 8 + aac, 1e6));
       final small = await ask(_file([_video('vc1'), _sound(1, 'dts', rate: 0)], size: 1000));
       expect(small.copy?.size, 1000 + aac);
+    });
+
+    test('is that of the file where nobody knows how long it is', () async {
+      final CopyAnswer(:copy) = await ask(_file([_video('hevc', rate: null), _sound(1, 'dts')], seconds: null));
+      expect(copy?.size, 12e9);
     });
 
     test('is that of the sound for a song', () async {

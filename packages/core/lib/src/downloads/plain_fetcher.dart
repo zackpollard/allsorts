@@ -228,7 +228,16 @@ class PlainFetcher implements Fetcher {
     var next = back == null ? 0 : list.findBefore(made.endsAt);
     var first = next;
     var searches = 0;
-    while (list.mayHave(next, first: first) && !made.isOver && made.endsAt < list.length - unseenEnd) {
+    while (!made.isOver && list.goesOn(next, first: first, end: made.endsAt)) {
+      if (next >= list.count && !list.isWhole) {
+        list = await _awaitMore(file, list);
+        if (file.isStopped) {
+          return true;
+        }
+
+        continue;
+      }
+
       file
         ..received = made.size
         ..total = _estimate(file.order, made, list);
@@ -285,6 +294,18 @@ class PlainFetcher implements Fetcher {
     return PieceList.read(await _getText(file, address), of: address);
   }
 
+  /// The same list once there is more in it.
+  Future<PieceList> _awaitMore(_File file, PieceList list) async {
+    for (var waited = Duration.zero; waited < fetchAnswerLimit && !file.isStopped; waited += growingListPause) {
+      await Future<void>.delayed(growingListPause);
+      final later = PieceList.read(await _getText(file, list.uri), of: list.uri);
+      if (later.isWhole || later.count > list.count) {
+        return later;
+      }
+    }
+    return file.isStopped ? list : throw const ServerUnreachable('Makes no more pieces');
+  }
+
   /// Under the same address the server makes pieces of whatever it has by now. So this asks for the last byte of what it
   /// had. It may well have pieces of something that it does not hand out as a file.
   Future<void> _checkOriginal(_File file) async {
@@ -325,9 +346,14 @@ class PlainFetcher implements Fetcher {
     }
   }
 
-  static int? _estimate(FetchOrder order, PieceFile made, PieceList list) => made.isEmpty
-      ? order.about
-      : max(made.size, made.size * list.length.inMilliseconds ~/ max(1, made.endsAt.inMilliseconds));
+  static int? _estimate(FetchOrder order, PieceFile made, PieceList list) {
+    if (!made.isEmpty && list.isWhole) {
+      return max(made.size, made.size * list.length.inMilliseconds ~/ max(1, made.endsAt.inMilliseconds));
+    }
+
+    final about = order.about;
+    return about == null ? null : max(about, made.size);
+  }
 
   Future<String> _getText(_File file, Uri uri) async => utf8.decode(await _get(file, uri));
 

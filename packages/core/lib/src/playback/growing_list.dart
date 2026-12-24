@@ -14,6 +14,10 @@ class VideoPiece {
 }
 
 const _pieceMark = '#EXTINF:';
+const _endMark = '#EXT-X-ENDLIST';
+
+/// Whether nothing more will come after what is in this list.
+bool isWholeList(String text) => text.contains(_endMark);
 
 Duration _readLength(String entry) {
   final seconds = double.parse(entry.substring(_pieceMark.length).split(',').first);
@@ -71,7 +75,6 @@ List<VideoPiece> readPieces(String text, {required Uri of}) {
 class GrowingList {
   GrowingList(this.uri);
 
-  static const _endMark = '#EXT-X-ENDLIST';
   static final _longestMark = RegExp(r'#EXT-X-TARGETDURATION:(\d+)');
 
   /// Where the list itself is.
@@ -119,7 +122,7 @@ class GrowingList {
   void read(String text, {int from = 0}) {
     _weight = from + text.length;
     _lastWeight = text.length;
-    _isComplete = text.contains(_endMark);
+    _isComplete = isWholeList(text);
     _longestSeconds = max(1, int.parse(_longestMark.firstMatch(text)?[1] ?? '$_longestSeconds'));
     final known = _lastName == null ? -1 : text.lastIndexOf(_lastName!);
     var pieceLength = Duration.zero;

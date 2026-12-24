@@ -192,6 +192,10 @@ class CopyMaker {
     required int? soundRate,
   }) {
     final seconds = (file.runTimeTicks ?? item.runTimeTicks ?? 0).ticks.inSeconds;
+    if (seconds == 0) {
+      return file.size ?? 0;
+    }
+
     int sizeOf(num? rate) => (rate ?? 0) * seconds ~/ 8;
     final whole = file.size ?? sizeOf(file.bitrate);
     final sound = file.audioStreams.where((track) => !(track.isExternal ?? false));

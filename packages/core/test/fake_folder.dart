@@ -68,7 +68,11 @@ class MemoryFolder implements DownloadFolder {
       throw const NoRoomLeft();
     }
 
-    files[name] = Uint8List.fromList([...?files[name], ...bytes]);
+    files[name] =
+        (BytesBuilder(copy: false)
+              ..add(files[name] ?? const [])
+              ..add(bytes))
+            .takeBytes();
   }
 
   @override

@@ -31,6 +31,7 @@ class FakeFilm {
     this.findEarly,
     this.isRandom = false,
     this.laterLength = pieceLength,
+    this.isUntimed = false,
     int seed = 1,
   }) : _seed = seed;
 
@@ -68,6 +69,9 @@ class FakeFilm {
 
   /// How long its pieces are once the server has begun anew, whatever it lists. It cuts at any key picture then.
   final int laterLength;
+
+  /// Whether the server does not know how long it is. Then it only lists what it has made so far, always from the start.
+  final bool isUntimed;
 
   static const pieceLength = 3000;
   static const _pictureLength = 40;
@@ -315,9 +319,15 @@ class FakeConversions extends FakeSource {
   /// Breaks off once so much of a piece was sent.
   ({int piece, int after})? breakAt;
 
+  /// By the name of a film that is [FakeFilm.isUntimed]: how many of its pieces are listed so far.
+  final _listed = <String, int>{};
+
+  /// How many come with every look at the list.
+  int listedAtOnce = 2;
+
   @override
   int? cutFor(String path) => switch (breakAt) {
-    (:final piece, :final after) when path.endsWith('/hls1/main/$piece.mp4') => after,
+    (:final piece, :final after) when path.endsWith('/$piece.mp4') => after,
     _ => super.cutFor(path),
   };
 
@@ -325,8 +335,10 @@ class FakeConversions extends FakeSource {
   Future<FileAnswer> open(Uri uri, {required String authorization, required int start}) {
     final bytes = switch (uri.pathSegments) {
       ['videos' || 'audio', _, 'master.m3u8'] => utf8.encode(
-        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmain.m3u8?${uri.query}\n',
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n${film.isUntimed ? 'live' : 'main'}.m3u8?${uri.query}\n',
       ),
+      ['videos' || 'audio', _, 'live.m3u8'] => utf8.encode(_listGrowing(uri.queryParameters['PlaySessionId']!)),
+      ['videos' || 'audio', _, 'hls', final name, final piece] => _hand(int.parse(piece.split('.').first), name),
       ['videos' || 'audio', _, 'main.m3u8'] => utf8.encode(_list(uri.query)),
       ['videos' || 'audio', _, 'hls1', 'main', final piece] => _make(
         int.parse(piece.split('.').first),
@@ -357,6 +369,32 @@ class FakeConversions extends FakeSource {
     ],
     '#EXT-X-ENDLIST',
   ].join('\n');
+
+  String _listGrowing(String name) {
+    if (!_runs.containsKey(name)) {
+      _begin(name, 0);
+    }
+    final listed = _listed[name] = min(film.pieceCount, (_listed[name] ?? 0) + listedAtOnce);
+    return [
+      '#EXTM3U',
+      '#EXT-X-PLAYLIST-TYPE:EVENT',
+      '#EXT-X-MAP:URI="hls/$name/-1.mp4"',
+      for (var i = 0; i < listed; i++) ...['#EXTINF:3.000000,', 'hls/$name/$i.mp4'],
+      if (listed == film.pieceCount) '#EXT-X-ENDLIST',
+    ].join('\n');
+  }
+
+  /// What is there already. Nothing is made because somebody asks for it.
+  Uint8List? _hand(int number, String name) {
+    if (!_runs.containsKey(name) || number >= _listed[name]!) {
+      return null;
+    }
+
+    if (number >= 0) {
+      pieces.add(number);
+    }
+    return number < 0 ? film.head : film.pieceAt(number);
+  }
 
   Uint8List? _make(int number, String name) {
     if (number < 0) {
