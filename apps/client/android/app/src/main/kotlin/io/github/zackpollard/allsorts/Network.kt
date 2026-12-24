@@ -6,9 +6,12 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import android.net.Network as Way
+
+private const val TAG = "Network"
 
 /** The ways that a VPN can go through, which it does not always say with a number of its own. */
 private val WAYS = listOf(
@@ -18,6 +21,18 @@ private val WAYS = listOf(
     NetworkCapabilities.TRANSPORT_BLUETOOTH,
 )
 
+/** Counts as a way that costs nothing, as on a TV, which nobody asks. */
+private val UNKNOWN = mapOf("kind" to "free", "id" to "")
+
+/** Null where Android refuses what every app may ask. On a few devices it does so with one of these two, by a fault of its own. */
+fun <T> askDevice(question: () -> T): T? = try {
+    question()
+} catch (_: SecurityException) {
+    null
+} catch (_: IllegalArgumentException) {
+    null
+}
+
 /** By the names of `NetworkKind` in Dart. */
 fun networkKindOf(isMetered: Boolean, isMeteredForNow: Boolean) = if (isMetered && isMeteredForNow) "costly" else "free"
 
@@ -26,7 +41,7 @@ class Network(app: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "client/network")
     private val connections = app.getSystemService(ConnectivityManager::class.java)
     private val main = Handler(Looper.getMainLooper())
-    private var way = connections.activeNetwork.let { describe(it, it?.let(connections::getNetworkCapabilities)) }
+    private var way = UNKNOWN
     private val changes = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(way: Way, can: NetworkCapabilities) = hear(describe(way, can))
 
@@ -37,10 +52,17 @@ class Network(app: Context, messenger: BinaryMessenger) {
         channel.setMethodCallHandler { call, result ->
             if (call.method == "describe") result.success(way) else result.notImplemented()
         }
-        connections.registerDefaultNetworkCallback(changes)
+        if (askDevice { connections.registerDefaultNetworkCallback(changes) } == null) {
+            // Without the changes, what is so now would count for ever.
+            Log.w(TAG, "Android does not say which network it is on")
+        } else {
+            askDevice { connections.activeNetwork.let { describe(it, it?.let(connections::getNetworkCapabilities)) } }?.let { way = it }
+        }
     }
 
-    fun close() = connections.unregisterNetworkCallback(changes)
+    fun close() {
+        askDevice { connections.unregisterNetworkCallback(changes) }
+    }
 
     /** This is on a thread of the system. */
     private fun hear(now: Map<String, String>) {
