@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks how measure_android.py reads what a device says and which films it picks, and that android.sh keeps to the device
 it was given. Needs no device."""
-import contextlib, os, pathlib, subprocess, sys, tempfile, unittest
+import argparse, contextlib, os, pathlib, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
@@ -281,6 +281,44 @@ class Playing(unittest.TestCase):
 
         self.assertTrue(hdr.endswith("with: own?"), hdr)
         self.assertTrue(sound.endswith("with: own?"), sound)
+
+
+class Leaving(unittest.TestCase):
+    """Whatever became of the device, what the evening found is kept."""
+
+    def leave(self, *failures):
+        """Returns the table, what was asked of the device, and whether the bridge was ended."""
+        asked, failures = [], list(failures)
+
+        def fail(*words):
+            asked.append(words[0])
+            if failures:
+                raise failures.pop(0)
+
+        device, bridge = mock.Mock(host="192.168.1.20", is_asleep=True), mock.Mock()
+        evening = mock.Mock(**{"sum_up.return_value": "# what it found"})
+
+        def end(*_):
+            device.do.side_effect = fail
+
+        evening.attempt.side_effect = end
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(None), mock.patch.multiple(
+            measure, Device=lambda address: device, Evening=lambda *_: evening, serve=lambda *_: bridge, START_SECONDS=0, PARTS=("look",),
+        ):
+            table = pathlib.Path(folder, "table.md")
+            measure.run(argparse.Namespace(address="192.168.1.20", folder=pathlib.Path(folder), servers=[], times=1, package=None, only=None))
+            return table.exists() and table.read_text(), asked, bridge.terminate.called
+
+    def test_closes_the_app_and_lets_the_device_sleep_again(self):
+        self.assertEqual(self.leave(), ("# what it found", ["stop", "shell", "key"], True))
+
+    def test_keeps_the_table_when_the_device_is_gone(self):
+        gone = RuntimeError("stop: device offline")
+        for failures in ([gone] * 3, [subprocess.TimeoutExpired("adb", 180)], [gone]):
+            with self.subTest(failures):
+                table, asked, is_bridge_ended = self.leave(*failures)
+
+                self.assertEqual((table, len(asked), is_bridge_ended), ("# what it found", 3, True))
 
 
 class Tool(unittest.TestCase):

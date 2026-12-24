@@ -534,6 +534,16 @@ def serve(device, folder):
     return subprocess.Popen([sys.executable, pathlib.Path(bridge.__file__), "serve", device.host, folder / "bridge"], stdout=log, stderr=log, stdin=subprocess.DEVNULL)
 
 
+def leave(device, was_asleep):
+    """As it was before, as far as it still answers."""
+    steps = [("stop",), ("shell", "dumpsys SurfaceFlinger --timestats -disable -clear; true"), ("key", "sleep")]
+    for step in steps if was_asleep else steps[:-1]:
+        try:
+            device.do(*step)
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            print(f"The device may not be as it was before: {error}")
+
+
 def run(options):
     device = Device(options.address)
     options.folder.mkdir(parents=True, exist_ok=True)
@@ -556,13 +566,12 @@ def run(options):
         was_asleep = False
         print("The app is no longer on the screen, so this ends here. Somebody may be using the device. If not, android.sh log says more.")
     finally:
-        device.do("stop")
-        device.ask("dumpsys SurfaceFlinger --timestats -disable -clear")
+        # First what needs no device, because that may be gone by now.
         listening.terminate()
-        if was_asleep:
-            device.do("key", "sleep")
-        (options.folder / "table.md").write_text(evening.sum_up())
-        print("", evening.sum_up(), sep="\n")
+        table = evening.sum_up()
+        (options.folder / "table.md").write_text(table)
+        print("", table, sep="\n")
+        leave(device, was_asleep)
 
 
 def write_numbers(options):
