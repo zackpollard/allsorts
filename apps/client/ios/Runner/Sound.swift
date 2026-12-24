@@ -11,13 +11,20 @@ final class Sound {
   private var observers: [NSObjectProtocol] = []
   /// Only for the queue.
   private var isClaimed = false
+  /// Whether someone else has it for a while. Only then the end of that means anything here.
+  private var isLent = false
 
   init(_ messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "client/sound", binaryMessenger: messenger)
     channel.setMethodCallHandler { [unowned self] call, result in
       switch (call.method, call.arguments) {
       case ("claim", let isVideo as Bool):
-        ask { self.claim(isVideo: isVideo) ? "ours" : "lost" } then: { result($0) }
+        ask {
+          self.claim(isVideo: isVideo)
+        } then: { [unowned self] isOurs in
+          isLent = isLent && !isOurs
+          result(isOurs ? "ours" : "lost")
+        }
       case ("giveBack", _):
         ask { self.giveBack() } then: { result(nil) }
       default:
@@ -76,9 +83,16 @@ final class Sound {
   /// any other reason, such as headphones that are gone, it may not.
   private func onInterruption(_ facts: [AnyHashable: Any]) {
     if facts.number(AVAudioSessionInterruptionTypeKey) == AVAudioSession.InterruptionType.began.rawValue {
-      let reason = facts.number(AVAudioSessionInterruptionReasonKey) ?? AVAudioSession.InterruptionReason.default.rawValue
-      return say(reason == AVAudioSession.InterruptionReason.default.rawValue ? "lent" : "lost")
+      let number = facts.number(AVAudioSessionInterruptionReasonKey) ?? AVAudioSession.InterruptionReason.default.rawValue
+      return switch AVAudioSession.InterruptionReason(rawValue: number) {
+      // iOS 15 tells an app that runs again why it was stopped while nothing played.
+      case .appWasSuspended: ()
+      case .default: say("lent")
+      default: say("lost")
+      }
     }
+
+    guard isLent else { return }
 
     let options = AVAudioSession.InterruptionOptions(rawValue: facts.number(AVAudioSessionInterruptionOptionKey) ?? 0)
     say(options.contains(.shouldResume) ? "ours" : "lost")
@@ -92,7 +106,10 @@ final class Sound {
     }
   }
 
-  private func say(_ claim: String) { channel.invokeMethod("change", arguments: claim) }
+  private func say(_ claim: String) {
+    isLent = claim == "lent"
+    channel.invokeMethod("change", arguments: claim)
+  }
 }
 
 extension [AnyHashable: Any] {
