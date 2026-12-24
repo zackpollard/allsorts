@@ -25,6 +25,18 @@ There is no download for it yet. `tool/build_macos.sh` makes it. This is how a d
 
 All this comes again with every new version. On macOS 14 and earlier there is a shorter way for steps 2 and 3: hold Ctrl, click the app, and choose Open, twice if need be.
 
+## Trying it on an iPhone or iPad
+
+There is no download for it yet. `tool/build_ios.sh` makes it, but it plays nothing so far, and has only run on simulated devices. This is how a download will go. It is for iOS 15 and iPadOS 15 or later.
+
+Apple lets an app from outside its store onto a device only after someone has signed it. [AltStore Classic](https://altstore.io) and [SideStore](https://sidestore.io) do that for free, with an Apple ID. Make one just for this: now and then Apple has locked those that such programs use.
+
+1. Set up AltStore or SideStore, as their pages explain. Both need a computer the first time.
+2. Download `allsorts-<version>.ipa` on the iPhone or iPad and open it with that app.
+3. Open Allsorts. It asks whether it may find devices on your local network. Allow it, or it cannot reach a server in your home.
+
+The signature lasts 7 days. AltStore signs again by itself while the computer is on and in the same network, and SideStore does it on the device. If the 7 days are over, Allsorts no longer opens until it is signed again. Nothing it keeps is lost. With a free Apple ID there can be 3 such apps on a device, and AltStore or SideStore is one of them.
+
 ## Trying it on Windows
 
 There is no download for it yet. `tool/build_windows.sh` makes it. This is how a download will go. It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD.
@@ -77,6 +89,8 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV | `tool/build_android.sh` |
 | Build the app for a Mac, with a player of its own, on a Mac with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
+| Build the app for iPhones and iPads, on a Mac with Xcode | `tool/setup.sh ios`, then `tool/build_ios.sh` |
+| The same from another computer, on a Mac that `ssh` reaches | `MAC=<name@address> tool/build_ios.sh` |
 | Build the app for Windows from Linux, on a PC with Microsoft's Build Tools that `ssh` reaches | `WINDOWS_PC=<name@address> tool/build_windows.sh` |
 | The same on that PC, with the player that `tool/build_player.sh windows` made on Linux | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
 | Try a real player with real videos | `tool/test_players.sh` |
@@ -84,5 +98,6 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |
 | Drive the app on the TV from the PC | `tool/device/bridge.py`, which explains itself |
 | Time the app, and compare with before a change | `tool/device/tour.py`, which explains itself |
+| Do things to a simulated iPhone or iPad: install, start, take a picture, read the log | `tool/device/ios.sh`, which explains itself |
 | Do things to an Android device: install, start, press keys, take a picture | `tool/device/android.sh`, which explains itself |
 | Find out how the app does on an Android device, by itself in twenty to thirty minutes | `tool/device/measure_android.py`, which explains itself |
