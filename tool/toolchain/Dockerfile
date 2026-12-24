@@ -4,7 +4,9 @@ FROM mcr.microsoft.com/dotnet/sdk:6.0-focal AS sdk
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     python3 libpython3.8 curl unzip zip xz-utils file pciutils libncurses5 libglib2.0-0 dbus-x11 \
     gnome-keyring libsecret-tools && rm -rf /var/lib/apt/lists/*
-RUN groupadd --gid 1000 builder && useradd --create-home --uid 1000 --gid 1000 builder
+# Whoever runs tool/setup.sh, so that what is built belongs to them.
+ARG BUILDER_ID=1000
+RUN groupadd --gid $BUILDER_ID builder && useradd --create-home --uid $BUILDER_ID --gid $BUILDER_ID builder
 USER builder
 ENV TIZEN_SDK=/home/builder/tizen-sdk
 RUN curl -fsSL --retry 3 -o /tmp/tizen-sdk.bin \
@@ -20,7 +22,8 @@ FROM mcr.microsoft.com/dotnet/sdk:6.0-jammy
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     python3 git curl unzip zip xz-utils file make clang cmake ninja-build pkg-config binutils \
     libncurses5 libglib2.0-0 dbus-x11 gnome-keyring libsecret-tools && rm -rf /var/lib/apt/lists/*
-RUN groupadd --gid 1000 builder && useradd --create-home --uid 1000 --gid 1000 builder
+ARG BUILDER_ID=1000
+RUN groupadd --gid $BUILDER_ID builder && useradd --create-home --uid $BUILDER_ID --gid $BUILDER_ID builder
 COPY --from=sdk --chown=builder:builder /home/builder/tizen-sdk /home/builder/tizen-sdk
 COPY --from=sdk --chown=builder:builder /home/builder/.package-manager* /home/builder/
 USER builder

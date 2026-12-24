@@ -37,7 +37,7 @@ if needs android; then
   docker build -t "$android_image" -f "$root/tool/toolchain/android.Dockerfile" "$root/tool/toolchain"
 fi
 if [ "$part" = all ]; then
-  docker build -t "$tizen_image" "$root/tool/toolchain"
+  docker build --build-arg "BUILDER_ID=$(id -u)" -t "$tizen_image" "$root/tool/toolchain"
 fi
 if needs check; then
   for package in packages/jellyfin_api packages/core; do (cd "$root/$package" && "$dart" pub get --enforce-lockfile); done
