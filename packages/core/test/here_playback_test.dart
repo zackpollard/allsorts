@@ -109,9 +109,11 @@ void main() {
   });
 
   group('a server that takes long to fail', () {
-    setUp(() => home
-      ..isAway = true
-      ..hold = (_) => Future.delayed(const Duration(seconds: 8)));
+    setUp(
+      () => home
+        ..isAway = true
+        ..hold = (_) => Future.delayed(const Duration(seconds: 8)),
+    );
 
     void begin() => unawaited(ctx.time.run(() => sut.player.play(BaseItemDto(home.items['film']!))));
 
@@ -164,6 +166,68 @@ void main() {
     });
     await sut.play('film', tracks: const TrackChoice(sourceId: 'larger'));
     expect(sut.uri.host, 'home');
+  });
+
+  group('what comes from the server although the film is here', () {
+    late List<Object?> limits;
+
+    setUp(() async {
+      home.items['film']!['MediaSources'] = [
+        for (final (id, size) in [('film', 100), ('larger', 9000)])
+          {
+            'Id': id,
+            'Container': 'mkv',
+            'Size': size,
+            'MediaStreams': [
+              {'Type': 'Video', 'Codec': 'h264', 'Index': 0},
+              {'Type': 'Subtitle', 'Codec': 'dvdsub', 'Index': 1, 'IsTextSubtitleStream': false},
+            ],
+          },
+      ];
+      await ctx.take('film');
+      home.requests.clear();
+      limits = [];
+      home.hold = (request) {
+        if (request.uri.path.endsWith('/PlaybackInfo')) {
+          limits.add((request.body! as Map<String, Object?>)['MaxStreamingBitrate']);
+        }
+        return null;
+      };
+    });
+
+    for (final (name, tracks, isBroken) in [
+      ('another version', const TrackChoice(sourceId: 'larger'), false),
+      ('a picture with subtitles drawn into it', const TrackChoice(subtitleIndex: 1), false),
+      ('what it makes of a file that does not play', const TrackChoice(), true),
+    ]) {
+      test('has the quality that someone chose: $name', () async {
+        sut.preferences.maxBitrate.value = 4000000;
+        if (isBroken) {
+          sut.device.failures.add('broken');
+        }
+        await sut.play('film', tracks: tracks);
+        await ctx.time.pass(const Duration(seconds: 5));
+        expect(sut.uri.host, 'home');
+        expect(limits, [4000000]);
+        expect(sut.player.playback.state.value.maxBitrate, 4000000);
+      });
+    }
+
+    test('is no more than the line can carry where nobody chose', () async {
+      home
+        ..isAtHome = false
+        ..source.files.clear();
+      await sut.play('film', tracks: const TrackChoice(sourceId: 'larger'));
+      expect(home.requests.where((request) => request.contains('BitrateTest')), isNotEmpty);
+    });
+
+    test('has the quality that is chosen while the film plays from here', () async {
+      await sut.play('film');
+      await ctx.run(() => sut.player.setQuality(4000000));
+      expect(sut.uri, fileUri);
+      await ctx.run(sut.player.playback.drawInSubtitles);
+      expect(limits, [4000000]);
+    });
   });
 
   test('a file that this device does not play is left to the server', () async {
@@ -244,6 +308,22 @@ void main() {
       await ctx.run(sut.client.look);
       await sut.play('film', tracks: const TrackChoice(subtitleIndex: 2));
       expect(sut.uri, fileUri);
+    });
+
+    test('hold a film up no longer than one question that nobody answers', () async {
+      const answer = Duration(seconds: 8);
+      home
+        ..isAway = true
+        ..hold = (_) => Future.delayed(answer);
+      unawaited(ctx.time.run(sut.client.look));
+      await ctx.time.pass(answer);
+      unawaited(
+        ctx.time.run(
+          () => sut.player.play(BaseItemDto(home.items['film']!), tracks: const TrackChoice(subtitleIndex: 2)),
+        ),
+      );
+      await ctx.time.pass(answer);
+      expect(sut.device.sessions.single.uri, fileUri);
     });
   });
 

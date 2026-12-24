@@ -873,8 +873,7 @@ class QueuePlayer {
     }
   }
 
-  Future<BitrateLimit> _getLimit(BaseItemDto item) async =>
-      (item.isHeard && !_hasMusicLimit) || playback.isHere(item.id!)
+  Future<BitrateLimit> _getLimit(BaseItemDto item) async => item.isHeard && !_hasMusicLimit
       ? (chosen: null, measured: null)
       : await _connection.getLimit(isMusic: item.isHeard);
 
@@ -942,15 +941,17 @@ class QueuePlayer {
     }
 
     final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(entry.item) : null;
-    final limits = _getLimit(entry.item);
+    final limits = playback.isHere(entry.item.id!) ? null : _getLimit(entry.item);
     // What is known of the title is nearly always still true, so both questions go out together.
-    unawaited(
-      limits.then((limit) {
-        if (attempt == _attempt) {
-          _askHowToPlay(entry.item, limit: limit, tracks: tracks, previous: previous);
-        }
-      }),
-    );
+    if (limits != null) {
+      unawaited(
+        limits.then((limit) {
+          if (attempt == _attempt) {
+            _askHowToPlay(entry.item, limit: limit, tracks: tracks, previous: previous);
+          }
+        }),
+      );
+    }
     try {
       final found = await _titles.take(_describe(entry.item.id!), () => _library.getItem(entry.item.id!));
       // The server names a film that is recorded again after its file, so the name it was chosen by stays.
@@ -986,8 +987,9 @@ class QueuePlayer {
         item,
         from: from ?? (wasLeft ? item.resumePosition : Duration.zero),
         tracks: _findTracks(item, picked: tracks, previous: previous),
-        maxBitrate: limit.chosen,
-        measuredBitrate: limit.measured,
+        maxBitrate: limit?.chosen,
+        measuredBitrate: limit?.measured,
+        findLimit: limits == null ? () => _getLimit(item) : null,
         entryId: entry.id,
       );
     } on Exception catch (error, stack) {

@@ -68,6 +68,11 @@ class HereClient extends JellyfinClient {
 
     final own = method == 'GET' ? await _answer(path, query) : null;
     if (own == null) {
+      if (isAway.value && _isAboutPlaying(path)) {
+        _lookAgain();
+        throw const ServerUnreachable('Away, and the file is here');
+      }
+
       return _ask(method, path, query: query, body: body);
     }
 
@@ -91,6 +96,12 @@ class HereClient extends JellyfinClient {
       return own.body;
     }
   }
+
+  /// Whether that is how to play something that also plays without the server.
+  bool _isAboutPlaying(String path) => switch (Uri.parse(path).pathSegments) {
+    ['Items', final id, 'PlaybackInfo'] => _here.findFile(id) != null,
+    _ => false,
+  };
 
   Future<HereAnswer?> _answer(String path, Map<String, Object?> query) async {
     if (answerFromHere(_here, path, query) case final HereAnswer answer) {

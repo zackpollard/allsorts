@@ -10,6 +10,7 @@ import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import '../report.dart';
+import 'connection.dart';
 import 'device_profile.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
@@ -355,6 +356,9 @@ class Playback {
   /// What the line can carry, as far as anyone knows.
   int? _measuredBitrate;
 
+  /// Finds out the limit for something that was to play from this device. Null once that is known.
+  Future<BitrateLimit> Function()? _findLimit;
+
   /// The limit we set ourselves because the connection could not keep up.
   int? _stallBitrate;
   bool _canLowerQuality = true;
@@ -367,13 +371,15 @@ class Playback {
   /// How long the picture may stand still, which grows with every try that changes nothing.
   Duration _patience = stallLimit;
 
-  /// [item] must include its media sources. [measuredBitrate] is the limit where nobody chose one.
+  /// [item] must include its media sources. [measuredBitrate] is the limit where nobody chose one. For a title that is on
+  /// this device there is [findLimit] instead, which is only asked when the server has to help after all.
   Future<void> start(
     BaseItemDto item, {
     Duration from = Duration.zero,
     TrackChoice tracks = const TrackChoice(),
     int? maxBitrate,
     int? measuredBitrate,
+    Future<BitrateLimit> Function()? findLimit,
     String? entryId,
   }) async {
     final attempt = ++_attempt;
@@ -389,6 +395,7 @@ class Playback {
     _wanted = null;
     _beginAtBest(item, chosen);
     _measuredBitrate = measuredBitrate;
+    _findLimit = findLimit;
     _cutAt = null;
     _entryId = entryId;
     // The versions of a film share some of it, and only that of one is known.
@@ -1099,6 +1106,7 @@ class Playback {
   /// Null plays the best the device can, or else the [measuredBitrate] of the line.
   Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate}) {
     _measuredBitrate = measuredBitrate;
+    _findLimit = null;
     _set(maxBitrate: () => maxBitrate);
     // The file has the quality it has.
     _wanted = _wanted == Delivery.original ? null : _wanted;
@@ -1376,18 +1384,27 @@ class Playback {
       position.value = reach.value = Duration.zero;
     }
 
+    PlaybackRequest describe() => _mapRequest(
+      state.value,
+      areSubtitlesDrawnIn: _areSubtitlesDrawnIn,
+      maxBitrate: _bitrateLimit,
+      delivery: _delivery,
+      isForced: chosenDelivery == Delivery.original && !_areSubtitlesDrawnIn,
+    );
+    if (_findLimit case final find? when _planner.needsServer(describe())) {
+      final (:chosen, :measured) = await find();
+      if (isStale()) {
+        return;
+      }
+
+      _findLimit = null;
+      _measuredBitrate = measured;
+      _set(maxBitrate: () => chosen);
+    }
+
     final current = state.value;
     try {
-      final plan = await _prepare(
-        _mapRequest(
-          current,
-          areSubtitlesDrawnIn: _areSubtitlesDrawnIn,
-          maxBitrate: _bitrateLimit,
-          delivery: _delivery,
-          isForced: chosenDelivery == Delivery.original && !_areSubtitlesDrawnIn,
-        ),
-        isStale,
-      );
+      final plan = await _prepare(describe(), isStale);
       if (plan == null) {
         return;
       }

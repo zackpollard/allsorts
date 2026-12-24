@@ -57,11 +57,19 @@ class Connection {
   }
 
   /// The choice that counts here.
-  Future<Setting<int?>> getQuality() async => await isAtHome() ? _device.maxBitrate : _device.maxBitrateAway;
+  Future<Setting<int?>> getQuality() async => _qualityOf(isHome: await isAtHome());
+
+  Setting<int?> _qualityOf({required bool isHome}) => isHome ? _device.maxBitrate : _device.maxBitrateAway;
 
   Future<BitrateLimit> getLimit({bool isMusic = false}) async {
-    final chosen = isMusic ? _device.maxMusicBitrate.value : (await getQuality()).value;
-    return (chosen: chosen, measured: chosen != null || await isAtHome() ? null : await _measure());
+    if (isMusic && _device.maxMusicBitrate.value != null) {
+      return (chosen: _device.maxMusicBitrate.value, measured: null);
+    }
+
+    // Asked once, because a server that is away takes long to say nothing.
+    final isHome = await isAtHome();
+    final chosen = isMusic ? null : _qualityOf(isHome: isHome).value;
+    return (chosen: chosen, measured: chosen != null || isHome ? null : await _measure());
   }
 
   /// The same without a test of the line, which would show too little while pictures are loading. Null when it takes one.

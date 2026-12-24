@@ -56,9 +56,8 @@ void main() {
         ..._title('Movie').json,
         'UserData': {'Played': true, 'LastPlayedDate': '2025-01-01T00:00:00.000Z'},
       });
-      WatchNote watch(Duration until) => const WatchNote()
-          .begin(item: seen, now: _now, isTold: false)
-          .moveTo(until.inTicks, item: seen, now: _now);
+      WatchNote watch(Duration until) =>
+          const WatchNote().begin(item: seen, now: _now, isTold: false).moveTo(until.inTicks, item: seen, now: _now);
 
       test('leaves it seen, and only counts once it is one', () {
         final note = watch(minute * 4);

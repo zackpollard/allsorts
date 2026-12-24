@@ -251,11 +251,18 @@ class PlaybackPlanner {
         : null;
   }
 
+  /// Whether the server draws subtitles into the picture for [request].
+  bool _isDrawingWanted(PlaybackRequest request) {
+    final subtitle = request.source.subtitleStreams.where((track) => track.index == request.subtitleIndex).firstOrNull;
+    return request.areSubtitlesDrawnIn || (subtitle != null && isDrawnIn(subtitle));
+  }
+
+  /// Whether the server has to do something for [request], or at least is asked to.
+  bool needsServer(PlaybackRequest request) => _planHere(request) == null || _isDrawingWanted(request);
+
   Future<PlaybackPlan> plan(PlaybackRequest request) async {
     final here = _planHere(request);
-    final subtitle = request.source.subtitleStreams.where((track) => track.index == request.subtitleIndex).firstOrNull;
-    final isDrawingWanted = request.areSubtitlesDrawnIn || (subtitle != null && isDrawnIn(subtitle));
-    if (here != null && !isDrawingWanted) {
+    if (here != null && !_isDrawingWanted(request)) {
       return here;
     }
 
