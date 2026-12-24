@@ -558,6 +558,12 @@ The app does not cast yet. There is the line to a device, a walk that shows what
   - Where the server makes none, the device gets that of the person, as in the official app: Quick Connect is off (401 when asking for a code), or they may not have another device or session (403 when letting it in). A 401 when letting it in means that their own sign-in has ended.
   - Whoever joins what plays already uses the token that is there. A new one would stop the film.
 
+**Finding them** is a port as well (`CastSearch`), null on TVs. It looks for exactly as long as somebody listens, and then nothing is left: no socket, no timer. What devices say about themselves comes from strangers, so whatever is damaged or makes no sense counts as not said (`Mdns`, `CastNotices`).
+
+- **Linux and Windows ask by themselves** (`LanCastSearch`), in every network the computer is in, 1, 2 and then every 4 seconds after the last time. That is multicast DNS from a port of our own, so a device answers only us, and other programs that look around lose nothing. Who misses three questions in a row is gone. Each time it is looked up anew which networks there are, so a cable, a VPN or sleep in between need nothing more.
+- **On Linux the question goes out a second time**, from the port where everybody listens. A firewall such as `ufw` drops an answer to our own port, because it comes from somebody whom nobody asked by name, and lets answers to everybody through. A program can only listen there without taking something away from others when it takes the address of the group and not one of the computer, which Windows does not have.
+- **A development version looks on its own computer only**, and leaves everybody at home alone.
+
 `tool/device/cast_try.sh` walks one device through what the app would ask of it, with the films of test servers, and writes a table of what the device and the servers said. It gives up on whatever hangs, stops when somebody uses the device, and leaves it as it was. It has only been through pretended devices on this PC, one of which reads and writes with Google's own library. No real device has seen it yet.
 
 ## Server support

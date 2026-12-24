@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../constants.dart';
 import '../platform.dart';
 import 'computer.dart';
 import 'computer_sleep.dart';
 import 'disk_pictures.dart';
 import 'host_controls.dart';
+import 'lan_cast_search.dart';
 import 'lan_discovery.dart';
 import 'mpv/mpv_player.dart';
 import 'playlist_relay.dart';
@@ -111,7 +113,8 @@ abstract class ComputerPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
-  CastSearch? get castSearch => null;
+  CastSearch? get castSearch =>
+      LanCastSearch(findOwn: devBridgeUrl.isEmpty ? LanCastSearch.findOwnAddresses : LanCastSearch.findLoopback);
 
   @override
   Network? get network => null;

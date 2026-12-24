@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:client/platform/linux/linux_platform.dart';
 import 'package:client/platform/linux/sound_outputs.dart';
+import 'package:client/platform/shared/lan_cast_search.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -59,6 +60,13 @@ void main() {
 
     await expectLater(sut.player.open(Uri.parse('http://server/video')), throwsA(isA<PlayerMissing>()));
     expect(sut.capabilities.video, isNotEmpty, reason: 'the server is asked all the same');
+  });
+
+  test('can look for Chromecasts', () async {
+    PretendComputer();
+    final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+
+    expect(sut.castSearch, isA<LanCastSearch>());
   });
 
   test('closes its window to end the app', () async {

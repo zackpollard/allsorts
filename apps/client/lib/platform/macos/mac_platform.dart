@@ -94,6 +94,10 @@ class MacPlatform extends ComputerPlatform {
   @override
   ServerDiscovery get discovery => devBridgeUrl.isEmpty ? super.discovery : const NoDiscovery();
 
+  /// macOS has a way of its own to look for devices, which nothing here uses yet.
+  @override
+  CastSearch? get castSearch => null;
+
   @override
   Widget buildVideo(BuildContext context) => switch (_player) {
     MpvPlayer(:final pictureSize, :final shape) => VideoHole(picture: pictureSize, shape: shape),
