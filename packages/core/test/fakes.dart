@@ -142,6 +142,11 @@ class MemoryStore implements KeyValueStore {
   Future<void> flush() async {}
 }
 
+class FakeNetwork implements Network {
+  @override
+  final Observable<NetworkWay> way = Observable(const (kind: NetworkKind.free, id: 'home'));
+}
+
 class MemoryLogger implements Logger {
   final errors = <String>[];
   final notes = <String>[];

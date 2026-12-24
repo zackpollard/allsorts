@@ -310,6 +310,11 @@ class FakeSleep implements SleepWatch {
   }
 }
 
+class FakeNetwork implements Network {
+  @override
+  final Observable<NetworkWay> way = Observable(const (kind: NetworkKind.free, id: 'home'));
+}
+
 class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakePlatform({this.nearby = const [], DateTime Function() now = DateTime.now}) : clock = FakeDeviceClock(now);
 
@@ -400,6 +405,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   ServerDiscovery get discovery => this;
+
+  @override
+  FakeNetwork? network;
 
   @override
   FakeApps? otherApps;

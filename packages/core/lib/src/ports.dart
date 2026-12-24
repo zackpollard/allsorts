@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'constants.dart';
+import 'observable.dart';
 import 'time_zones.dart';
 
 /// Small settings that survive a restart. Reads are immediate, from memory.
@@ -65,6 +66,26 @@ class SearchRefused implements Exception {
 
   /// Shows where to change that.
   final Future<void> Function() openSettings;
+}
+
+enum NetworkKind {
+  none,
+
+  /// As much as one likes, as at home.
+  free,
+
+  /// Every byte costs something, or is taken off what someone has paid for, as on a mobile network.
+  costly,
+}
+
+/// How a device gets out to servers. The [id] only tells ways of one kind apart, such as the Wi-Fi at home and another.
+typedef NetworkWay = ({NetworkKind kind, String id});
+
+/// The networks of a device that is carried around.
+abstract interface class Network {
+  /// Known from the start, before anybody asks a server. Changes with every other way out, also with one that costs as
+  /// much, and while the app is out of sight for as long as anything of it runs.
+  Observable<NetworkWay> get way;
 }
 
 /// The other apps of a device.

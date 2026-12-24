@@ -119,6 +119,9 @@ abstract interface class ClientPlatform {
 
   ServerDiscovery get discovery;
 
+  /// Null where the app does not ask, because the device usually stays where it is.
+  Network? get network;
+
   /// Null where this app cannot open another.
   OtherApps? get otherApps;
 

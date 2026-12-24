@@ -141,6 +141,9 @@ class TizenPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
+  Network? get network => null;
+
+  @override
   final OtherApps otherApps;
 
   @override

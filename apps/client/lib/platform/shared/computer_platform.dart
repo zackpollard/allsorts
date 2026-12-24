@@ -94,6 +94,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   ServerDiscovery get discovery => const LanDiscovery();
 
   @override
+  Network? get network => null;
+
+  @override
   OtherApps get otherApps => computer;
 
   @override

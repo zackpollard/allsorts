@@ -138,6 +138,9 @@ class IosPlatform implements ClientPlatform {
   );
 
   @override
+  Network? get network => null;
+
+  @override
   OtherApps get otherApps => _device;
 
   @override
