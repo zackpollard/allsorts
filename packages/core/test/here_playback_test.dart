@@ -108,6 +108,28 @@ void main() {
     expect(home.marks['ann/film'], containsPair('PlayCount', 2));
   });
 
+  group('a server that takes long to fail', () {
+    setUp(() => home
+      ..isAway = true
+      ..hold = (_) => Future.delayed(const Duration(seconds: 8)));
+
+    void begin() => unawaited(ctx.time.run(() => sut.player.play(BaseItemDto(home.items['film']!))));
+
+    test('is not waited for when that is known', () async {
+      unawaited(ctx.time.run(sut.client.look));
+      await ctx.time.pass(hereWait);
+      begin();
+      await ctx.time.settle();
+      expect(sut.device.sessions.single.uri, fileUri);
+    });
+
+    test('is waited for no longer than a second when it is not', () async {
+      begin();
+      await ctx.time.pass(hereWait);
+      expect(sut.device.sessions.single.uri, fileUri);
+    });
+  });
+
   test('without the server the end of a film makes it watched', () async {
     home.isAway = true;
     await ctx.run(sut.client.look);

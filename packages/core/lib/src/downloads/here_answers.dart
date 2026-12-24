@@ -19,6 +19,8 @@ HereAnswer? answerFromHere(PersonDownloads here, String path, Map<String, Object
     ['Items'] when query['ids'] is List => _listByIds(here, (query['ids']! as List).cast(), query),
     ['Items'] when query['parentId'] is String => _listIn(here, query['parentId']! as String, query),
     ['Items', final id] => whole(here.find(id)?.json),
+    // What the server would show before a film is not worth waiting for when the film itself needs no server.
+    ['Items', final id, 'Intros'] when here.findFile(id) != null => whole(_cut(const [], const {})),
     ['UserItems', final id, 'UserData'] when here.hasTitle(id) => whole(here.find(id)?.userData?.json),
     ['Playlists', final id, 'Items'] => _list(_findWish(here, DownloadKind.whole, id)?.titles, here, query),
     ['Videos', final id, 'AdditionalParts'] => _list(
