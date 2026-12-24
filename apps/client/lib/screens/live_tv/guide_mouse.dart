@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/finger_hold.dart';
 import '../../components/pressable.dart';
 import '../../constants.dart';
 import '../../icons.dart';
@@ -25,7 +26,8 @@ class _Pull {
   Offset get rest => _tracker.getVelocity().pixelsPerSecond * _lasting;
 }
 
-/// Lets the mouse point at the channels and at what is on them, press there, and pull all of it both ways.
+/// Lets the mouse point at the channels and at what is on them, press there, and pull all of it both ways. A finger does
+/// the same.
 class GuideHand extends StatefulWidget {
   const GuideHand({
     super.key,
@@ -41,7 +43,7 @@ class GuideHand extends StatefulWidget {
   final bool Function(Offset place, {bool isClick}) onPoint;
   final VoidCallback onPress;
 
-  /// For the other button.
+  /// For the other button, and for a finger that stays where it is.
   final VoidCallback onHold;
 
   /// With how far it moved since the last time.
@@ -56,8 +58,8 @@ class GuideHand extends StatefulWidget {
 }
 
 class _GuideHandState extends State<GuideHand> {
-  /// A hand that only clicks moves less than this.
-  static const _slack = 6.0;
+  /// A hand that only clicks moves less than this. A finger is not that steady.
+  static double _slackOf(PointerDeviceKind kind) => kind == PointerDeviceKind.mouse ? 6 : kTouchSlop;
 
   /// Where the button went down.
   PointerDownEvent? _down;
@@ -95,7 +97,7 @@ class _GuideHandState extends State<GuideHand> {
 
     if (_pull == null) {
       final by = event.localPosition - down.localPosition;
-      if (by.distance < _slack) {
+      if (by.distance < _slackOf(down.kind)) {
         return;
       }
 
@@ -123,6 +125,16 @@ class _GuideHandState extends State<GuideHand> {
     if (widget.onPoint(event.localPosition, isClick: true)) {
       down!.buttons & kPrimaryButton == 0 ? widget.onHold() : widget.onPress();
     }
+  }
+
+  void _onStay() {
+    if (_down == null || _pull != null) {
+      return;
+    }
+
+    // Lifting it then presses nothing.
+    _down = null;
+    widget.onHold();
   }
 
   void _onCancel(PointerCancelEvent event) {
@@ -153,13 +165,17 @@ class _GuideHandState extends State<GuideHand> {
     return MouseRegion(
       cursor: _pull != null ? SystemMouseCursors.grabbing : (_isOver ? SystemMouseCursors.click : MouseCursor.defer),
       onHover: (event) => event.delta == Offset.zero ? null : _point(event.localPosition),
-      child: Listener(
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: _onDown,
-        onPointerMove: _onMove,
-        onPointerUp: _onUp,
-        onPointerCancel: _onCancel,
-        child: widget.child,
+      child: FingerHold(
+        onHold: _onStay,
+        excludeFromSemantics: true,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _onDown,
+          onPointerMove: _onMove,
+          onPointerUp: _onUp,
+          onPointerCancel: _onCancel,
+          child: widget.child,
+        ),
       ),
     );
   }

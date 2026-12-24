@@ -148,6 +148,48 @@ void main() {
     await guide.ctx.finish();
   });
 
+  testWidgets('a finger that stays does the same, and lifting it presses nothing', (tester) async {
+    final guide = await _Guide.open(tester);
+
+    final finger = await tester.startGesture(guide.placeOf(5, 1));
+    // None is ever quite still.
+    await finger.moveBy(const Offset(8, 4));
+    await guide.ctx.settle();
+    expect(find.text(t('open_details')), findsOneWidget);
+    await finger.up();
+    await guide.ctx.settle();
+
+    expect(find.text(t('open_details')), findsOneWidget);
+    await guide.ctx.finish();
+  });
+
+  testWidgets('a finger that is lifted at once opens what is there', (tester) async {
+    final guide = await _Guide.open(tester);
+
+    await tester.tapAt(guide.placeOf(5, 1));
+    await guide.ctx.settle();
+
+    expect(find.text(t('open_details')), findsNothing);
+    expect(find.text('Show 5-1'), findsOneWidget);
+    expect(find.text(t('record')), findsOneWidget);
+    await guide.ctx.finish();
+  });
+
+  testWidgets('a finger that pulls opens nothing, however long it stays', (tester) async {
+    final guide = await _Guide.open(tester);
+
+    final finger = await tester.startGesture(guide.placeOf(5, 1));
+    await finger.moveBy(const Offset(0, -2.0 * GuideMetrics.rowHeight));
+    await guide.ctx.settle();
+    expect(guide.view.row, closeTo(2, 0.01));
+    await finger.up();
+    await guide.ctx.settle();
+
+    expect(find.text(t('open_details')), findsNothing);
+    expect(guide.told('Show 5-1'), findsOneWidget);
+    await guide.ctx.finish();
+  });
+
   for (final (name, button) in [('middle', kMiddleMouseButton), ('forward', kForwardMouseButton)]) {
     testWidgets('the $name button does nothing', (tester) async {
       final guide = await _Guide.open(tester);

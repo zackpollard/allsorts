@@ -7,6 +7,7 @@ import '../input/front_screen.dart';
 import '../input/mouse.dart';
 import '../input/remote.dart';
 import '../input/wheel.dart';
+import 'finger_hold.dart';
 
 /// Something that fills the screen and has others before and after it, for whoever turns them with the mouse. The
 /// pointer goes away when it rests.
@@ -26,7 +27,7 @@ class PageClicks extends StatefulWidget {
   /// With the wheel: 1 goes on, and -1 goes back.
   final void Function(int direction) onTurn;
 
-  /// What holding select does, for the other button.
+  /// What holding select does, for the other button and for a finger that stays where it is.
   final VoidCallback? onHold;
 
   /// Whether there is something in front to use the pointer for.
@@ -82,12 +83,16 @@ class _PageClicksState extends State<PageClicks> {
       onPointerDown: (_) => _onMove(mouse),
       child: WheelSteps(
         onStep: widget.onTurn,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: FingerHold(
+          onHold: widget.onHold,
           excludeFromSemantics: true,
-          onTapUp: _onClick,
-          onSecondaryTap: widget.onHold,
-          child: widget.child,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTapUp: _onClick,
+            onSecondaryTap: widget.onHold,
+            child: widget.child,
+          ),
         ),
       ),
     );

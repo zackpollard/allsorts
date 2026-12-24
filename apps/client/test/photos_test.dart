@@ -657,6 +657,28 @@ void main() {
     });
   });
 
+  testWidgets('come closer under a finger that stays, and lifting it changes nothing', (tester) async {
+    final ctx = await openLibrary(tester, window: const Size(1280, 800))
+      ..servePictures();
+    await ctx.press([right, right, select]);
+    await ctx.settlePictures();
+    int? level() => tester.widget<PhotoPage>(find.byType(PhotoPage).last).zoom?.level;
+
+    for (final place in [const Offset(640, 400), const Offset(1200, 400)]) {
+      final finger = await tester.startGesture(place);
+      await ctx.settle();
+      expect(level(), 1);
+      await finger.up();
+      await ctx.settle();
+
+      expect(level(), 1);
+      expect(shown(tester), 'Photo 1');
+      await ctx.back();
+      expect(level(), 0);
+    }
+    await ctx.finish();
+  });
+
   group('while music plays', () {
     Future<TestContext> look(WidgetTester tester) async {
       final ctx = await openLibrary(tester, extra: songAnswers)
