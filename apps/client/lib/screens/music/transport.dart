@@ -215,6 +215,14 @@ class TransportRow extends StatefulWidget {
 }
 
 class _TransportRowState extends State<TransportRow> {
+  static const _usualGap = 14.0;
+
+  /// Of what each button has where there is no room for the usual size, the gap beside it included.
+  static const _buttonShare = 0.8;
+
+  /// How far a label runs out beyond its button.
+  static const _labelReach = 60.0;
+
   late int _index = _mainIn(widget);
   bool _hasFocus = false;
 
@@ -260,31 +268,46 @@ class _TransportRowState extends State<TransportRow> {
     onPress: _onPress,
     onTab: _onTab,
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 14,
-      children: [
-        for (final (index, button) in widget.buttons.indexed)
-          Pressable(
-            onHighlight: ({required isPointed}) => index == _index ? null : _highlight(index),
-            onPress: button.onSelect,
-            child: _RoundButton(button: button, isFocused: _hasFocus && index == _index),
-          ),
-      ],
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final share = (constraints.maxWidth - _RoundButton.mainSize) / (widget.buttons.length - 1);
+        final size = min(_RoundButton.usualSize, share * _buttonShare);
+        final gap = min(_usualGap, share - size);
+        final isAtEdge = (share - size - gap) * (widget.buttons.length - 1) < 2 * _labelReach;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: gap,
+          children: [
+            for (final (index, button) in widget.buttons.indexed)
+              Pressable(
+                onHighlight: ({required isPointed}) => index == _index ? null : _highlight(index),
+                onPress: button.onSelect,
+                child: _RoundButton(
+                  button: button,
+                  size: button.isMain ? _RoundButton.mainSize : size,
+                  isFocused: _hasFocus && index == _index,
+                  labelAlign: index == 0 && isAtEdge ? TextAlign.left : TextAlign.center,
+                ),
+              ),
+          ],
+        );
+      },
     ),
   );
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.button, required this.isFocused});
+  const _RoundButton({required this.button, required this.size, required this.isFocused, required this.labelAlign});
 
   final TransportButton button;
+  final double size;
   final bool isFocused;
+  final TextAlign labelAlign;
 
-  static const _mainSize = 72.0;
-  static const _size = 54.0;
+  static const mainSize = 72.0;
+  static const usualSize = 54.0;
 
-  /// Longer than the button is wide, so it runs out over both sides.
+  /// Longer than the button is wide, so it runs out over both sides, or only to the right.
   static const _labelWidth = 320.0;
 
   @override
@@ -298,19 +321,20 @@ class _RoundButton extends StatelessWidget {
       spacing: 6,
       children: [
         SizedBox(
-          height: _mainSize,
+          height: mainSize,
           child: Center(child: _buildCircle()),
         ),
         SizedBox(
-          width: button.isMain ? _mainSize : _size,
+          width: size,
           height: 20,
           child: isFocused
               ? OverflowBox(
+                  alignment: labelAlign == TextAlign.left ? Alignment.centerLeft : Alignment.center,
                   maxWidth: _labelWidth,
                   child: Text(
                     button.label,
                     style: TextStyles.small.copyWith(color: Palette.text),
-                    textAlign: TextAlign.center,
+                    textAlign: labelAlign,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -322,7 +346,6 @@ class _RoundButton extends StatelessWidget {
   );
 
   Widget _buildCircle() {
-    final size = button.isMain ? _mainSize : _size;
     final color = isFocused ? Palette.onFocus : (button.isOn ? Palette.accent : Palette.text);
     return SizedBox.square(
       dimension: size,
@@ -336,7 +359,7 @@ class _RoundButton extends StatelessWidget {
             ),
             child: Icon(
               button.icon,
-              size: button.isMain ? 40 : 27,
+              size: button.isMain ? 40 : size / 2,
               color: button.isFaint ? color.withValues(alpha: 0.35) : color,
             ),
           ),

@@ -117,6 +117,10 @@ class _SliderPainter extends CustomPainter {
 class VolumeControl extends StatelessWidget {
   const VolumeControl({super.key, required this.player});
 
+  static const _signSize = 24.0;
+  static const _signPadding = 8.0;
+  static final width = _signSize + 2 * _signPadding + VolumeSlider._size.width;
+
   final QueuePlayer player;
 
   @override
@@ -132,8 +136,8 @@ class VolumeControl extends StatelessWidget {
           child: Pressable(
             onPress: player.toggleMute,
             child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Icon(volumeIcon(volume), size: 24, color: Palette.text),
+              padding: const EdgeInsets.all(_signPadding),
+              child: Icon(volumeIcon(volume), size: _signSize, color: Palette.text),
             ),
           ),
         ),

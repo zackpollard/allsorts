@@ -4,7 +4,9 @@ import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/line_mouse.dart';
 import 'package:client/components/load_view.dart';
+import 'package:client/components/pressable.dart';
 import 'package:client/components/reading_page.dart';
+import 'package:client/components/volume.dart';
 import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
@@ -25,6 +27,7 @@ import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/search_view.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +116,31 @@ void main() {
       await _use(ctx, _toQueue);
       expect(tester.getSize(cover).width, moreOrLessEquals(besideQueue));
       expect(tester.getRect(find.byType(QueuePanel)).left, greaterThan(tester.getRect(cover).right));
+      await ctx.finish();
+    });
+  }
+
+  for (final window in const [Size(640, 360), Size(853, 480), Size(1000, 600)]) {
+    testWidgets('everything has a place of its own in a window of ${window.width} x ${window.height}', (tester) async {
+      final ctx = await _listen(tester, songs: 3, window: window);
+      Rect rectOf(IconData icon) =>
+          tester.getRect(find.ancestor(of: find.byIcon(icon), matching: find.byType(Pressable)).first);
+      final volume = tester.getRect(find.byType(VolumeControl));
+
+      expect(rectOf(AppIcons.more).right, lessThanOrEqualTo(volume.left));
+      expect(rectOf(AppIcons.queue).left, greaterThan(0));
+      expect(volume.center.dy, moreOrLessEquals(rectOf(AppIcons.pause).top + 36));
+      expect(tester.getRect(find.byType(Cover)).right, lessThan(tester.getRect(find.text('Song 1')).left));
+
+      await _use(ctx, _toQueue);
+      expect(tester.getSize(find.byType(QueuePanel)).width, greaterThan(window.width / 3));
+
+      await ctx.press([left]);
+      final words = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text('No lyrics for this song'), matching: find.byType(RichText)),
+      );
+      final box = words.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 23)).single.toRect();
+      expect(words.localToGlobal(box.topLeft).dx, greaterThan(0));
       await ctx.finish();
     });
   }

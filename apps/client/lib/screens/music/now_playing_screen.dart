@@ -55,6 +55,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   static const _titleWidth = 560.0;
   static const _sideWidth = 350.0;
 
+  /// The most of a narrow page that this takes.
+  static const _sideShare = 0.4;
+
   late final Session _session = SessionScope.of(context);
   late final MusicPlayer _music = _session.music;
   late final QueuePlayer _player = _session.player;
@@ -293,6 +296,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     return true;
   }
 
+  bool get _isLow => Room.of(context).isLow;
+
+  double get _gap => _isLow ? 8 : 18;
+
+  double get _bottom => _isLow ? 10 : 22;
+
+  /// In a wide window the buttons are in the middle, and the volume has room beside them.
+  double get _volumeRoom =>
+      ServicesScope.of(context).platform.isAtDesk && !Room.of(context).isWide ? VolumeControl.width + 14 : 0;
+
   @override
   Widget build(BuildContext context) => Directionality(
     // Time runs from left to right in every language.
@@ -305,13 +318,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         children: [
           CoverGlow(artwork: _song.poster),
           Padding(
-            padding: Room.sidesOf(context).copyWith(top: 44, bottom: 22),
+            padding: Room.sidesOf(context).copyWith(top: 44, bottom: _bottom),
             child: Column(
               children: [
                 Expanded(
                   child: AnimatedSwitcher(duration: backdropFade, child: _buildStage()),
                 ),
-                const SizedBox(height: 18),
+                SizedBox(height: _gap),
                 SizedBox(
                   width: _timelineWidth,
                   child: SongTimeline(
@@ -320,8 +333,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                     onSelect: () => unawaited(_music.togglePause()),
                   ),
                 ),
-                const SizedBox(height: 14),
-                TransportRow(focusNode: _buttonsNode, buttons: _buttons()),
+                SizedBox(height: _gap - 4),
+                Padding(
+                  padding: EdgeInsets.only(right: _volumeRoom),
+                  child: TransportRow(focusNode: _buttonsNode, buttons: _buttons()),
+                ),
               ],
             ),
           ),
@@ -329,7 +345,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             // In line with the buttons.
             Positioned(
               right: Room.sidesOf(context).right,
-              bottom: 64,
+              bottom: _bottom + 42,
               child: VolumeControl(player: _player),
             ),
           if (_offer case final SleepOffer offer)
@@ -351,7 +367,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   Widget _buildStage() {
     final side = _side;
     final canvas = MediaQuery.sizeOf(context);
-    final title = _Title(song: _song, line: _describeState(), isBig: side == _Side.none);
+    final title = _Title(song: _song, line: _describeState(), isBig: side == _Side.none && !_isLow);
     if (side == _Side.none) {
       return Row(
         key: ValueKey(side),
@@ -363,7 +379,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             size: _coverSize(
               430,
               canvas: canvas,
-              room: canvas.width - Room.sidesOf(context).horizontal - 60 - _titleWidth,
+              room: max(canvas.width / 4, canvas.width - Room.sidesOf(context).horizontal - 60 - _titleWidth),
             ),
           ),
           Flexible(
@@ -380,12 +396,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       spacing: 64,
       children: [
         SizedBox(
-          width: max(_sideWidth, cover),
+          width: max(min(_sideWidth, canvas.width * _sideShare), cover),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 20,
             children: [
-              Cover(item: _song, size: cover),
+              if (cover > 0) Cover(item: _song, size: cover),
               title,
             ],
           ),
