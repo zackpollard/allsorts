@@ -81,6 +81,28 @@ void main() => withServer('media', (find) {
     expect((await tree.search(album.title)).map((entry) => entry.id), contains(album.id));
   });
 
+  test('songs are found by what is heard of their names, however "and" is written', () async {
+    final songs = await find().client.library.getItems(
+      recursive: true,
+      includeItemTypes: const [BaseItemKind.audio],
+      limit: 1000,
+    );
+    String say(String name) => name.contains('&') ? spokenName(name) : spokenName(name).replaceAll(' and ', ' & ');
+    final names = {
+      for (final item in songs.items)
+        if (say(item.name!) != plainName(item.name!) && say(item.name!).contains(' ')) item.name!,
+    };
+    if (names.isEmpty) {
+      markTestSkipped('Every song here is called what one says');
+      return;
+    }
+
+    for (final name in names.take(20)) {
+      final play = await tree.playWish(MediaWish(words: say(name), song: say(name)));
+      expect(spokenName(play.items.first.name!), spokenName(name), reason: name);
+    }
+  });
+
   test('nothing is found for words that nobody has', () {
     expect(
       tree.playWish(const MediaWish(words: 'xqzzt vrrk')),

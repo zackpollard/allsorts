@@ -71,7 +71,7 @@ class FakeMusic extends FakeServer {
     final genres = read('genreIds');
     final parent = query['parentId']?.single;
     final term = switch (query['searchTerm']?.single) {
-      final String term => plainName(term),
+      final String term => _clean(term).trim(),
       null => null,
     };
     final media = read('mediaTypes');
@@ -86,7 +86,7 @@ class FakeMusic extends FakeServer {
             (!(filters.contains('IsFavorite') || query['isFavorite']?.single == 'true') ||
                 _data(item)['IsFavorite'] == true) &&
             (!filters.contains('IsPlayed') || _data(item)['Played'] == true) &&
-            (term == null || plainName(item['Name']! as String).contains(term)))
+            (term == null || _clean(item['Name']! as String).contains(term)))
           item,
     ];
     if (query['sortBy']?.first == 'DatePlayed') {
@@ -99,6 +99,10 @@ class FakeMusic extends FakeServer {
       'TotalRecordCount': found.length,
     };
   }
+
+  /// How names are compared since Jellyfin 12.
+  static String _clean(String name) =>
+      plainName(name).replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ').replaceAll(RegExp(r'\s+'), ' ');
 
   static bool _fits(Set<String>? wanted, List<Object?> values) => wanted == null || values.any(wanted.contains);
 

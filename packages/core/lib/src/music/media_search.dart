@@ -41,6 +41,8 @@ class MediaSearch {
   /// Between a title and whose it is.
   static final _by = RegExp(r'\s+by\s+', caseSensitive: false);
 
+  static final _contracted = RegExp(r'(?<=..)(s|t|d|m|re|ll|ve)$');
+
   final JellyfinClient _client;
   final MediaShelves _shelves;
 
@@ -118,26 +120,62 @@ class MediaSearch {
 
   static _Fit _fit(BaseItemDto item, String said) {
     final wanted = spokenName(said);
-    final names = [for (final name in _namesOf(item)) spokenName(name)];
-    if (names.any((name) => _join(name) == _join(wanted))) {
+    if (_isCalled(item, said)) {
       return _Fit.same;
     }
 
-    return names.any((name) => name.startsWith('$wanted ')) ? _Fit.begins : _Fit.contains;
+    return _namesOf(item).any((name) => name.startsWith('$wanted ')) ? _Fit.begins : _Fit.contains;
   }
 
+  static bool _isCalled(BaseItemDto item, String said) =>
+      _namesOf(item).any((name) => _join(name) == _join(spokenName(said)));
+
+  static bool _holds(BaseItemDto item, String said) =>
+      _isCalled(item, said) || _namesOf(item).any((name) => name.contains(spokenName(said)));
+
   /// The files of a book are called something else than the book.
-  static List<String> _namesOf(BaseItemDto item) => [?item.name, ?item.wholeName];
+  static List<String> _namesOf(BaseItemDto item) => [
+    for (final name in [?item.name, ?item.wholeName]) spokenName(name),
+  ];
 
   /// "AC DC" is AC/DC, and "Hip Hop" is Hiphop.
   static String _join(String words) => words.replaceAll(' ', '');
 
-  Future<List<List<BaseItemDto>>> _find(String name, List<BaseItemKind> kinds, {List<String>? artistIds}) =>
+  /// The server finds a name by the signs in it, which nobody says: "Simon & Garfunkel" has no "and" for it, and "Don't"
+  /// is two words. So when nothing is called [name], all that has its longest word is looked through as well.
+  Future<List<List<BaseItemDto>>> _find(String name, List<BaseItemKind> kinds, {List<String>? artistIds}) async {
+    final said = name.trim();
+    final found = await _askAll(said, kinds, artistIds: artistIds);
+    final word = _longestWord(said);
+    final isFound = found.any((items) => items.any((item) => _isCalled(item, said)));
+    if (isFound || word.isEmpty || word == said.toLowerCase()) {
+      return found;
+    }
+
+    final others = await _askAll(word, kinds, artistIds: artistIds);
+    return [
+      for (final (index, items) in found.indexed)
+        [
+          ...{
+            for (final item in items.followedBy(others[index].where((item) => _holds(item, said)))) item.id: item,
+          }.values,
+        ],
+    ];
+  }
+
+  /// Without what may stand behind an apostrophe. Every name that has the whole word has the rest of it too.
+  static String _longestWord(String said) => spokenName(said)
+      .split(' ')
+      .where((word) => word != 'and')
+      .map((word) => word.replaceFirst(_contracted, ''))
+      .fold('', (longest, word) => word.length > longest.length ? word : longest);
+
+  Future<List<List<BaseItemDto>>> _askAll(String name, List<BaseItemKind> kinds, {List<String>? artistIds}) =>
       Future.wait([
         for (final kind in kinds)
           switch (kind) {
             BaseItemKind.audioBook => _findBooks(name, artistIds: artistIds),
-            BaseItemKind.musicArtist => _shelves.findArtists(name.trim()),
+            BaseItemKind.musicArtist => _shelves.findArtists(name),
             _ => _ask(name, kind, artistIds: artistIds),
           },
       ]);
@@ -145,7 +183,7 @@ class MediaSearch {
   /// The server looks for a name anywhere in another one, and does not mind accents and capitals.
   Future<List<BaseItemDto>> _ask(String name, BaseItemKind kind, {List<String>? artistIds}) async =>
       (await _client.library.getItems(
-        searchTerm: name.trim(),
+        searchTerm: name,
         recursive: true,
         includeItemTypes: [kind],
         artistIds: artistIds,

@@ -5,8 +5,10 @@ import 'audiobooks_test.dart' show newBookFile;
 import 'fake_music.dart';
 import 'fakes.dart';
 
-MediaSearch _over(List<Map<String, Object?>> items) {
-  final client = FakeMusic(items).client();
+MediaSearch _over(List<Map<String, Object?>> items) => _of(FakeMusic(items));
+
+MediaSearch _of(FakeMusic server) {
+  final client = server.client();
   return MediaSearch(
     client: client,
     shelves: MediaShelves(
@@ -100,10 +102,32 @@ void main() {
       for (final (name, said) in [
         ('Café', 'CAFE'),
         ("Don't Stop", "don't stop"),
-        ('The Wall', 'the wall'),
-        ('Hip-Hop', 'hip-hop'),
+        ("Don't Stop", 'dont stop'),
+        ("It's", 'its'),
+        ('The Wall', 'wall'),
+        ('Wall', 'the wall'),
+        ('Hip-Hop', 'hip hop'),
+        ('Simon & Garfunkel', 'simon and garfunkel'),
+        ('U & I', 'u and i'),
       ]) {
         expect(await _best([aSong('x $name'), aSong(name)], MediaWish(words: said)), 'song $name', reason: said);
+        expect(await _best([aSong('x $name')], MediaWish(words: said)), 'song x $name', reason: said);
+      }
+    });
+
+    test('may leave out signs in the name of an artist', () async {
+      final items = [anArtist('Simon & Garfunkel'), aSong('Home', by: 'Simon & Garfunkel'), aSong('Home', id: 'other')];
+
+      expect(await _best(items, const MediaWish(words: 'home by simon and garfunkel')), 'song Home');
+      expect(await _best(items, const MediaWish(words: 'simon and garfunkel')), 'artist Simon & Garfunkel');
+    });
+
+    test('is looked for once when something is called that, or there is no other word', () async {
+      final server = FakeMusic([aSong('Going Home'), aSong('Night Boat'), aSong('Sand')]);
+      for (final words in ['night boat', 'home', 'and']) {
+        await _of(server).findBest(MediaWish(words: words, song: words));
+        expect(server.requests.where((request) => request.uri.path == '/Items'), hasLength(1));
+        server.requests.clear();
       }
     });
 
@@ -175,6 +199,7 @@ void main() {
       expect(await _best(items, const MediaWish(words: 'away')), isNull);
       expect(await _best(items, const MediaWish(words: 'home by two')), isNull);
       expect(await _best(items, const MediaWish(words: 'home by nobody')), isNull);
+      expect(await _best([aSong('Hear Things')], const MediaWish(words: 'heart')), isNull);
     });
   });
 }
