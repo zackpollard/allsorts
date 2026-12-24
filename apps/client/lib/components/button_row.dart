@@ -481,20 +481,26 @@ class _ButtonRowState extends State<ButtonRow> {
   int _countNames(int pinned, double room) {
     var excess = _gap * (_trailingStart - pinned - 1) - room;
     for (var index = pinned; index < _trailingStart; index++) {
-      excess += _Button.measure(widget.actions[index], context);
+      excess += _Button.measure(widget.actions[index], context, inset: _inset);
     }
 
     var named = _trailingStart;
     while (excess > 0 && named > pinned) {
       named--;
       excess -=
-          _Button.measure(widget.actions[named], context) -
-          _Button.measure(widget.actions[named], context, isNameless: true);
+          _Button.measure(widget.actions[named], context, inset: _inset) -
+          _Button.measure(widget.actions[named], context, inset: _inset, isNameless: true);
     }
     return named;
   }
 
   double get _gap => widget.isQuiet ? 4 : 14;
+
+  /// Beside each name. Those without a ground begin in one line with the rest of the page, also where its margin is small.
+  double get _inset => switch (Room.of(context)) {
+    Room(isNarrow: true, :final margin) when widget.isQuiet => margin,
+    _ => 20,
+  };
 
   Widget _line(List<Widget> children) => Row(mainAxisSize: MainAxisSize.min, spacing: _gap, children: children);
 
@@ -509,6 +515,7 @@ class _ButtonRowState extends State<ButtonRow> {
         isFocused: _hasFocus && index == _index,
         isQuiet: widget.isQuiet,
         isNameless: isNameless,
+        inset: _inset,
       ),
     );
   }
@@ -551,7 +558,13 @@ class _Places {
 }
 
 class _Button extends StatelessWidget {
-  const _Button({required this.action, required this.isFocused, required this.isQuiet, required this.isNameless});
+  const _Button({
+    required this.action,
+    required this.isFocused,
+    required this.isQuiet,
+    required this.isNameless,
+    required this.inset,
+  });
 
   static const _iconSize = 22.0;
   static const _gap = 9.0;
@@ -563,14 +576,17 @@ class _Button extends StatelessWidget {
   /// Whether there is no room for its name. Without an icon it keeps it all the same.
   final bool isNameless;
 
+  /// Beside its name.
+  final double inset;
+
   static bool _isShort(RowAction action, {required bool isNameless}) =>
       action.isIconOnly || isNameless && action.icon != null;
 
-  static double _paddingOf(RowAction action, {required bool isNameless}) =>
-      _isShort(action, isNameless: isNameless) ? 13 : 20;
+  static double _paddingOf(RowAction action, {required bool isNameless, required double inset}) =>
+      _isShort(action, isNameless: isNameless) ? 13 : inset;
 
   /// How wide it is, with the typeface and the size of texts of what is [around].
-  static double measure(RowAction action, BuildContext around, {bool isNameless = false}) {
+  static double measure(RowAction action, BuildContext around, {required double inset, bool isNameless = false}) {
     final widths = [
       if (action.icon != null) _iconSize,
       if (!_isShort(action, isNameless: isNameless)) _measureText(action.label, around),
@@ -578,7 +594,7 @@ class _Button extends StatelessWidget {
     ];
     return widths.fold(0.0, (sum, width) => sum + width) +
         _gap * (widths.length - 1) +
-        2 * _paddingOf(action, isNameless: isNameless);
+        2 * _paddingOf(action, isNameless: isNameless, inset: inset);
   }
 
   static double _measureText(String text, BuildContext around) =>
@@ -593,7 +609,10 @@ class _Button extends StatelessWidget {
       label: action._words,
       excludeSemantics: true,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: _paddingOf(action, isNameless: isNameless), vertical: 11),
+        padding: EdgeInsets.symmetric(
+          horizontal: _paddingOf(action, isNameless: isNameless, inset: inset),
+          vertical: 11,
+        ),
         decoration: BoxDecoration(
           color: isFocused ? Palette.focus : (isQuiet ? Palette.clear : Palette.surfaceRaised),
           borderRadius: BorderRadius.circular(Sizes.radius),

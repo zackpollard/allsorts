@@ -230,6 +230,7 @@ void main() {
       WidgetTester tester,
       List<RowAction> actions, {
       RowKind kind = RowKind.actions,
+      bool isQuiet = false,
       double growth = 1,
       FocusNode? focusNode,
     }) async {
@@ -259,6 +260,7 @@ void main() {
                         padding: const EdgeInsets.all(16),
                         child: ButtonRow(
                           kind: kind,
+                          isQuiet: isQuiet,
                           focusNode: focusNode,
                           isAutofocused: focusNode == null,
                           actions: actions,
@@ -437,6 +439,14 @@ void main() {
       final tops = [for (final label in long) placeOf(tester, label).top];
       expect(tops, [for (var i = 0; i < 5; i++) 16 + 62 * i]);
       expect(find.text('More'), findsNothing);
+    });
+
+    testWidgets('names without a ground begin where everything else on the page does', (tester) async {
+      await showNarrow(tester, [newAction('Guide'), newAction('Channels')], kind: RowKind.tools, isQuiet: true);
+
+      final row = tester.getRect(find.byType(ButtonRow));
+      expect(tester.getRect(find.text('Guide')).left - row.left, const Room(step: RoomStep.narrow).margin);
+      expect(row.width, tester.getRect(find.text('Channels')).right + 16 - row.left);
     });
 
     testWidgets('tools stay in one line that scrolls', (tester) async {
