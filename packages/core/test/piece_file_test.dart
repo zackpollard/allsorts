@@ -260,9 +260,9 @@ void main() {
     test('is over when the server twice has no more', () async {
       final sut = await make(6);
       expect(sut.isOver, isFalse);
-      expect(await put(sut, film.pieceAt(5, from: 5), isSought: true), PieceUse.known);
+      expect(await put(sut, film.pieceAt(5, from: 4), isSought: true), PieceUse.known);
       expect(sut.isOver, isFalse);
-      expect(await put(sut, film.pieceAt(5, from: 5), isSought: true), PieceUse.known);
+      expect(await put(sut, film.pieceAt(5, from: 4), isSought: true), PieceUse.known);
       expect(sut.isOver, isTrue);
     });
   });

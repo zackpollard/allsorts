@@ -41,6 +41,9 @@ class PieceJoiner {
   /// Whether the pictures are not those from before the break.
   bool _isRemade = false;
 
+  /// Where the pictures ended when the server last began anew, or the sound where there are none.
+  int _endBefore = 0;
+
   /// Of the last piece that was looked at.
   int? _sequence;
   bool _isAtEnd = false;
@@ -80,12 +83,19 @@ class PieceJoiner {
       return (use: PieceUse.next, runs: fragment.runs);
     }
 
+    final lead = _lead;
     if (!isGoingOn) {
       _isOver = _isAtEnd && !fragment.runs.any(_isBeyond);
       _isAtEnd = false;
+      _endBefore = lead.end;
       _shifts.clear();
       _joined.clear();
     }
+    if (_isOver) {
+      // Where there is no next piece, the server begins some seconds before the end, and calls that the next one.
+      return _known;
+    }
+
     if (!isGoingOn && !isSought) {
       return _apart;
     }
@@ -100,22 +110,22 @@ class PieceJoiner {
       _shifts[run.trackId] = shift;
       placed.add(_fit(run, shift));
     }
-    final lead = _lead;
     if (!_shifts.containsKey(lead.track.id)) {
       return _apart;
     }
 
+    // Also with pictures that came in the place of others.
+    _isAtEnd = placed.any((run) => run.trackId == lead.track.id && _isAbout(run.end, _endBefore, lead));
     if (!placed.any(_isNews)) {
-      _isAtEnd = placed.any((run) => run.trackId == lead.track.id && _isAtEndOf(lead, run.end));
-      return (use: PieceUse.known, runs: const []);
+      return _known;
     }
 
     final fresh = [...placed.where((run) => !run.isEmpty)];
-    _isAtEnd = false;
     return fresh.any(_isTorn) ? _apart : (use: PieceUse.next, runs: [...fresh.map(_join)]);
   }
 
   static const ({PieceUse use, List<SampleRun> runs}) _apart = (use: PieceUse.apart, runs: []);
+  static const ({PieceUse use, List<SampleRun> runs}) _known = (use: PieceUse.known, runs: []);
 
   /// Null when nothing of [run] is here, or not enough to be sure.
   int? _findShift(SampleRun run, {required Duration startsAt}) {
@@ -207,11 +217,12 @@ class PieceJoiner {
   /// Whether [run] begins after everything of its track.
   bool _isBeyond(SampleRun run) {
     final samples = _samplesOf(run);
-    return !samples.isEmpty && (run.start >= samples.end || _isAtEndOf(samples, run.start));
+    return !samples.isEmpty && (run.start >= samples.end || _isAbout(run.start, samples.end, samples));
   }
 
-  static bool _isAtEndOf(TrackSamples samples, int time) =>
-      (samples.end - time).abs() <= samples.runs.last.durations.last ~/ 2;
+  /// Whether two times of a track are the same one but for less than a picture.
+  static bool _isAbout(int time, int other, TrackSamples samples) =>
+      (time - other).abs() <= samples.runs.last.durations.last ~/ 2;
 
   /// The last bits of sound are now in one piece and now in the next.
   bool _isNews(SampleRun run) {

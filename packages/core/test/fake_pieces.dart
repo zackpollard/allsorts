@@ -21,11 +21,13 @@ class FakeFilm {
   FakeFilm({
     this.pieceCount = 6,
     this.lacking = 0,
+    this.tail = 0,
     this.isSong = false,
     this.codec = 'hvc1',
     this.lead = 0,
     this.lostShift,
     this.findEarly,
+    this.isRandom = false,
     int seed = 1,
   }) : _seed = seed;
 
@@ -33,6 +35,10 @@ class FakeFilm {
 
   /// How much shorter than the others the last piece is.
   final int lacking;
+
+  /// How much longer it is by the word of the server than there are pictures and sound. Its list then names one more piece,
+  /// which there is not.
+  final int tail;
 
   /// Whether it has no pictures. Then the server counts from 0 again whenever it begins anew.
   final bool isSong;
@@ -45,8 +51,12 @@ class FakeFilm {
   final int? lostShift;
 
   /// Of a picture that is converted: how much earlier than it was asked for the server begins, by the piece. Its pictures
-  /// are others each time, and so are the places where its pieces begin.
+  /// are others wherever it begins, and so are the places where its pieces begin.
   final int Function(int from)? findEarly;
+
+  /// Whether they are also others each time it begins at the same place.
+  final bool isRandom;
+  int _runs = 0;
   final int _seed;
 
   static const pieceLength = 3000;
@@ -57,6 +67,20 @@ class FakeFilm {
   static const _delay = _pictureLength;
 
   int get length => pieceCount * pieceLength - lacking;
+
+  int get listedCount => ((length + tail) / pieceLength).ceil();
+
+  /// The server never begins later than this before the end. What comes then has the number that it was asked for.
+  static const _leastRest = 5000;
+
+  int _beginOf(int from) {
+    final latest = length + tail - _leastRest;
+    final grid = isSong || findEarly != null ? _pictureLength : pieceLength;
+    return from * pieceLength <= latest ? from * pieceLength : latest ~/ grid * grid;
+  }
+
+  /// Whether there is anything at [index] when the server began at [from].
+  bool hasPiece(int index, {required int from}) => _beginOf(from) + (index - from) * pieceLength < length;
 
   int _lengthOf(int track) => track == _video ? _pictureLength : _bitLength;
 
@@ -74,7 +98,7 @@ class FakeFilm {
 
   /// The pictures of a converted film when the server began at [from].
   List<Sample> remadeFrom(int from) {
-    final start = from * pieceLength - (from == 0 ? 0 : findEarly!(from));
+    final start = _beginOf(from) - (from == 0 ? 0 : findEarly!(from));
     return [
       for (var time = start; time < length; time += _pictureLength)
         (
@@ -158,15 +182,16 @@ class FakeFilm {
   /// After it has begun anew the first pictures follow each other too fast, and the sound sets in late.
   Uint8List pieceAt(int index, {int from = 0}) {
     final isFirst = index == from;
+    _runs += isFirst ? 1 : 0;
     final isLate = isFirst && index > 0;
-    final start = index * pieceLength;
+    final start = _beginOf(from) + (index - from) * pieceLength;
     final end = min(length, start + pieceLength);
     final runs = [
       if (isSong)
-        _runOf(_audio, start, end, countedFrom: from * pieceLength)
+        _runOf(_audio, start, end, countedFrom: _beginOf(from))
       else ...[
         if (from > 0 && findEarly != null)
-          _remadeRun(index, from)
+          _remadeRun(start, from)
         else
           _runOf(_video, start, end, squashed: isLate ? 4 : 0),
         _runOf(_audio, start, end, lateBy: isLate ? 660 : 0),
@@ -201,14 +226,14 @@ class FakeFilm {
     ]);
   }
 
-  _Run _remadeRun(int index, int from) {
-    final start = index * pieceLength - findEarly!(from);
-    final end = index == pieceCount - 1 ? length : start + pieceLength;
+  _Run _remadeRun(int place, int from) {
+    final start = place - findEarly!(from);
+    final end = place + pieceLength >= length ? length : start + pieceLength;
     final samples = remadeFrom(from).where((sample) => sample.time >= start && sample.time < end);
     final fields = <int>[];
     final bytes = <int>[];
     for (final sample in samples) {
-      final own = _bytesOf(_video, sample.time ~/ _pictureLength, from: from);
+      final own = _bytesOf(_video, sample.time ~/ _pictureLength, from: isRandom ? 100 * _runs : from);
       fields.addAll([_pictureLength, own.length, sample.isKey ? 0 : _needsOthers, sample.shift]);
       bytes.addAll(own);
     }
@@ -299,8 +324,8 @@ class FakeConversions extends FakeSource {
   String _list(String query) => [
     '#EXTM3U',
     '#EXT-X-MAP:URI="hls1/main/-1.mp4?$query"',
-    for (var i = 0; i < film.pieceCount; i++) ...[
-      '#EXTINF:${FakeFilm.pieceLength / 1000}, nodesc',
+    for (var i = 0; i < film.listedCount; i++) ...[
+      '#EXTINF:${min(FakeFilm.pieceLength, film.length + film.tail - i * FakeFilm.pieceLength) / 1000}, nodesc',
       'hls1/main/$i.mp4?$query',
     ],
     '#EXT-X-ENDLIST',
@@ -318,6 +343,8 @@ class FakeConversions extends FakeSource {
     final run = _runs[name];
     if (run == null || number < run.from || number > run.next) {
       _begin(name, number);
+    } else if (!film.hasPiece(number, from: run.from)) {
+      _runs[name] = (from: number, next: number);
     }
     final from = _runs[name]!.from;
     _runs[name] = (from: from, next: max(number + 1, _runs[name]!.next));

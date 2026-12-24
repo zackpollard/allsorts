@@ -68,6 +68,36 @@ void main() {
     expect(reports.last.received, folder.files['film']!.length);
   });
 
+  // Its pictures are over before its sound, or the server has counted wrong.
+  group('a film that is shorter than its list', () {
+    Future<Map<int, List<Sample>>> fetch(FakeFilm shorter) async {
+      source.film = film = shorter;
+      await want(newFetcher(), [order()]);
+      await untilItRests();
+      expect(reports.last.phase, FetchPhase.done);
+      return readSamples(folder.files['film']!);
+    }
+
+    test('keeps its end', () async {
+      await fetch(FakeFilm(tail: 95));
+      expectFilm();
+    });
+
+    for (final isRandom in [false, true]) {
+      test('keeps its end when its picture is converted${isRandom ? ', and never twice the same' : ''}', () async {
+        final {1: pictures, 2: sound} = await fetch(FakeFilm(tail: 95, findEarly: (from) => 0, isRandom: isRandom));
+        expect([for (final picture in pictures) picture.time], [for (final picture in film.samplesOf(1)) picture.time]);
+        expect(sound, film.samplesOf(2));
+        // It is asked for what is not there, then whether it comes to the same end again.
+        expect(source.pieces, [0, 1, 2, 3, 4, 5, 6, 4, 5, 6]);
+      });
+    }
+
+    test('keeps its end when there is only sound', () async {
+      expect(await fetch(FakeFilm(tail: 95, isSong: true)), {2: film.samplesOf(2)});
+    });
+  });
+
   test('says how much there will be by how far it is', () async {
     source
       ..chunk = fetchBlockBytes
