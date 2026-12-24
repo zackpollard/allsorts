@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -105,6 +107,85 @@ void main() {
     test('are nothing that other players say a word about', () {
       expect(findRules(_capabilities), isEmpty);
       expect(canPlayPicture(newVideo(isInterlaced: true), _capabilities), isTrue);
+    });
+  });
+
+  group('a video that stands on its side', () {
+    PlaybackCapabilities newDevice({required bool isUprightShown}) => PlaybackCapabilities(
+      containers: const ['mp4'],
+      video: [
+        VideoSupport(
+          codec: 'h264',
+          maxWidth: 1920,
+          maxHeight: 1080,
+          isUprightShown: isUprightShown,
+          rates: const [(above: 0, perSecond: 60), (above: 1280, perSecond: 30)],
+        ),
+      ],
+      audioCodecs: const ['aac'],
+      segmentFormat: SegmentFormat.ts,
+      segmentVideoCodecs: const ['h264'],
+      segmentAudioCodecs: const ['aac'],
+    );
+    MediaStream newVideo(int? width, int? height, {double rate = 25}) => MediaStream.of(
+      type: MediaStreamType.video,
+      codec: 'h264',
+      width: width,
+      height: height,
+      referenceFrameRate: rate,
+    );
+    bool isShown(MediaStream video, {bool isUprightShown = true}) =>
+        canPlayPicture(MediaSourceInfo.of(mediaStreams: [video]), newDevice(isUprightShown: isUprightShown));
+
+    for (final (width, height, rate, isPlayed) in [
+      (1080, 1920, 25.0, true),
+      (1920, 1080, 25.0, true),
+      (1080, 2340, 25.0, false),
+      (1088, 1920, 25.0, false),
+      (1920, 1200, 25.0, false),
+      (1080, 1920, 60.0, false),
+      (720, 1280, 60.0, true),
+      (1080, 1080, 60.0, true),
+      (null, 1920, 25.0, false),
+      (1080, null, 25.0, true),
+    ]) {
+      test('$width x $height with $rate pictures a second is ${isPlayed ? '' : 'not '}played as it is', () {
+        expect(isShown(newVideo(width, height, rate: rate)), isPlayed);
+      });
+    }
+
+    test('is converted where the decoder takes none, to what it always was', () {
+      expect(isShown(newVideo(1080, 1920), isUprightShown: false), isFalse);
+      String describe({required bool isUprightShown, MediaStream? video}) =>
+          jsonEncode(mapDeviceProfile(newDevice(isUprightShown: isUprightShown), maxBitrate: 8000000, video: video));
+
+      final before = describe(isUprightShown: false, video: newVideo(1080, 1920));
+      expect(before, describe(isUprightShown: false, video: newVideo(1920, 1080)));
+      expect(before, describe(isUprightShown: true, video: newVideo(1920, 1080)));
+      expect(describe(isUprightShown: false), describe(isUprightShown: true));
+    });
+
+    test('has the limits of the decoder the other way round, also for what the server makes of it', () {
+      final rules = mapDeviceProfile(
+        newDevice(isUprightShown: true),
+        maxBitrate: 8000000,
+        video: newVideo(2160, 3840),
+      ).codecProfiles.where((rule) => rule.type == CodecType.video);
+
+      String describe(ProfileCondition rule) => '${rule.property?.value} ${rule.value}';
+      expect(rules.first.conditions.map(describe), containsAll(['Width 1080', 'Height 1920']));
+      expect(rules.skip(1).map((rule) => rule.applyConditions.map(describe).single), ['Height 1', 'Height 1281']);
+    });
+
+    test('is no wider than someone wants all of them to be', () {
+      final rules = mapDeviceProfile(
+        newDevice(isUprightShown: true),
+        maxBitrate: 8000000,
+        video: newVideo(1080, 1920),
+        choices: const ConversionChoices(maxWidth: 720, isWidthForAll: true),
+      ).codecProfiles.first.conditions;
+
+      expect(rules.firstWhere((rule) => rule.property == ProfileConditionValue.width).value, '720');
     });
   });
 

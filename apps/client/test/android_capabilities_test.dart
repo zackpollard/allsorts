@@ -28,7 +28,7 @@ Map<String, Object?> _newDecoder(String type, {List<List<int>> profiles = const 
 };
 
 /// What a Philips TV of 2022 with Android 11 says, as far as it matters here.
-Map<String, Object?> _newPhilips() => {
+Map<String, Object?> newPhilips() => {
   'video': [
     _newDecoder(
       'video/avc',
@@ -71,41 +71,41 @@ void main() {
       readCapabilities(facts).video.where((support) => support.codec == codec).firstOrNull;
 
   test('says whether the screen has more than one rate', () {
-    expect(readCapabilities(_newPhilips()).hasScreenRates, isFalse);
-    expect(readCapabilities({..._newPhilips(), 'hasScreenRates': true}).hasScreenRates, isTrue);
+    expect(readCapabilities(newPhilips()).hasScreenRates, isFalse);
+    expect(readCapabilities({...newPhilips(), 'hasScreenRates': true}).hasScreenRates, isTrue);
   });
 
   group('a TV with Dolby Vision', () {
     test('plays 4K in every kind of HDR', () {
-      final hevc = videoOf(_newPhilips(), 'hevc')!;
+      final hevc = videoOf(newPhilips(), 'hevc')!;
 
       expect((hevc.maxWidth, hevc.maxHeight, hevc.maxBitDepth, hevc.maxLevel), (4096, 2160, 10, 183));
       expect(hevc.profiles, unorderedEquals(['Main', 'Main 10']));
       expect(hevc.ranges, unorderedEquals([VideoRangeType.sdr, _hdr10, VideoRangeType.hdr10Plus, _hlg]));
-      expect(readCapabilities(_newPhilips()).hdr, [_dolbyVision, _hdr10, _hlg]);
+      expect(readCapabilities(newPhilips()).hdr, [_dolbyVision, _hdr10, _hlg]);
     });
 
     test('gets Dolby Vision as long as nobody packs it anew, as only the file says that it is one', () {
-      final hevc = videoOf(_newPhilips(), 'hevc')!;
+      final hevc = videoOf(newPhilips(), 'hevc')!;
 
       expect(hevc.rangesInFiles, containsAll([_dolbyVision, VideoRangeType.doviWithHDR10, VideoRangeType.doviWithHLG]));
     });
 
     test('gets no second layer of Dolby Vision, of which Media3 plays only the sound', () {
-      final hevc = videoOf(_newPhilips(), 'hevc')!;
+      final hevc = videoOf(newPhilips(), 'hevc')!;
 
       expect([...hevc.ranges, ...hevc.rangesInFiles], isNot(contains(VideoRangeType.doviWithEL)));
       expect([...hevc.ranges, ...hevc.rangesInFiles], isNot(contains(VideoRangeType.doviWithELHDR10Plus)));
     });
 
     test('gets no Dolby Vision in AV1 that has no other picture inside', () {
-      final av1 = videoOf(_newPhilips(), 'av1')!;
+      final av1 = videoOf(newPhilips(), 'av1')!;
 
       expect(av1.rangesInFiles, allOf(contains(VideoRangeType.doviWithHDR10), isNot(contains(_dolbyVision))));
     });
 
     test('has the server convert Dolby Vision alone where nothing decodes it', () {
-      final facts = _newPhilips();
+      final facts = newPhilips();
       (facts['video']! as List<Object?>).removeWhere((decoder) => decoder.toString().contains('[32, 256]'));
 
       expect(videoOf(facts, 'hevc')!.rangesInFiles, isNot(contains(_dolbyVision)));
@@ -113,14 +113,14 @@ void main() {
   });
 
   test('a screen without HDR gets nothing but ordinary colours, so that the server converts the rest', () {
-    final sut = readCapabilities({..._newPhilips(), 'hdr': <String>[]});
+    final sut = readCapabilities({...newPhilips(), 'hdr': <String>[]});
 
     expect(
       {for (final support in sut.video) ...support.ranges.followedBy(support.rangesInFiles)},
       {VideoRangeType.sdr},
     );
     expect(sut.hdr, isEmpty);
-    expect(videoOf({..._newPhilips(), 'hdr': <String>[]}, 'hevc')!.maxBitDepth, 10);
+    expect(videoOf({...newPhilips(), 'hdr': <String>[]}, 'hevc')!.maxBitDepth, 10);
   });
 
   for (final (what, isChip, type, codec, isShown) in [
@@ -133,7 +133,7 @@ void main() {
 
       expect(
         videoOf({
-          ..._newPhilips(),
+          ...newPhilips(),
           'video': [decoder],
         }, codec)!.isInterlacedShown,
         isShown,
@@ -143,7 +143,7 @@ void main() {
 
   test('reads the numbers of each codec by its own table', () {
     Map<String, Object?> facts(String type) => {
-      ..._newPhilips(),
+      ...newPhilips(),
       'video': [
         _newDecoder(
           type,
@@ -171,7 +171,7 @@ void main() {
   ]) {
     test('knows level $android of $codec as $level', () {
       final facts = {
-        ..._newPhilips(),
+        ...newPhilips(),
         'video': [
           _newDecoder(
             type,
@@ -188,7 +188,7 @@ void main() {
 
   test('sends no size and no rate that the decoder has not said it can do', () {
     final sut = videoOf({
-      ..._newPhilips(),
+      ...newPhilips(),
       'video': [
         _newDecoder('video/hevc', sizes: _sizes(uhd: 30)),
         _newDecoder('video/x-vnd.on2.vp9', sizes: _sizes(uhd: 0)),
@@ -200,7 +200,7 @@ void main() {
 
   test('takes the best of several decoders, and leaves out a codec that is too slow at any size', () {
     final facts = {
-      ..._newPhilips(),
+      ...newPhilips(),
       'video': [
         _newDecoder('video/x-vnd.on2.vp9', sizes: _sizes(uhd: 0)),
         _newDecoder('video/x-vnd.on2.vp9'),
@@ -220,7 +220,7 @@ void main() {
 
   group('sound', () {
     test('that only the loudspeakers of the TV take is decoded here', () {
-      final sut = readCapabilities(_newPhilips());
+      final sut = readCapabilities(newPhilips());
 
       expect(sut.passedOn, isEmpty);
       expect(sut.audioCodecs, containsAll(['aac', 'ac3', 'eac3', 'ac4', 'flac', 'opus', 'pcm_s16le']));
@@ -229,12 +229,12 @@ void main() {
     });
 
     test('in DTS is left to the server until someone has heard it from a TV', () {
-      expect(readCapabilities(_newPhilips()).soundCodecs, isNot(contains('dts')));
+      expect(readCapabilities(newPhilips()).soundCodecs, isNot(contains('dts')));
     });
 
     test('that a receiver takes goes there, with as many channels as it says', () {
       final sut = readCapabilities({
-        ..._newPhilips(),
+        ...newPhilips(),
         'sound': ['audio/mp4a-latm'],
         'passedOn': {'audio/ac3': 6, 'audio/vnd.dts': 6, 'audio/true-hd': 8},
         'hasCable': true,
@@ -249,7 +249,7 @@ void main() {
 
     test('of a stick on a TV that takes nothing but stereo is converted to what it can play', () {
       final sut = readCapabilities({
-        ..._newPhilips(),
+        ...newPhilips(),
         'sound': ['audio/mp4a-latm', 'audio/mpeg'],
         'passedOn': <String, int>{},
         'hasCable': true,
@@ -261,7 +261,7 @@ void main() {
   });
 
   test('has no use for M2TS, which Media3 does not read', () {
-    expect(readCapabilities(_newPhilips()).containers, isNot(contains('m2ts')));
+    expect(readCapabilities(newPhilips()).containers, isNot(contains('m2ts')));
     expect(publishedCapabilities.containers, isNot(contains('m2ts')));
   });
 
@@ -273,7 +273,7 @@ void main() {
     tearDown(() => answer(null));
 
     test('before it is known what to ask a server for', () async {
-      answer((_) async => _newPhilips());
+      answer((_) async => newPhilips());
 
       final sut = await AndroidAbilities.ask(MemoryLogger());
 
@@ -282,10 +282,10 @@ void main() {
     });
 
     test('and says so again when somebody connects a receiver', () async {
-      answer((_) async => _newPhilips());
+      answer((_) async => newPhilips());
       final sut = await AndroidAbilities.ask(MemoryLogger());
 
-      final change = MethodCall('change', {..._newPhilips(), 'hasCable': true});
+      final change = MethodCall('change', {...newPhilips(), 'hasCable': true});
       await messenger.handlePlatformMessage(channel.name, channel.codec.encodeMethodCall(change), (_) {});
 
       expect(sut.capabilities.passedOn['ac3'], 6);

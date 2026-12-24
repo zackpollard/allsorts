@@ -28,6 +28,7 @@ class VideoSupport {
     required this.codec,
     this.maxWidth = 3840,
     this.maxHeight = 2160,
+    this.isUprightShown = false,
     this.maxBitDepth = 8,
     this.maxLevel,
     this.ranges = const [VideoRangeType.sdr],
@@ -42,6 +43,10 @@ class VideoSupport {
   final String codec;
   final int maxWidth;
   final int maxHeight;
+
+  /// Whether a video may as well stand on its side, as those that phones make do. The limits are then for its longer and
+  /// its shorter side.
+  final bool isUprightShown;
   final int maxBitDepth;
   final int? maxLevel;
   final List<VideoRangeType> ranges;

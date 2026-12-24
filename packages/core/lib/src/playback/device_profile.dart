@@ -118,9 +118,10 @@ bool _canPlayPicture(MediaStream video, PlaybackCapabilities capabilities) {
   }
 
   bool isWithin(num? value, num? limit) => value == null || limit == null || value <= limit;
-  final profile = video.profile;
-  return isWithin(video.width, support.maxWidth) &&
-      isWithin(video.height, support.maxHeight) &&
+  final MediaStream(:profile, :width, :height) = video;
+  final (across, down) = _isTurned(video, support) ? (height, width) : (width, height);
+  return isWithin(across, support.maxWidth) &&
+      isWithin(down, support.maxHeight) &&
       isWithin(video.bitDepth, support.maxBitDepth) &&
       isWithin(video.level, support.maxLevel) &&
       (profile == null || support.profiles.isEmpty || support.profiles.contains(profile)) &&
@@ -128,9 +129,15 @@ bool _canPlayPicture(MediaStream video, PlaybackCapabilities capabilities) {
       (video.videoRangeType == null ||
           support.ranges.followedBy(support.rangesInFiles).contains(video.videoRangeType)) &&
       support.rates
-          .where((rate) => (video.width ?? 0) > rate.above)
+          .where((rate) => (across ?? 0) > rate.above)
           .every((rate) => isWithin(video.referenceFrameRate, rate.perSecond + _rateMargin));
 }
+
+/// Whether the limits of a decoder are to be read with their sides the other way round.
+bool _isTurned(MediaStream? video, VideoSupport support) => switch (video) {
+  MediaStream(:final int width, :final int height) => support.isUprightShown && height > width,
+  _ => false,
+};
 
 /// Whether the device plays a whole file by itself, where the server is not there to be asked.
 bool canPlayFile(
@@ -239,7 +246,9 @@ DeviceProfile mapDeviceProfile(
         ),
     ],
     codecProfiles: [
-      for (final support in capabilities.video) ...[
+      for (final (support, :isTurned) in [
+        for (final support in capabilities.video) (support, isTurned: _isTurned(video, support)),
+      ]) ...[
         for (final (:containers, :ranges) in _splitByContainer(support, capabilities))
           CodecProfile.of(
             type: CodecType.video,
@@ -248,9 +257,9 @@ DeviceProfile mapDeviceProfile(
             conditions: [
               atMost(
                 ProfileConditionValue.width,
-                choices.isWidthForAll ? _least(support.maxWidth, maxWidth) : support.maxWidth,
+                _least(isTurned ? support.maxHeight : support.maxWidth, choices.isWidthForAll ? maxWidth : null),
               ),
-              atMost(ProfileConditionValue.height, support.maxHeight),
+              atMost(ProfileConditionValue.height, isTurned ? support.maxWidth : support.maxHeight),
               atMost(ProfileConditionValue.videoBitDepth, support.maxBitDepth),
               if (support.maxLevel case final int level) atMost(ProfileConditionValue.videoLevel, level),
               condition(
@@ -281,7 +290,11 @@ DeviceProfile mapDeviceProfile(
             type: CodecType.video,
             codec: support.codec,
             applyConditions: [
-              condition(ProfileConditionType.greaterThanEqual, ProfileConditionValue.width, '${rate.above + 1}'),
+              condition(
+                ProfileConditionType.greaterThanEqual,
+                isTurned ? ProfileConditionValue.height : ProfileConditionValue.width,
+                '${rate.above + 1}',
+              ),
             ],
             conditions: [atMost(ProfileConditionValue.videoFramerate, rate.perSecond + _rateMargin)],
           ),
