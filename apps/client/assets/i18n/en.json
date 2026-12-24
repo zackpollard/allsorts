@@ -573,7 +573,7 @@
   "new_version_out": "{version} is out. Looked on {time}",
   "new_version_page": "Open the download page",
   "new_version_permit": "{app} may not install anything yet",
-  "new_version_permit_every_app": "Find “Unknown sources” on the next page and turn it on, then go back.",
+  "new_version_permit_every_app": "Find “Unknown sources” on the next page and turn it on, then go back. This allows it for every app, so turn it off again once the new version is there.",
   "new_version_permit_fire_tv": "Turn on {app} on the next page, then go back. If that page isn't the right one, it is in Settings, My Fire TV, Developer Options, Install unknown apps.",
   "new_version_permit_list": "Turn on {app} in the list on the next page, then go back. If {app} closes, open it again: it goes on from there.",
   "new_version_permit_own_page": "Turn on the switch on the next page, then go back. If {app} closes, open it again: it goes on from there.",

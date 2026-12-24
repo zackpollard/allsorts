@@ -341,6 +341,18 @@ void main() {
       await finishInstalled(ctx);
     });
 
+    testWidgets('with a word about the other apps, where all of them are allowed to at once', (tester) async {
+      final ctx = await openOffered(tester);
+      installer
+        ..isOwnerWilling = false
+        ..place = PermitPlace.everyApp;
+
+      await ctx.press([select]);
+      await ctx.shoot('new_version_permit_every_app');
+      expect(find.textContaining('This allows it for every app, so turn it off again'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('also where the settings lie beside the app, as on a TV', (tester) async {
       final ctx = await openOffered(tester);
       installer.isOwnerWilling = false;

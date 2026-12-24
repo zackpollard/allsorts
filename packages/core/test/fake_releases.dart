@@ -42,6 +42,7 @@ class FakeReleases implements ReleasePage {
 class FakeInstaller implements AppInstaller {
   final log = <String>[];
   bool isOwnerWilling = true;
+  PermitPlace place = PermitPlace.list;
   int room = 1000;
   PackageFacts facts = const PackageFacts(
     sha256: _sum,
@@ -61,7 +62,7 @@ class FakeInstaller implements AppInstaller {
   Future<bool> isPermitted() async => isOwnerWilling;
 
   @override
-  Future<PermitPlace> findPermitPlace() async => PermitPlace.list;
+  Future<PermitPlace> findPermitPlace() async => place;
 
   @override
   Future<bool> openPermitPage() async {
