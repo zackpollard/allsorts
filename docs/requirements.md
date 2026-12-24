@@ -901,7 +901,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 ### DEV-5: the media controls of the device
 
 - Many devices show what plays outside of the app that plays it, and have buttons for it: on the lock screen, in the panel of a desktop, on a keyboard or on headphones. There everything that plays here is shown too: its title, the series and number of an episode or the artist and album of a song, its picture, its length, where it is, how fast it plays and whether it is paused. Theme songs are not.
-- Play, pause, stop, next, previous, a jump by some seconds or to a place, and the speed do there what the keys of the remote do here. In a group they are for everyone (DEV-3).
+- Play, pause, stop, next, previous, a jump by some seconds or to a place, and the speed do there what the keys of the remote do here. In a group they are for everyone (DEV-3). How loud the app plays can be changed there too where a device asks for that, as Linux does.
 - What cannot be done is not offered. A channel and a recording that is running have no length. Songs, channels and groups have no other speed.
 - It is right within a second of any change, whoever made it. While something just plays on, the device counts by itself and is told nothing.
 - The picture is handed over as a file. Other programs learn neither the address of the server nor anything to sign in with, and what is written down about the controls in the log of the device names neither.

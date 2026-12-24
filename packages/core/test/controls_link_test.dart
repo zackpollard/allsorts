@@ -402,6 +402,18 @@ void main() {
       expect(ctx.shown.status, PlayingStatus.playing);
     });
 
+    test('how loud it is, and that it is silent', () async {
+      final ctx = given([newSong(1)]);
+      ctx.player.setLevel(40);
+      await ctx.play();
+      expect(ctx.shown.volume, 0.4);
+
+      ctx.player.toggleMute();
+      await pumpEventQueue();
+
+      expect(ctx.shown.volume, 0);
+    });
+
     test('nothing more once it is over', () async {
       final ctx = given([newSong(1)]);
       await ctx.play();
@@ -526,6 +538,18 @@ void main() {
         await ctx.press(ControlSpeed(asked));
 
         expect((ctx.player.playback.state.value.speed, ctx.shown.speed), (played, played));
+      });
+    }
+
+    for (final (asked, level) in [(0.25, 25), (0.0, 0), (1.5, 100), (-1.0, 0)]) {
+      test('as volume $asked makes it play at $level', () async {
+        final ctx = given([newSong(1)]);
+        await ctx.play();
+
+        await ctx.press(ControlVolume(asked));
+
+        expect(ctx.player.playback.volume.value.level, level);
+        expect(ctx.shown.volume, level / 100);
       });
     }
 

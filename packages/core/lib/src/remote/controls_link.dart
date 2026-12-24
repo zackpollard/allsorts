@@ -10,6 +10,7 @@ import '../library/item_facts.dart';
 import '../music/music_facts.dart';
 import '../observable.dart';
 import '../playback/playback.dart';
+import '../playback/player.dart';
 import '../playback/queue_player.dart';
 import '../playback/viewing_settings.dart';
 import '../ports.dart';
@@ -72,6 +73,7 @@ class ControlsLink {
         _playback.isPaused,
         _playback.position,
         _playback.isSeeking,
+        _playback.volume,
       ])
         change.listen((_) => _followSoon()),
     ];
@@ -146,6 +148,7 @@ class ControlsLink {
       canSeek: isOpen && !_player.hasFailed && _player.canSeek,
       skipBack: _profile.skipBackLength,
       skipForward: _profile.skipForwardLength,
+      volume: _playback.volume.value.factor,
     );
   }
 
@@ -219,6 +222,10 @@ class ControlsLink {
     }
 
     _player.noteActivity();
+    if (request case ControlVolume(:final volume)) {
+      return _player.setLevel((volume * PlaybackVolume.highest).round());
+    }
+
     final done = switch (request) {
       ControlPress(:final button) => switch (button) {
         ControlButton.play => _player.unpause(),

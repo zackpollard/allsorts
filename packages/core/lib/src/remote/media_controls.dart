@@ -64,6 +64,7 @@ class NowPlaying {
     this.hasNext = false,
     this.hasPrevious = false,
     this.canSeek = false,
+    this.volume = 1,
   });
 
   final PlayingTitle title;
@@ -86,10 +87,13 @@ class NowPlaying {
   final Duration skipBack;
   final Duration skipForward;
 
+  /// How loud this app plays, from 0 to 1. Not all devices ask, as most have one volume for everything.
+  final double volume;
+
   /// Whether there is nothing new in it but the place.
   bool isLike(NowPlaying other) => other._facts == _facts;
 
-  Object get _facts => (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward);
+  Object get _facts => (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward, volume);
 }
 
 /// Something that someone asked for outside of this app.
@@ -122,6 +126,13 @@ class ControlSpeed extends ControlRequest {
   const ControlSpeed(this.speed);
 
   final double speed;
+}
+
+/// From 0 to 1.
+class ControlVolume extends ControlRequest {
+  const ControlVolume(this.volume);
+
+  final double volume;
 }
 
 /// Where a device shows what plays in any of its apps, and has buttons for it: the lock screen, the panel of a desktop,
