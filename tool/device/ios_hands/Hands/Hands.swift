@@ -6,6 +6,7 @@ final class Hands: XCTestCase {
   private let environment = ProcessInfo.processInfo.environment
   private lazy var app = XCUIApplication(bundleIdentifier: environment["APP"]!)
   private var trouble: String?
+  private var seen = ""
 
   /// Said to whoever asked, and no reason to stop.
   override func record(_ issue: XCTIssue) {
@@ -28,8 +29,9 @@ final class Hands: XCTestCase {
 
       try FileManager.default.removeItem(at: order)
       trouble = nil
+      seen = ""
       let isKnown = follow(words.components(separatedBy: "\n"))
-      try (isKnown ? trouble ?? "done" : "unknown").appending("\n").write(to: answer, atomically: true, encoding: .utf8)
+      try (isKnown ? trouble ?? seen + "done" : "unknown").appending("\n").write(to: answer, atomically: true, encoding: .utf8)
     }
   }
 
@@ -59,12 +61,19 @@ final class Hands: XCTestCase {
     case "turn" where words.count > 1:
       guard let side = Self.sides[words[1]] else { return false }
       XCUIDevice.shared.orientation = side
+    case "read": seen = try! read(app.snapshot())
     case "home": XCUIDevice.shared.press(.home)
     case "lock": XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
     case "back": app.activate()
     default: return false
     }
     return true
+  }
+
+  /// What a screen reader would say, and where that is.
+  private func read(_ part: XCUIElementSnapshot) -> String {
+    let own = part.label.isEmpty ? "" : "\(part.frame.integral) \(part.label.replacingOccurrences(of: "\n", with: ", "))\n"
+    return part.children.reduce(own) { $0 + read($1) }
   }
 
   private func find(_ x: Double, _ y: Double) -> XCUICoordinate {

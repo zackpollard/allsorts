@@ -9,6 +9,7 @@
 #   ios.sh iphone log [minutes]    what the app and Flutter wrote down in the last ones, 5 at first
 #   ios.sh iphone low-memory       tells all apps that there is too little
 #   ios.sh iphone hand <words>     fingers and keys, in points of the screen, on the app that was built last:
+#     read                                                                             what is there, and where
 #     tap 100 200 | tap <what it says there> | double-tap 100 200 | hold 100 200 [seconds]
 #     drag 100 700 100 200 | throw 100 700 100 200
 #     point 100 200 | click 100 200 | other-click 100 200 | scroll 100 200 0 -300      a mouse or a trackpad
@@ -59,6 +60,7 @@ hand=$(
 set -euo pipefail
 code=$1/tool/device/ios_hands device=$2 app=$3
 shift 3
+hands=io.github.zackpollard.allsorts.hands.xctrunner
 runner=simulators/hands/Build/Products/Debug-iphonesimulator/Hands-Runner.app
 work=$PWD/simulators/hands/$device
 
@@ -88,6 +90,8 @@ if [[ ! -d $runner || -n $(find "$code" -type f -newer "$runner") ]]; then
     -destination 'generic/platform=iOS Simulator' -derivedDataPath simulators/hands \
     CODE_SIGNING_ALLOWED=NO ARCHS="$(uname -m)" >simulators/hands.log 2>&1 || { cat simulators/hands.log >&2; exit 1; }
   touch "$runner"
+  # The one from before would go on answering.
+  xcrun simctl --set simulators terminate "$device" "$hands" 2>/dev/null || true
   rm -rf "$work"
 fi
 mkdir -p "$work"
@@ -98,8 +102,7 @@ if ! ask "$@"; then
   export SIMCTL_CHILD_DYLD_LIBRARY_PATH=$developer/usr/lib
   export SIMCTL_CHILD_DYLD_FRAMEWORK_PATH=$developer/Library/Frameworks:$developer/Library/PrivateFrameworks
   xcrun simctl --set simulators install "$device" "$runner"
-  xcrun simctl --set simulators launch --terminate-running-process "$device" \
-    io.github.zackpollard.allsorts.hands.xctrunner >&2
+  xcrun simctl --set simulators launch --terminate-running-process "$device" "$hands" >&2
   wait_for "$work/ready"
   ask "$@"
 fi
