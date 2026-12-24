@@ -75,6 +75,8 @@ final _keys = {
   LogicalKeyboardKey.pageDown: RemoteKey.channelDown,
 };
 
+bool isMediaKey(LogicalKeyboardKey key) => _keys[key]?.isMedia ?? false;
+
 /// What people press for this on a keyboard, which rarely has keys for it.
 final _letters = {
   LogicalKeyboardKey.space: RemoteKey.playPause,

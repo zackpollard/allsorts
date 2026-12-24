@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../input/remote.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import '../screens/screensaver.dart';
@@ -21,18 +22,6 @@ class ScreensaverHost extends StatefulWidget {
 }
 
 class _ScreensaverHostState extends State<ScreensaverHost> {
-  /// These control what is playing without a look at the screen.
-  static final _mediaKeys = {
-    LogicalKeyboardKey.mediaPlayPause,
-    LogicalKeyboardKey.mediaPlay,
-    LogicalKeyboardKey.mediaPause,
-    LogicalKeyboardKey.mediaStop,
-    LogicalKeyboardKey.mediaFastForward,
-    LogicalKeyboardKey.mediaRewind,
-    LogicalKeyboardKey.mediaTrackNext,
-    LogicalKeyboardKey.mediaTrackPrevious,
-  };
-
   /// How far a mouse moves by itself, when someone lets go of it or walks past the desk.
   static const _nudge = 10.0;
 
@@ -97,7 +86,8 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
     }
 
     final hasWoken = _services.noticePress(widget.session);
-    final isMeant = _mediaKeys.contains(event.logicalKey) && _hasSomethingOn;
+    // These control what is playing without a look at the screen.
+    final isMeant = isMediaKey(event.logicalKey) && _hasSomethingOn;
     _waking = hasWoken && !isMeant ? event.logicalKey : null;
     return _waking == null ? KeyEventResult.ignored : KeyEventResult.handled;
   }

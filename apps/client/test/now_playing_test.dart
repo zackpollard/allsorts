@@ -20,6 +20,7 @@ import 'package:client/screens/music/queue_panel.dart';
 import 'package:client/screens/music/transport.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/play_item.dart';
+import 'package:client/screens/screensaver.dart';
 import 'package:client/screens/search_view.dart';
 import 'package:client/screens/settings/settings_view.dart';
 import 'package:core/core.dart';
@@ -966,6 +967,29 @@ void main() {
     expect(ctx.playing.log.last, 'seek 55');
     await ctx.finish();
   });
+
+  for (final (key, place) in [
+    (LogicalKeyboardKey.mediaFastForward, 'seek 60'),
+    (LogicalKeyboardKey.mediaRewind, 'seek 20'),
+    (LogicalKeyboardKey.mediaSkipForward, 'seek 60'),
+    (LogicalKeyboardKey.mediaSkipBackward, 'seek 20'),
+  ]) {
+    testWidgets('${key.debugName} also skips when it ends the screensaver', (tester) async {
+      final ctx = await _listen(tester);
+      await ctx.playUntil(const Duration(seconds: 30));
+      ctx.services.idle.rest();
+      await ctx.settle();
+      expect(find.byType(Screensaver), findsOneWidget);
+
+      // Flutter's test tools know no place on a keyboard for some of them.
+      await tester.sendKeyEvent(key, physicalKey: PhysicalKeyboardKey.f24);
+      await ctx.settle();
+
+      expect(find.byType(Screensaver), findsNothing);
+      expect(ctx.playing.log.last, place);
+      await ctx.finish();
+    });
+  }
 
   group('songs on their way', () {
     Future<(TestContext, Completer<Object?>)> ask(WidgetTester tester) async {
