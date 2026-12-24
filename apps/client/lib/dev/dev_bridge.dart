@@ -271,7 +271,7 @@ class DevBridge {
   PhysicalKeyboardKey _physical(LogicalKeyboardKey key) => PhysicalKeyboardKey(key.keyId);
 
   void _send(KeyEvent event) {
-    HardwareKeyboard.instance.handleKeyEvent(event);
+    _heard.ignore(() => HardwareKeyboard.instance.handleKeyEvent(event));
     // ignore: deprecated_member_use
     ServicesBinding.instance.keyEventManager.keyMessageHandler?.call(KeyMessage([event], null));
   }

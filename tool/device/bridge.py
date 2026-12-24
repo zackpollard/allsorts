@@ -9,7 +9,7 @@
   bridge.py shot home                take a screenshot (video itself cannot be captured)
   bridge.py frames                   frame timing since the last command that did something on the screen
   bridge.py texts                    every text in sight
-  bridge.py heard                    the keys that reached the app since this was last asked, from a remote or from here
+  bridge.py heard                    the keys of a remote that reached the app since this was last asked. None that came from here
   bridge.py read /proc/loadavg       a file of the TV that the app may read
   bridge.py info                     memory, pictures kept in it, focus, whether the app is on screen, where it is and what plays
   bridge.py open <item id>           open the page of an item or a library, as if its card was pressed

@@ -260,12 +260,14 @@ class Player:
     person, address = None, "192.168.1.20"
 
     def __init__(self, *shown):
-        self.shown, self.done, self.phase = list(shown), [], "playing"
+        self.shown, self.done, self.phase, self.pressed = list(shown), [], "playing", []
         self.method = "DirectPlay"
 
     def do(self, name, value=""):
         if name == "info":
             return {"phase": self.phase, "playing": self.shown[0], "method": self.method}
+        if name == "heard":
+            return {"keys": self.pressed}
         self.done.append(value)
         if value == "next":
             self.shown.pop(0)
@@ -496,6 +498,14 @@ class Playing(unittest.TestCase):
         evening.device.find_front = lambda: "com.example.another"
 
         with self.assertRaises(measure.InUse):
+            evening.attempt("film", evening.check_here)
+
+    def test_ends_when_a_key_came_that_the_device_did_not_tell_of(self):
+        evening = self.play("film")
+        evening.check_here()
+        evening.app.pressed = ["Arrow Right", "Select"]
+
+        with self.assertRaisesRegex(measure.InUse, "^Somebody pressed Arrow Right, Select$"):
             evening.attempt("film", evening.check_here)
 
     def test_never_puts_the_app_in_front_of_something_else(self):

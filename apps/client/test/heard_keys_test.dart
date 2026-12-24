@@ -24,6 +24,16 @@ void main() {
     expect(heard.take(), isEmpty);
   });
 
+  test('leaves out what the bridge presses, and nothing after that', () {
+    final heard = HeardKeys();
+
+    heard.ignore(() => heard.onKey(press(LogicalKeyboardKey.arrowRight)));
+    expect(() => heard.ignore(() => throw StateError('no')), throwsStateError);
+    heard.onKey(press(LogicalKeyboardKey.select));
+
+    expect(heard.take(), ['Select']);
+  });
+
   test('gives the number of a key that has no name', () {
     final heard = HeardKeys()..onKey(press(const LogicalKeyboardKey(LogicalKeyboardKey.androidPlane + 293)));
 

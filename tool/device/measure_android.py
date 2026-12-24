@@ -29,8 +29,10 @@
 Everything it finds goes into the folder: table.md, numbers.jsonl, what the device said, and a picture of every film. What it
 has no time for is in the table too, and so is what broke it off. Then it ends with an error.
 It only starts when nothing but the start page of the device is on its screen, and stops at once when somebody presses a key
-of its remote, or when the way to the device was gone for a moment. In the end the app is closed, the volume is what it was, and a device that slept goes back to sleep, also when
-this PC is gone by then. android.sh <address> remove takes the app off again.
+of its remote, or when the way to the device was gone for a moment. Of a key from the remote of a TV that the device is plugged
+into (HDMI-CEC), or from a phone, only the app tells. That is asked between two things, so it can take half a minute.
+In the end the app is closed, the volume is what it was, and a device that slept goes back to sleep, also when this PC is gone
+by then. android.sh <address> remove takes the app off again.
 The first server is the one that everything but the films is done with. All of them are test servers, as for tour.py, and a
 device in the network has to reach them at the address of this PC.
 """
@@ -371,6 +373,8 @@ class Evening:
     def check_here(self):
         if self.device.find_front() != APP:
             raise InUse("The app is no longer on the screen, and if nobody left it, android.sh log says more")
+        if keys := self.app.do("heard")["keys"]:
+            raise InUse(f"Somebody pressed {', '.join(keys)}")
 
     def enter(self, index):
         """Signs in on one of the servers, for everything that comes next. Nothing is pressed on any other."""
