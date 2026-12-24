@@ -14,6 +14,7 @@ import '../shared/host_controls.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/surroundings.dart';
+import '../shared/system_cast_search.dart';
 import '../shared/video_hole.dart';
 import 'ios_capabilities.dart';
 import 'ios_device.dart';
@@ -149,8 +150,12 @@ class IosPlatform implements ClientPlatform {
     openSettings: _device.openSettings,
   );
 
+  /// A simulated device asks the Mac around it.
   @override
-  CastSearch? get castSearch => null;
+  late final CastSearch castSearch = SystemCastSearch(
+    isHereOnly: devBridgeUrl.isNotEmpty,
+    openSettings: _device.openSettings,
+  );
 
   @override
   Network? get network => null;

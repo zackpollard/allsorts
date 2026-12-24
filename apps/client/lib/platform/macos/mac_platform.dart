@@ -15,6 +15,7 @@ import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import '../shared/mpv/player_licences.dart';
+import '../shared/system_cast_search.dart';
 import '../shared/video_hole.dart';
 import 'mac_computer.dart';
 import 'mac_menus.dart';
@@ -94,9 +95,12 @@ class MacPlatform extends ComputerPlatform {
   @override
   ServerDiscovery get discovery => devBridgeUrl.isEmpty ? super.discovery : const NoDiscovery();
 
-  /// macOS has a way of its own to look for devices, which nothing here uses yet.
+  /// The system looks, as on an iPhone, and says so when the owner of the Mac does not want that.
   @override
-  CastSearch? get castSearch => null;
+  late final CastSearch castSearch = SystemCastSearch(
+    isHereOnly: devBridgeUrl.isNotEmpty,
+    openSettings: _mac.openSettings,
+  );
 
   @override
   Widget buildVideo(BuildContext context) => switch (_player) {

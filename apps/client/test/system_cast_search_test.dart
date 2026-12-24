@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:client/platform/android/android_cast_search.dart';
+import 'package:client/platform/shared/system_cast_search.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,20 +11,20 @@ const _channel = EventChannel('client/cast_search');
 void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
 
-  /// What Android was asked for, and the way back.
+  /// What the system was asked for, and the way back.
   late List<String> asked;
-  late MockStreamHandlerEventSink android;
-  late AndroidCastSearch sut;
+  late MockStreamHandlerEventSink system;
+  late SystemCastSearch sut;
 
   setUp(() {
     asked = [];
-    sut = AndroidCastSearch();
+    sut = SystemCastSearch(openSettings: () async => asked.add('settings'));
     messenger.setMockStreamHandler(
       _channel,
       MockStreamHandler.inline(
         onListen: (_, sink) {
           asked.add('look');
-          android = sink;
+          system = sink;
         },
         onCancel: (_) => asked.add('stop'),
       ),
@@ -49,7 +49,7 @@ void main() {
   }
 
   Future<void> say(List<Map<String, Object?>> services) {
-    android.success(services);
+    system.success(services);
     return pumpEventQueue();
   }
 
@@ -121,7 +121,7 @@ void main() {
     expect(heard.single.single.address, 'fe80::1%${network.name}');
   });
 
-  test('has Android look once for everybody, and only while somebody listens', () async {
+  test('has the system look once for everybody, and only while somebody listens', () async {
     late StreamSubscription<Object?> first, second;
     sut.search();
     await pumpEventQueue();
@@ -157,15 +157,87 @@ void main() {
     expect(asked, ['look', 'stop', 'look']);
   });
 
-  test('CastSearch.kt has the names that are read here', () {
-    String read(String file) => File(file).readAsStringSync();
-    final host = read('android/app/src/main/kotlin/io/github/zackpollard/allsorts/CastSearch.kt');
-    final names = RegExp(r"service\['(\w+)'\]").allMatches(read('lib/platform/android/android_cast_search.dart'));
+  group('when the owner of the device says no', () {
+    Future<void> refuse() {
+      system.error(code: 'refused');
+      return pumpEventQueue();
+    }
 
-    expect(host, contains('EventChannel(messenger, "${_channel.name}")'));
-    expect(
-      {for (final name in names) name[1]},
-      {for (final name in RegExp(r'"(\w+)" to it\.').allMatches(host)) name[1]},
-    );
+    late List<Object> heard;
+    Future<void> listen() async {
+      heard = [];
+      addTearDown(sut.search().listen(heard.add, onError: heard.add).cancel);
+      await pumpEventQueue();
+    }
+
+    test('says so, and leads to where that can be changed', () async {
+      await listen();
+      await refuse();
+      await (heard.single as SearchRefused).openSettings();
+
+      expect(asked, ['look', 'settings']);
+    });
+
+    test('says so to whoever comes later', () async {
+      await listen();
+      await refuse();
+
+      await listen();
+
+      expect(heard, [isA<SearchRefused>()]);
+    });
+
+    test('goes on once they allow it, also when nobody is there', () async {
+      await listen();
+      await say([]);
+      await refuse();
+      await say([]);
+      await say([newService('one')]);
+
+      expect(heard, [isEmpty, isA<SearchRefused>(), isEmpty, hasLength(1)]);
+    });
+
+    test('forgets who was there, for whoever comes later', () async {
+      await listen();
+      await say([newService('one')]);
+      await refuse();
+
+      await listen();
+
+      expect(heard, [isA<SearchRefused>()]);
+    });
   });
+
+  for (final isHereOnly in [true, false]) {
+    test('says ${isHereOnly ? 'that nobody at home is to be asked' : 'that everybody is to be asked'}', () async {
+      Object? about;
+      messenger.setMockStreamHandler(_channel, MockStreamHandler.inline(onListen: (said, _) => about = said));
+
+      await SystemCastSearch(isHereOnly: isHereOnly).search().listen(null).cancel();
+
+      expect(about, isHereOnly);
+    });
+  }
+
+  for (final (host, pattern) in [
+    ('android/app/src/main/kotlin/io/github/zackpollard/allsorts/CastSearch.kt', r'"(\w+)" to it\.'),
+    ('apple/CastSearch.swift', r'"(\w+)": \$0\.'),
+  ]) {
+    test('${host.split('/').last} has the names that are read here', () {
+      String read(String file) => File(file).readAsStringSync();
+      final names = RegExp(r"service\['(\w+)'\]").allMatches(read('lib/platform/shared/system_cast_search.dart'));
+
+      expect(read(host), contains('"${_channel.name}"'));
+      expect({for (final name in names) name[1]}, {for (final name in RegExp(pattern).allMatches(read(host))) name[1]});
+    });
+  }
+
+  // Apple finds nothing for an app that does not name it, and says nothing of that.
+  for (final info in ['ios/Runner/Info.plist', 'macos/Info.plist']) {
+    test('$info names what is looked for', () {
+      final kind = RegExp(r'for: "(\S+)"').firstMatch(File('apple/CastSearch.swift').readAsStringSync())![1];
+
+      expect(File(info).readAsStringSync(), contains('<string>$kind</string>'));
+    });
+  }
 }

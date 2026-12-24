@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests the rules in Swift that need neither a device nor anything that only Apple has, on a Mac or on any other computer
-# with a Swift compiler. SWIFTC names one that is not on the path.
+# with a Swift compiler. SWIFTC names one that is not on the path. A Mac also looks for services, on itself only.
 # Ends with 77 where there is none, which tool/check.sh counts as skipped.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -12,5 +12,7 @@ fi
 
 client=$root/apps/client
 tests=$root/.toolchain/swift-tests
-"$swiftc" -o "$tests" "$client"/{apple/PictureArea,ios/Runner/Watch,ios/Tests/main}.swift
+parts=("$client"/{apple/PictureArea,ios/Runner/Watch,ios/Tests/main}.swift)
+if [ "$(uname)" = Darwin ]; then parts+=("$client/apple/ServiceSearch.swift"); fi
+"$swiftc" -o "$tests" "${parts[@]}"
 "$tests" "$client/test/picture_areas.json"

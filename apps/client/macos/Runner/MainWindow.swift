@@ -49,7 +49,7 @@ final class MainWindow: NSWindow {
     device = Device(messenger, window: self)
     parts = [
       FullScreen(messenger, window: self), MenuBar(messenger, window: self), SleepWatch(messenger),
-      MediaControls(messenger),
+      MediaControls(messenger), CastSearch(messenger),
     ]
   }
 

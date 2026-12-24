@@ -2,6 +2,8 @@ import Cocoa
 import FlutterMacOS
 import SystemConfiguration
 
+private let homeSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
+
 /// What `lib/platform/shared/computer.dart` and `lib/platform/macos/mac_computer.dart` ask of the Mac.
 final class Device {
   private let window: MainWindow
@@ -31,6 +33,9 @@ final class Device {
     case ("open", let page as String):
       let isOpen = URL(string: page).map(NSWorkspace.shared.open) ?? false
       return isOpen ? nil : FlutterError(code: "failed", message: "Nothing here opens it", details: nil)
+    case ("openSettings", _):
+      NSWorkspace.shared.open(URL(string: homeSettings)!)
+      return nil
     case ("allowInputMethods", let isOn as Bool):
       window.allowsInputMethods = isOn
       return nil

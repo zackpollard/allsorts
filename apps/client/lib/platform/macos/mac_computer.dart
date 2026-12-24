@@ -13,4 +13,7 @@ class MacComputer extends Computer {
 
   /// The one that its owner gave it, as in "Anna's MacBook Air". Networks give it others.
   Future<String> findName() async => await Computer.channel.invokeMethod<String>('name') ?? 'Mac';
+
+  /// Shows which apps may look around at home, for its owner to change.
+  Future<void> openSettings() => Computer.channel.invokeMethod('openSettings');
 }

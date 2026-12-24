@@ -552,7 +552,7 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
   - It is asked anew when another screen comes or goes.
 - **The sound of the device** belongs to `Sound.swift`, as on Android to its audio focus. The player never touches it.
 - **In a simulator it is mute**, so that no Mac makes a sound for a test. That is decided in one place, in `Video.swift`.
-- `tool/test_ios_player.sh` has the real player keep the same promises as the others, on a simulated iPhone. `tool/test_swift.sh` tests the rules in Swift that need nothing of Apple's: where the picture goes, and when one that does not come is given up. That runs on any computer with a Swift compiler, so `tool/check.sh` does it as well.
+- `tool/test_ios_player.sh` has the real player keep the same promises as the others, on a simulated iPhone. `tool/test_swift.sh` tests the rules in Swift that need nothing of Apple's: where the picture goes, and when one that does not come is given up. That runs on any computer with a Swift compiler, so `tool/check.sh` does it as well. On a Mac it also looks for a service that this Mac offers to nobody but itself.
 
 ### Subtitles
 
@@ -608,7 +608,10 @@ The app does not cast yet. There is the line to a device, a walk that shows what
 - **On Android the system looks** (`CastSearch.kt`), and only on phones and tablets. Meanwhile the app holds a lock, without which many phones let nothing through that is said to everybody, to save the battery. Android only finds names, and has to be asked about each, before version 14 about one at a time. A question about a device that has just gone stays open, so the next one gets its turn after 2 seconds, through another manager (`ServiceBook`). Every 10 seconds all of them are asked about again, because Android does not say when one moves to another address, and what is still open is taken back.
   - Before version 14 there is no call for that, and each open question would keep a thread and a question in the system until the app ends. But there Android ends a request by its number and [does not look at its kind](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-11.0.0_r1/services/core/java/com/android/server/NsdService.java#291). So a question passes for a search as well, and is stopped like one. Its manager takes no other question after that, and its thread ends.
   - A device that vanishes without a word stays for about two minutes, which is how long Android itself believes in it.
-- **A development version for a computer looks on that computer only**, and leaves everybody at home alone.
+- **On an iPhone, an iPad and a Mac the system looks as well** (`ServiceSearch.swift`), through `dnssd`. That gives the addresses of a device, for which `NWBrowser` would have to connect to each. Its questions stay open for as long as the search does, so a new address or name comes by itself.
+  - The owner is asked the first time, and the system turns every question down until they have said yes. It says the same when they have said no. So the app waits a second: by then the question is on the screen, which takes the app out of use, or there is none, and then the app says that they have refused (`SearchRefused`). It asks again every 5 seconds, so a change in the settings shows by itself.
+  - A device that vanishes without a word stays until the time that it gave for its address is over. That is two minutes for most.
+- **A development version for a computer, an iPhone or an iPad looks on that device only**, and leaves everybody at home alone. A simulated one looks on the Mac around it.
 
 `tool/device/cast_try.sh` walks one device through what the app would ask of it, with the films of test servers, and writes a table of what the device and the servers said. It gives up on whatever hangs, stops when somebody uses the device, and leaves it as it was. It has only been through pretended devices on this PC, one of which reads and writes with Google's own library. No real device has seen it yet.
 

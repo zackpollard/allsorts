@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(dnssd)
+  import dnssd
+#endif
+
 /// Of what is written in Swift, the rules that need neither a device nor anything that only Apple has. `tool/test_swift.sh`
 /// runs this, and gives it the cases for `PictureArea.swift`, which are those of `picture_area_test.dart` as well.
 
@@ -62,9 +66,63 @@ private func testWatch() {
   expect("a file has a wait of its own", watch(Watch(patience: 10), isThere: slides), 10)
 }
 
+#if canImport(dnssd)
+  /// What the search says until it has said this much, or some time has passed.
+  private func listen(for count: Int, to reports: () -> [ServiceSearch.Report]) {
+    let end = Date(timeIntervalSinceNow: 5)
+    while reports().count < count, Date() < end {
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+    }
+  }
+
+  /// Everything stays on this Mac, so nobody at home hears of it.
+  private func testServiceSearch() {
+    let kind = "_allsorts-test._tcp"
+    var reports: [ServiceSearch.Report] = []
+    var sut: ServiceSearch? = ServiceSearch(for: kind, in: onlyHere, isAppInUse: { true }) { reports.append($0) }
+    listen(for: 1) { reports }
+    expect("a search says that it has begun", reports, [.there([])])
+
+    var line: DNSServiceRef?
+    DNSServiceCreateConnection(&line)
+    DNSServiceSetDispatchQueue(line, .main)
+    let noAnswer: DNSServiceRegisterRecordReply = { _, _, _, _, _ in }
+    var record: DNSRecordRef?
+    let address: [UInt8] = [192, 0, 2, 7]
+    DNSServiceRegisterRecord(
+      line, &record, DNSServiceFlags(kDNSServiceFlagsUnique), onlyHere, "allsorts-test.local.",
+      UInt16(kDNSServiceType_A), UInt16(kDNSServiceClass_IN), 4, address, 120, noAnswer, nil)
+    let texts = Array("\u{4}id=1\u{9}fn=Ki=tch\u{4}ID=2\u{2}rs".utf8)
+    var service: DNSServiceRef?
+    DNSServiceRegister(
+      &service, 0, onlyHere, "One · two", kind, nil, "allsorts-test.local.", UInt16(8009).bigEndian,
+      UInt16(texts.count), texts, nil, nil)
+    listen(for: 2) { reports }
+    let offer = Offer(addresses: ["192.0.2.7"], port: 8009, texts: ["id": "1", "fn": "Ki=tch", "rs": ""])
+    expect("it finds who is there, and says where and what it is", reports.last, .there([offer]))
+
+    DNSServiceRefDeallocate(service)
+    listen(for: reports.count + 1) { reports }
+    expect("whoever leaves is gone", reports.last, .there([]))
+
+    let count = reports.count
+    sut = nil
+    DNSServiceRegister(
+      &service, 0, onlyHere, "Three", kind, nil, "allsorts-test.local.", UInt16(8009).bigEndian, 0, nil, nil, nil)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
+    expect("nothing is heard once nobody keeps it", reports.count, count)
+    expect("and the search is gone", sut == nil, true)
+    DNSServiceRefDeallocate(service)
+    DNSServiceRefDeallocate(line)
+  }
+#endif
+
 private let cases = try JSONDecoder().decode(
   [PictureCase].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 testPictureArea(cases)
 testWatch()
+#if canImport(dnssd)
+  testServiceSearch()
+#endif
 print(failures == 0 ? "All tests passed" : "\(failures) failed")
 exit(failures == 0 ? 0 : 1)

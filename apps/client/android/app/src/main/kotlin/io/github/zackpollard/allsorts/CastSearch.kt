@@ -17,7 +17,7 @@ private const val SERVICE = "_googlecast._tcp"
 /** How long to wait when Android does not want to look. */
 private const val RETRY_MS = 5_000L
 
-/** Looks for devices for Google Cast exactly while Dart listens. The names are those of `android_cast_search.dart`. */
+/** Looks for devices for Google Cast exactly while Dart listens. The names are those of `system_cast_search.dart`. */
 class CastSearch(app: Context, messenger: BinaryMessenger) : EventChannel.StreamHandler {
     private val services by lazy { Services(app) }
     private var look: Look? = null
