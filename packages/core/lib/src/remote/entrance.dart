@@ -1,8 +1,11 @@
 import 'dart:math';
 
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import '../constants.dart';
 import '../library/library.dart';
 import '../music/media_entry.dart';
+import '../music/music_player.dart';
 import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
@@ -12,9 +15,13 @@ import 'media_controls.dart';
 /// The one way in for whoever wants something played or changed without touching a page: another device, the keys for
 /// playing, headphones, the lock screen or a car. It works just the same while nobody sees the app.
 class Entrance {
-  const Entrance({required QueuePlayer player, required Library library}) : _player = player, _library = library;
+  const Entrance({required QueuePlayer player, required MusicPlayer music, required Library library})
+    : _player = player,
+      _music = music,
+      _library = library;
 
   final QueuePlayer _player;
+  final MusicPlayer _music;
   final Library _library;
 
   /// Plays what [find] comes up with, unless something else is asked for before that. Returns false when there is nothing
@@ -84,6 +91,8 @@ class Entrance {
           ControlButton.stop => _player.stop(),
           ControlButton.next => _player.next(),
           ControlButton.previous => _player.previous(),
+          ControlButton.favorite => _music.toggleFavorite(),
+          ControlButton.shuffle => _toggleShuffle(),
         };
       case ControlSkip(:final by):
         await _player.seekBy(by);
@@ -95,4 +104,8 @@ class Entrance {
         _player.setLevel((volume * PlaybackVolume.highest).round());
     }
   }
+
+  Future<void> _toggleShuffle() async => _player.queue.setOrder(
+    _player.queue.state.value.order == PlaybackOrder.shuffle ? PlaybackOrder.defaultValue : PlaybackOrder.shuffle,
+  );
 }

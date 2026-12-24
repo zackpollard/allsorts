@@ -72,6 +72,7 @@ class ControlsLink {
         _player.queue.state,
         _player.isUnnoted,
         _player.isDirected,
+        _player.awaitsServer,
         _playback.state,
         _playback.isPaused,
         _playback.position,
@@ -152,6 +153,10 @@ class ControlsLink {
       skipBack: _profile.skipBackLength,
       skipForward: _profile.skipForwardLength,
       volume: _playback.volume.value.factor,
+      // Not [item], which nobody tells what was marked since.
+      isFavorite: item.isSong ? entry.item.isFavorite : null,
+      isShuffled: item.isSong ? queue.order == PlaybackOrder.shuffle : null,
+      awaitsServer: _player.awaitsServer.value && !_playback.isPaused.value,
     );
   }
 
@@ -225,7 +230,10 @@ class ControlsLink {
     }
 
     final isOffered = switch (request) {
-      ControlPress(:final button) => button != ControlButton.previous || shown.hasPrevious,
+      ControlPress(button: ControlButton.previous) => shown.hasPrevious,
+      ControlPress(button: ControlButton.favorite) => shown.isFavorite != null,
+      ControlPress(button: ControlButton.shuffle) => shown.isShuffled != null,
+      ControlPress() => true,
       ControlSkip() || ControlSeek() => shown.canSeek,
       ControlSpeed() => shown.speeds.length > 1,
       ControlVolume() => true,

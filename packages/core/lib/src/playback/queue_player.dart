@@ -104,6 +104,8 @@ class QueuePlayer {
     isUnnoted.listen((_) => playback.report());
     person.loudness.listen((_) => unawaited(_applyLoudness()));
     playback.volume.value = PlaybackVolume(level: _ownLevel);
+    playback.state.listen((_) => _noteOutage());
+    state.listen((_) => _noteOutage());
     _stopListening = [
       device.maxMusicBitrate.listen((_) => _onMusicQuality()),
       device.maxMusicBitrateCostly.listen((_) => _onMusicQuality()),
@@ -227,6 +229,9 @@ class QueuePlayer {
 
   /// Whether there is a [director], for whoever has to know when that changes.
   final isDirected = Observable(false);
+
+  /// Whether the server is out of reach, and what stopped for that goes on by itself once it is back.
+  final awaitsServer = Observable(false);
 
   /// Who decides about playing while it is not the viewer alone. Null when it is.
   PlaybackDirector? get director => queue.director;
@@ -728,18 +733,29 @@ class QueuePlayer {
       state.value.failure is ServerUnreachable ||
       (state.value.phase == QueuePhase.open && playback.state.value.problem == PlaybackProblem.serverUnreachable);
 
-  /// Nobody says when an outage is over, so this asks now and then, and goes on as soon as it is.
-  Future<void> _followOutage() async {
+  void _noteOutage() {
     final entry = queue.state.value.current;
-    if (entry == null || !_isCutOff || _isAsking || _hidden != null) {
+    if (entry == null || !_isCutOff) {
+      awaitsServer.value = false;
       return;
     }
 
     final now = _now();
     final outage = _outage?.entry == entry ? _outage! : (entry: entry, since: now);
     _outage = outage;
-    final isTooSoon = _askedAt != null && now.difference(_askedAt!) < outageCheckInterval;
-    if (isTooSoon || now.difference(outage.since) > outageLimit) {
+    awaitsServer.value = now.difference(outage.since) <= outageLimit;
+  }
+
+  /// Nobody says when an outage is over, so this asks now and then, and goes on as soon as it is.
+  Future<void> _followOutage() async {
+    _noteOutage();
+    if (!awaitsServer.value || _isAsking || _hidden != null) {
+      return;
+    }
+
+    final entry = queue.state.value.current;
+    final now = _now();
+    if (_askedAt != null && now.difference(_askedAt!) < outageCheckInterval) {
       return;
     }
 

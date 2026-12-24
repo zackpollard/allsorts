@@ -53,11 +53,19 @@ class _Context {
     server.answers['POST /Sessions/Capabilities/Full'] = 204;
     final client = server.client();
     final library = Library(client: client, logger: playing.logger);
+    final events = line.events(client);
+    final music = MusicPlayer(
+      player: playing.sut,
+      music: Music(client: client, library: library, logger: playing.logger, store: MemoryStore(), accountId: 'p'),
+      library: library,
+      events: events.all,
+      logger: playing.logger,
+    );
     sut = RemoteCommands(
       client: client,
-      events: line.events(client),
+      events: events,
       player: playing.sut,
-      entrance: Entrance(player: playing.sut, library: library),
+      entrance: Entrance(player: playing.sut, music: music, library: library),
       library: library,
       profile: Profile(client: client, logger: playing.logger),
       logger: playing.logger,

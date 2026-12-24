@@ -1,4 +1,5 @@
 import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
 import 'package:client/platform/android/android_controls.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,8 @@ NowPlaying _newPlaying({
   PlayingTitle title = _episode,
   PlayingStatus status = PlayingStatus.playing,
   List<double> speeds = const [1],
+  bool? isFavorite,
+  bool? isShuffled,
 }) => NowPlaying(
   title: title,
   status: status,
@@ -25,6 +28,8 @@ NowPlaying _newPlaying({
   speeds: speeds,
   hasNext: true,
   canSeek: true,
+  isFavorite: isFavorite,
+  isShuffled: isShuffled,
 );
 
 void main() {
@@ -52,6 +57,7 @@ void main() {
     expect(shown.single, {
       'title': {
         'id': 'e1',
+        'isVideo': true,
         'name': 'The ferry',
         'detail': 'Harbour · S01E02',
         'album': null,
@@ -65,7 +71,18 @@ void main() {
       'hasNext': true,
       'hasPrevious': false,
       'canSeek': true,
+      'awaitsServer': false,
     });
+  });
+
+  test('says what the buttons of a song would do', () async {
+    await loadStrings();
+
+    await sut.show(_newPlaying(isFavorite: true, isShuffled: false));
+
+    final playing = shown.single! as Map<Object?, Object?>;
+    expect(playing['favorite'], {'isOn': true, 'label': 'Remove from favourites'});
+    expect(playing['shuffle'], {'isOn': false, 'label': 'Shuffle is off'});
   });
 
   test('hands the title over again only when it is another one', () async {
@@ -89,7 +106,7 @@ void main() {
   });
 
   for (final (what, how, expected) in <(String, Object?, Matcher)>[
-    for (final button in ['play', 'pause', 'stop', 'next', 'previous'])
+    for (final button in ['play', 'pause', 'stop', 'next', 'previous', 'favorite', 'shuffle'])
       (button, null, isA<ControlPress>().having((press) => press.button.name, 'button', button)),
     ('forward', null, isA<ControlSkip>().having((skip) => skip.by.inSeconds, 'by', 30)),
     ('back', null, isA<ControlSkip>().having((skip) => skip.by.inSeconds, 'by', -10)),

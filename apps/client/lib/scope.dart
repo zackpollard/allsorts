@@ -368,7 +368,7 @@ class Session {
   late final QueuePlayer player = _newPlayer();
 
   /// Where others ask for something to be played, whether or not anybody sees the app.
-  late final entrance = Entrance(player: player, library: library);
+  late final entrance = Entrance(player: player, music: music, library: library);
 
   /// What was left halfway when the device ended the app. Null where it does not say that it did.
   late final Comeback? comeback = _services.platform.isComingBack == null

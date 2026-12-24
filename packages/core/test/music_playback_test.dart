@@ -71,6 +71,14 @@ class MusicContext {
     ),
   );
 
+  late final music = MusicPlayer(
+    player: player,
+    music: Music(client: client, library: library, logger: logger, store: MemoryStore(), accountId: 'p'),
+    library: library,
+    events: const Stream.empty(),
+    logger: logger,
+  );
+
   void addSong(Map<String, Object?> song) {
     final id = song['Id'];
     server.answers['GET /Items/$id'] = song;

@@ -65,6 +65,9 @@ class NowPlaying {
     this.hasPrevious = false,
     this.canSeek = false,
     this.volume = 1,
+    this.isFavorite,
+    this.isShuffled,
+    this.awaitsServer = false,
   });
 
   final PlayingTitle title;
@@ -90,10 +93,23 @@ class NowPlaying {
   /// How loud this app plays, from 0 to 1. Not all devices ask, as most have one volume for everything.
   final double volume;
 
+  /// Null for what has no heart to press, such as a film.
+  final bool? isFavorite;
+
+  /// Null where there is nothing to mix.
+  final bool? isShuffled;
+
+  /// Whether it is [PlayingStatus.paused] only because the server is out of reach, and goes on by itself once that is
+  /// back. A device that falls asleep before that would never hear of it.
+  final bool awaitsServer;
+
   /// Whether there is nothing new in it but the place.
   bool isLike(NowPlaying other) => other._facts == _facts;
 
-  Object get _facts => (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward, volume);
+  Object get _facts => (
+    (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward, volume),
+    (isFavorite, isShuffled, awaitsServer),
+  );
 }
 
 /// Something that someone asked for outside of this app.
@@ -101,7 +117,20 @@ sealed class ControlRequest {
   const ControlRequest();
 }
 
-enum ControlButton { play, pause, playPause, stop, next, previous }
+enum ControlButton {
+  play,
+  pause,
+  playPause,
+  stop,
+  next,
+  previous,
+
+  /// Makes the song a favourite, or no longer one.
+  favorite,
+
+  /// Mixes what is still to come, or puts it back in order.
+  shuffle,
+}
 
 class ControlPress extends ControlRequest {
   const ControlPress(this.button);

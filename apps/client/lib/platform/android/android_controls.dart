@@ -4,9 +4,10 @@ import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 
 import '../../constants.dart';
+import '../../i18n.dart';
 
-/// The media session of this app, which `Controls.kt` keeps. Android shows it to remotes, voice assistants, headphones
-/// and phones.
+/// The media session of this app, which `Controls.kt` keeps on a TV and `Outside.kt` on a phone. Android shows it to
+/// remotes, voice assistants, headphones and phones, and on a lock screen.
 class AndroidControls implements MediaControls {
   AndroidControls() {
     _channel.setMethodCallHandler((call) async => _ask(call.method, call.arguments));
@@ -37,10 +38,16 @@ class AndroidControls implements MediaControls {
     'hasNext': playing.hasNext,
     'hasPrevious': playing.hasPrevious,
     'canSeek': playing.canSeek,
+    'awaitsServer': playing.awaitsServer,
+    if (playing.isFavorite case final bool isOn)
+      'favorite': {'isOn': isOn, 'label': t(isOn ? 'favorite_remove' : 'favorite_add')},
+    if (playing.isShuffled case final bool isOn)
+      'shuffle': {'isOn': isOn, 'label': t(isOn ? 'shuffle_on' : 'shuffle_off')},
   };
 
   Map<String, Object?> _describeTitle(PlayingTitle title) => {
     'id': title.id,
+    'isVideo': title.isVideo,
     'name': title.name ?? appName,
     'detail': title.detail,
     'album': title.album,

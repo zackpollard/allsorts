@@ -48,7 +48,7 @@ class _Context extends MusicContext {
   late final sut = ControlsLink(
     controls: controls,
     player: player,
-    entrance: Entrance(player: player, library: library),
+    entrance: Entrance(player: player, music: music, library: library),
     profile: profile,
     findSpeeds: () => const [0.5, 1, 1.5, 2],
     loadPicture: (artwork) => (pictures[artwork.tag] = Completer()).future,
@@ -403,6 +403,23 @@ void main() {
       expect(ctx.shown.status, PlayingStatus.playing);
     });
 
+    test('that a song goes on by itself once the server is back, until nobody waits for that any more', () async {
+      final ctx = given([newSong(1)]);
+      ctx.server.answers['GET /Items/s1'] = const ServerUnreachable('');
+      await ctx.play();
+      expect((ctx.shown.status, ctx.shown.awaitsServer), (PlayingStatus.paused, true));
+
+      await ctx.press(const ControlPress(ControlButton.pause));
+      expect(ctx.shown.awaitsServer, isFalse, reason: 'it would be back paused');
+      await ctx.press(const ControlPress(ControlButton.play));
+      expect(ctx.shown.awaitsServer, isTrue);
+      ctx.now = ctx.now.add(outageLimit + _second);
+      await ctx.player.tick();
+      await pumpEventQueue();
+
+      expect((ctx.shown.status, ctx.shown.awaitsServer), (PlayingStatus.paused, false));
+    });
+
     test('how loud it is, and that it is silent', () async {
       final ctx = given([newSong(1)]);
       ctx.player.setLevel(40);
@@ -469,6 +486,30 @@ void main() {
       await ctx.play();
 
       expect(ctx.shown.hasPrevious, isTrue);
+    });
+
+    test('a heart and mixing for songs alone, and says how both are', () async {
+      final ctx = given([newSong(1), newSong(2)]);
+      ctx.server.answers['POST /UserFavoriteItems/s1'] = {'IsFavorite': true};
+      await ctx.play();
+      expect((ctx.shown.isFavorite, ctx.shown.isShuffled), (false, false));
+
+      await ctx.press(const ControlPress(ControlButton.favorite));
+      await ctx.press(const ControlPress(ControlButton.shuffle));
+
+      expect((ctx.shown.isFavorite, ctx.shown.isShuffled), (true, true));
+      for (final type in ['Movie', 'AudioBook']) {
+        final ctx = given([
+          newSong(1, extra: {'Type': type, 'MediaType': type == 'Movie' ? 'Video' : 'Audio'}),
+        ]);
+        await ctx.play();
+        expect((ctx.shown.isFavorite, ctx.shown.isShuffled), (null, null), reason: type);
+
+        await ctx.press(const ControlPress(ControlButton.favorite));
+        await ctx.press(const ControlPress(ControlButton.shuffle));
+        expect(ctx.server.to('/UserFavoriteItems/s1'), isEmpty);
+        expect(ctx.queue.state.value.order, PlaybackOrder.defaultValue);
+      }
     });
 
     test('another speed for videos and audiobooks, but not for songs', () async {

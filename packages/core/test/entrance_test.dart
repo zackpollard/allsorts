@@ -15,7 +15,7 @@ class _Context extends MusicContext {
     };
   }
 
-  late final sut = Entrance(player: player, library: library);
+  late final sut = Entrance(player: player, music: music, library: library);
 
   Duration get place => player.playback.position.value;
 
@@ -118,6 +118,27 @@ void main() {
 
     await ctx.press(const ControlPress(ControlButton.stop));
     expect(ctx.player.isIdle, isTrue);
+  });
+
+  test('makes the song a favourite and mixes what follows, and undoes both', () async {
+    final ctx = _Context();
+    ctx.server.answers
+      ..['POST /UserFavoriteItems/s1'] = {'IsFavorite': true}
+      ..['DELETE /UserFavoriteItems/s1'] = {'IsFavorite': false};
+    await ctx.sut.playTitles(['s1', 's2', 's3']);
+    (bool, PlaybackOrder) look() {
+      final QueueState(:current, :order) = ctx.queue.state.value;
+      return (current!.item.isFavorite, order);
+    }
+
+    await ctx.press(const ControlPress(ControlButton.favorite));
+    await ctx.press(const ControlPress(ControlButton.shuffle));
+    expect(look(), (true, PlaybackOrder.shuffle));
+    await ctx.press(const ControlPress(ControlButton.favorite));
+    await ctx.press(const ControlPress(ControlButton.shuffle));
+
+    expect(look(), (false, PlaybackOrder.defaultValue));
+    expect(ctx.server.to('/UserFavoriteItems/s1'), hasLength(2));
   });
 
   test('changes nothing where nothing plays', () async {
