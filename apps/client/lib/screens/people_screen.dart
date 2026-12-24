@@ -348,7 +348,12 @@ class _PeopleScreenState extends State<PeopleScreen> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        MouseRegion(onHover: (event) => _point(event, isOnMore: false), child: card),
+        Listener(
+          onPointerHover: (event) => _point(event, isOnMore: false),
+          // The keys may have gone to the button since the mouse was moved.
+          onPointerDown: (_) => _goToMore(isOnMore: false),
+          child: card,
+        ),
         if (isFocused && account != null)
           MouseRegion(
             onHover: (event) => _point(event, isOnMore: true),

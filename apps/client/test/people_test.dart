@@ -688,6 +688,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('a click on someone is them, also where the keys had gone to their button', (tester) async {
+      final ctx = await startAtDesk(tester);
+      final mouse = TestMouse(ctx);
+      await mouse.pointAt(find.text('Zed'));
+      await ctx.press([down]);
+
+      await mouse.press();
+
+      expect(ctx.services.accounts.active.value?.userName, 'Zed');
+      await ctx.finish();
+    });
+
     testWidgets('the keys reach the button from the person, and leave it again', (tester) async {
       final ctx = await startAtDesk(tester, pin: '1234');
 
