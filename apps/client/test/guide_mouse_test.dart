@@ -148,6 +148,19 @@ void main() {
     await guide.ctx.finish();
   });
 
+  for (final (name, button) in [('middle', kMiddleMouseButton), ('forward', kForwardMouseButton)]) {
+    testWidgets('the $name button does nothing', (tester) async {
+      final guide = await _Guide.open(tester);
+      await guide.mouse.moveTo(guide.placeOf(5, 1));
+
+      await guide.mouse.press(button: button);
+
+      expect(find.text(t('open_details')), findsNothing);
+      expect(guide.told('Show 5-1'), findsOneWidget);
+      await guide.ctx.finish();
+    });
+  }
+
   testWidgets('the wheel goes through the channels, and points at what comes under the mouse', (tester) async {
     final guide = await _Guide.open(tester);
     await guide.mouse.moveTo(guide.placeOf(2, 1));
