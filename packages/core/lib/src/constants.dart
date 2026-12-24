@@ -639,3 +639,6 @@ const tmdbPageLimit = 500;
 
 /// How much of a cast the page of a title shows.
 const castLimit = 20;
+
+/// Most that is asked for of a list of names, such as all albums. At 700 bytes each, that is all anyone waits for.
+const longListLimit = 20000;
