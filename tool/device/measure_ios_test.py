@@ -113,6 +113,15 @@ class Beginning(unittest.TestCase):
         self.assertEqual(self.wait([[], [], ["touched the screen"]]), measure.STILL_SECONDS + 3)
         self.assertEqual(self.wait([], ["resumed", "inactive"]), measure.STILL_SECONDS + 2)
 
+    def test_waits_for_an_app_that_is_still_opening(self):
+        sut = new_round()
+        sut.hands.ask = lambda: []
+        sut.app.do.side_effect = [RuntimeError("no page yet"), {}, OSError("closed again"), *[{"state": "resumed"}] * 2 * measure.STILL_SECONDS]
+        with mock.patch.object(measure.tour, "is_there", return_value=True), mock.patch.object(time, "sleep") as waited:
+            sut.wait_for_app()
+
+        self.assertEqual(waited.call_count, measure.STILL_SECONDS + 2)
+
     def test_gives_up_when_nobody_opens_it(self):
         with mock.patch.object(measure.tour, "is_there", return_value=False), mock.patch.object(measure, "WAIT_SECONDS", -1):
             with self.assertRaisesRegex(RuntimeError, "did not come"):

@@ -190,10 +190,18 @@ class Round(measure_android.Evening):
                 raise RuntimeError("the app did not come")
         self.say(f"It is there. This begins once nobody has touched it for {STILL_SECONDS} s")
         while still < STILL_SECONDS:
-            self.app.do("awake", str(AWAKE_SECONDS))
+            if time.monotonic() > end:
+                raise RuntimeError("nobody put the device down with the app in front")
             time.sleep(1)
-            is_quiet = not self.hands.ask() and self.app.do("info")["state"] == "resumed"
-            still = still + 1 if is_quiet else 0
+            still = still + 1 if self.is_left_alone() else 0
+
+    def is_left_alone(self):
+        try:
+            self.app.do("awake", str(AWAKE_SECONDS))
+            return not self.hands.ask() and self.app.do("info")["state"] == "resumed"
+        except (OSError, RuntimeError):
+            # It is still opening, or somebody has closed it again.
+            return False
 
     def check_silent(self):
         self.first = self.app.do("device")
