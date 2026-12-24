@@ -79,22 +79,55 @@ void main() {
       ('somebody is in the settings', (ctx) => ctx.openSettings('Profile')),
       ('another part of the first page is open', (ctx) => ctx.press([up, right, right, right, right, right, right])),
       ('nobody is there', (ctx) async => ctx.services.idle.rest()),
+    ]) {
+      testWidgets('not while $what', (tester) async {
+        final ctx = await open(tester);
+
+        await leave(ctx);
+        await rest(ctx);
+
+        expect(ctx.releases!.questions, 0);
+        expect(find.text(_offer), findsNothing);
+        await ctx.finish();
+      });
+    }
+
+    for (final (what, keepBusy) in <(String, Future<void> Function(TestContext))>[
       (
-        'somebody presses something all the time',
+        'presses something all the time',
         (ctx) async {
           for (var i = 0; i < 20; i++) {
             await ctx.press([up, down]);
           }
         },
       ),
+      (
+        'holds a key',
+        (ctx) async {
+          await ctx.tester.sendKeyDownEvent(right);
+          for (var i = 0; i < 20; i++) {
+            await ctx.tester.sendKeyRepeatEvent(right);
+            await ctx.settle();
+          }
+          await ctx.tester.sendKeyUpEvent(right);
+        },
+      ),
+      (
+        'moves a finger over it',
+        (ctx) async {
+          final finger = await ctx.tester.startGesture(const Offset(400, 400));
+          for (var i = 0; i < 20; i++) {
+            await finger.moveBy(const Offset(0, -2));
+            await ctx.settle();
+          }
+          await finger.up();
+        },
+      ),
     ]) {
-      testWidgets('not while $what', (tester) async {
+      testWidgets('not while somebody $what', (tester) async {
         final ctx = await open(tester);
 
-        await leave(ctx);
-        if (!what.contains('presses')) {
-          await rest(ctx);
-        }
+        await keepBusy(ctx);
 
         expect(ctx.releases!.questions, 0);
         expect(find.text(_offer), findsNothing);

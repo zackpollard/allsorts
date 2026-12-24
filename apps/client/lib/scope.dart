@@ -125,7 +125,7 @@ class Services {
 
   Duration get sinceLastPress => clock.steady - _lastPress;
 
-  /// The last press counts from now on, because it has just brought the app back.
+  /// The last press counts from now on, because it has just brought the app back or goes on still.
   void renewPress() => _lastPress = clock.steady;
 
   void _noteSecrets() {

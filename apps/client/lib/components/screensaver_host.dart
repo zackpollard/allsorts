@@ -80,6 +80,9 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
   };
 
   KeyEventResult _onKey(KeyEvent event) {
+    if (event is KeyRepeatEvent) {
+      _services.renewPress();
+    }
     if (event is! KeyDownEvent) {
       final isWaking = event.logicalKey == _waking;
       if (event is KeyUpEvent && isWaking) {
@@ -97,6 +100,8 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
 
   void _onPointer(PointerEvent event) => _services.noticePress(widget.session);
 
+  void _onHeld(PointerEvent event) => _services.renewPress();
+
   void _onHover(PointerHoverEvent event) {
     _nudged = _idle.isIdle.value ? _nudged + event.delta.distance : 0;
     if (!_idle.isIdle.value || _nudged > _nudge) {
@@ -107,8 +112,10 @@ class _ScreensaverHostState extends State<ScreensaverHost> {
   @override
   Widget build(BuildContext context) => Listener(
     onPointerDown: _onPointer,
+    onPointerMove: _onHeld,
     onPointerSignal: _onPointer,
     onPointerPanZoomStart: _onPointer,
+    onPointerPanZoomUpdate: _onHeld,
     onPointerHover: _onHover,
     child: Observe(
       _idle.isIdle,
