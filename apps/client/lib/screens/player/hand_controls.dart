@@ -167,7 +167,9 @@ class HandControls extends StatelessWidget {
         top: 4,
         left: 8,
         right: 8,
-        child: Row(children: [const BackArrow(), const Spacer(), for (final tool in tools) HandButton.tool(tool)]),
+        child: Row(
+          children: [const BackArrow(isBare: true), const Spacer(), for (final tool in tools) HandButton.tool(tool)],
+        ),
       ),
     ],
   );
@@ -353,12 +355,12 @@ class _Over extends StatelessWidget {
         ),
         Positioned(
           top: max(6, edges.top),
-          left: max(8, sides.left - 13),
-          right: max(8, sides.right - 13),
+          left: max(8, sides.left - _signInset),
+          right: max(8, sides.right - _signInset),
           child: Row(
-            spacing: 14,
+            spacing: 8,
             children: [
-              const BackArrow(),
+              const BackArrow(isBare: true),
               Expanded(child: _OverCaption(controls: controls)),
               unlessLooking(
                 Row(mainAxisSize: MainAxisSize.min, children: [for (final tool in tools) HandButton.tool(tool)]),

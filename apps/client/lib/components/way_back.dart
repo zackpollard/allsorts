@@ -192,25 +192,37 @@ class _WithWayBackState extends State<WithWayBack> {
 
 /// The arrow, lit while it [isOn].
 class BackSign extends StatelessWidget {
-  const BackSign({super.key, required this.size, required this.isOn});
+  const BackSign({super.key, required this.size, required this.isOn, this.isBare = false});
 
   static const iconSize = 22.0;
 
+  /// Of one that [isBare], as large as the other signs in its line.
+  static const bareIconSize = 26.0;
+
   final double size;
   final bool isOn;
+
+  /// See [BackArrow.isBare].
+  final bool isBare;
 
   @override
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(color: isOn ? Palette.focus : Palette.scrim, shape: BoxShape.circle),
-    child: Icon(AppIcons.back, size: iconSize, color: isOn ? Palette.onFocus : Palette.text),
+    decoration: BoxDecoration(
+      color: isOn ? Palette.focus : (isBare ? Palette.clear : Palette.scrim),
+      shape: BoxShape.circle,
+    ),
+    child: Icon(AppIcons.back, size: isBare ? bareIconSize : iconSize, color: isOn ? Palette.onFocus : Palette.text),
   );
 }
 
 /// Goes back once for each click. A finger that stays on it goes all the way home.
 class BackArrow extends StatefulWidget {
-  const BackArrow({super.key});
+  const BackArrow({super.key, this.isBare = false});
+
+  /// Without a ground of its own, where everything around it stands on one shade.
+  final bool isBare;
 
   static double sizeIn(BuildContext context) => ServicesScope.of(context).platform.atHand.value.touch ? 48 : 40;
 
@@ -249,7 +261,7 @@ class _BackArrowState extends State<BackArrow> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: goBack,
-          child: BackSign(size: BackArrow.sizeIn(context), isOn: _isPointed),
+          child: BackSign(size: BackArrow.sizeIn(context), isOn: _isPointed, isBare: widget.isBare),
         ),
       ),
     ),
