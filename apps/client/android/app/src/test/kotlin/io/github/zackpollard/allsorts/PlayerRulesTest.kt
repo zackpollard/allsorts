@@ -60,10 +60,24 @@ class PlayerRulesTest {
 
     @Test
     fun `a decoder is lost when it gives up, not when it is taken away or never begins`() {
+        fun isDecoderLost(errorCode: Int, cause: Exception = IllegalStateException("Broken")) =
+            isDecoderLost(errorCode, listOf(cause))
+
         assertTrue(isDecoderLost(PlaybackException.ERROR_CODE_DECODING_FAILED))
+        assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_DECODING_FAILED, IOException("None to be had")))
         assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED))
         assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
         assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+    }
+
+    @Test
+    fun `only a decoder can be taken`() {
+        val none = listOf(IOException("None to be had"))
+
+        assertTrue(isDecoderTaken(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, none))
+        assertTrue(isDecoderTaken(PlaybackException.ERROR_CODE_DECODING_FAILED, none))
+        assertFalse(isDecoderTaken(PlaybackException.ERROR_CODE_DECODING_FAILED, listOf(IllegalStateException("Broken"))))
+        assertFalse("the line", isDecoderTaken(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, none))
     }
 
     @Test

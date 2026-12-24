@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.view.Surface
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -41,6 +42,9 @@ class Videos(
     // From here on for the thread of the players.
     private val videos = LinkedHashMap<Int, Video>()
     private var surface: Surface? = null
+
+    /** When the last one that had a decoder was closed. */
+    private var closedAt: Long? = null
 
     init {
         picture.onSurface = ::changeSurface
@@ -117,6 +121,9 @@ class Videos(
                 val end = video.describe()
                 videos.remove(id)
                 video.close()
+                if (video.hasShown) {
+                    closedAt = SystemClock.elapsedRealtime()
+                }
                 result.success(end)
             }
             else -> result.notImplemented()
@@ -139,6 +146,7 @@ class Videos(
             wish,
             blind,
             receiver,
+            findClosed = { closedAt },
             onFirstPicture = { main.post(rate::onFirstPicture) },
             tell = { what, about -> main.post { channel.invokeMethod(what, about + ("id" to id)) } },
         ).also {

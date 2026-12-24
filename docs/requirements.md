@@ -1018,10 +1018,11 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Films, channels, recordings and music play as on a Samsung TV: from where someone stopped, with jumps, other sound, other speeds, and back to live.
 - A film never plays without its picture or without its sound because the device cannot decode it. Then the server converts it.
+- What plays next also begins on a device that needs a few seconds to let go of the last film.
 - When the decoder of the device gives up on a film, it goes on at the same place. When that happens a second time, the server converts the rest of it, if it can, and the app says so. Only for this time, and never for a channel.
 - What plays next begins without the menus of the app ever standing still, also when the server does not answer.
 
-**Check:** `tool/test_android_player.sh <device>` passes. Play a film from the start and from the middle, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. On a Fire TV with a chip from MediaTek, play `trailing-pps.mp4` of [androidx/media#3648](https://github.com/androidx/media/issues/3648) to its end.
+**Check:** `tool/test_android_player.sh <device>` passes. Play a film from the start and from the middle, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Go from one 4K episode to the next with "Next" five times: each plays as it is. On a Fire TV with a chip from MediaTek, play `trailing-pps.mp4` of [androidx/media#3648](https://github.com/androidx/media/issues/3648) to its end.
 
 ### ATV-6: what the device can play
 

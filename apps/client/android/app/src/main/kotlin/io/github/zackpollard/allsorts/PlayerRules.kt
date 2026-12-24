@@ -18,8 +18,21 @@ private val REFUSALS = setOf(
     PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
 )
 
-private val TAKEN =
-    setOf(MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE, MediaCodec.CodecException.ERROR_RECLAIMED)
+/** What says that something is wrong with a decoder, and not with a line or a file. */
+private val DECODER_FAILURES = setOf(
+    PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+    PlaybackException.ERROR_CODE_DECODING_FAILED,
+    PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
+)
+
+/** Chips that speak OpenMAX with Android have a number of their own for this, `OMX_ErrorInsufficientResources`. */
+private const val OMX_INSUFFICIENT_RESOURCES = 0x80001000.toInt()
+
+private val TAKEN = setOf(
+    MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE,
+    MediaCodec.CodecException.ERROR_RECLAIMED,
+    OMX_INSUFFICIENT_RESOURCES,
+)
 
 /** By itself Media3 takes 140 MB. A TV with 1 GB closes apps that have more than twice that in all. */
 fun chooseBufferBytes(device: Long, app: Long) =
@@ -41,15 +54,16 @@ fun findLoss(picture: Part, sound: Part, isKnownToReceiver: Boolean) = when {
 }
 
 /** Whether it changes nothing to try the file again, going by where Media3 gave up and what it says was the matter. */
-fun isRefusal(errorCode: Int, causes: List<Throwable>) = errorCode in REFUSALS &&
-    !(errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED && causes.any(::isDecoderTaken))
+fun isRefusal(errorCode: Int, causes: List<Throwable>) = errorCode in REFUSALS && !isDecoderTaken(errorCode, causes)
 
 /** Whether a decoder gave up on a video that it had taken, and not because something else needed it more. */
-fun isDecoderLost(errorCode: Int) = errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
+fun isDecoderLost(errorCode: Int, causes: List<Throwable>) =
+    errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED && !isDecoderTaken(errorCode, causes)
 
-/** Another app may have it, or the last film may not have let go of it yet. Android says so in either of these ways. */
-private fun isDecoderTaken(fault: Throwable) =
-    fault is IOException || (fault is MediaCodec.CodecException && (fault.isTransient || fault.errorCode in TAKEN))
+/** Another app may have it, or the last film may not have let go of it yet. Android says so in any of these ways. */
+fun isDecoderTaken(errorCode: Int, causes: List<Throwable>) = errorCode in DECODER_FAILURES && causes.any {
+    it is IOException || (it is MediaCodec.CodecException && (it.isTransient || it.errorCode in TAKEN))
+}
 
 val PlaybackException.causes get() = generateSequence<Throwable>(this) { it.cause }.toList()
 

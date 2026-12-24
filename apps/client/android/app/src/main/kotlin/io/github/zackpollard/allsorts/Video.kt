@@ -104,6 +104,7 @@ class Video(
     private val wish: Wish,
     private val blind: BlindDecoders,
     private val receiver: Receiver,
+    findClosed: () -> Long?,
     private val onFirstPicture: () -> Unit,
     private val tell: (what: String, about: Map<String, Any?>) -> Unit,
 ) : Player.Listener, AnalyticsListener {
@@ -114,6 +115,7 @@ class Video(
     private val player = newPlayer(looper)
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
     private val losses = LossWatch()
+    private val decoderWait = DecoderWait(findClosed)
     private val look = object : Runnable {
         override fun run() {
             checkPicture()
@@ -129,7 +131,8 @@ class Video(
     private var preparing: Answer? = null
     private val jumps = mutableListOf<Answer>()
     private var surface: Surface? = null
-    private var hasShown = false
+    var hasShown = false
+        private set
     private var isWanted = false
     private var isEndTold = false
     private var isPassedOn = false
@@ -446,8 +449,19 @@ class Video(
         }
     }
 
-    override fun onPlayerError(error: PlaybackException) =
-        fail(describe(error), isRefusal(error.errorCode, error.causes), isDecoderLost(error.errorCode))
+    override fun onPlayerError(error: PlaybackException) {
+        val isTaken = preparing != null && isDecoderTaken(error.errorCode, error.causes)
+        val wait = if (isTaken) decoderWait.findNext(SystemClock.elapsedRealtime()) else null
+        if (wait == null) {
+            return fail(
+                describe(error),
+                isRefusal(error.errorCode, error.causes),
+                isDecoderLost(error.errorCode, error.causes),
+            )
+        }
+
+        clock.postDelayed({ player.prepare() }, wait)
+    }
 
     /** What Media3 says of its own accord comes only with every fiftieth. */
     override fun onVideoDisabled(time: AnalyticsListener.EventTime, counts: DecoderCounters) {
