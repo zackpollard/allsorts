@@ -63,6 +63,11 @@ class LoadView<T> extends StatefulWidget {
 
 class _LoadViewState<T> extends State<LoadView<T>> {
   late final void Function()? _stop;
+
+  /// The one that this is a part of. Whoever pulls that down means all of the page.
+  late final _LoadViewState<Object?>? _around = context.findAncestorStateOfType();
+  final _inside = <_LoadViewState<Object?>>{};
+
   T? _data;
   bool _isLoaded = false;
   Exception? _error;
@@ -73,6 +78,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   @override
   void initState() {
     super.initState();
+    _around?._inside.add(this);
     _stop = widget.reloadOn?.listen((_) => _onChange());
     if (widget.interval case final Duration interval) {
       _again = Timer.periodic(interval, (_) => _isLoaded ? _load() : null);
@@ -83,6 +89,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   @override
   void dispose() {
     _attempt++;
+    _around?._inside.remove(this);
     _next?.cancel();
     _again?.cancel();
     _stop?.call();
@@ -125,7 +132,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
   }
 
   Future<void> _pull() async {
-    await _load();
+    await Future.wait([_load(), for (final view in _inside) view._pull()]);
     if (_error case final error?) {
       throw error;
     }

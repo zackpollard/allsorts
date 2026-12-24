@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
 import 'package:client/screens/details/season_episodes.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
@@ -16,6 +17,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'harness.dart';
 
 const _series = <String, Object?>{'Id': 'series', 'Name': 'Harbour', 'Type': 'Series'};
+const _phone = Size(390, 844);
 const _seasonsPath = 'GET /Shows/series/Seasons';
 
 Map<String, Object?> _newSeason(int number, {String? id}) => {
@@ -56,9 +58,10 @@ Future<TestContext> _open(
   WidgetTester tester,
   Map<String, Object?> card, [
   Map<String, Object?> answers = const {},
+  Size? phone,
 ]) async {
   final ctx = TestContext(tester, {..._answers, ...answers});
-  await ctx.start();
+  await ctx.start(phone: phone);
   openItem(tester.element(find.byType(HomeShell)), BaseItemDto(card));
   await ctx.settle();
   return ctx;
@@ -339,5 +342,62 @@ void main() {
 
     expect(find.textContaining('Chapter 2.3'), findsOneWidget);
     await ctx.finish();
+  });
+
+  group('a finger that pulls the page down', () {
+    Future<void> pull(TestContext ctx) => ctx.fingers.pull(const Offset(200, 400), const Offset(200, 620));
+
+    /// The seasons whose episodes were asked for since [before].
+    List<String?> askedSince(TestContext ctx, int before) => [
+      for (final request in ctx.server.to('/Shows/series/Episodes').skip(before))
+        request.uri.queryParameters['seasonId'],
+    ];
+
+    testWidgets('loads the episodes in it again', (tester) async {
+      var count = 2;
+      final ctx = await _open(tester, _series, {
+        'GET /Shows/series/Episodes': (ApiRequest _) =>
+            newPage([for (var number = 1; number <= count; number++) _newEpisode(2, number)]),
+      }, _phone);
+      expect(_cards(tester), ['e21', 'e22']);
+      final before = askedSince(ctx, 0).length;
+
+      count = 3;
+      await pull(ctx);
+      await ctx.settle();
+
+      expect(askedSince(ctx, before), ['season2']);
+      expect(_cards(tester), ['e21', 'e22', 'e23']);
+      await ctx.finish();
+    });
+
+    testWidgets('hears when those did not come, and they stay', (tester) async {
+      final ctx = await _open(tester, _series, const {}, _phone);
+
+      ctx.server.answers['GET /Shows/series/Episodes'] = 500;
+      await pull(ctx);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(ctx.services.toasts.shown.value.single.text, t('error_unexpected'));
+      expect(_cards(tester), contains('e22'));
+      await ctx.settle();
+      await ctx.finish();
+    });
+
+    testWidgets('loads only those of the season that is there now', (tester) async {
+      final ctx = await _open(tester, _series, const {}, _phone);
+      await ctx.press([down]);
+      await ctx.press([right]);
+      await ctx.settle(backdropDelay);
+      expect(_openSeasons(tester), ['Season 3']);
+      await ctx.press([up, up]);
+      final before = askedSince(ctx, 0).length;
+
+      await pull(ctx);
+      await ctx.settle();
+
+      expect(askedSince(ctx, before), ['season3']);
+      await ctx.finish();
+    });
   });
 }
