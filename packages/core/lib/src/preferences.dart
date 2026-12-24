@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'accounts/account.dart';
 import 'accounts/following_settings.dart';
 import 'constants.dart';
 import 'display_zoom.dart';
@@ -85,7 +86,7 @@ enum DrawnInSubtitles { pictures, styled, all }
 
 /// Choices that belong to this device, whoever is using it.
 class DevicePreferences {
-  DevicePreferences(KeyValueStore store)
+  DevicePreferences(KeyValueStore store, {DeviceUse use = DeviceUse.shared})
     : maxBitrate = Setting.limit(store, 'max_bitrate'),
       maxBitrateAway = Setting.limit(store, 'max_bitrate_away'),
       pictureShape = Setting.choice(store, 'picture_shape', PictureShape.values, initial: PictureShape.fit),
@@ -105,7 +106,7 @@ class DevicePreferences {
       maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
-      isAskingWho = Setting.flag(store, 'ask_who', initial: true),
+      isAskingWho = Setting.flag(store, 'ask_who', initial: use == DeviceUse.shared),
       timeZone = Setting.text(store, 'time_zone'),
       screensaver = Setting.choice(store, 'screensaver', ScreensaverKind.values, initial: ScreensaverKind.pictures),
       screensaverMinutes = Setting.number(store, 'screensaver_minutes', initial: 5),
@@ -150,7 +151,7 @@ class DevicePreferences {
   /// How loud this app plays, see [QueuePlayer.setLevel].
   final Setting<int> volume;
 
-  /// Whether several people are asked who is watching each time the app starts.
+  /// Whether several people are asked who is watching each time the app starts, and after a while out of sight.
   final Setting<bool> isAskingWho;
 
   /// One of [timeZones], for a device that does not know where it is. Empty for that of the device.

@@ -92,6 +92,9 @@ class TizenPlatform implements ClientPlatform {
   @override
   final PlaylistRelay relay = LoopbackRelay();
 
+  @override
+  DeviceUse get use => DeviceUse.shared;
+
   /// The TV takes the player away from hidden apps.
   @override
   WhileHidden get whileHidden => WhileHidden.nothing;

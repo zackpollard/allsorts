@@ -6,10 +6,13 @@ import 'package:client/components/button_row.dart';
 import 'package:client/components/card_row.dart';
 import 'package:client/components/reading_page.dart';
 import 'package:client/icons.dart';
+import 'package:client/platform/platform.dart';
+import 'package:client/scope.dart';
 import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/library_view.dart';
+import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/player_screen.dart';
@@ -26,6 +29,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'live_tv_server.dart' show newChannel;
+import 'music_server.dart';
 import 'test_mouse.dart';
 
 Account _newAccount(String id, String name, {String? pin, String server = 's1'}) =>
@@ -41,6 +45,13 @@ Future<TestContext> _start(WidgetTester tester, List<Account> accounts, {bool is
   DevicePreferences(ctx.platform.store).isAskingWho.value = isAskingWho;
   await ctx.start(isSignedIn: false, window: window);
   return ctx;
+}
+
+Future<void> _tapPin(TestContext ctx) async {
+  for (final digit in ['1', '2', '3', '4']) {
+    await ctx.fingers.tap(ctx.tester.getCenter(find.text(digit)));
+  }
+  await ctx.settle();
 }
 
 void main() {
@@ -304,6 +315,85 @@ void main() {
     expect(ctx.services.accounts.active.value?.userName, 'Amy');
     expect(find.byType(HomeShell), findsOneWidget);
     await ctx.finish();
+  });
+
+  group('on a phone', () {
+    /// Zed was the last one here.
+    Future<TestContext> pickUp(WidgetTester tester, {String? pin, bool isAskingWho = false}) async {
+      final ctx = TestContext(tester, MusicServer(songs: 3).all());
+      final store = AccountStore(ctx.platform.store);
+      for (final account in [_newAccount('u2', 'Amy'), _newAccount('u1', 'Zed')]) {
+        await store.signIn(account, address: Uri.parse('http://server'));
+      }
+      await store.update(store.last!, (known) => known.copyWith(pin: () => pin, isPinAlwaysAsked: pin != null));
+      DevicePreferences(ctx.platform.store, use: DeviceUse.carried).isAskingWho.value = isAskingWho;
+      ctx.platform.whileHidden = WhileHidden.music;
+      await ctx.start(isSignedIn: false, phone: const Size(390, 844));
+      return ctx;
+    }
+
+    Future<void> putAway(TestContext ctx, Duration time) async {
+      hideApp(ctx.tester);
+      await ctx.tester.pump(time);
+      showApp(ctx.tester);
+      await ctx.settle();
+    }
+
+    testWidgets('nobody is asked anything, at the start or later', (tester) async {
+      final ctx = await pickUp(tester);
+      expect(find.byType(HomeShell), findsOneWidget);
+
+      await putAway(ctx, const Duration(hours: 3));
+
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(ctx.services.accounts.active.value?.userName, 'Zed');
+      await ctx.finish();
+    });
+
+    testWidgets('someone who wants their PIN asked for enters it, and nothing else', (tester) async {
+      final ctx = await pickUp(tester, pin: '1234');
+      expect(find.text('PIN for Zed'), findsOneWidget);
+      expect(find.byType(HomeShell), findsNothing);
+
+      await _tapPin(ctx);
+
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(find.byType(PeopleScreen), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('music goes on while the PIN is asked for, and is still there after it', (tester) async {
+      final ctx = await pickUp(tester, pin: '1234');
+      await _tapPin(ctx);
+      await ctx.playSongs(3);
+      final session = ctx.session;
+
+      await putAway(ctx, lockedReturnLimit);
+      expect(find.text('PIN for Zed'), findsOneWidget);
+      expect(session.player.playback.state.value.phase, PlaybackPhase.playing);
+      final playing = ctx.playing;
+      await _tapPin(ctx);
+
+      expect((ctx.session, ctx.playing), (session, playing));
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('where everyone is always shown, somebody else can be chosen, and no page of the last one is seen', (
+      tester,
+    ) async {
+      final ctx = await pickUp(tester, isAskingWho: true);
+      expect(find.text("Who's watching?"), findsOneWidget);
+
+      await tester.sendKeyEvent(left);
+      await tester.sendKeyEvent(select);
+      for (var i = 0; i < 50 && find.byType(HomeShell).evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+
+      expect(SessionScope.of(tester.element(find.byType(HomeShell))).account.userName, 'Amy');
+      await ctx.finish();
+    });
   });
 
   testWidgets('the profile in the top bar switches to someone else', (tester) async {

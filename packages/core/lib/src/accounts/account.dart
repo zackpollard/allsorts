@@ -18,6 +18,7 @@ class Account {
     required this.token,
     this.imageTag,
     this.pin,
+    this.isPinAlwaysAsked = false,
   });
 
   Account.fromJson(Map<String, Object?> json)
@@ -27,7 +28,8 @@ class Account {
       userName = json['userName']! as String,
       token = json['token'] as String?,
       imageTag = json['imageTag'] as String?,
-      pin = json['pin'] as String?;
+      pin = json['pin'] as String?,
+      isPinAlwaysAsked = json['isPinAlwaysAsked'] as bool? ?? false;
 
   final String serverId;
   final String serverName;
@@ -44,6 +46,10 @@ class Account {
   /// it is stored beside the token, which is what really opens the account.
   final String? pin;
 
+  /// Whether their PIN keeps others out of a device that is [DeviceUse.carried] as well, and not only out of a change to
+  /// them. On one that is shared that goes for everybody with a PIN.
+  final bool isPinAlwaysAsked;
+
   String get id => '$serverId/$userId';
 
   bool get isSignedOut => token == null;
@@ -54,6 +60,7 @@ class Account {
     String? Function()? token,
     String? Function()? imageTag,
     String? Function()? pin,
+    bool? isPinAlwaysAsked,
   }) => Account(
     serverId: serverId,
     serverName: serverName ?? this.serverName,
@@ -62,6 +69,7 @@ class Account {
     token: token == null ? this.token : token(),
     imageTag: imageTag == null ? this.imageTag : imageTag(),
     pin: pin == null ? this.pin : pin(),
+    isPinAlwaysAsked: isPinAlwaysAsked ?? this.isPinAlwaysAsked,
   );
 
   Map<String, Object> toJson() => {
@@ -72,8 +80,22 @@ class Account {
     'token': ?token,
     'imageTag': ?imageTag,
     'pin': ?pin,
+    if (isPinAlwaysAsked) 'isPinAlwaysAsked': true,
   };
 }
+
+/// Whose a device is.
+enum DeviceUse {
+  /// It belongs to a room, and whoever comes in uses it next.
+  shared,
+
+  /// Somebody has it with them, and puts it away and takes it out again many times a day. Nobody else is taken to have it
+  /// unless they say so, and what plays goes on in the pocket.
+  carried,
+}
+
+/// What somebody has to say before they see anything of whoever was there last.
+enum WatcherQuestion { who, pin }
 
 /// Why nobody may be there: the app is out of sight, or in view with nobody touching the remote.
 enum Absence { outOfSight, idle }
@@ -83,22 +105,27 @@ class AccountStore {
   /// [check] asks whether the server with an ID answers at an address, see [KnownAddresses].
   AccountStore(
     this._store, {
+    DeviceUse use = DeviceUse.shared,
     bool Function()? isAskingWho,
     DateTime Function() now = DateTime.now,
     Future<ServerUnreachable?> Function(Uri address, {required String id})? check,
-  }) : _isAskingWho = isAskingWho ?? (() => false),
+  }) : _use = use,
+       _isAskingWho = isAskingWho ?? (() => false),
        _now = now,
        _check = check ?? ((_, {required id}) async => const ServerUnreachable('Nobody to ask')) {
     all = Observable(_readAccounts());
     final last = this.last;
-    final needsAnswer = last != null && (last.isSignedOut || last.pin != null || _isOneOfSeveral);
-    active.value = needsAnswer ? null : last;
+    if (last != null && !last.isSignedOut) {
+      active.value = last;
+      _ask(_findQuestion(last, absence: Absence.outOfSight));
+    }
   }
 
   static const _accountsKey = 'accounts';
   static const _lastKey = 'active_account';
 
   final KeyValueStore _store;
+  final DeviceUse _use;
   final bool Function() _isAskingWho;
   final DateTime Function() _now;
   final Future<ServerUnreachable?> Function(Uri address, {required String id}) _check;
@@ -109,6 +136,10 @@ class AccountStore {
   /// Where servers are or were since the start, also those that nobody uses any more.
   final hosts = <String>{};
   final active = Observable<Account?>(null);
+
+  /// What is open while somebody is [active] all the same, because what they play goes on: in a pocket, on a TV, in a car.
+  /// Only where the device is [DeviceUse.carried]. Pages have to wait for the answer, which is [activate].
+  final question = Observable<WatcherQuestion?>(null);
   late final Observable<List<Account>> all;
 
   /// Since when nobody may be there.
@@ -141,7 +172,9 @@ class AccountStore {
   Future<void> signIn(Account account, {required Uri address, bool isProven = false}) {
     final known = find(account.id);
     final hasForgotten = isProven && !(known?.isSignedOut ?? false);
-    final kept = hasForgotten ? account : account.copyWith(pin: () => known?.pin);
+    final kept = hasForgotten
+        ? account
+        : account.copyWith(pin: () => known?.pin, isPinAlwaysAsked: known?.isPinAlwaysAsked);
     final addresses = _addresses[account.serverId] ?? _open(account.serverId, [address]);
     if (address.isScheme('https') || !(addresses.onHostOf(address)?.isScheme('https') ?? false)) {
       addresses.add(address);
@@ -151,6 +184,7 @@ class AccountStore {
       if (known == null) kept,
     ]);
     active.value = isProven || kept.pin == null ? kept : null;
+    question.value = null;
     return Future.wait([_save(), _store.write(_lastKey, kept.id)]);
   }
 
@@ -162,6 +196,7 @@ class AccountStore {
     }
 
     active.value = known;
+    question.value = null;
     if (known != null) {
       await _store.write(_lastKey, known.id);
     }
@@ -206,18 +241,46 @@ class AccountStore {
     }
 
     final hasPlayed = isPlaying || _isWithin(visitLimit, _playedUntil, now);
-    final limit = switch (absence) {
-      Absence.outOfSight when person.pin != null => lockedReturnLimit,
-      Absence.outOfSight when _isOneOfSeveral => visitLimit,
-      Absence.idle when person.pin != null => hasPlayed ? playingVisitLimit : visitLimit,
-      _ => null,
-    };
-    if (limit == null || _isWithin(limit, since, now)) {
-      return false;
+    final question = _findQuestion(person, absence: absence, away: now.difference(since), hasPlayed: hasPlayed);
+    _ask(question);
+    return question != null;
+  }
+
+  /// What has to be answered after [person] was [away], or null for nothing. Without a time the app has just started,
+  /// which counts as long enough.
+  WatcherQuestion? _findQuestion(Account person, {required Absence absence, Duration? away, bool hasPlayed = false}) {
+    bool isDue(Duration limit) => away == null || away >= limit;
+    final hasPin = person.pin != null;
+    if (_use == DeviceUse.carried) {
+      return switch (absence) {
+        Absence.idle => null,
+        // Whoever is chosen is asked for their PIN then, so this is never followed by the other.
+        _ when _isOneOfSeveral && isDue(visitLimit) => WatcherQuestion.who,
+        _ when hasPin && person.isPinAlwaysAsked && isDue(lockedReturnLimit) => WatcherQuestion.pin,
+        _ => null,
+      };
     }
 
-    active.value = null;
-    return true;
+    final limit = switch (absence) {
+      Absence.outOfSight when hasPin => lockedReturnLimit,
+      Absence.outOfSight when _isOneOfSeveral => visitLimit,
+      Absence.idle when hasPin => hasPlayed ? playingVisitLimit : visitLimit,
+      _ => null,
+    };
+    return limit != null && isDue(limit) ? WatcherQuestion.who : null;
+  }
+
+  /// Where the device is shared, this ends what the last one was doing.
+  void _ask(WatcherQuestion? asked) {
+    if (asked == null) {
+      return;
+    }
+
+    if (_use == DeviceUse.shared) {
+      active.value = null;
+    } else if (question.value != WatcherQuestion.who) {
+      question.value = asked;
+    }
   }
 
   static bool _isWithin(Duration limit, DateTime? since, DateTime now) =>
@@ -258,6 +321,7 @@ class AccountStore {
     final known = find(active.value?.id);
     if (known?.token != active.value?.token) {
       active.value = (known?.isSignedOut ?? true) ? null : known;
+      question.value = active.value == null ? null : question.value;
     }
     final servers = {for (final account in accounts) account.serverId};
     _addresses.removeWhere((id, _) => !servers.contains(id));

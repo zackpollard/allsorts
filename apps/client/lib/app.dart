@@ -55,7 +55,11 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _enter();
-    _stops = [widget.running.session.listen((_) => setState(_enter)), reading.listen(_onReading)];
+    _stops = [
+      widget.running.session.listen((_) => setState(_enter)),
+      _services.accounts.question.listen((_) => _findSession() == _session ? null : setState(_enter)),
+      reading.listen(_onReading),
+    ];
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -78,9 +82,16 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
     }
   }
 
+  /// Null while nobody may see anything of whoever is watching, or was a moment ago.
+  Session? _findSession() {
+    final session = widget.running.session.value;
+    final isHidden = _services.accounts.question.value != null || (session?.isOver ?? false);
+    return isHidden ? null : session;
+  }
+
   /// Another person starts with a fresh stack of screens.
   void _enter() {
-    final session = _session = widget.running.session.value;
+    final session = _session = _findSession();
     _navigator = GlobalKey();
     _language = reading.value.language;
     _zoom = _services.zoomOf(session);

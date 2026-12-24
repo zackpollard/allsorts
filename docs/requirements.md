@@ -437,6 +437,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 ### PPL-1: switch between people
 
+- What is said here about being asked again goes for devices that are shared, such as TVs and computers. On phones and tablets PHN-4 counts.
 - Several people can be signed in on one device. Switching takes a few presses, from the picture of the person. That is at the start of the top bar, and in the corner of every other screen, where up from the top of the screen leads to it. It is only missing where something fills the screen: over a photo, a book, a video and the music. On a page that scrolls under it, it goes with the top of the page and comes back with it.
 - Over a video it is in "More". The video waits while someone enters a PIN, unless others are watching along.
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
@@ -1300,6 +1301,19 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Nothing is cut off that can be read at the usual size.
 
 **Check:** set the device to its largest texts and go through the pages of PHN-1. Set it back while the app is open: the page follows, at the same place.
+
+### PHN-4: who is watching, on a device in a pocket
+
+- The app opens with whoever used it last, also when several people are signed in and when that person has a PIN. Being out of sight, or lying there untouched, changes nothing about who is there, however long it is.
+- A change to another person takes their PIN, as everywhere (PPL-1).
+- Two settings are for those who want to be asked, and off until someone turns them on:
+  - "Always ask for my PIN" belongs to a person who has one. It is asked for whenever the app opens with them, and when the app was out of sight for a minute or longer. Looking at a message costs no PIN.
+  - "Always show who's watching" belongs to the device. The page with everyone is the first thing when the app opens, and after ten minutes out of sight. Whoever is chosen there enters their PIN if they have one, whether or not they want it asked for each time. With one person signed in there is no such setting and no such page.
+- With both it is first who, and then the PIN. Nobody is ever asked for two.
+- While that is asked, no page of the person before can be seen, but what they play goes on: music, a TV that this device controls, and the car. It only ends when somebody else is chosen.
+- A trailer in another app, and pages of the system such as the one for choosing a picture, do not count as time away for the first 15 minutes.
+
+**Check:** sign in two people, one with a PIN, and start the app after each of them was the last one there: it opens with them. Hide it for an hour: nothing is asked. Turn on the first setting, play an album, hide the app for half a minute and for two minutes: the PIN is asked for the second time only, and the music never stops. Turn on both, and hide it for a quarter of an hour: everyone is shown, and one PIN is asked for. Choose the other person instead: the music ends. Remove one of the two: the page with everyone does not come any more.
 
 ## On an iPhone or iPad
 

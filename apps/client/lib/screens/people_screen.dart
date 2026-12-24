@@ -105,7 +105,8 @@ Future<void> switchTo(BuildContext context, Account account) async {
     return;
   }
 
-  if (accounts.active.value?.id == account.id && context.mounted) {
+  final isAsked = accounts.question.value != null;
+  if (accounts.active.value?.id == account.id && !isAsked && context.mounted) {
     return Navigator.of(context).pop();
   }
 
@@ -146,6 +147,19 @@ class _PeopleScreenState extends State<PeopleScreen> {
 
   /// How often Tab has moved the highlight.
   int _tabs = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _askForPin() : null);
+  }
+
+  /// There is only one person it can be. Whoever is somebody else goes back from there.
+  void _askForPin() {
+    if (_accounts.question.value == WatcherQuestion.pin) {
+      unawaited(switchTo(context, _accounts.active.value!));
+    }
+  }
 
   @override
   void dispose() {

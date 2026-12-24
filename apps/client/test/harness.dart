@@ -408,6 +408,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   String get software => '1';
 
   @override
+  DeviceUse use = DeviceUse.shared;
+
+  @override
   WhileHidden whileHidden = WhileHidden.nothing;
 
   @override
@@ -722,6 +725,7 @@ class TestContext {
       ..hasVolume = window != null
       ..closesOnBack = near == null
       ..followsMouse = near != null
+      ..use = phone == null ? DeviceUse.shared : DeviceUse.carried
       ..fullScreen = window == null ? null : FakeFullScreen();
     thisDevice = near == null ? DeviceKind.tv : DeviceKind.computer;
     platform.atHand.value = near == null ? nothingInHand : onDesk;

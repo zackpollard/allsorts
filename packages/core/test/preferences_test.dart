@@ -7,6 +7,20 @@ enum _Fruit { apple, pear }
 
 void main() {
   group('Setting', () {
+    for (final (use, isAsking) in [(DeviceUse.shared, true), (DeviceUse.carried, false)]) {
+      test(
+        'who is watching is ${isAsking ? '' : 'not '}asked on a device that is ${use.name}, until told otherwise',
+        () {
+          final store = MemoryStore();
+          expect(DevicePreferences(store, use: use).isAskingWho.value, isAsking);
+
+          DevicePreferences(store, use: use).isAskingWho.value = !isAsking;
+
+          expect(DevicePreferences(store, use: use).isAskingWho.value, !isAsking);
+        },
+      );
+    }
+
     test('survives a restart', () {
       final store = MemoryStore();
       Setting.limit(store, 'limit').value = 8000000;

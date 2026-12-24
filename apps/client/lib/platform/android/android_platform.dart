@@ -73,6 +73,9 @@ class AndroidPlatform implements ClientPlatform {
   @override
   final PlaylistRelay relay = LoopbackRelay();
 
+  @override
+  DeviceUse get use => DeviceUse.shared;
+
   /// As on other TVs, music rests while the app is away. Android would only let it go on with a notice that stays.
   @override
   WhileHidden get whileHidden => WhileHidden.nothing;

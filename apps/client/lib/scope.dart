@@ -26,7 +26,7 @@ class Services {
     ApiTransport? requestsTransport,
   }) : requestsTransport = requestsTransport ?? transport {
     _lastPress = clock.steady;
-    preferences = DevicePreferences(platform.store)..timeZone.listen(_setTimeZone);
+    preferences = DevicePreferences(platform.store, use: platform.use)..timeZone.listen(_setTimeZone);
     if (preferences.timeZone.value.isNotEmpty) {
       _setTimeZone(preferences.timeZone.value);
     }
@@ -42,6 +42,7 @@ class Services {
     );
     accounts = AccountStore(
       platform.store,
+      use: platform.use,
       isAskingWho: () => preferences.isAskingWho.value,
       now: clock.steadyNow,
       check: connector.check,

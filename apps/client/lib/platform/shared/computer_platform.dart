@@ -77,6 +77,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   SmallWindow? get smallWindow => null;
 
   @override
+  DeviceUse get use => DeviceUse.shared;
+
+  @override
   WhileHidden get whileHidden => WhileHidden.everything;
 
   @override

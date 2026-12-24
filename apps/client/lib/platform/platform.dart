@@ -124,6 +124,9 @@ abstract interface class ClientPlatform {
   /// server with an ID is.
   PictureStore openPictures(DateTime Function() now, {required KnownAddresses? Function(String serverId) addressesOf});
 
+  /// Decides when somebody has to say who they are.
+  DeviceUse get use;
+
   /// Read each time it is hidden, because a computer can hide it behind other windows or close its own.
   WhileHidden get whileHidden;
 

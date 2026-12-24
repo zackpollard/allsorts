@@ -84,6 +84,9 @@ class IosPlatform implements ClientPlatform {
   @override
   final PlaylistRelay relay = LoopbackRelay();
 
+  @override
+  DeviceUse get use => DeviceUse.carried;
+
   /// iOS stops every app that is out of sight, unless there is something to hear.
   @override
   WhileHidden get whileHidden => WhileHidden.music;

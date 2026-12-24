@@ -53,6 +53,7 @@ Every platform shares the rules and the screens. Everything a platform does diff
 | What the edges hold | Nothing. An iPhone has a notch and a bar at the bottom, and a window on an iPad has buttons in a corner |
 | Full screen | None, it always fills the screen |
 | Lifecycle | Sleep, wake, Art Mode |
+| Whose it is | The room's, so whoever comes later has to say who they are. A phone is with whoever carries it |
 | Storage and device details | Where settings are kept, model and system version |
 | What texts call it | A TV. The start file says it, because the page for a failed start needs it as well |
 | Media controls | None. Android, Linux, Windows and the Mac each have some |

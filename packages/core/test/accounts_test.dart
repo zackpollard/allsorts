@@ -489,6 +489,172 @@ void main() {
       });
     });
 
+    group('on a device that is carried', () {
+      const moment = Duration(seconds: 30);
+      const locked = lockedReturnLimit;
+      const visit = visitLimit;
+      const who = WatcherQuestion.who;
+      const pin = WatcherQuestion.pin;
+      var now = DateTime(2026, 12, 24, 8);
+
+      /// The last of [people] has a PIN when [hasPin].
+      Future<MemoryStore> newStore({int people = 1, bool hasPin = false, bool isPinAlwaysAsked = false}) async {
+        final store = MemoryStore();
+        final accounts = AccountStore(store);
+        for (var i = 1; i <= people; i++) {
+          await accounts.signIn(newAccount(userId: 'u$i'), address: _home);
+        }
+        await accounts.update(
+          accounts.active.value!,
+          (known) => known.copyWith(pin: () => hasPin ? '1234' : null, isPinAlwaysAsked: isPinAlwaysAsked),
+        );
+        return store;
+      }
+
+      AccountStore open(MemoryStore store, {bool isAskingWho = false}) =>
+          AccountStore(store, use: DeviceUse.carried, isAskingWho: () => isAskingWho, now: () => now);
+
+      for (final (:people, :hasPin, :always, :asksWho, :atStart, :after) in [
+        // Without a word from anybody nothing is asked, whoever is here.
+        (people: 1, hasPin: false, always: false, asksWho: false, atStart: null, after: {visit * 100: null}),
+        (people: 1, hasPin: true, always: false, asksWho: false, atStart: null, after: {visit * 100: null}),
+        (people: 3, hasPin: true, always: false, asksWho: false, atStart: null, after: {visit * 100: null}),
+        // Always the PIN.
+        (
+          people: 1,
+          hasPin: true,
+          always: true,
+          asksWho: false,
+          atStart: pin,
+          after: {moment: null, locked: pin, visit * 100: pin},
+        ),
+        (people: 1, hasPin: false, always: true, asksWho: false, atStart: null, after: {visit * 100: null}),
+        // Always who it is. For one person that is no question.
+        (
+          people: 2,
+          hasPin: false,
+          always: false,
+          asksWho: true,
+          atStart: who,
+          after: {locked: null, visit - moment: null, visit: who},
+        ),
+        (people: 1, hasPin: false, always: false, asksWho: true, atStart: null, after: {visit * 100: null}),
+        (people: 2, hasPin: true, always: false, asksWho: true, atStart: who, after: {locked: null, visit: who}),
+        // Both of them, one after the other.
+        (
+          people: 2,
+          hasPin: true,
+          always: true,
+          asksWho: true,
+          atStart: who,
+          after: {moment: null, locked: pin, visit: who},
+        ),
+        (people: 1, hasPin: true, always: true, asksWho: true, atStart: pin, after: {locked: pin, visit: pin}),
+      ]) {
+        final settings = [if (hasPin) 'a PIN', if (always) 'always asked for it', if (asksWho) 'always asked who'];
+        final name = '$people of them, ${settings.isEmpty ? 'nothing set' : settings.join(', ')}';
+
+        test('$name: the app opens with whoever was last, and asks for ${atStart?.name ?? 'nothing'}', () async {
+          final sut = open(
+            await newStore(people: people, hasPin: hasPin, isPinAlwaysAsked: always),
+            isAskingWho: asksWho,
+          );
+
+          expect((sut.active.value?.userId, sut.question.value), ('u$people', atStart));
+        });
+
+        for (final MapEntry(key: away, value: asked) in after.entries) {
+          test('$name: after ${away.inSeconds} s out of sight it asks for ${asked?.name ?? 'nothing'}', () async {
+            final sut = open(
+              await newStore(people: people, hasPin: hasPin, isPinAlwaysAsked: always),
+              isAskingWho: asksWho,
+            );
+            final person = sut.active.value;
+            await sut.activate(person);
+            expect(sut.question.value, isNull);
+
+            sut.leave(Absence.outOfSight);
+            now = now.add(away);
+
+            expect(sut.comeBack(Absence.outOfSight), asked != null);
+            expect((sut.active.value, sut.question.value), (person, asked), reason: 'what plays goes on for them');
+          });
+        }
+      }
+
+      Future<AccountStore> openStrict() async =>
+          open(await newStore(people: 2, hasPin: true, isPinAlwaysAsked: true), isAskingWho: true);
+
+      test('nobody has to touch it to stay who they are', () async {
+        final sut = await openStrict();
+        await sut.activate(sut.active.value);
+        sut.leave(Absence.idle);
+        now = now.add(visit * 100);
+
+        expect(sut.comeBack(Absence.idle), isFalse);
+        expect(sut.question.value, isNull);
+      });
+
+      test('a trailer, or a page of the system, is no time away', () async {
+        final sut = await openStrict();
+        await sut.activate(sut.active.value);
+        sut
+          ..sendAway()
+          ..leave(Absence.outOfSight);
+        now = now.add(errandLimit - moment);
+
+        expect(sut.comeBack(Absence.outOfSight), isFalse);
+        expect(sut.question.value, isNull);
+      });
+
+      test('a question that nobody has answered stays, and never becomes a smaller one', () async {
+        final sut = await openStrict();
+        expect(sut.question.value, who);
+
+        for (final away in [moment, locked]) {
+          sut.leave(Absence.outOfSight);
+          now = now.add(away);
+          sut.comeBack(Absence.outOfSight);
+          expect(sut.question.value, who);
+        }
+      });
+
+      test('the answer can be somebody else', () async {
+        final sut = await openStrict();
+
+        await sut.activate(sut.find('s1/u1'));
+
+        expect((sut.active.value?.userId, sut.question.value), ('u1', null));
+      });
+
+      test('there is no question left once nobody is signed in any more', () async {
+        final sut = await openStrict();
+
+        await sut.expire('t1');
+
+        expect((sut.active.value, sut.question.value), (null, null));
+      });
+
+      test('someone who was signed out by the server has to sign in, as everywhere', () async {
+        final store = await newStore();
+        await AccountStore(store).expire('t1');
+
+        expect(open(store).active.value, isNull);
+      });
+
+      test('keeps the wish for the PIN through another sign-in without a password', () async {
+        final sut = await openStrict();
+
+        await sut.signIn(
+          newAccount(userId: 'u2', token: 't2'),
+          address: _home,
+        );
+
+        expect(sut.find('s1/u2')?.isPinAlwaysAsked, isTrue);
+        expect(sut.active.value, isNull, reason: 'that is a change to them, which takes the PIN');
+      });
+    });
+
     test('keeps the place of someone who signs in again, and clears the PIN they forgot', () async {
       final sut = AccountStore(MemoryStore());
       await sut.signIn(newAccount(), address: _home);
