@@ -4,6 +4,7 @@ import 'package:client/i18n.dart';
 import 'package:client/platform/macos/mac_platform.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/computer.dart';
+import 'package:client/platform/shared/host_controls.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'harness.dart';
 import 'pretend_computer.dart';
 
 const _menus = MethodChannel('client/menus');
+const _controls = MethodChannel('client/controls');
 
 void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
@@ -31,6 +33,21 @@ void main() {
     ).allMatches(File('macos/Runner/Device.swift').readAsStringSync()).map((match) => match[1]);
 
     expect(answered, unorderedEquals(asked));
+  });
+
+  test('the app knows all that is pressed in the media controls of a Mac', () async {
+    final names = RegExp(
+      r'(?:Command,|as:) "(\w+)"',
+    ).allMatches(File('macos/Runner/MediaControls.swift').readAsStringSync()).map((match) => match[1]!).toSet();
+    final requests = <ControlRequest>[];
+    HostControls().requests.listen(requests.add);
+
+    for (final name in names) {
+      await tell(_controls, name, const {'skip', 'seek'}.contains(name) ? 10000000 : null);
+    }
+
+    expect(names, containsAll(['playPause', 'next', 'skip', 'seek']));
+    expect(requests, hasLength(names.length));
   });
 
   group('MacPlatform', () {

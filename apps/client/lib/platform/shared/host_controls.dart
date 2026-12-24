@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../../constants.dart';
 
 /// The media controls of a computer, which the program around the app talks to: `media_controls.cc` of
-/// `linux/runner` and of `windows/runner`.
+/// `linux/runner` and of `windows/runner`, and `MediaControls.swift` of `macos/Runner`.
 class HostControls implements MediaControls {
   HostControls() {
     _channel.setMethodCallHandler(_onAsked);
@@ -44,6 +44,8 @@ class HostControls implements MediaControls {
       'hasNext': playing.hasNext,
       'hasPrevious': playing.hasPrevious,
       'canSeek': playing.canSeek,
+      'skipBack': playing.skipBack.inMicroseconds,
+      'skipForward': playing.skipForward.inMicroseconds,
       'volume': playing.volume,
     });
   }

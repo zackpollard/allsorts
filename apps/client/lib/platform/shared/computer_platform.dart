@@ -7,6 +7,7 @@ import '../platform.dart';
 import 'computer.dart';
 import 'computer_sleep.dart';
 import 'disk_pictures.dart';
+import 'host_controls.dart';
 import 'lan_discovery.dart';
 import 'mpv/mpv_player.dart';
 import 'playlist_relay.dart';
@@ -85,9 +86,8 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   OtherApps get otherApps => computer;
 
-  /// The media keys of a desktop, and what it shows of the music, are not connected yet.
   @override
-  MediaControls? get mediaControls => null;
+  final MediaControls mediaControls = HostControls();
 
   @override
   Future<void> keepScreenOn({required bool isOn}) => computer.keepScreenOn(isOn: isOn);

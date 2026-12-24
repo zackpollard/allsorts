@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 
 import '../shared/computer.dart';
 import '../shared/computer_platform.dart';
-import '../shared/host_controls.dart';
 import '../shared/linux_clock.dart';
 import '../shared/missing_player.dart';
 import '../shared/mpv/mpv.dart';
@@ -59,9 +58,6 @@ class LinuxPlatform extends ComputerPlatform {
 
   @override
   final DeviceClock clock = LinuxClock();
-
-  @override
-  final MediaControls mediaControls = HostControls();
 
   @override
   VideoPlayer get player => _player ?? const MissingPlayer();

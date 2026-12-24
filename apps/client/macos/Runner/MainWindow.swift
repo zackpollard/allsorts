@@ -43,7 +43,10 @@ final class MainWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutter)
     device = Device(messenger, window: self)
-    parts = [FullScreen(messenger, window: self), MenuBar(messenger, window: self), SleepWatch(messenger)]
+    parts = [
+      FullScreen(messenger, window: self), MenuBar(messenger, window: self), SleepWatch(messenger),
+      MediaControls(messenger),
+    ]
   }
 
   private func stack(_ video: NSView, below app: NSViewController) -> NSViewController {

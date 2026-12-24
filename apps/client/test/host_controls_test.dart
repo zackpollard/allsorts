@@ -67,6 +67,8 @@ void main() {
       'hasNext': true,
       'hasPrevious': false,
       'canSeek': false,
+      'skipBack': 10000000,
+      'skipForward': 30000000,
       'volume': 0.4,
     });
   });
