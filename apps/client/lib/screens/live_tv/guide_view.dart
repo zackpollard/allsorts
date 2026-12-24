@@ -451,9 +451,16 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     unawaited(programme == null ? showChannelMenu(context, channel) : showProgrammeMenu(context, programme));
   }
 
+  /// With fingers there is no highlight to move, so a number leads to the channel itself.
   Future<void> _dial(String? first) async {
+    final isToWatch = first == null && hasNumberSheet(context);
     final channel = await dialChannel(context, first: first);
     if (channel == null || !mounted) {
+      return;
+    }
+
+    if (isToWatch) {
+      selectChannel(context, channel);
       return;
     }
 
@@ -541,13 +548,6 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     ),
   );
 
-  Widget _buttons(DateTime start) {
-    final day = describeDay(start.toLocal(), today: _liveTv.now());
-    final isAtNow = start == _cursor.earliest;
-    final filter = _guide.filter.value;
-    return Kept(
-      looks: (day, isAtNow, filter),
-      builder: () => ButtonRow(
   /// What the highlight is on, beside the buttons. With less room than a TV has, the guide needs that for itself.
   Widget _head() {
     final buttons = ObservePart(_mark, pick: (mark) => mark.start, builder: (_, start) => _buttons(start));
@@ -579,6 +579,13 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     );
   }
 
+  Widget _buttons(DateTime start) {
+    final day = describeDay(start.toLocal(), today: _liveTv.now());
+    final isAtNow = start == _cursor.earliest;
+    final filter = _guide.filter.value;
+    return Kept(
+      looks: (day, isAtNow, filter),
+      builder: () => ButtonRow(
         focusNode: _bar,
         onPress: _onBarPress,
         actions: [

@@ -8,17 +8,29 @@ import '../theme.dart';
 import 'observe.dart';
 import 'pressable.dart';
 
-/// Digits to click, for someone at a desk with only the mouse in their hand. What is typed on the keyboard does not show
-/// here. A digit looks like the others again as soon as it was clicked, so that a PIN cannot be read from where the
-/// pointer rests.
+/// Digits to click or tap, for someone with no keyboard in their hand. What is typed on one does not show here. A digit
+/// looks like the others again as soon as it was clicked, so that a PIN cannot be read from where the pointer rests.
 class DigitPad extends StatelessWidget {
-  const DigitPad({super.key, required this.onType, required this.onErase});
+  const DigitPad({
+    super.key,
+    required this.onType,
+    required this.onErase,
+    this.onPoint,
+    this.keySize = const Size(84, leastKey),
+  });
 
-  static const _gap = 8.0;
+  static const gap = 8.0;
+
+  /// How high a key is at least.
+  static const leastKey = 48.0;
   static const _rows = ['123', '456', '789'];
 
   final ValueChanged<String> onType;
   final VoidCallback onErase;
+
+  /// For numbers that can have a point in them.
+  final VoidCallback? onPoint;
+  final Size keySize;
 
   @override
   Widget build(BuildContext context) => Directionality(
@@ -26,33 +38,34 @@ class DigitPad extends StatelessWidget {
     textDirection: TextDirection.ltr,
     child: Column(
       mainAxisSize: MainAxisSize.min,
-      spacing: _gap,
+      spacing: gap,
       children: [
         for (final row in _rows) _line([for (final digit in row.split('')) _digit(digit)]),
         _line([
-          const SizedBox(width: _PadKey.width),
+          if (onPoint case final VoidCallback onPoint)
+            _PadKey(label: '.', size: keySize, onPress: onPoint)
+          else
+            SizedBox(width: keySize.width),
           _digit('0'),
-          _PadKey(label: t('delete'), icon: AppIcons.erase, onPress: onErase),
+          _PadKey(label: t('delete'), icon: AppIcons.erase, size: keySize, onPress: onErase),
         ]),
       ],
     ),
   );
 
-  static Widget _line(List<Widget> keys) => Row(mainAxisSize: MainAxisSize.min, spacing: _gap, children: keys);
+  static Widget _line(List<Widget> keys) => Row(mainAxisSize: MainAxisSize.min, spacing: gap, children: keys);
 
-  Widget _digit(String digit) => _PadKey(label: digit, onPress: () => onType(digit));
+  Widget _digit(String digit) => _PadKey(label: digit, size: keySize, onPress: () => onType(digit));
 }
 
 class _PadKey extends StatefulWidget {
-  const _PadKey({required this.label, this.icon, required this.onPress});
-
-  static const width = 84.0;
-  static const _height = 48.0;
+  const _PadKey({required this.label, this.icon, required this.size, required this.onPress});
 
   final String label;
 
   /// Shown instead of the label.
   final IconData? icon;
+  final Size size;
   final VoidCallback onPress;
 
   @override
@@ -96,8 +109,8 @@ class _PadKeyState extends State<_PadKey> {
           onPress: _press,
           isTyping: true,
           child: Container(
-            width: _PadKey.width,
-            height: _PadKey._height,
+            width: widget.size.width,
+            height: widget.size.height,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: isLit ? Palette.focus : Palette.surfaceRaised,

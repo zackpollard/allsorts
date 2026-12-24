@@ -9,43 +9,68 @@ import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
+import '../../components/sheet.dart';
 import '../../components/tv_keyboard.dart';
 import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import 'number_sheet.dart';
 
 /// Lets someone go to a channel by its number, over whatever is on screen. Returns null when they change their mind.
 ///
-/// Starts with the digit that was pressed. Without one it waits for the first, with keys on screen for remotes that have
-/// no digits.
+/// Starts with the digit that was pressed. Without one it waits for the first, as [openNumberSheet] does.
 Future<BaseItemDto?> dialChannel(BuildContext context, {String? first}) async {
+  if (first == null) {
+    return openNumberSheet(context);
+  }
+
   final dial = SessionScope.of(context).dial;
-  if (first != null && dial.isOpen) {
+  if (dial.isOpen) {
     // Typed faster than the screen could follow, so whoever asked first gets the answer.
     dial.type(first);
     return null;
   }
 
-  final choice = first == null ? null : dial.open(first);
-  return Navigator.of(context).push(
-    PageRouteBuilder(
-      opaque: false,
-      transitionDuration: focusDuration,
-      reverseTransitionDuration: focusDuration,
-      transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-      pageBuilder: (_, _, _) => _DialScreen(choice: choice),
-    ),
-  );
+  final choice = dial.open(first);
+  return Navigator.of(context).push(_BoxRoute((_) => _DialScreen(choice: choice)));
+}
+
+/// Asks for the number of a channel, with digits to tap where [hasNumberSheet] says so. Elsewhere there are keys on
+/// screen for remotes without digits, and nothing where someone has a keyboard. Returns null when they change their mind.
+Future<BaseItemDto?> openNumberSheet(BuildContext context) => Navigator.of(context).push(
+  hasNumberSheet(context) ? OverRoute((_) => const _DialScreen(isSheet: true)) : _BoxRoute((_) => const _DialScreen()),
+);
+
+/// Whether someone taps the number: with a finger, or wherever a sheet has all the page can show.
+bool hasNumberSheet(BuildContext context) => switch (Hands.of(context)) {
+  null => false,
+  final hands => hands.hasFinger || Room.of(context).isNarrow,
+};
+
+/// A box in the corner. It is there as soon as someone types.
+class _BoxRoute extends OverRoute<BaseItemDto> {
+  _BoxRoute(super.builder);
+
+  @override
+  Duration get transitionDuration => focusDuration;
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, _, Widget child) =>
+      FadeTransition(opacity: animation, child: child);
 }
 
 class _DialScreen extends StatefulWidget {
-  const _DialScreen({required this.choice});
+  const _DialScreen({this.choice, this.isSheet = false});
 
   /// What the number typed so far leads to. Null while there is none yet.
   final Future<BaseItemDto?>? choice;
+
+  /// Whether it is a [NumberSheet].
+  final bool isSheet;
 
   @override
   State<_DialScreen> createState() => _DialScreenState();
@@ -62,7 +87,7 @@ class _DialScreenState extends State<_DialScreen> {
 
   late final bool _hasKeyboard = ServicesScope.of(context).platform.atHand.value.keyboard;
 
-  bool get _hasKeys => _wasAskedFor && !_hasKeyboard;
+  bool get _hasKeys => _wasAskedFor && !_hasKeyboard && !widget.isSheet;
 
   @override
   void initState() {
@@ -115,38 +140,41 @@ class _DialScreenState extends State<_DialScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Beside(
-    child: Align(
-      alignment: AlignmentDirectional.topEnd,
-      child: Padding(
-        padding: Room.marginsOf(context, top: 40, bottom: 40),
-        child: RemoteArea(
-          isAutofocused: !_hasKeys,
-          canFocus: !_hasKeys,
-          onPress: _onPress,
-          onNumber: _type,
-          onErase: _hasKeyboard ? _dial.erase : null,
-          child: Container(
-            width: 400,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(16)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Observe(
-                  _dial.state,
-                  builder: (_, state) => _DialText(state: state, onChoose: _choose),
-                ),
-                if (_hasKeys) ...[
-                  const SizedBox(height: 20),
-                  TvKeyboard(layout: KeyboardLayout.digits, onType: _type, onErase: _dial.erase, onDone: _dial.confirm),
-                ],
-              ],
-            ),
+  Widget build(BuildContext context) => widget.isSheet
+      ? _area(NumberSheet(dial: _dial, onType: _type, onChoose: _choose))
+      : Beside(
+          child: Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: Padding(padding: Room.marginsOf(context, top: 40, bottom: 40), child: _area(_buildBox())),
           ),
+        );
+
+  Widget _area(Widget child) => RemoteArea(
+    isAutofocused: !_hasKeys,
+    canFocus: !_hasKeys,
+    onPress: _onPress,
+    onNumber: _type,
+    onErase: _hasKeyboard || widget.isSheet ? _dial.erase : null,
+    child: child,
+  );
+
+  Widget _buildBox() => Container(
+    width: 400,
+    padding: const EdgeInsets.all(22),
+    decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(16)),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Observe(
+          _dial.state,
+          builder: (_, state) => _DialText(state: state, onChoose: _choose),
         ),
-      ),
+        if (_hasKeys) ...[
+          const SizedBox(height: 20),
+          TvKeyboard(layout: KeyboardLayout.digits, onType: _type, onErase: _dial.erase, onDone: _dial.confirm),
+        ],
+      ],
     ),
   );
 }
