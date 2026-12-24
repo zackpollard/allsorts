@@ -27,7 +27,14 @@ class MainActivity : FlutterActivity() {
     private lateinit var picture: Picture
     private lateinit var videos: Videos
 
-    override fun getRenderMode() = FLUTTER_IS
+    override fun getRenderMode() = if (isAskedTo("texture")) RenderMode.texture else FLUTTER_IS
+
+    /** Old is how Flutter drew before Impeller. */
+    override fun getFlutterEngineFlags(): List<String> =
+        super.getFlutterEngineFlags() + if (isAskedTo("old")) listOf("--enable-impeller=false") else emptyList()
+
+    /** Only a build for development, which has another name than this program. tool/device/android.sh asks. */
+    private fun isAskedTo(draw: String) = packageName != MainActivity::class.java.`package`?.name && intent.hasExtra(draw)
 
     override fun getTransparencyMode() = TransparencyMode.transparent
 

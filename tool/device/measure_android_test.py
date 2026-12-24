@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Checks how measure_android.py reads what a device says and which films it picks, and that android.sh keeps to the device
+it was given. Needs no device."""
+import contextlib, os, pathlib, subprocess, sys, tempfile, unittest
+from unittest import mock
+
+sys.dont_write_bytecode = True  # Keeps the source folder clean.
+import measure_android as measure
+
+TOOL = pathlib.Path(__file__).with_name("android.sh")
+APP = "io.github.zackpollard.allsorts.dev"
+
+LAYERS = f"""presentToPresent histogram is as below:
+0ms=0 16ms=9
+layerName = 1a SurfaceView[{APP}/x.MainActivity](BLAST)#212
+packageName =
+totalFrames = 120
+droppedFrames = 0
+averageFPS = 23.890
+present2present histogram is as below:
+0ms=0 33ms=60 50ms=57 66ms=2 150ms=1 1000ms=0
+latch2present histogram is as below:
+0ms=0 1ms=6
+layerName = 2b SurfaceView[{APP}/x.MainActivity](BLAST)#206
+totalFrames = 3
+averageFPS = 1.0
+present2present histogram is as below:
+500ms=2
+"""
+
+DECODERS = """
+Decoder infos by media types:
+
+Media type 'audio/eac3':
+  Decoder "OMX.maker.eac3" supports
+    attributes: 0xa: [
+      encoder: 0,
+      software-only: 0,
+      hw-accelerated: 1 ]
+    profile/levels: []
+    details: AMessage(what = 0x00000000) = {
+        string max-channel-count = "16"
+
+Media type 'video/avc':
+  Decoder "c2.android.avc.decoder" supports
+    attributes: 0x4: [
+      software-only: 1,
+    profile/levels: [
+          1/65536 (Baseline/5.2),
+          8/65536 (High/5.2) ]
+    colors: [
+      0x7f000789 (Surface) ]
+    details: AMessage(what = 0x00000000) = {
+        string size-range = "96x96-4080x4080"
+
+Media type 'video/avc':
+  Encoder "c2.android.avc.encoder" supports
+    attributes: 0x5: [
+"""
+
+
+def new_film(name, video, sound=None, seconds=12):
+    sounds = [{"Type": "Audio", "Codec": "aac"}, {"Type": "Audio", "IsDefault": True, **sound}] if sound else []
+    return {"Name": name, "RunTimeTicks": seconds * 10**7, "MediaSources": [{"MediaStreams": [{"Type": "Video", **video}, *sounds]}]}
+
+
+class Reading(unittest.TestCase):
+    def test_finds_the_film_among_the_layers_and_what_it_left_out(self):
+        film = measure.find_film(measure.read_layers(LAYERS))
+
+        self.assertEqual((film["pictures"], film["rate"]), (120, 23.89))
+        self.assertEqual(film["gaps"], {"33": 60, "50": 57, "66": 2, "150": 1})
+        # Of 24 pictures a second on a screen with 60, each stays for 33 or 50 ms.
+        self.assertEqual(measure.count_late(film, 24), 3)
+        self.assertIsNone(measure.find_film(measure.read_layers("")))
+
+    def test_lists_decoders_and_no_encoders(self):
+        self.assertEqual(measure.read_decoders(DECODERS), [
+            "audio/eac3  OMX.maker.eac3  the chip, 16 channels",
+            "video/avc  c2.android.avc.decoder  the processor, up to 4080x4080, Baseline/5.2 High/5.2",
+        ])
+
+    def test_reads_how_the_screen_is_driven(self):
+        said = "supportedModes [{id=1, width=1920, height=1080, fps=60.000004}, {id=2, width=3840, height=2160, fps=23.976}], mSupportedHdrTypes=[1, 2, 3]\n mActiveModeId=2"
+
+        self.assertEqual(measure.read_screen(said), {
+            "mode": "3840x2160 at 24", "modes": ["1920x1080 at 60", "3840x2160 at 24"], "hdr": ["Dolby Vision", "HDR10", "HLG"],
+        })
+
+    def test_reads_the_colours_of_the_film(self):
+        for said, colours in (
+            ("+ name:1a SurfaceView[x]#2, id:289, dataspace: 0x10c40000, compressed: 0", "ordinary"),
+            ("+ name:1a SurfaceView[x]#2, id:289, dataspace: 0x9c60000, compressed: 0", "HDR10"),
+            ("+ name:1a SurfaceView[x]#2, id:289, dataspace: 0xa060000, compressed: 0", "HLG"),
+            ("dataspace=BT2020 SMPTE 2084 Limited range, size=…", "HDR10"),
+            ("dataspace=BT2020 HLG Full range, size=…", "HLG"),
+            ("dataspace=V0_SRGB, size=…", "ordinary"),
+        ):
+            with self.subTest(said):
+                self.assertEqual(measure.read_colours(said), colours)
+
+    def test_reads_what_is_sent_to_the_loudspeakers(self):
+        said = """Output thread 0x1, name AudioOut_D:
+  Standby: yes
+  HAL format: 0x1 (AUDIO_FORMAT_PCM_16_BIT)
+Output thread 0x2, name AudioOut_1D:
+  Standby: no
+  HAL format: 0xa000000 (AUDIO_FORMAT_E_AC3)
+  Output devices: 0x400 (AUDIO_DEVICE_OUT_HDMI)
+"""
+
+        self.assertEqual(measure.read_sound(said), "E AC3 to HDMI")
+        self.assertEqual(measure.read_sound(said.replace("no", "yes")), "nothing")
+
+
+class Films(unittest.TestCase):
+    def test_takes_as_few_as_show_every_kind(self):
+        hdr, ordinary = {"Codec": "hevc", "VideoRangeType": "HDR10", "BitDepth": 10}, {"Codec": "h264", "VideoRangeType": "SDR"}
+        films = [
+            new_film("first", ordinary, {"Codec": "eac3"}),
+            new_film("the same again", ordinary, {"Codec": "eac3"}),
+            new_film("another sound", ordinary, {"Codec": "dts"}),
+            new_film("another picture", hdr, {"Codec": "dts"}),
+            new_film("too short", {"Codec": "av1"}, seconds=2),
+            new_film("nobody knows what", {"VideoRangeType": "DOVI"}),
+        ]
+
+        self.assertEqual([film["Name"] for film, *_ in measure.choose_films(films)], ["first", "another sound", "another picture"])
+
+    def test_leaves_out_what_was_seen_on_another_server(self):
+        film = new_film("first", {"Codec": "h264", "VideoRangeType": "SDR"})
+
+        self.assertEqual(measure.choose_films([film], {"h264 SDR 8 bit", "none"}), [])
+
+    def test_counts_whole_pictures(self):
+        self.assertEqual(measure.find_rate({"AverageFrameRate": 25, "RealFrameRate": 50}), 25)
+        self.assertEqual(measure.find_rate({}), 24)
+
+    def test_names_what_a_decoder_and_a_screen_go_by(self):
+        stream = {"Codec": "hevc", "VideoRangeType": "DOVIWithHDR10", "DvProfile": 8, "BitDepth": 10, "Width": 3840}
+
+        self.assertEqual(measure.describe_video(stream), "hevc DOVIWithHDR10 profile 8 10 bit 4K")
+
+
+class Table(unittest.TestCase):
+    def test_takes_the_middle_of_what_there_is(self):
+        self.assertEqual(measure.find_middles([{"a": 1, "b": None}, {"a": 4, "b": 2}, {}]), {"a": 2.5, "b": 2})
+        self.assertEqual(measure.find_middles([{"a": None}]), {"a": None})
+
+    def test_shows_nothing_for_what_is_missing(self):
+        self.assertEqual([measure.write_number(value) for value in (None, 0, 1.5, 104.5)], [None, "0", "1.5", "104"])
+        self.assertEqual(measure.draw_table([{"": "a", "b": None}, {"": "c", "b": 1}]), ["|  | b |", "| --- | --- |", "| a |  |", "| c | 1 |"])
+
+
+class Player:
+    """An app that shows one thing after the other, and a server that is told what it knew."""
+
+    person = None
+
+    def __init__(self, *shown):
+        self.shown, self.done, self.phase = list(shown), [], "playing"
+        self.method = "DirectPlay"
+
+    def do(self, name, value=""):
+        if name == "info":
+            return {"phase": self.phase, "playing": self.shown[0], "method": self.method}
+        self.done.append(value)
+        if value == "next":
+            self.shown.pop(0)
+        return {}
+
+    def rest(self):
+        return {"moving": 400}
+
+    def find_front(self):
+        return APP
+
+    def forget(self, film):
+        self.done.append(f"forget {film['Id']}")
+
+
+class Playing(unittest.TestCase):
+    def play(self, *shown):
+        with tempfile.TemporaryDirectory() as folder:
+            evening = measure.Evening(Player(*shown), pathlib.Path(folder), [], times=1)
+        evening.app = evening.tour = evening.device
+        return evening
+
+    def test_skips_what_leads_up_to_a_film(self):
+        evening = self.play("intro", "film")
+
+        with evening.playing({"Id": "film"}) as answer:
+            self.assertEqual(answer, {"moving": 400})
+        self.assertEqual(evening.app.done, ["home", "film", "select", "next", "stop", "forget film"])
+
+    def test_goes_on_with_the_next_when_one_does_not_start(self):
+        evening = self.play("intro", "another")
+
+        def watch():
+            with evening.playing({"Id": "film"}):
+                self.fail("It is not on")
+
+        with contextlib.redirect_stdout(None), contextlib.redirect_stderr(None):
+            evening.attempt("film", watch)
+
+        self.assertEqual(evening.wrong, ["film: did not start (playing)"])
+        self.assertEqual(evening.app.done[-2:], ["stop", "forget film"])
+
+    def test_takes_no_film_for_the_ways_of_drawing_that_is_converted(self):
+        def new_choice(name, codec, rate, sound="aac"):
+            film = {**new_film(name, {"Codec": codec, "BitRate": rate}, {"Codec": sound}), "Id": name}
+            return film, *measure.read_film(film)
+
+        evening = self.play("large")
+        evening.list_films = lambda: [
+            new_choice("large", "hevc", 9), new_choice("small", "h264", 1), new_choice("medium", "h264", 5), new_choice("loud", "h264", 7, "truehd"),
+        ]
+
+        self.assertEqual(evening.find_hardest_film()[0]["Id"], "large")
+        evening.app.method = "Transcode"
+        self.assertEqual(evening.find_hardest_film()[0]["Id"], "medium")
+        self.assertEqual(evening.app.done[-1], "forget large")
+
+    def test_says_which_film_never_got_further(self):
+        evening = self.play("film")
+        evening.app.phase = "loading"
+
+        with mock.patch.object(measure, "MOST_WAITED", 0), self.assertRaisesRegex(RuntimeError, "loading"):
+            evening.play({"Id": "film"})
+
+    def test_ends_when_somebody_wants_the_device(self):
+        evening = self.play("film")
+        evening.device.find_front = lambda: "com.example.another"
+
+        with self.assertRaises(measure.InUse):
+            evening.attempt("film", evening.check_here)
+
+    def test_asks_about_hdr_only_where_the_device_showed_it(self):
+        evening = self.play()
+        evening.films_seen = [
+            {"film": "own", "video": "hevc DOVIWithSDR profile 8 10 bit 4K", "played": "DirectPlay", "sound out": "E AC3 to HDMI"},
+            {"film": "ordinary", "video": "h264 SDR 8 bit", "played": "DirectPlay", "sound out": "PCM 16 BIT to HDMI"},
+            {"film": "converted", "video": "hevc HDR10 10 bit 4K", "played": "Transcode", "sound out": "nothing"},
+        ]
+
+        hdr, sound, *_ = evening.ask_people()
+
+        self.assertTrue(hdr.endswith("with: own?"), hdr)
+        self.assertTrue(sound.endswith("with: own?"), sound)
+
+
+class Tool(unittest.TestCase):
+    """With an adb that only writes down what it was asked for."""
+
+    def run_tool(self, *words):
+        with tempfile.TemporaryDirectory() as folder:
+            adb = pathlib.Path(folder, "adb")
+            adb.write_text(f'#!/bin/sh\necho "$@" >> "{folder}/asked"\n')
+            adb.chmod(0o755)
+            tool = subprocess.run([TOOL, *words], env={**os.environ, "PATH": f"{folder}:{os.environ['PATH']}"}, capture_output=True, text=True)
+            asked = pathlib.Path(folder, "asked")
+            return tool.returncode, asked.read_text().splitlines() if asked.exists() else []
+
+    def test_asks_for_the_address_and_touches_nothing_without_it(self):
+        for words in ((), ("start",), ("stop",), ("192.168.1.20",), ("192.168.1.20", "dance"), ("192.168.1.20", "start", "fast"), ("192.168.1.20", "key", "red")):
+            with self.subTest(words):
+                self.assertEqual(self.run_tool(*words), (2, []))
+
+    def test_only_talks_to_the_device_it_was_given(self):
+        for words in (("install", "app.apk"), ("start", "texture", "old"), ("stop",), ("remove",), ("key", "up", "7"), ("log",), ("reverse", "8787"), ("shell", "date")):
+            with self.subTest(words):
+                code, asked = self.run_tool("192.168.1.20", *words)
+
+                self.assertEqual(code, 0)
+                self.assertTrue(asked)
+                self.assertTrue(all(line.startswith("-s 192.168.1.20:5555 ") for line in asked), asked)
+
+    def test_connects_to_nothing_else(self):
+        self.assertEqual(self.run_tool("192.168.1.20", "connect"), (0, ["connect 192.168.1.20:5555"]))
+        self.assertEqual(self.run_tool("emulator-5554", "stop"), (0, [f"-s emulator-5554 shell am force-stop {APP}"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

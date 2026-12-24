@@ -84,3 +84,5 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |
 | Drive the app on the TV from the PC | `tool/device/bridge.py`, which explains itself |
 | Time the app, and compare with before a change | `tool/device/tour.py`, which explains itself |
+| Do things to an Android device: install, start, press keys, take a picture | `tool/device/android.sh`, which explains itself |
+| Find out how the app does on an Android device, by itself in twenty to thirty minutes | `tool/device/measure_android.py`, which explains itself |

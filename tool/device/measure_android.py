@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+"""Tries out the app on an Android device by itself, in twenty to thirty minutes, and says how it went.
+
+  measure_android.py run <address> <folder for what it finds> <folder with server.json>...
+      --package <file>    installs this first. It has to be a build that listens to this PC:
+                          DEV_BRIDGE=http://127.0.0.1:8787 tool/build_android.sh
+                          With another port there, this needs BRIDGE_PORT=<port>
+      --only look,films   only these parts: look drawing films away
+      --times 2           how often it goes through the ways of drawing, there and back
+  measure_android.py numbers <address> <file>      writes one more line, as android.sh numbers does
+
+  look      what the device says about itself: its screen, HDR, decoders and where the sound goes
+  drawing   Flutter as a surface and as a texture, with Impeller and without: the start, rows, a library, a film, and the
+            controls over a moving film. Whichever leaves out the fewest pictures is the one for MainActivity.kt
+  films     one film of each kind of video and of sound that the servers have. In between it says what is on, for whoever
+            looks and listens
+  away      Home during a film, and coming back, also after Android has ended the app
+
+Everything it finds goes into the folder: table.md, numbers.jsonl, what the device said, and a picture of every film.
+It only starts when nothing but the start page of the device is on its screen, and stops as soon as something else is. In the
+end the app is closed, and a device that slept goes back to sleep. android.sh <address> remove takes the app off again.
+The first server is the one that everything but the films is done with. All of them are test servers, as for tour.py, and a
+device in the network has to reach them at the address of this PC.
+"""
+import argparse, contextlib, ipaddress, json, os, pathlib, re, statistics, subprocess, sys, time, traceback, urllib.error
+
+sys.dont_write_bytecode = True  # Keeps the source folder clean.
+import bridge, tour
+
+TOOL = pathlib.Path(__file__).with_name("android.sh")
+APP = os.environ.get("APP", "io.github.zackpollard.allsorts.dev")
+WAYS = {"surface": (), "texture": ("texture",), "surface, old": ("old",), "texture, old": ("texture", "old")}
+# What the table says of each way of drawing. Everything else is in numbers.jsonl.
+SHOWN = (
+    ("open the app", "page"), ("open the app", "picture"), ("hold right", "missed"), ("hold right", "slowest"),
+    ("hold down in the library", "missed"), ("hold down in the library", "slowest"), ("film", "content"),
+)
+# None of these pauses the film or moves it on.
+CONTROLS = ("down", "right", "right", "right", "left", "left", "up", "down")
+# Test films of HDR are hardly longer than these together.
+SETTLE_SECONDS = 2
+WATCH_SECONDS = 5
+BETWEEN_KEYS = 0.8
+START_SECONDS = 12
+AWAY_SECONDS = 10
+MOST_WAITED = 30
+# Between two of them a picture was left out.
+LATE = 1.5
+
+
+class InUse(Exception):
+    """The app is no longer on the screen, so somebody may be using the device."""
+
+
+class Device:
+    def __init__(self, address):
+        self.address = address
+        self.used = 0
+
+    def do(self, *words):
+        answer = subprocess.run([TOOL, self.address, *words], capture_output=True, text=True, errors="replace", timeout=180)
+        if answer.returncode:
+            raise RuntimeError(f"{words[0]}: {answer.stderr.strip()}")
+        return answer.stdout
+
+    def ask(self, line):
+        return self.do("shell", f"{line}; true")
+
+    @property
+    def host(self):
+        """Where it is in the network. A device on a cable, and an emulator, are reached through this PC."""
+        name = self.address.split(":")[0]
+        try:
+            return str(ipaddress.ip_address(name))
+        except ValueError:
+            return bridge.THIS_PC
+
+    def find_front(self):
+        """The app on its screen, or None while it sleeps or shows a screensaver."""
+        found = re.search(r"mCurrentFocus=Window\{\S+ u\d+ ([\w.]+)/", self.ask("dumpsys window"))
+        return found and found[1]
+
+    def check_free(self):
+        home = self.ask("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").split("\n")[-2:]
+        front = self.find_front()
+        if front not in (None, APP) and not any(line.startswith(f"{front}/") for line in home):
+            sys.exit(f"{front} is on its screen, so it is left alone.")
+
+    @property
+    def is_asleep(self):
+        return "mWakefulness=Awake" not in self.ask("dumpsys power")
+
+    def begin(self):
+        """Counts pictures from here on. Before Android 10 nothing can be counted."""
+        self.ask("dumpsys SurfaceFlinger --timestats -enable -clear")
+        self.used = self.read_processor()
+
+    def read_processor(self):
+        """In hundredths of a second, over all processors."""
+        fields = self.ask(f"cat /proc/$(pidof {APP})/stat").rsplit(") ", 1)[-1].split()
+        return int(fields[11]) + int(fields[12]) if len(fields) > 12 else 0
+
+    def read_numbers(self):
+        """What came since the last [begin], which begins again."""
+        memory = re.search(r"TOTAL(?: PSS:)?\s+(\d+)", self.ask(f"dumpsys meminfo {APP}"))
+        used = self.used
+        layers = read_layers(self.ask("dumpsys SurfaceFlinger --timestats -dump"))
+        self.begin()
+        return {
+            "at": time.strftime("%H:%M:%S"),
+            "memory": memory and int(memory[1]) // 1024,
+            "processor": self.used - used,
+            "layers": [layer for layer in layers if APP in layer["name"]],
+        }
+
+
+def read_layers(text):
+    """How many pictures of each layer were shown, and how many milliseconds lay between two of them."""
+    layers = []
+    for part in text.split("layerName = ")[1:]:
+        found = {name: re.search(rf"^{name} = ([\d.]+)", part, re.M) for name in ("totalFrames", "averageFPS")}
+        gaps = re.search(r"present2present histogram is as below:\n(.*)", part)
+        layers.append({
+            "name": part.split("\n", 1)[0].strip(),
+            "pictures": int(found["totalFrames"][1]) if found["totalFrames"] else 0,
+            "rate": float(found["averageFPS"][1]) if found["averageFPS"] else 0.0,
+            "gaps": {ms: int(count) for ms, count in re.findall(r"(\d+)ms=(\d+)", gaps[1] if gaps else "") if count != "0"},
+        })
+    return layers
+
+
+def find_film(layers):
+    """While nothing else moves, the film is the layer with the most pictures. Flutter has one with nearly the same name."""
+    return max((layer for layer in layers if "SurfaceView" in layer["name"]), key=lambda layer: layer["pictures"], default=None)
+
+
+def count_late(layer, rate):
+    return sum(count for ms, count in layer["gaps"].items() if int(ms) > LATE * 1000 / rate)
+
+
+def read_decoders(text):
+    """One line for each decoder in `dumpsys media.player`, which lists them from Android 10 on."""
+    lines = []
+    for part in re.split(r"\nMedia type '", text)[1:]:
+        kind = part.split("'", 1)[0]
+        for decoder in re.split(r"\n  Decoder \"", part)[1:]:
+            decoder = decoder.split("\n  Encoder ")[0]
+            chip = "the chip" if re.search(r"software-only: 0", decoder) else "the processor"
+            levels = re.findall(r"\(([\w.+-]+/[\w.+-]+)\)", decoder.split("colors:")[0])
+            size, channels = (re.search(rf'{name} = "([^"]+)"', decoder) for name in ("size-range", "max-channel-count"))
+            about = [chip, *(f"up to {size[1].split('-')[-1]}" for _ in range(1) if size), *(f"{channels[1]} channels" for _ in range(1) if channels), " ".join(levels)]
+            lines.append(f"{kind}  {decoder.split(chr(34), 1)[0]}  " + ", ".join(filter(None, about)))
+    return lines
+
+
+def read_screen(text):
+    """The way the screen is driven right now, all others it knows, and the kinds of HDR it has."""
+    modes = {number: f"{width}x{height} at {float(rate):.0f}" for number, width, height, rate in re.findall(r"\{id=(\d+), width=(\d+), height=(\d+), fps=([\d.]+)", text)}
+    now = re.search(r"mActiveModeId=(\d+)|\bmodeId (\d+)", text)
+    hdr = re.search(r"mSupportedHdrTypes=\[([\d, ]*)\]", text)
+    names = {"1": "Dolby Vision", "2": "HDR10", "3": "HLG", "4": "HDR10+"}
+    return {
+        "mode": now and modes.get(now[1] or now[2]),
+        "modes": sorted(set(modes.values())),
+        "hdr": [names.get(kind, kind) for kind in re.findall(r"\d+", hdr[1])] if hdr else [],
+    }
+
+
+def read_colours(text):
+    """What the layer of the film says its colours are, as `dumpsys SurfaceFlinger` has it: a number, or a name for it."""
+    numbers = [int(number, 16) for number in re.findall(r"SurfaceView.*dataspace: (0x[0-9a-f]+)", text)]
+    names = " ".join(re.findall(r"dataspace=([^,\n]+)", text))
+    curves = {number >> 22 & 31 for number in numbers}
+    if 7 in curves or re.search(r"2084|PQ", names):
+        return "HDR10"
+    if 8 in curves or "HLG" in names:
+        return "HLG"
+    return "ordinary"
+
+
+def read_sound(text):
+    """What is sent out while something plays: ready sound, or what the receiver has to decode."""
+    for output in text.split("Output thread ")[1:]:
+        if "Standby: no" in output:
+            found = re.search(r"HAL format: \S+ \(AUDIO_FORMAT_(\w+)\)", output)
+            devices = re.search(r"Output devices?: \S+ \(AUDIO_DEVICE_OUT_([\w|]+)\)", output)
+            return " to ".join(match[1].replace("_", " ") for match in (found, devices) if match)
+    return "nothing"
+
+
+def is_easy(video, sound):
+    return video["Codec"] == "h264" and (sound is None or sound["Codec"] == "aac")
+
+
+def count_data(found):
+    """How much of it is the picture, each second."""
+    return found[1].get("BitRate") or 0
+
+
+def find_rate(stream):
+    """The other one counts the halves of a picture from a broadcast or a DVD."""
+    return stream.get("AverageFrameRate") or stream.get("RealFrameRate") or 24
+
+
+def describe_video(stream):
+    """What makes one film another kind than the next, for a decoder and for a screen."""
+    return " ".join(filter(None, (
+        stream.get("Codec"), stream.get("VideoRangeType", "").replace("Unknown", ""),
+        f"profile {stream['DvProfile']}" if stream.get("DvProfile") else "", f"{stream.get('BitDepth') or 8} bit",
+        "4K" if (stream.get("Width") or 0) > 1920 else "",
+    )))
+
+
+def describe_sound(stream):
+    return "none" if stream is None else " ".join(filter(None, (stream.get("Codec"), stream.get("Profile"), stream.get("ChannelLayout"))))
+
+
+def read_film(film):
+    """Its video and the sound that plays with it. No video when nobody knows what it is, or when it is too short to watch."""
+    streams = (film.get("MediaSources") or [{}])[0].get("MediaStreams", [])
+    video = next((stream for stream in streams if stream["Type"] == "Video" and stream.get("Codec")), None)
+    sounds = [stream for stream in streams if stream["Type"] == "Audio"]
+    is_long = (film.get("RunTimeTicks") or 0) >= (SETTLE_SECONDS + WATCH_SECONDS) * 10**7
+    return video if is_long else None, next((stream for stream in sounds if stream.get("IsDefault")), next(iter(sounds), None))
+
+
+def choose_films(films, seen=()):
+    """As few as show every kind of video and of sound once, besides those that were seen."""
+    seen, chosen = set(seen), []
+    for film in films:
+        video, sound = read_film(film)
+        kinds = {describe_video(video), describe_sound(sound)} if video else set()
+        if not kinds <= seen:
+            seen |= kinds
+            chosen.append((film, video, sound))
+    return chosen
+
+
+class Evening:
+    def __init__(self, device, folder, servers, times):
+        self.device, self.folder, self.times = device, folder, times
+        self.servers = [(server, tour.Server(server)) for server in servers]
+        self.app = tour.App()
+        self.tour = None
+        self.ways = {}
+        self.about, self.films_seen, self.away_seen, self.wrong = [], [], [], []
+
+    def note(self, what, found):
+        with (self.folder / "numbers.jsonl").open("a") as file:
+            file.write(json.dumps({"what": what, **found}) + "\n")
+
+    def say(self, line):
+        print(f"{time.strftime('%H:%M:%S')}  {line}", flush=True)
+
+    def attempt(self, what, do):
+        """Whatever goes wrong with one thing, the evening goes on with the next."""
+        try:
+            return do()
+        except InUse:
+            raise
+        except Exception as error:
+            self.say(f"{what} went wrong: {error!r}")
+            traceback.print_exc()
+            self.wrong.append(f"{what}: {error}")
+
+    def check_here(self):
+        if self.device.find_front() != APP:
+            raise InUse
+
+    def enter(self, index):
+        """Signs in on one of the servers, for everything that comes next."""
+        folder, server = self.servers[index]
+        if self.device.host == bridge.THIS_PC:
+            self.device.do("reverse", server.state["url"].rsplit(":", 1)[1])
+        if self.app.do("info").get("server") != server.id:
+            answer = json.loads(bridge.signin(folder))
+            if "error" in answer:
+                sys.exit(f"Could not sign in on {server.state['url']}: {answer['error']}")
+            time.sleep(2 * SETTLE_SECONDS)
+        self.tour = tour.Tour(server, self.app, 1, None)
+        self.tour.check()
+
+    @contextlib.contextmanager
+    def playing(self, film):
+        """Tells how long the film took to come up, without what the server has lead up to it."""
+        self.check_here()
+        try:
+            yield self.play(film)
+        finally:
+            self.app.do("key", "stop")
+            self.app.rest()
+            self.tour.forget(film)
+
+    def play(self, film):
+        self.app.do("go", "home")
+        self.app.do("open", film["Id"])
+        self.app.rest()
+        self.app.do("key", "select")
+        now = self.wait_for_picture()
+        if now.get("playing") != film["Id"]:
+            self.app.do("key", "next")
+            now = self.wait_for_picture()
+        if now.get("playing") != film["Id"] or now["phase"] == "loading":
+            raise RuntimeError(f"did not start ({now.get('phase') or 'nothing on'})")
+        return self.app.rest()
+
+    def wait_for_picture(self):
+        end = time.monotonic() + MOST_WAITED
+        while (now := self.app.do("info")).get("phase") not in ("playing", "paused") and time.monotonic() < end:
+            time.sleep(0.2)
+        return now
+
+    @property
+    def server(self):
+        return self.tour.server
+
+    def look(self):
+        properties = {name: self.device.ask(f"getprop {name}").strip() for name in (
+            "ro.product.manufacturer", "ro.product.model", "ro.board.platform", "ro.build.version.release", "ro.product.cpu.abilist", "ro.hardware.vulkan",
+        )}
+        memory = re.search(r"MemTotal:\s+(\d+)", self.device.ask("cat /proc/meminfo"))
+        said = {name: self.device.ask(f"dumpsys {name}") for name in ("display", "media.player", "audio", "media.audio_policy", "hdmi_control")}
+        for name, text in said.items():
+            (self.folder / f"says-{name}.txt").write_text(text)
+        screen, decoders = read_screen(said["display"]), read_decoders(said["media.player"])
+        (self.folder / "decoders.txt").write_text("\n".join(decoders) + "\n")
+        self.about = [
+            f"{properties['ro.product.manufacturer']} {properties['ro.product.model']}, chip {properties['ro.board.platform'] or 'not named'}, {int(memory[1]) >> 10} MB",
+            f"Android {properties['ro.build.version.release']}, {properties['ro.product.cpu.abilist']}",
+            f"screen {screen['mode']}, also {', '.join(mode for mode in screen['modes'] if mode != screen['mode']) or 'nothing else'}, HDR: {', '.join(screen['hdr']) or 'none'}",
+            f"{len(decoders)} decoders, in decoders.txt" if decoders else "says nothing about its decoders, which it only does from Android 10 on",
+        ]
+        self.note("look", {**properties, **screen, "decoders": decoders})
+        print(*self.about, sep="\n", flush=True)
+
+    def drawing(self):
+        self.enter(0)
+        # The first way would otherwise be the only one that has to fetch the pictures.
+        self.attempt("the first round", lambda: (self.tour.rows(), self.tour.library()))
+        film, video = self.find_hardest_film()
+        self.say(f"The film is {film['Name']}: {describe_video(video)}")
+        ways = list(WAYS)
+        notes, watched = {way: tour.Notes() for way in ways}, {way: [] for way in ways}
+        for turn in range(self.times):
+            # There and back, because whatever else the device does is not the same all the time.
+            for way in ways[::-1 if turn % 2 else 1]:
+                self.say(f"Flutter as a {way}")
+                self.device.do("start", *WAYS[way])
+                self.enter(0)
+                self.tour.notes = notes[way]
+                for part in (tour.Tour.open, tour.Tour.rows, tour.Tour.library):
+                    self.check_here()
+                    self.attempt(f"{way}, {part.__name__}", lambda: part(self.tour))
+                self.note(way, {"drawnBy": re.findall(r"Using the Impeller.*|opted out of Impeller", self.device.do("log"))[-1:]})
+                watched[way].append(self.attempt(f"{way}, a film", lambda: self.watch_with_controls(way, film, video)) or {})
+        for way in ways:
+            rows = notes[way].rows()
+            self.note(way, {"rows": rows})
+            found = {(row["what"].split(",")[0], row["moment"]): row["middle"] for row in rows}
+            self.ways[way] = {" ".join(key): found.get(key) for key in SHOWN} | find_middles(watched[way])
+
+    def list_films(self):
+        """Those of the largest library that can be watched for a while."""
+        films = self.tour.list_films(self.tour.films, fields="MediaSources", limit=200)["Items"]
+        return [(film, video, sound) for film in films for video, sound in [read_film(film)] if video]
+
+    def list_easy_films(self):
+        """Every device plays them by itself, so nobody has to wait for the server."""
+        return [found for found in self.list_films() if is_easy(*found[1:])]
+
+    def find_hardest_film(self):
+        """The one with the most data, unless the server would have to convert it. That says nothing about the device."""
+        film, video, _ = max(self.list_films(), key=count_data)
+        with contextlib.suppress(RuntimeError), self.playing(film):
+            if self.app.do("info")["method"] != "Transcode":
+                return film, video
+        return max(self.list_easy_films(), key=count_data)[:2]
+
+    def watch_with_controls(self, way, film, video):
+        with self.playing(film) as answer:
+            still = self.count_pictures()
+            # Forgets those from before. Over a film the app is never at rest, so there is nothing to wait for either.
+            self.app.do("frames")
+            for key in CONTROLS:
+                self.app.do("key", key)
+                time.sleep(BETWEEN_KEYS)
+            missed = self.app.do("frames").get("dropped", 0)
+            moving = self.device.read_numbers()
+            self.app.do("key", "down")
+            self.device.do("shot", str(self.folder / f"controls-{way.replace(', ', '-')}.png"))
+        name = (find_film(still["layers"]) or {}).get("name")
+        late, late_below = (next((count_late(layer, find_rate(video)) for layer in found["layers"] if layer["name"] == name), None) for found in (still, moving))
+        self.note(f"{way}: controls over {film['Name']}", {"still": still, "moving": moving, "missed": missed})
+        return {
+            "play a film moving": answer.get("moving"),
+            "controls over a film missed": missed, "film late below them": late_below, "film late without them": late,
+            "processor during a film, % of one": still["processor"] / WATCH_SECONDS, "memory during a film, MB": still["memory"],
+        }
+
+    def count_pictures(self):
+        self.device.begin()
+        time.sleep(WATCH_SECONDS)
+        return self.device.read_numbers()
+
+    def films(self):
+        for index in range(len(self.servers)):
+            self.enter(index)
+            found = self.server.ask("/Items", userId=self.tour.person, includeItemTypes="Movie,Episode,Video", recursive="true", sortBy="SortName", fields="MediaSources", limit=1000)["Items"]
+            for film, video, sound in choose_films(found, {found[kind] for found in self.films_seen for kind in ("video", "sound")}):
+                about = f"{film['Name']}: {describe_video(video)}, {describe_sound(sound)}"
+                self.say(about)
+                self.attempt(about, lambda: self.watch(film, video, sound))
+
+    def watch(self, film, video, sound):
+        with self.playing(film) as answer:
+            time.sleep(SETTLE_SECONDS)
+            numbers, now = self.count_pictures(), self.app.do("info")
+            layer, rate = find_film(numbers["layers"]), find_rate(video)
+            found = {
+                "film": film["Name"], "video": describe_video(video), "sound": describe_sound(sound), "played": now.get("method"),
+                "OK to picture, ms": round(answer.get("moving") or 0) or None,
+                "pictures a second": f"{layer['rate']:.1f} of {rate:.1f}" if layer else None, "late": layer and count_late(layer, rate),
+                "screen": read_screen(self.device.ask("dumpsys display"))["mode"],
+                "colours": read_colours(self.device.ask("dumpsys SurfaceFlinger")), "sound out": read_sound(self.device.ask("dumpsys media.audio_flinger")),
+            }
+            self.device.do("shot", str(self.folder / f"film-{len(self.films_seen) + 1:02}.png"))
+        self.films_seen.append(found)
+        self.note("film", {**found, "numbers": numbers})
+
+    def away(self):
+        self.enter(0)
+        film = max((film for film, *_ in self.list_easy_films()), key=lambda film: film["RunTimeTicks"])
+        for is_ended in (False, True):
+            self.say(f"Home during {film['Name']}{', and Android ends the app' if is_ended else ''}")
+            # The server keeps no place at the beginning of a film.
+            self.server.ask(f"/UserItems/{film['Id']}/UserData", {"PlaybackPositionTicks": film["RunTimeTicks"] // 2, "Played": False}, userId=self.tour.person)
+            time.sleep(tour.REFRESH_SECONDS)
+            with self.playing(film):
+                time.sleep(SETTLE_SECONDS)
+                freed = self.press_home()
+                time.sleep(AWAY_SECONDS)
+                if is_ended:
+                    self.device.ask(f"am kill {APP}")
+                place = self.server.ask(f"/Items/{film['Id']}", userId=self.tour.person)["UserData"]["PlaybackPositionTicks"] / 10**7
+                self.device.ask(f"am start -n {APP}/io.github.zackpollard.allsorts.MainActivity")
+                time.sleep(2 * SETTLE_SECONDS)
+                now = self.wait_for_picture()
+            self.away_seen.append({
+                "": "ended by Android" if is_ended else "only away", "all free after, ms": freed, "place on the server, s": round(place, 1),
+                "then": now.get("phase") or "nothing on", "at, s": round((now.get("position") or 0) / 1000, 1),
+            })
+        self.note("away", {"seen": self.away_seen})
+
+    def press_home(self):
+        """How long the app then keeps a decoder or its claim to the sound. The device looks by itself, because asking takes longer."""
+        return int(self.device.ask(
+            f"""pid=$(pidof {APP}); input keyevent KEYCODE_HOME; began=$(date +%s%3N)
+            for turn in $(seq 40); do
+              decoders=$(dumpsys media.resource_manager | sed '/vents* logs/,$d' | sed -n "/Pid: $pid$/,/Pid: /p" | grep -c 'Name: ')
+              claims=$(dumpsys audio | sed -n '/Audio Focus stack/,/^$/p' | grep -c 'pack: {APP}')
+              [ "$decoders$claims" = 00 ] && break
+              sleep 0.1
+            done
+            echo $(($(date +%s%3N) - began))"""
+        ))
+
+    def sum_up(self):
+        lines = [f"# {self.about[0] if self.about else self.device.address}, {time.strftime('%Y-%m-%d %H:%M')}", *(f"- {line}" for line in self.about[1:])]
+        if self.ways:
+            lines += ["", "## Ways of drawing", "Milliseconds, except for what is counted: missed by the app, and late in the film.", "", *draw_table([{"": what, **{way: write_number(found.get(what)) for way, found in self.ways.items()}} for what in max(self.ways.values(), key=len)])]
+        if self.films_seen:
+            lines += ["", "## Films", "Late are the pictures of the film that came after a gap.", "", *draw_table(self.films_seen)]
+        if self.away_seen:
+            lines += ["", "## Left with Home", "", *draw_table(self.away_seen)]
+        if self.wrong:
+            lines += ["", "## What went wrong", *(f"- {line}" for line in self.wrong)]
+        lines += ["", "## What only eyes and ears can tell", *(f"{number}. {question}" for number, question in enumerate(self.ask_people(), 1))]
+        return "\n".join(lines) + "\n"
+
+    def ask_people(self):
+        wide = [found["film"] for found in self.films_seen if found["played"] != "Transcode" and "SDR" not in found["video"].split()]
+        if wide:
+            yield f"Did the TV show its sign for HDR or Dolby Vision, and were the colours right, with: {', '.join(wide)}?"
+        sounds = [found["film"] for found in self.films_seen if not found["sound out"].startswith(("PCM", "nothing"))]
+        if sounds:
+            yield f"Was there sound, and did the receiver name it, with: {', '.join(sounds)}?"
+        if self.films_seen:
+            yield "Did lips and voices go together?"
+            yield "Did slow movements in a film run evenly, and did the screen go black for a moment when one began?"
+        if self.ways:
+            yield "Did the menus feel different between the four ways of drawing?"
+        yield "Is anything cut off at the edges of the screen? In a long library all letters at the right have to be there."
+
+
+def find_middles(rows):
+    """Of each column, without what is missing."""
+    columns = {name: [row[name] for row in rows if row.get(name) is not None] for name in dict.fromkeys(name for row in rows for name in row)}
+    return {name: statistics.median(values) if values else None for name, values in columns.items()}
+
+
+def write_number(value):
+    """A half matters among a few pictures left out, and nowhere else."""
+    return value if value is None else f"{value:g}" if value < 10 else f"{value:.0f}"
+
+
+def draw_table(rows):
+    lines = [list(rows[0]), ["---"] * len(rows[0]), *([("" if value is None else str(value)) for value in row.values()] for row in rows)]
+    return ["| " + " | ".join(line) + " |" for line in lines]
+
+
+PARTS = ("look", "drawing", "films", "away")
+
+
+def serve(device, folder):
+    """Listens to the app, which reaches this PC as if it was the device itself."""
+    device.do("reverse", str(bridge.PORT))
+    log = (folder / "bridge.log").open("a")
+    return subprocess.Popen([sys.executable, pathlib.Path(bridge.__file__), "serve", device.host, folder / "bridge"], stdout=log, stderr=log, stdin=subprocess.DEVNULL)
+
+
+def run(options):
+    device = Device(options.address)
+    options.folder.mkdir(parents=True, exist_ok=True)
+    if device.host != bridge.THIS_PC:
+        print(device.do("connect").strip())
+    was_asleep = device.is_asleep
+    device.check_free()
+    evening = Evening(device, options.folder, options.servers, options.times)
+    listening = serve(device, options.folder)
+    try:
+        device.do("key", "wake")
+        if options.package:
+            device.do("install", str(options.package))
+        device.do("start")
+        time.sleep(START_SECONDS)
+        for part in PARTS:
+            if not options.only or part in options.only:
+                evening.attempt(part, getattr(evening, part))
+    except InUse:
+        was_asleep = False
+        print("The app is no longer on the screen, so this ends here. Somebody may be using the device. If not, android.sh log says more.")
+    finally:
+        device.do("stop")
+        device.ask("dumpsys SurfaceFlinger --timestats -disable -clear")
+        listening.terminate()
+        if was_asleep:
+            device.do("key", "sleep")
+        (options.folder / "table.md").write_text(evening.sum_up())
+        print("", evening.sum_up(), sep="\n")
+
+
+def write_numbers(options):
+    with options.file.open("a") as file:
+        file.write(json.dumps(Device(options.address).read_numbers()) + "\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(required=True)
+    runs = commands.add_parser("run")
+    runs.add_argument("address")
+    runs.add_argument("folder", type=pathlib.Path)
+    runs.add_argument("servers", type=pathlib.Path, nargs="+")
+    runs.add_argument("--package", type=pathlib.Path)
+    runs.add_argument("--only", type=lambda text: set(text.split(",")))
+    runs.add_argument("--times", type=int, default=2)
+    runs.set_defaults(do=run)
+    numbers = commands.add_parser("numbers")
+    numbers.add_argument("address")
+    numbers.add_argument("file", type=pathlib.Path)
+    numbers.set_defaults(do=write_numbers)
+    options = parser.parse_args()
+    if unknown := (getattr(options, "only", None) or set()) - set(PARTS):
+        parser.error(f"There is no part {', '.join(sorted(unknown))}")
+    options.do(options)
+
+
+if __name__ == "__main__":
+    main()

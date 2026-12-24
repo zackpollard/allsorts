@@ -58,6 +58,7 @@ run test-core bash -c "cd '$root/packages/core' && '$dart' test"
 run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller test/styled_view_test.dart"
 run test-players "$root/tool/test_players.sh"
 run test-tour python3 "$root/tool/device/tour_test.py"
+run test-measure-android python3 "$root/tool/device/measure_android_test.py"
 
 failed=0
 for name in $(printf '%s\n' "${!jobs[@]}" | sort); do
