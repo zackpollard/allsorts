@@ -133,7 +133,7 @@ void main() {
 
       testWidgets('on a page and over a video on $device', (tester) async {
         final ctx = await open(tester);
-        await ctx.press([select]);
+        await ctx.press([down, select]);
         expect(find.byType(DetailsScreen), findsOneWidget);
         ctx.services.hands!.useFinger();
         expectTargets(tester);

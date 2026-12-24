@@ -130,7 +130,7 @@ void main() {
     testWidgets('loads a page of details again', (tester) async {
       final ctx = TestContext(tester, newLibraries(1));
       await ctx.start(phone: _phone);
-      await ctx.press([select]);
+      await ctx.press([down, select]);
       final before = asked(ctx, '/Items/m1');
 
       await ctx.fingers.pull(_from, _from + _far);

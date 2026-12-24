@@ -46,6 +46,7 @@ class ShelvesView extends StatefulWidget {
     this.onHighlight,
     this.onOpen,
     this.above = const [],
+    this.lead,
   });
 
   final Shelves shelves;
@@ -65,6 +66,9 @@ class ShelvesView extends StatefulWidget {
 
   /// What stands above the rows.
   final List<Section> above;
+
+  /// What is told of up there, so that its row begins with the second.
+  final ShelfLead? lead;
 
   @override
   State<ShelvesView> createState() => _ShelvesViewState();
@@ -120,6 +124,11 @@ class _ShelvesViewState extends State<ShelvesView> {
     unawaited(playLineup(context, SessionScope.of(context).lineups.inPlaylist(playlist.id!, index: index)));
   }
 
+  bool _isLeading(Shelf shelf) => shelf == widget.lead?.shelf;
+
+  Iterable<Shelf> _shown(List<Shelf> visible) =>
+      visible.where((shelf) => !_isLeading(shelf) || shelf.items.value!.length > 1);
+
   @override
   Widget build(BuildContext context) => WhileInFront(
     every: retryDelay,
@@ -139,7 +148,7 @@ class _ShelvesViewState extends State<ShelvesView> {
                   firstNode: widget.focusNode,
                   isAutofocused: widget.isAutofocused,
                   isLazy: widget.isLazy,
-                  sections: [...widget.above, for (final shelf in visible ?? const <Shelf>[]) _section(shelf)],
+                  sections: [...widget.above, for (final shelf in _shown(visible ?? const [])) _section(shelf)],
                 ),
               ),
             ),
@@ -195,6 +204,7 @@ class _ShelvesViewState extends State<ShelvesView> {
           height: ShelfRow.heightFor(context, shapeOf(shelf)),
           builder: (node, {required isAutofocused}) => _ShelfView(
             shelf: shelf,
+            isLeading: _isLeading(shelf),
             title: describeShelf(shelf, today: _today),
             focusNode: node,
             isAutofocused: isAutofocused,
@@ -211,6 +221,7 @@ class _ShelvesViewState extends State<ShelvesView> {
 class _ShelfView extends StatefulWidget {
   const _ShelfView({
     required this.shelf,
+    required this.isLeading,
     required this.title,
     required this.focusNode,
     required this.isAutofocused,
@@ -221,6 +232,9 @@ class _ShelfView extends StatefulWidget {
   });
 
   final Shelf shelf;
+
+  /// See [ShelvesView.lead].
+  final bool isLeading;
   final String title;
   final FocusNode focusNode;
   final bool isAutofocused;
@@ -293,7 +307,7 @@ class _ShelfViewState extends State<_ShelfView> {
 
   Widget _row(List<BaseItemDto>? items, Exception? failure) => ShelfRow(
     title: widget.title,
-    items: items,
+    items: widget.isLeading ? items?.skip(1).toList() : items,
     failure: items == null && failure != null ? describeError(failure) : null,
     onRetry: _onRetry,
     caption: _caption,

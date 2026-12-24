@@ -5,6 +5,7 @@ import 'package:client/components/message_panel.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/components/question.dart';
+import 'package:client/components/sheet.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -18,6 +19,9 @@ const _edges = EdgeInsets.only(top: 47, bottom: 34);
 
 /// What an iPhone asks when a server does not answer.
 const _answers = [('Try again', 1), ('Open the settings', 2), ('Enter another address', 3), ('Cancel', 4)];
+
+/// Those of the question, and none of the page behind it.
+final _buttons = find.descendant(of: find.byType(SheetPage), matching: find.byType(BroadButton));
 
 Rect _buttonOf(WidgetTester tester, String answer) =>
     tester.getRect(find.ancestor(of: find.text(answer), matching: find.byType(Pressable)).first);
@@ -60,15 +64,10 @@ void main() {
     final sheet = _groundOf(tester, 'Sign out?');
     expect((sheet.left, sheet.right, sheet.bottom), (0, 390, 844));
     expect(sheet.height, lessThan(300));
-    final [yes, no] = [
-      for (final button in find.byType(BroadButton).evaluate()) tester.getRect(find.byWidget(button.widget)),
-    ];
+    final [yes, no] = [for (final button in _buttons.evaluate()) tester.getRect(find.byWidget(button.widget))];
     expect((yes.left, no.right, yes.height, yes.width), (16, 374, 52, no.width));
     expect((yes.bottom, no.bottom), (844 - 34 - 12, 844 - 34 - 12));
-    expect(
-      [for (final button in tester.widgetList<BroadButton>(find.byType(BroadButton))) button.isFocused],
-      [true, false],
-    );
+    expect([for (final button in tester.widgetList<BroadButton>(_buttons)) button.isFocused], [true, false]);
     expectTargets(tester);
 
     await ctx.fingers.tap(yes.center);
@@ -126,14 +125,14 @@ void main() {
     await ctx.settle();
     final sheet = _groundOf(tester, 'What is new');
     expect(sheet.height, closeTo(844 * 0.9, 0.01));
-    final before = tester.getRect(find.byType(BroadButton));
+    final before = tester.getRect(_buttons);
     final text = tester.getTopLeft(find.textContaining('A line')).dy;
 
     await ctx.fingers.pull(const Offset(200, 600), const Offset(200, 300));
     await tester.pumpAndSettle();
 
     expect(tester.getTopLeft(find.textContaining('A line')).dy, lessThan(text - 200));
-    expect(tester.getRect(find.byType(BroadButton)), before);
+    expect(tester.getRect(_buttons), before);
     await ctx.finish();
   });
 
@@ -193,7 +192,7 @@ void main() {
     await ctx.settle();
 
     expect({for (final (label, _) in _answers) _buttonOf(tester, label).top}, hasLength(1));
-    expect(find.byType(BroadButton), findsNothing);
+    expect(_buttons, findsNothing);
     await ctx.finish();
   });
 
@@ -242,7 +241,7 @@ void main() {
       expect(ground.width, width);
       expect(ground.center.dx, size.width / 2);
       expect(ground.center.dy, closeTo(size.height / 2, 30));
-      expect(find.byType(BroadButton), findsNothing);
+      expect(_buttons, findsNothing);
     }
     await ctx.finish();
   });
@@ -293,7 +292,7 @@ void main() {
       expect(sheet.bottom, 844);
       expect(sheet.height, lessThan(360));
       if (message is ErrorPanel) {
-        expect(tester.getRect(find.byType(BroadButton)).bottom, lessThanOrEqualTo(844 - 34));
+        expect(tester.getRect(_buttons).bottom, lessThanOrEqualTo(844 - 34));
       }
       await ctx.back();
       await ctx.settle();

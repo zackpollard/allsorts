@@ -37,9 +37,12 @@ void main() {
     ]) {
       testWidgets('$name stops with a tap that opens nothing, and the next one does', (tester) async {
         final ctx = await openHome(tester);
-        final row = find.byType(CardRow).last;
+        final row = find.byType(CardRow).first;
         final from = axis == Axis.vertical ? const Offset(300, 600) : tester.getCenter(row) + const Offset(120, 0);
-        double offset() => Scrollable.of(tester.element(card.last), axis: axis).position.pixels;
+        double offset() => Scrollable.of(
+          tester.element(find.descendant(of: row, matching: card).first),
+          axis: axis,
+        ).position.pixels;
 
         await ctx.fingers.throwAcross(from, from + by);
         await tester.pump(const Duration(milliseconds: 50));
@@ -63,7 +66,7 @@ void main() {
     /// A film with another like it, whose page looks the same.
     Future<(TestContext, Offset)> openFilm(WidgetTester tester, {Size? phone, Size? window}) async {
       final ctx = await openHome(tester, phone: phone, window: window, rows: 1);
-      await ctx.press([select, down, down, down]);
+      await ctx.press([if (phone != null) down, select, down, down, down]);
       expect(film('Film 50').hitTestable(), findsOneWidget);
       return (ctx, tester.getCenter(film('Film 50')));
     }
@@ -109,7 +112,7 @@ void main() {
 
     testWidgets('one with a finger counts also right after a key', (tester) async {
       final ctx = await openHome(tester, phone: _tablet, rows: 1);
-      ctx.services.hands!.useKeys();
+      await ctx.press([down]);
       await sendKey(tester, enterKey);
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 25));

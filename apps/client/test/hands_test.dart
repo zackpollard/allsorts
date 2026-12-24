@@ -15,9 +15,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'discover_server.dart';
 import 'harness.dart';
 import 'home_rows_test.dart' show newLibraries;
 import 'home_view_test.dart' show highlighted;
+import 'seerr_server.dart';
 import 'test_mouse.dart';
 
 const _tablet = Size(1180, 820);
@@ -29,7 +31,8 @@ void main() {
   Finder card(String name) => find.byWidgetPredicate((widget) => widget is ItemCard && widget.item.name == name);
 
   Future<TestContext> openHome(WidgetTester tester) async {
-    final ctx = TestContext(tester, newLibraries(3));
+    // Of series, and with nothing begun, so that the rows are all there is.
+    final ctx = TestContext(tester, {...newLibraries(3, type: 'tvshows'), 'GET /UserItems/Resume': newPage(const [])});
     await ctx.start(phone: _tablet);
     return ctx;
   }
@@ -88,7 +91,7 @@ void main() {
     await ctx.press([down, right]);
     expect(highlighted(tester), 'Film 2');
 
-    await ctx.fingers.tap(tester.getCenter(card('Film 3').hitTestable()));
+    await ctx.fingers.tap(tester.getCenter(card('Film 3').hitTestable().first));
     await ctx.settle();
     expect(find.byType(DetailsScreen), findsOneWidget);
     await ctx.back();
@@ -146,7 +149,7 @@ void main() {
   });
 
   for (final (name, use) in [
-    ('a key', (TestContext ctx) => ctx.press([down])),
+    ('a key', (TestContext ctx) => ctx.press([up])),
     ('the mouse', (TestContext ctx) => TestMouse(ctx).moveTo(_margin)),
   ]) {
     testWidgets('the first finger after $name has as much room as any other', (tester) async {
@@ -186,18 +189,23 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('the head of the first page stays as it is while fingers pull the rows', (tester) async {
-    final ctx = await openHome(tester);
+  testWidgets('what stands above the rows stays as it is while fingers pull them', (tester) async {
+    final ctx = TestContext(tester, DiscoverServer(const []).answers);
+    await ctx.connectSeerr();
+    await ctx.start(phone: _tablet);
+    await ctx.openPlace('Discover');
+    ctx.services.hands!.useFinger();
+    await ctx.settle();
     String? head() => tester.widget<ItemHeading>(find.byType(ItemHeading)).item.name;
-    expect(head(), 'Film 1');
+    expect(head(), 'Outside 500');
 
-    await ctx.fingers.throwAcross(tester.getCenter(card('Film 4').first), const Offset(20, 500));
+    await ctx.fingers.throwAcross(tester.getCenter(card('Outside 501').first), const Offset(20, 500));
     await ctx.settle();
 
-    expect(head(), 'Film 1');
-    await ctx.press([down, right]);
+    expect(head(), 'Outside 500');
+    await ctx.press([right]);
     expect(head(), highlighted(tester));
-    expect(head(), isNot('Film 1'));
+    expect(head(), isNot('Outside 500'));
     await ctx.finish();
   });
 

@@ -109,22 +109,8 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
     return const [];
   }
 
-  final player = SessionScope.of(context).player;
-  final isResumable = !item.isHolder && item.resumePosition > Duration.zero;
   return [
-    ItemAction(
-      label: isResumable ? t('resume_now') : t('play'),
-      icon: AppIcons.play,
-      isMain: true,
-      onSelect: () => playItem(context, item),
-    ),
-    if (isResumable)
-      ItemAction(
-        label: t('play_from_start'),
-        word: t('watch_from_start'),
-        icon: AppIcons.replay,
-        onSelect: () => player.play(item),
-      ),
+    ...startActions(context, item),
     if (item.isHolder)
       ItemAction(
         label: t('shuffle'),
@@ -138,6 +124,26 @@ List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
         label: t('instant_mix'),
         icon: AppIcons.mix,
         onSelect: () => SessionScope.of(context).music.playMix(item),
+      ),
+  ];
+}
+
+/// The ways to start something that can be played: first from where it was left, and then from its start.
+List<ItemAction> startActions(BuildContext context, BaseItemDto item) {
+  final isResumable = !item.isHolder && item.resumePosition > Duration.zero;
+  return [
+    ItemAction(
+      label: isResumable ? t('resume_now') : t('play'),
+      icon: AppIcons.play,
+      isMain: true,
+      onSelect: () => playItem(context, item),
+    ),
+    if (isResumable)
+      ItemAction(
+        label: t('play_from_start'),
+        word: t('watch_from_start'),
+        icon: AppIcons.replay,
+        onSelect: () => SessionScope.of(context).player.play(item),
       ),
   ];
 }

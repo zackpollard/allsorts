@@ -24,7 +24,7 @@ void main() {
     matching: find.byWidgetPredicate((widget) => widget is ItemCard && widget.item.name == name),
   );
 
-  /// The one film that was begun.
+  /// The other film that was begun.
   final begun = card('Film 1', row: 'Continue watching');
 
   final picture = find.descendant(of: begun, matching: find.byType(PlayPicture));
@@ -40,7 +40,11 @@ void main() {
     Size? window,
     Map<String, Object?> more = const {},
   }) async {
-    final ctx = TestContext(tester, more);
+    final ctx = TestContext(tester, {
+      // The first one may be above all rows.
+      'GET /UserItems/Resume': newPage([newFilm(9), newFilm(1)]),
+      ...more,
+    });
     await ctx.start(phone: phone, window: window);
     return ctx;
   }

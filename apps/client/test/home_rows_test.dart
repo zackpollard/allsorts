@@ -9,10 +9,10 @@ import 'harness.dart';
 import 'home_view_test.dart' show highlighted, newSections;
 
 /// A home screen with a row for each of these libraries, `lib1` and on.
-Map<String, Object?> newLibraries(int count) => {
+Map<String, Object?> newLibraries(int count, {String type = 'movies'}) => {
   'GET /UserViews': newPage([
     for (var i = 1; i <= count; i++)
-      {'Id': 'lib$i', 'Name': 'Library $i', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+      {'Id': 'lib$i', 'Name': 'Library $i', 'Type': 'CollectionFolder', 'CollectionType': type},
   ]),
 };
 

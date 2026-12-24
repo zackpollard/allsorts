@@ -4,10 +4,12 @@ import 'package:client/components/artwork_image.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
+import 'package:client/components/places_bar.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/components/tabbed_view.dart';
 import 'package:client/constants.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -113,7 +115,10 @@ void main() {
 
         expect(find.byType(ItemHeading), findsNothing);
         final row = tester.getRect(find.byType(ShelfRow).first);
-        expect(row.top, greaterThan(tester.getRect(find.byType(ButtonRow).first).bottom));
+        final title = tester.getRect(find.descendant(of: find.byType(ShelfTitle).first, matching: find.byType(Text)));
+        final bar = find.byType(PlacesBar).evaluate().isEmpty ? null : tester.getRect(find.byType(PlacesBar));
+        expect(title.left, greaterThan(bar?.right ?? 0));
+        expect(title.top, greaterThan(bar == null ? tester.getRect(find.byType(ButtonRow).first).bottom : 0));
         expect(row.bottom, lessThanOrEqualTo(window.height));
         await ctx.finish();
       });

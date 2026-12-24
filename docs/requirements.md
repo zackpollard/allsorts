@@ -1420,6 +1420,17 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** on a phone with Android that uses gestures, on one with three buttons, and on an iPhone: open a series, a season and an episode, and go back from each with a slow pull, a quick one, and one that turns round. Let go halfway. Begin to move a title of a playlist and pull. Open a menu and pull. Play a film and pull: the picture does not move. On an iPhone or with three buttons, take the mark of a book at its first page and move it to the right: the book stays. Open the guide from its card, pull it a little from the edge and upwards at once, and let go: the page comes back, and the guide shows what it did before. On an iPhone, scroll a long page with a thumb that starts to the left. Play an album and pull its page down. On Android, scroll down the home page and go back twice: the first leads to the top, the second leaves, and the album is still to be heard. Do some of it with movement switched off in the settings of the device.
 
+### PHN-13: home on a phone or a tablet
+
+- Where a finger is at hand, and in every narrow window, home begins with what someone was watching last: its picture, its name, one line of facts, and buttons to resume it, to play it from the start, and for everything else. One press after opening the app it plays. A press on its name opens its page.
+- Without anything begun that is the next episode, and without one the newest film. Someone who has none of them has only the rows.
+- The row that it comes from begins with the second. Its picture goes up with the page.
+- It says the same however far someone scrolls and whatever is highlighted. All of the page is one list, which can be pulled down from anywhere to load it again. While it is still on its way, its place is kept free, so that nothing moves when it comes.
+- On a phone on its side there are only the rows.
+- With a remote, or a keyboard and a mouse in a large window, what is highlighted is described above the rows, as ever.
+
+**Check:** on a phone, watch part of a film, close the app and open it: one press on "Resume" goes on with it. Scroll down and up: the head is the same. Turn the phone: the rows alone. Watch all that was begun to its end: the next episode stands there. Do it on a tablet, held both ways, and in a small window of a computer with the keys: the first press on OK plays. On a TV nothing has changed.
+
 ### PHN-14: the places of the app
 
 - A narrow page has the places in a bar at its foot, and one that is low down its side: Home, Libraries, one that everybody chooses for themselves, Search, and the face of who is watching with their name. Everywhere else they are in the line at the top, all of them, as on a TV.
