@@ -136,7 +136,7 @@ case $what in
     there cat simulators/shot.png >"${1:?The file for the picture}"
     ;;
   log) simctl spawn "$device" log show --style compact --last "${1:-5}m" --predicate 'processImagePath CONTAINS "Allsorts"' ;;
-  low-memory) simctl spawn "$device" notifyutil -p UISimulatedMemoryWarningNotification ;;
+  low-memory) there touch "$(simctl getenv "$device" SIMULATOR_MEMORY_WARNINGS)" ;;
   hand) there /bin/bash -c "$hand" hand "$code" "$device" "$app" "${@:?What the hand does}" ;;
   shutdown) simctl shutdown "$device" ;;
   simctl) simctl "${@//DEVICE/$device}" ;;
