@@ -14,6 +14,7 @@ import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/music_list_view.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/screens/pin_screen.dart';
+import 'package:client/screens/player/cover.dart';
 import 'package:client/screens/remote/remote_pad.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:core/core.dart';
@@ -191,4 +192,34 @@ void main() {
     page: find.byType(ErrorPanel),
     what: find.byType(Pressable),
   );
+
+  for (final isAsking in [false, true]) {
+    check(
+      isAsking ? 'the question whether someone is still there' : 'what comes next',
+      atHome,
+      (ctx) async {
+        final player = ctx.session.player;
+        ctx.session.preferences.stillWatching.value = isAsking ? StillWatchingLimit.short : StillWatchingLimit.never;
+        const name = 'The one in which everybody finds out about the boat, and about all of the others';
+        Map<String, Object?> newEpisode(int number) =>
+            newFilm(number, extra: {'Type': 'Episode', 'Name': name, 'ParentIndexNumber': 1, 'IndexNumber': number});
+        ctx.server.answers['GET /Items/m1'] = newEpisode(1);
+        unawaited(player.playAll([for (var i = 1; i <= 2; i++) BaseItemDto(newEpisode(i))], start: 0));
+        await ctx.settle();
+        final session = ctx.platform.player.sessions.single;
+        const step = Duration(seconds: 4);
+        for (var i = 0; isAsking && i < StillWatchingLimit.short.duration.inSeconds ~/ step.inSeconds; i++) {
+          session.position = step * (i % 2);
+          await ctx.tester.pump(step);
+        }
+        session.position = const Duration(minutes: 89, seconds: 59);
+        await ctx.settle(const Duration(seconds: 3));
+        session.sink.add(const PlayerEnded());
+        await ctx.settle();
+        expect(find.text('Are you still watching?'), isAsking ? findsOneWidget : findsNothing);
+      },
+      page: find.byType(UpNext),
+      what: find.byType(Pressable),
+    );
+  }
 }

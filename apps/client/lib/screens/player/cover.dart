@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/facts_line.dart';
+import '../../components/room.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -45,22 +46,33 @@ class UpNext extends StatelessWidget {
 
   static const _picture = Size(368, 207);
 
+  /// Above and below, in a small window.
+  static const _least = 12.0;
+
   final BaseItemDto next;
   final QueuePlayerState state;
   final VoidCallback onPlay;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => Container(
+    alignment: Alignment.center,
+    padding: Room.of(context).isAmple ? null : Room.marginsOf(context, top: _least, bottom: _least),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 14,
       children: [
         Text(_heading, style: TextStyles.heading.copyWith(color: state.isAskingToGoOn ? null : Palette.textMuted)),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(Sizes.radius),
-          child: SizedBox.fromSize(
-            size: _picture,
-            child: ArtworkImage(artwork: next.wide, width: _picture.width, icon: AppIcons.movie),
+        // In a low window it gives way to the words and the buttons.
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Sizes.radius),
+              child: SizedBox.fromSize(
+                size: _picture,
+                child: ArtworkImage(artwork: next.wide, width: _picture.width, icon: AppIcons.movie),
+              ),
+            ),
           ),
         ),
         Text(
