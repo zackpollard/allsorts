@@ -100,11 +100,16 @@ class _Search {
     }
 
     _sockets.add(socket);
-    // Without a network, an error ends the socket. The next question has another one.
     socket.listen((event) => _hear(event == RawSocketEvent.read ? socket.receive() : null), onError: (_) {});
     socket.broadcastEnabled = true;
-    for (final address in addresses) {
-      socket.send(LanDiscovery.question, address, LanDiscovery.port);
+    final asked = [
+      for (final address in addresses)
+        if (socket.send(LanDiscovery.question, address, LanDiscovery.port) > 0) address,
+    ];
+    // One who cannot be asked, by a rule of the firewall for example, ends the socket a moment later, and with it the
+    // answers of all others.
+    if (asked.length < addresses.length) {
+      await _ask(asked);
     }
   }
 

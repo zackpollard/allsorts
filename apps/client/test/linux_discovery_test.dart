@@ -19,6 +19,9 @@ class _Home {
   /// The IDs of the servers in it, by their address.
   final servers = <String, String>{};
 
+  /// Who may not be asked, by a rule of the firewall.
+  final forbidden = <String>{};
+
   /// How many questions by name get lost.
   int losses = 0;
 
@@ -49,10 +52,8 @@ class _Socket extends Stream<RawSocketEvent> implements RawDatagramSocket {
       return 0;
     }
 
-    // One without a network fails a moment later, and for good.
-    if (!_home.hasNetwork) {
-      _events.addError(const SocketException('Send failed'));
-      close();
+    if (!_home.hasNetwork || _home.forbidden.contains(address.address)) {
+      scheduleMicrotask(_fail);
       return 0;
     }
 
@@ -70,6 +71,15 @@ class _Socket extends Stream<RawSocketEvent> implements RawDatagramSocket {
       }
     }
     return question.length;
+  }
+
+  /// As a real one does: a moment after it could not send something, and for good. What went out before is lost too.
+  void _fail() {
+    if (isOpen) {
+      _answers.clear();
+      _events.addError(const SocketException('Send failed'));
+      close();
+    }
   }
 
   @override
@@ -165,6 +175,23 @@ void main() {
 
     expect(found, [('home', 1250)]);
   });
+
+  for (final (who, forbidden) in [
+    ('one neighbour', ['192.168.1.9']),
+    ('everyone else', street.where((address) => address != '192.168.1.20')),
+  ]) {
+    testWidgets('finds a server behind a firewall that forbids to ask $who', (tester) async {
+      final home = _Home(hasFirewall: true)
+        ..servers['192.168.1.20'] = 'home'
+        ..forbidden.addAll(forbidden);
+
+      final (:found, search: _, isOver: _) = look(tester, home);
+      await wait(tester, const Duration(seconds: 7));
+
+      expect(found, [('home', 0)]);
+      expect(home.openSockets, isEmpty);
+    });
+  }
 
   testWidgets('finds a server at once where nothing is in the way, and names it once', (tester) async {
     final home = _Home()..servers[street.last] = 'home';
