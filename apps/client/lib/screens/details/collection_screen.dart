@@ -6,10 +6,13 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/card_row.dart';
 import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
+import '../../components/picture_card.dart';
+import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
 import '../../i18n.dart';
@@ -63,6 +66,8 @@ class CollectionScreen extends StatelessWidget {
 class _CollectionView extends StatelessWidget {
   const _CollectionView({required this.collection, required this.contents, required this.missing});
 
+  static const _rowGap = 16.0;
+
   final BaseItemDto collection;
   final CollectionContents contents;
 
@@ -84,33 +89,34 @@ class _CollectionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = SessionScope.of(context);
-    final library = session.library;
     return DetailsPage(
       backdrop: collection.backdrop ?? _firstItem?.backdrop,
       theme: collection,
       heading: (node) => DetailsHeading(item: collection, focusNode: node),
       canOpenHeading: hasAbout(collection),
       onPlay: () => playWithKey(context, collection),
-      actions: [
+      actions: pageActions(context, collection, [
         if (!contents.isEmpty && canPlayItem(context, collection)) ...[
-          RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(playItem(context, collection))),
-          RowAction(
-            label: t('shuffle'),
-            icon: AppIcons.shuffle,
-            onSelect: () => unawaited(shuffleItem(context, collection)),
+          PageAction(
+            RowAction(
+              label: t('play'),
+              icon: AppIcons.play,
+              isMain: true,
+              onSelect: () => unawaited(playItem(context, collection)),
+            ),
+          ),
+          PageAction(
+            RowAction(
+              label: t('shuffle'),
+              icon: AppIcons.shuffle,
+              onSelect: () => unawaited(shuffleItem(context, collection)),
+            ),
           ),
         ],
         if (!contents.isEmpty)
-          RowAction(
-            label: t('watched'),
-            icon: collection.isPlayed ? AppIcons.watched : AppIcons.check,
-            isOn: collection.isPlayed,
-            onSelect: () =>
-                unawaited(attempt(context, () => library.setPlayed(collection.id!, isPlayed: !collection.isPlayed))),
-          ),
-        favoriteButton(context, collection),
-        ?moreAction(context, collection),
-      ],
+          PageAction(playedButton(context, collection), entry: playedAction(context, collection), isLater: true),
+        PageAction(favoriteButton(context, collection), entry: favoriteAction(context, collection)),
+      ]),
       sections: [
         if (contents.isEmpty)
           Section(
@@ -131,7 +137,8 @@ class _CollectionView extends StatelessWidget {
             shape: _shapeOf(group.kind),
             special: (item) => _special(context, item),
           ),
-        if (contents.list case final PagedList<BaseItemDto> list) _grid(context, list),
+        if (contents.list case final PagedList<BaseItemDto> list)
+          if (Room.of(context).isAmple) _grid(context, list) else ..._gridRows(context, list),
         if (missing.isNotEmpty) missingSection(context, missing),
       ],
     );
@@ -159,10 +166,71 @@ class _CollectionView extends StatelessWidget {
         shape: _shapeOf(list[0]?.type),
         onSelect: (item) => openItem(context, item),
         onPlay: (item) => playWithKey(context, item),
-        onHold: (item) => unawaited(showItemMenu(context, item, special: _special(context, item))),
+        onHold: (item) => _onHold(context, item),
       ),
     ),
   );
+
+  void _onHold(BuildContext context, BaseItemDto item) =>
+      unawaited(showItemMenu(context, item, special: _special(context, item)));
+
+  /// The same cards as part of the page. A grid that scrolls by itself would fill a page with less room, and no finger
+  /// would find a way past it.
+  List<Section> _gridRows(BuildContext context, PagedList<BaseItemDto> list) {
+    final shape = _shapeOf(list[0]?.type);
+    final (:columns, :card) = shape.gridOn(context);
+    final total = list.total ?? 0;
+    return [
+      for (var first = 0; first < total; first += columns)
+        Section(
+          id: 'all-$first',
+          height: card.height + PictureCard.labelHeightOf(context) + _rowGap,
+          isRow: true,
+          builder: (node, {required isAutofocused}) => Observe(
+            list.revision,
+            builder: (context, _) => _row(context, list, first: first, node: node, shape: shape, size: card),
+          ),
+        ),
+    ];
+  }
+
+  Widget _row(
+    BuildContext context,
+    PagedList<BaseItemDto> list, {
+    required int first,
+    required FocusNode node,
+    required CardShape shape,
+    required Size size,
+  }) {
+    final (:columns, card: _) = shape.gridOn(context);
+    BaseItemDto? at(int index) => list[first + index];
+    void onItem(int index, ValueChanged<BaseItemDto> onItem) {
+      if (at(index) case final BaseItemDto item) {
+        onItem(item);
+      }
+    }
+
+    return CardRow(
+      count: min(columns, list.total! - first),
+      extent: size.width + Room.of(context).cardGap,
+      height: size.height + PictureCard.labelHeightOf(context),
+      focusNode: node,
+      idOf: (index) => at(index)?.id,
+      onSelect: (index) => onItem(index, (item) => openItem(context, item)),
+      onHold: (index) => onItem(index, (item) => _onHold(context, item)),
+      onPlay: (index) => switch (at(index)) {
+        final BaseItemDto item => playWithKey(context, item),
+        null => false,
+      },
+      builder: (context, index, {required isFocused}) {
+        unawaited(list.ensure(first + index));
+        final item = at(index);
+        return item == null
+            ? EmptyCard(shape: shape, size: size, isFocused: isFocused)
+            : ItemCard(item: item, shape: shape, size: size, isFocused: isFocused);
+      },
+    );
+  }
 }
 
 CardShape _shapeOf(BaseItemKind? kind) => switch (kind) {

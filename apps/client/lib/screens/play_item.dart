@@ -17,6 +17,12 @@ import 'requests/request_actions.dart';
 bool canPlayItem(BuildContext context, BaseItemDto item) =>
     item.canPlay && SessionScope.of(context).profile.canPlayMedia;
 
+/// What a button says that plays an [episode] on the page of what it is part of. Null for one without a number.
+String? describePlaying(BaseItemDto episode, {required bool isResuming}) => switch (episode.episodeCode) {
+  null => null,
+  final code => t(isResuming ? 'resume_episode' : 'play_episode', {'episode': code}),
+};
+
 /// Plays an item, or what it holds, from where it was left.
 Future<void> playItem(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);

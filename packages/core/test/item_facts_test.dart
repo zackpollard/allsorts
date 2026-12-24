@@ -55,6 +55,26 @@ void main() {
     });
   }
 
+  group('what is left', () {
+    BaseItemDto film({int minutes = 90, int seen = 0}) => BaseItemDto({
+      'RunTimeTicks': Duration(minutes: minutes).inTicks,
+      'UserData': {'PlaybackPositionTicks': Duration(minutes: seen).inTicks},
+    });
+
+    test('is known of what is half watched', () => expect(film(seen: 66).remaining, const Duration(minutes: 24)));
+    test('is not said of what has not begun', () => expect(film().remaining, isNull));
+    test('is not said of what is as good as over', () => expect(film(seen: 90).remaining, isNull));
+    test('is not known without a length', () {
+      const item = BaseItemDto({
+        'UserData': {'PlaybackPositionTicks': 5},
+      });
+      expect(item.remaining, isNull);
+    });
+    test('goes from another place as well', () {
+      expect(film(seen: 66).leftFrom(const Duration(minutes: 30)), const Duration(minutes: 60));
+    });
+  });
+
   group('an episode knows of its series', () {
     const episode = {'Type': 'Episode', 'SeriesId': 's1', 'SeriesName': 'Harbour'};
 

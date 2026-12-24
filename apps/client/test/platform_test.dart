@@ -284,6 +284,12 @@ void main() {
       expect(formatRuntime(const Duration(seconds: 20)), '1m');
     });
 
+    test('says how much is left', () {
+      expect(formatLeft(const Duration(seconds: 20)), '1 min left');
+      expect(formatLeft(const Duration(minutes: 59, seconds: 50)), '59 min left');
+      expect(formatLeft(const Duration(minutes: 102)), '1h 42m left');
+    });
+
     test('names resolutions of cropped films by their width', () {
       MediaStream video(int width, int height) => MediaStream({'Width': width, 'Height': height});
 

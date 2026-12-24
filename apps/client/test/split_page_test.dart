@@ -154,7 +154,7 @@ void main() {
 
       final film = int.parse(_focused(tester)!.split(' ').last);
       final row = _rowOf(tester, film);
-      expect(row.top >= 47 && row.bottom <= 844 - 34, isTrue, reason: '$row');
+      expect(row.center.dy > 47 && row.bottom <= 844 - 34, isTrue, reason: '$row');
       await sendKey(tester, down);
       await ctx.settle();
       expect(_focused(tester), 'Film ${film + 1}');

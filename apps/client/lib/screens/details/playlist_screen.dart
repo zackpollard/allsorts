@@ -92,7 +92,6 @@ typedef _Move = ({int from, int to, bool isDropped});
 class _PlaylistViewState extends State<_PlaylistView> {
   static const _wide = Size(142, 80);
   static const _square = Size.square(64);
-  static const _rowPadding = 34.0;
 
   /// In a list longer than this, moving something to one of its ends by hand takes too many presses.
   static const _short = 10;
@@ -183,6 +182,8 @@ class _PlaylistViewState extends State<_PlaylistView> {
   }
 
   Future<void> _send(BaseItemDto entry, {required int to}) => _canMove(entry) ? _place(_index, to) : Future.value();
+
+  Size get _pictureSize => PictureRow.fitPicture(context, _isMusic ? _square : _wide);
 
   void _cancelMove() => setState(() {
     _index = _move?.from ?? _index;
@@ -329,20 +330,28 @@ class _PlaylistViewState extends State<_PlaylistView> {
     ),
   );
 
-  List<RowAction> _actions() => [
-    if (_total > 0 && canPlayItem(context, widget.playlist)) ...[
-      RowAction(label: t('play'), icon: AppIcons.play, isMain: true, onSelect: () => _playFrom(0)),
-      RowAction(
-        label: t('shuffle'),
-        icon: AppIcons.shuffle,
-        onSelect: () => unawaited(shuffleItem(context, widget.playlist)),
-      ),
-    ],
-    ?moreAction(
+  List<RowAction> _actions() {
+    // Beside the list it is in the menu, as on a TV.
+    final hasHeart = Room.of(context).isNarrow;
+    return pageActions(
       context,
       widget.playlist,
+      [
+        if (_total > 0 && canPlayItem(context, widget.playlist)) ...[
+          PageAction(RowAction(label: t('play'), icon: AppIcons.play, isMain: true, onSelect: () => _playFrom(0))),
+          PageAction(
+            RowAction(
+              label: t('shuffle'),
+              icon: AppIcons.shuffle,
+              onSelect: () => unawaited(shuffleItem(context, widget.playlist)),
+            ),
+          ),
+        ],
+        if (hasHeart)
+          PageAction(favoriteButton(context, widget.playlist), entry: favoriteAction(context, widget.playlist)),
+      ],
       special: [
-        favoriteAction(context, widget.playlist),
+        if (!hasHeart) favoriteAction(context, widget.playlist),
         if (widget.access.canEdit) ...[
           ItemAction(label: t('rename'), icon: AppIcons.edit, onSelect: _rename),
           ItemAction(
@@ -352,8 +361,8 @@ class _PlaylistViewState extends State<_PlaylistView> {
           ),
         ],
       ],
-    ),
-  ];
+    );
+  }
 
   /// While an entry is moved, the rest of the page is out of reach.
   Widget _rows() => RemoteArea(
@@ -362,7 +371,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
     child: RowList(
       count: _total,
       index: _index,
-      extent: (_isMusic ? _square : _wide).height + _rowPadding,
+      extent: PictureRow.extentOf(context, _pictureSize),
       focusNode: _rowsNode,
       isAutofocused: true,
       onMove: _highlight,
@@ -377,7 +386,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
   );
 
   Widget _row(BaseItemDto? entry, {required bool isFocused, required bool isLifted}) {
-    final size = _isMusic ? _square : _wide;
+    final size = _pictureSize;
     if (entry == null) {
       return PictureRow(
         picture: const ColoredBox(color: Palette.surface),
@@ -387,6 +396,12 @@ class _PlaylistViewState extends State<_PlaylistView> {
       );
     }
 
+    final length = switch (entry.runtime) {
+      null => null,
+      final Duration runtime => _isMusic ? formatClock(runtime) : formatRuntime(runtime),
+    };
+    // Beside a wide picture there is no room for both ends of a line.
+    final isTight = Room.of(context).isNarrow && !_isMusic;
     final (:title, :detail) = entry.type == BaseItemKind.audio
         ? (title: entry.name ?? '', detail: [...entry.artists.take(2), ?entry.album].join(' · '))
         : captionAnywhere(entry);
@@ -394,11 +409,8 @@ class _PlaylistViewState extends State<_PlaylistView> {
       picture: ItemPicture(item: entry, artwork: _isMusic ? entry.poster : entry.wide, width: size.width),
       pictureSize: size,
       title: title,
-      detail: isLifted ? t('move_help') : detail,
-      trailing: switch (entry.runtime) {
-        null => null,
-        final Duration runtime => _isMusic ? formatClock(runtime) : formatRuntime(runtime),
-      },
+      detail: isLifted ? t('move_help') : [?detail, if (isTight) ?length].join(' · '),
+      trailing: isTight ? null : length,
       isFocused: isFocused,
       isLifted: isLifted,
     );

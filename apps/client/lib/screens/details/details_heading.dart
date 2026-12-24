@@ -10,17 +10,20 @@ import '../../components/markable.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/server_picture.dart';
+import '../../components/whole_words.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'about_page.dart';
 import 'story.dart';
+import 'under_sky.dart';
 
 /// What an item is: its name, the facts worth knowing first, and the start of its story. Select shows the rest.
 ///
-/// Every line keeps its room, also while there is nothing to say in it. So the name stands where it does from the start,
-/// whatever the server adds to what a card knows.
+/// On a TV every line keeps its room, also while there is nothing to say in it. So the name stands where it does from the
+/// start, whatever the server adds to what a card knows. Where there is less room it is as high as what it says, and the
+/// name stands still as well, see [UnderSky].
 class DetailsHeading extends StatefulWidget {
   const DetailsHeading({
     super.key,
@@ -31,6 +34,7 @@ class DetailsHeading extends StatefulWidget {
     required this.focusNode,
   });
 
+  /// On a page with as much room as a TV has.
   static double heightOf(BuildContext context) => 372 * RoomText.growthOf(context);
 
   final BaseItemDto item;
@@ -54,6 +58,10 @@ class _DetailsHeadingState extends State<DetailsHeading> {
 
   /// Longer names than this are written smaller, so they still fit.
   static const _longName = 44;
+  static const _logo = Size(400, 110);
+
+  /// On a narrow page. That is enough for all but the strangest, also with large texts.
+  static const _mostNameLines = 9;
 
   late final DateTime Function() _now = ServicesScope.of(context).now;
   late final Timer _minute;
@@ -74,7 +82,10 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Room.of(context).isAmple ? _buildWhole() : _buildFlowing();
+
+  /// As high as [DetailsHeading.heightOf].
+  Widget _buildWhole() {
     final smallLine = _smallLine * RoomText.growthOf(context);
     final lines = [
       _title(),
@@ -140,6 +151,69 @@ class _DetailsHeadingState extends State<DetailsHeading> {
     );
   }
 
+  /// As high as its lines are.
+  Widget _buildFlowing() {
+    final room = Room.of(context);
+    final facts = describeFacts(
+      _item,
+      version: widget.version,
+      now: _now(),
+      isWaiting: widget.isWaiting,
+      hasEnd: !room.isNarrow,
+    );
+    final tagline = _item.taglines.firstOrNull ?? '';
+    final about = [
+      for (final line in [
+        if (_item.type == BaseItemKind.episode) ?_item.name,
+        if (_item.type == BaseItemKind.musicVideo) _item.artists.join(', '),
+        ?_item.wholeName,
+      ])
+        if (line.isNotEmpty) Text(line, style: TextStyles.heading, maxLines: 3),
+      if (!room.isLow && (tagline.isNotEmpty || widget.isWaiting && widget.keepsTagline))
+        Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 3),
+      if (facts.isNotEmpty) FactsLine(facts: facts, isWrapping: true),
+      if (_credits.isNotEmpty) Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 3),
+    ];
+    return Padding(
+      padding: Room.marginsOf(context, inset: Story.inset).copyWith(bottom: 8),
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        heightFactor: 1,
+        child: SizedBox(
+          width: Sizes.widestText,
+          child: DefaultTextStyle.merge(
+            overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                _inInset(
+                  Markable(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        UnderSky(child: MarkableLine(child: _title())),
+                        for (final line in about) MarkableLine(child: line),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_hasStory)
+                  Story(
+                    text: _item.overview,
+                    lineCount: room.isLow || _item.type == BaseItemKind.series ? 2 : 3,
+                    focusNode: widget.focusNode,
+                    onSelect: () => openAbout(context, _item),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _inInset(Widget child) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: Story.inset),
     child: child,
@@ -159,13 +233,14 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   Widget _title() {
     final artwork = _item.logo;
     final text = _titleText();
+    // As much smaller than on a TV as the name would be.
+    final scale = MediaQuery.textScalerOf(context).scale(TextStyles.display.fontSize!) / TextStyles.display.fontSize!;
     return artwork == null
         ? text
-        : SizedBox(
-            height: 110,
-            width: 400,
+        : SizedBox.fromSize(
+            size: _logo * scale,
             child: ServerPicture(
-              image: artworkProvider(context, artwork, 400),
+              image: artworkProvider(context, artwork, _logo.width * scale),
               fit: BoxFit.contain,
               alignment: AlignmentDirectional.bottomStart,
               label: _name,
@@ -176,19 +251,27 @@ class _DetailsHeadingState extends State<DetailsHeading> {
 
   String get _name => (_item.type == BaseItemKind.episode ? _item.seriesName : null) ?? _item.name ?? '';
 
-  Widget _titleText() => Text(
-    _name,
-    style: _name.length > _longName ? TextStyles.display.copyWith(fontSize: 34) : TextStyles.display,
-    maxLines: 2,
-  );
+  Widget _titleText() {
+    final style = _name.length > _longName ? TextStyles.display.copyWith(fontSize: 34) : TextStyles.display;
+    return Room.of(context).isNarrow
+        ? WholeWords(_name, style: style, maxLines: _mostNameLines)
+        : Text(_name, style: style, maxLines: 2);
+  }
 }
 
 const _lists = {BaseItemKind.boxSet, BaseItemKind.playlist};
 
 /// The facts under a title, leaving out whatever is unknown. While [isWaiting], [item] is what a card knows: that may be
 /// older, and in a row of what is new it counts the new episodes as if they were seasons. What comes with the rest
-/// follows at the end, so that nothing makes room for it.
-List<ShortFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItemDto? version, bool isWaiting = false}) {
+/// follows at the end, so that nothing makes room for it. When it ends is the first to go where there is little room, see
+/// [hasEnd].
+List<ShortFact> describeFacts(
+  BaseItemDto item, {
+  required DateTime now,
+  BaseItemDto? version,
+  bool isWaiting = false,
+  bool hasEnd = true,
+}) {
   final file = version ?? item;
   final video = item.isMissing
       ? null
@@ -210,7 +293,7 @@ List<ShortFact> describeFacts(BaseItemDto item, {required DateTime now, BaseItem
     ],
     if (video != null) ...[...formatPicture(video), if (file.video3DFormat != null) const ShortFact('3D')],
     if (item.isMissing) ShortFact(t(item.isUnaired(now) ? 'unaired' : 'not_on_server')),
-    if (runtime != null && !item.isOutside && !isWaiting)
+    if (runtime != null && !item.isOutside && !isWaiting && hasEnd)
       ShortFact(t('ends_at', {'time': formatTime(now.add(runtime - file.resumePosition))})),
   ];
 }

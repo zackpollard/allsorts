@@ -17,7 +17,9 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'harness.dart';
 
 const _series = <String, Object?>{'Id': 'series', 'Name': 'Harbour', 'Type': 'Series'};
-const _phone = Size(390, 844);
+
+/// On a phone the episodes are below each other, see `series_rows_test.dart`.
+const _tablet = Size(820, 1180);
 const _seasonsPath = 'GET /Shows/series/Seasons';
 
 Map<String, Object?> _newSeason(int number, {String? id}) => {
@@ -358,7 +360,7 @@ void main() {
       final ctx = await _open(tester, _series, {
         'GET /Shows/series/Episodes': (ApiRequest _) =>
             newPage([for (var number = 1; number <= count; number++) _newEpisode(2, number)]),
-      }, _phone);
+      }, _tablet);
       expect(_cards(tester), ['e21', 'e22']);
       final before = askedSince(ctx, 0).length;
 
@@ -372,7 +374,7 @@ void main() {
     });
 
     testWidgets('hears when those did not come, and they stay', (tester) async {
-      final ctx = await _open(tester, _series, const {}, _phone);
+      final ctx = await _open(tester, _series, const {}, _tablet);
 
       ctx.server.answers['GET /Shows/series/Episodes'] = 500;
       await pull(ctx);
@@ -385,7 +387,7 @@ void main() {
     });
 
     testWidgets('loads only those of the season that is there now', (tester) async {
-      final ctx = await _open(tester, _series, const {}, _phone);
+      final ctx = await _open(tester, _series, const {}, _tablet);
       await ctx.press([down]);
       await ctx.press([right]);
       await ctx.settle(backdropDelay);

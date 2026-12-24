@@ -578,6 +578,22 @@ void main() {
       expect(names(tester), ['Resume  42 min left', 'From the start', 'Watched']);
     });
 
+    testWidgets('names stay where the icons are the same, but not for a mouse', (tester) async {
+      List<RowAction> newGenres() => [
+        for (final genre in ['Drama', 'Science Fiction', 'Thriller', 'Adventure'])
+          RowAction(label: genre, icon: AppIcons.play, onSelect: () {}),
+      ];
+      final ctx = await show(tester, newGenres(), phone: const Size(500, 1180));
+      expect(names(tester), ['Drama', 'Science Fiction', 'Thriller', 'Adventure']);
+
+      await show(tester, newGenres(), phone: const Size(620, 1180));
+      expect(names(tester), ['Drama', 'Science Fiction', 'Thriller', 'Adventure']);
+
+      ctx.services.hands!.useMouse();
+      await show(tester, newGenres(), window: const Size(620, 1180));
+      expect(names(tester), ['Drama', 'Science Fiction', 'Thriller']);
+    });
+
     testWidgets('as on a TV where there is as much room', (tester) async {
       await show(tester, newActions(), phone: const Size(1180, 820));
 

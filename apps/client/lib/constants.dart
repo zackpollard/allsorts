@@ -114,6 +114,9 @@ const heldSubtitleStep = Duration(milliseconds: 500);
 const pinLength = 4;
 const quickConnectLength = 6;
 
+/// On a narrow page, below its main one.
+const buttonsBesideMore = 3;
+
 /// More artists of one song than this would only be in the way.
 const artistLinkLimit = 3;
 

@@ -54,6 +54,15 @@ extension ItemFacts on BaseItemDto {
     return position < minimumResumePosition ? Duration.zero : position;
   }
 
+  /// What is still to come of something half watched. Null when it is not, and when nobody knows how long it is.
+  Duration? get remaining => leftFrom(resumePosition);
+
+  /// The same from another [position].
+  Duration? leftFrom(Duration position) {
+    final total = runtime;
+    return total == null || position == Duration.zero || position >= total ? null : total - position;
+  }
+
   /// From 0 to 1, or null when nothing has been watched yet or everything has.
   double? get progress {
     if (type == BaseItemKind.book) {

@@ -6,10 +6,12 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
 import '../components/option_menu.dart';
+import '../components/room.dart';
 import '../components/toasts.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/back.dart';
 import '../scope.dart';
 import 'attempt.dart';
 import 'books/book_screen.dart';
@@ -60,6 +62,9 @@ List<ItemAction> itemActions(
   ..._listActions(context, item),
   ..._linkActions(context, item, pageId: pageId),
   ..._fileActions(context, item, isOwnPage: item.id == pageId),
+  // On a narrow page nothing else leads there at once.
+  if (Room.of(context).isNarrow && !(ModalRoute.of(context)?.isFirst ?? true))
+    ItemAction(label: t('home'), icon: AppIcons.home, onSelect: () => goHome(context)),
 ];
 
 List<ItemAction> _playActions(BuildContext context, BaseItemDto item) {
@@ -250,7 +255,50 @@ Future<void> _deleteAndLeave(BuildContext context, BaseItemDto item) async {
   }
 }
 
-/// The heart on a page about [item], which loads again once the server has taken the change.
+/// Something to do on a page: a button there, or an entry of its menu where there is no room for that.
+class PageAction {
+  PageAction(this.button, {ItemAction? entry, this.isLater = false})
+    : entry = entry ?? ItemAction(label: button.label, icon: button.icon!, onSelect: button.onSelect);
+
+  final RowAction button;
+  final ItemAction entry;
+
+  /// Whether the others are wanted more where there is room for few.
+  final bool isLater;
+}
+
+/// The buttons of the page about [item], with its menu as the last of them. On a narrow page the main one and a few others
+/// are there, and the rest begins the menu, before what is [special].
+List<RowAction> pageActions(
+  BuildContext context,
+  BaseItemDto item,
+  List<PageAction> actions, {
+  List<ItemAction> special = const [],
+}) {
+  final isNarrow = Room.of(context).isNarrow;
+  final ranked = isNarrow
+      ? [
+          for (final isLater in [false, true]) ...actions.where((action) => action.isLater == isLater),
+        ]
+      : actions;
+  final others = ranked.where((action) => !action.button.isMain);
+  final hidden = isNarrow ? {...others.skip(buttonsBesideMore)} : const <PageAction>{};
+  return [
+    for (final action in ranked)
+      if (!hidden.contains(action)) action.button,
+    ?moreAction(context, item, special: [for (final action in hidden) action.entry, ...special]),
+  ];
+}
+
+/// The tick on a page about [item], which loads again once the server has taken the change.
+RowAction playedButton(BuildContext context, BaseItemDto item) => RowAction(
+  label: t(item.isBook ? 'finished' : 'watched'),
+  icon: item.isPlayed ? AppIcons.watched : AppIcons.check,
+  isOn: item.isPlayed,
+  onSelect: playedAction(context, item).onSelect,
+);
+
+/// The heart there, for which the same goes.
 RowAction favoriteButton(BuildContext context, BaseItemDto item, {bool isIconOnly = false}) => RowAction(
   label: t('favorite'),
   icon: item.isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,

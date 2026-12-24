@@ -513,6 +513,7 @@
   "message_from": "Message from {name}",
   "midnight": "Midnight",
   "milliseconds": "{count} ms",
+  "minutes_left": "{minutes} min left",
   "minutes_one": "{count} minute",
   "minutes_other": "{count} minutes",
   "missing": "Missing",

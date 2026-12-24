@@ -19,11 +19,11 @@ import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
-import 'attempt.dart';
 import 'books/book_screen.dart';
 import 'details/about_page.dart';
 import 'details/details_heading.dart';
 import 'details/details_page.dart';
+import 'details/page_choice.dart';
 import 'details/related_sections.dart';
 import 'details/season_episodes.dart';
 import 'item_menu.dart';
@@ -282,69 +282,97 @@ class _DetailsViewState extends State<_DetailsView> {
   };
 
   List<RowAction> _actions({required List<ItemAction> special}) {
-    final library = _session.library;
-    return [
-      if (canReadItem(context, _item)) ...[
-        RowAction(
-          label: t(_item.isStarted ? 'read_on' : 'read'),
-          icon: AppIcons.book,
-          onSelect: () => openBook(context, _item),
+    final canRead = canReadItem(context, _item);
+    return pageActions(context, _version, special: special, [
+      if (canRead) ...[
+        PageAction(
+          RowAction(
+            label: t(_item.isStarted ? 'read_on' : 'read'),
+            icon: AppIcons.book,
+            isMain: true,
+            onSelect: () => openBook(context, _item),
+          ),
         ),
         if (_item.isStarted)
-          RowAction(
-            label: t('read_from_start'),
-            icon: AppIcons.replay,
-            onSelect: () => openBook(context, _item, isFromStart: true),
+          PageAction(
+            RowAction(
+              label: t('read_from_start'),
+              icon: AppIcons.replay,
+              onSelect: () => openBook(context, _item, isFromStart: true),
+            ),
           ),
       ],
       if (_target case (:final item, :final position)) ...[
-        RowAction(label: _playLabel(item, position), icon: AppIcons.play, onSelect: () => _goOn(item, position)),
+        PageAction(_playButton(item, position, icon: AppIcons.play, isMain: !canRead && _playedOn == null)),
         if (position > Duration.zero)
-          RowAction(
-            label: t('play_from_start'),
-            icon: AppIcons.replay,
-            onSelect: () => _play(item, from: Duration.zero),
+          PageAction(
+            RowAction(
+              label: t('play_from_start'),
+              word: t('watch_from_start'),
+              icon: AppIcons.replay,
+              onSelect: () => _play(item, from: Duration.zero),
+            ),
+            isLater: _isSeries,
           ),
       ] else if (_canPlay && _item.isHolder && !_isSeries)
-        RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(playItem(context, _item))),
-      if (_following case (:final item, :final position))
-        RowAction(
-          label: _playLabel(item, position),
-          icon: AppIcons.next,
-          summons: _playedOn == null ? null : _lastPlayed,
-          onSelect: () => _goOn(item, position),
+        PageAction(
+          RowAction(
+            label: t('play'),
+            icon: AppIcons.play,
+            isMain: true,
+            onSelect: () => unawaited(playItem(context, _item)),
+          ),
         ),
+      if (_following case (:final item, :final position))
+        PageAction(_playButton(item, position, icon: AppIcons.next, isMain: _playedOn != null, summons: _lastPlayed)),
       if (_item.hasTrailer ? () => unawaited(_playTrailers()) : trailerElsewhere(context, _item)
           case final VoidCallback onSelect when _session.profile.canPlayMedia)
-        RowAction(label: t('trailer'), icon: AppIcons.trailer, onSelect: onSelect),
+        PageAction(RowAction(label: t('trailer'), icon: AppIcons.trailer, onSelect: onSelect), isLater: true),
       if (_canPlay && _item.isHolder)
-        RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, _item))),
-      if (_item.canMarkPlayed)
-        RowAction(
-          label: t(_item.isBook ? 'finished' : 'watched'),
-          icon: _version.isPlayed ? AppIcons.watched : AppIcons.check,
-          isOn: _version.isPlayed,
-          onSelect: () =>
-              unawaited(attempt(context, () => library.setPlayed(_version.id!, isPlayed: !_version.isPlayed))),
+        PageAction(
+          RowAction(
+            label: t('shuffle'),
+            icon: AppIcons.shuffle,
+            onSelect: () => unawaited(shuffleItem(context, _item)),
+          ),
         ),
+      // All of a series is marked by few, and that is hard to take back.
+      if (_item.canMarkPlayed)
+        PageAction(playedButton(context, _version), entry: playedAction(context, _version), isLater: _isSeries),
       // The film itself, because that is what lists show.
-      if (_item.canFavorite) favoriteButton(context, _item),
-      ?moreAction(context, _version, special: special),
-    ];
+      if (_item.canFavorite) PageAction(favoriteButton(context, _item), entry: favoriteAction(context, _item)),
+    ]);
+  }
+
+  /// With [summons] it is where the highlight goes once something was played here.
+  RowAction _playButton(
+    BaseItemDto target,
+    Duration position, {
+    required IconData icon,
+    required bool isMain,
+    LastPlayed? summons,
+  }) {
+    final isOwn = target.id == _item.id;
+    final left = (isOwn ? _version : target).leftFrom(position);
+    return RowAction(
+      label: _playLabel(target, position),
+      word: isOwn && left != null ? t('resume_now') : null,
+      detail: isMain && left != null ? formatLeft(left) : null,
+      icon: icon,
+      isMain: isMain,
+      summons: isMain ? summons : null,
+      onSelect: () => _goOn(target, position),
+    );
   }
 
   String _playLabel(BaseItemDto target, Duration position) {
     final isResuming = position > Duration.zero;
-    final code = target.episodeCode;
-    if (target.id != _item.id && code != null) {
-      return t(isResuming ? 'resume_episode' : 'play_episode', {'episode': code});
-    }
-
-    return isResuming ? t('resume', {'position': formatClock(position)}) : t('play');
+    return (target.id == _item.id ? null : describePlaying(target, isResuming: isResuming)) ??
+        (isResuming ? t('resume', {'position': formatClock(position)}) : t('play'));
   }
 
   /// The version and the tracks, where there is something to choose.
-  List<RowAction> _choices() {
+  List<PageChoice> _choices() {
     if (_target == null || _isSeries) {
       return const [];
     }
@@ -390,7 +418,7 @@ class _DetailsViewState extends State<_DetailsView> {
     ];
   }
 
-  RowAction _choice<T>(
+  PageChoice _choice<T>(
     String label,
     IconData icon, {
     required T selected,
@@ -398,8 +426,9 @@ class _DetailsViewState extends State<_DetailsView> {
     required ValueChanged<T> onChoose,
   }) {
     final current = options.where((option) => option.value == selected).firstOrNull ?? options.first;
-    return RowAction(
-      label: '$label: ${current.label}',
+    return PageChoice(
+      name: label,
+      value: current.label,
       icon: icon,
       onSelect: () async {
         final choice = await showOptions(context, title: label, options: options, selected: selected);

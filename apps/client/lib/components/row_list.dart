@@ -292,6 +292,12 @@ class PictureRow extends StatelessWidget {
     this.isLifted = false,
   });
 
+  /// How large texts can be for a [text] to fit beside a small picture as well. See [RoomText.growthOf].
+  static const _mostForText = 1.3;
+  static const _leastHeight = 58.0;
+  static const _padding = 9.0;
+  static const _border = 3.0;
+
   final Widget picture;
   final Size pictureSize;
   final String title;
@@ -316,59 +322,94 @@ class PictureRow extends StatelessWidget {
   /// While it is being moved.
   final bool isLifted;
 
+  /// How far the picture is from the edge of the row, for the highlight around it.
+  static const inset = _padding + _border;
+
+  /// As large as a wide [picture] of such a size can be beside texts of this size.
+  static Size fitPicture(BuildContext context, Size picture) =>
+      Room.of(context).isNarrow && RoomText.growthOf(context) > _mostForText
+      ? picture * (_leastHeight / picture.height)
+      : picture;
+
+  /// How high a row with such a [picture] is, with the gap after it and texts of the usual size.
+  static double extentOf(BuildContext context, Size picture) => picture.height + (Room.of(context).isNarrow ? 19 : 34);
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: title,
-    selected: isFocused,
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: isFocused ? Palette.surfaceRaised : Palette.clear,
-        borderRadius: BorderRadius.circular(Sizes.radius),
-        border: Border.all(color: isLifted ? Palette.accent : (isFocused ? Palette.focus : Palette.clear), width: 3),
-      ),
-      child: Row(
-        spacing: 18,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: SizedBox.fromSize(
-              size: pictureSize,
-              child: onPlay == null ? picture : PlayPicture(name: title, onPlay: onPlay!, child: picture),
-            ),
+  Widget build(BuildContext context) {
+    final Room(:isNarrow) = Room.of(context);
+    return Semantics(
+      label: title,
+      selected: isFocused,
+      child: Container(
+        margin: EdgeInsets.only(bottom: isNarrow ? 5 : 10),
+        padding: isNarrow
+            ? const EdgeInsets.symmetric(horizontal: _padding, vertical: 3)
+            : const EdgeInsets.all(_padding),
+        decoration: BoxDecoration(
+          color: isFocused ? Palette.surfaceRaised : Palette.clear,
+          borderRadius: BorderRadius.circular(Sizes.radius),
+          border: Border.all(
+            color: isLifted ? Palette.accent : (isFocused ? Palette.focus : Palette.clear),
+            width: _border,
           ),
-          Expanded(
-            flex: 5,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 3,
-              children: [
-                if (isLoading)
-                  const _TextBar()
-                else
-                  ExcludeSemantics(
-                    child: Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  ),
-                if (detail case final String detail when detail.isNotEmpty)
-                  Text(detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-                if (text case final String text when text.isNotEmpty)
-                  Text(
-                    text,
-                    style: TextStyles.small.copyWith(fontWeight: FontWeight.w400, height: 1.35),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-              ],
+        ),
+        child: Row(
+          spacing: isNarrow ? 14 : 18,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox.fromSize(
+                size: pictureSize,
+                child: onPlay == null ? picture : PlayPicture(name: title, onPlay: onPlay!, child: picture),
+              ),
             ),
-          ),
-          if (trailing case final String trailing) Text(trailing, style: TextStyles.small),
-          if (beside case final Widget beside) Expanded(flex: 4, child: beside),
-        ],
+            Expanded(
+              flex: 5,
+              child: isNarrow
+                  ? LayoutBuilder(builder: (context, room) => _buildTightWords(context, width: room.maxWidth))
+                  : _buildWords(),
+            ),
+            if (trailing case final String trailing) Text(trailing, style: TextStyles.small),
+            if (beside case final Widget beside) Expanded(flex: 4, child: beside),
+          ],
+        ),
       ),
-    ),
+    );
+  }
+
+  Widget _buildWords({int titleLines = 1, int detailLines = 1, int textLines = 2, bool isTight = false}) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: isTight ? 1 : 3,
+    children: [
+      if (isLoading)
+        const _TextBar()
+      else
+        ExcludeSemantics(
+          child: Text(title, style: TextStyles.label, maxLines: titleLines, overflow: TextOverflow.ellipsis),
+        ),
+      if (detail case final String detail when detail.isNotEmpty)
+        Text(detail, style: TextStyles.small, maxLines: detailLines, overflow: TextOverflow.ellipsis),
+      if (text case final String text when text.isNotEmpty && textLines > 0)
+        Text(
+          text,
+          style: TextStyles.small.copyWith(fontWeight: FontWeight.w400, height: isTight ? 1.25 : 1.35),
+          maxLines: textLines,
+          overflow: TextOverflow.ellipsis,
+        ),
+    ],
   );
+
+  /// The name comes first: it may go on in another line, and takes that from the [text]. Large ones leave that no room.
+  Widget _buildTightWords(BuildContext context, {required double width}) {
+    if (RoomText.growthOf(context) > _mostForText) {
+      return _buildWords(titleLines: 2, detailLines: 2, textLines: 0, isTight: true);
+    }
+
+    final isLong = measureText(title, TextStyles.label, context, (text) => text.width) > width;
+    final hasText = text?.isNotEmpty ?? false;
+    return _buildWords(titleLines: 2, detailLines: hasText ? 1 : 2, textLines: isLong ? 1 : 2, isTight: true);
+  }
 }
 
 /// Holds the place of a name that is on its way.

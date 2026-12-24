@@ -536,7 +536,7 @@ class _ButtonRowState extends State<ButtonRow> {
   /// How much of the names there is room for.
   List<_Name> _fitNames(int pinned, double room) {
     final count = max(0, _trailingStart - pinned);
-    if (_findExcess(room, first: pinned) <= 0) {
+    if (_isKeepingNames || _findExcess(room, first: pinned) <= 0) {
       return List.filled(count, _Name.whole);
     }
 
@@ -547,6 +547,15 @@ class _ButtonRowState extends State<ButtonRow> {
       excess -= _measure(pinned + last, _Name.word) - _measure(pinned + last, _Name.none);
     }
     return names;
+  }
+
+  /// The places to go to scroll on a narrow page. So does what shares an icon there and for a finger everywhere: the icon
+  /// alone does not say which one it is.
+  bool get _isKeepingNames {
+    final icons = [for (final action in widget.actions) ?action.icon];
+    final Room(:isNarrow) = Room.of(context);
+    return isNarrow && _openIn(widget) != null ||
+        (isNarrow || Hands.areFingers(context)) && icons.toSet().length < icons.length;
   }
 
   double get _gap => widget.isQuiet ? 4 : 14;

@@ -111,6 +111,7 @@ abstract final class AppIcons {
   static const fullScreen = IconData(0xe2cb, fontFamily: _family);
   static const leaveFullScreen = IconData(0xe2cc, fontFamily: _family);
   static const back = IconData(0xe092, fontFamily: _family, matchTextDirection: true);
+  static const onward = IconData(0xe15f, fontFamily: _family, matchTextDirection: true);
   static const arrowUp = IconData(0xe356, fontFamily: _family);
   static const arrowDown = IconData(0xe353, fontFamily: _family);
   static const arrowLeft = IconData(0xe354, fontFamily: _family);

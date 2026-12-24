@@ -6,7 +6,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
-import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
@@ -21,7 +20,7 @@ import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 import 'about_page.dart';
-import 'season_episodes.dart';
+import 'episode_row.dart';
 
 /// All episodes of one season with what they are about, starting at the one to watch.
 class SeasonScreen extends StatelessWidget {
@@ -61,8 +60,6 @@ class _SeasonView extends StatefulWidget {
 }
 
 class _SeasonViewState extends State<_SeasonView> {
-  static const _picture = Size(178, 100);
-
   final _actionsNode = FocusNode();
   final _rowsNode = FocusNode();
   late final void Function() _stop;
@@ -128,55 +125,58 @@ class _SeasonViewState extends State<_SeasonView> {
       rows: (context) => RowList(
         count: _episodes.length,
         index: _index,
-        extent: _picture.height + 34,
+        extent: EpisodeRow.extentOf(context),
         focusNode: _rowsNode,
         isAutofocused: true,
         onMove: (index) => setState(() => _index = index),
         onSelect: (index) => openItem(context, _episodes[index]),
         onHold: (index) => unawaited(showItemMenu(context, _episodes[index])),
         onPlay: (index) => playWithKey(context, _episodes[index]),
-        builder: (context, index, {required isFocused}) => _row(_episodes[index], isFocused: isFocused),
+        builder: (context, index, {required isFocused}) => EpisodeRow(episode: _episodes[index], isFocused: isFocused),
       ),
     );
   }
 
   List<RowAction> _actions(BaseItemDto season) {
     final played = playedAction(context, season);
-    return [
-      if (_episodes.any((episode) => canPlayItem(context, episode))) ...[
-        RowAction(
-          label: t('play'),
-          icon: AppIcons.play,
-          isMain: true,
-          onSelect: () => unawaited(playItem(context, season)),
+    return pageActions(
+      context,
+      season,
+      special: [favoriteAction(context, season)],
+      [
+        if (_episodes.any((episode) => canPlayItem(context, episode))) ...[
+          PageAction(_playButton(season)),
+          PageAction(
+            RowAction(
+              label: t('shuffle'),
+              icon: AppIcons.shuffle,
+              onSelect: () => unawaited(shuffleItem(context, season)),
+            ),
+          ),
+        ],
+        PageAction(
+          Room.of(context).isNarrow
+              ? playedButton(context, season)
+              : RowAction(label: played.label, icon: played.icon, onSelect: played.onSelect),
+          entry: played,
         ),
-        RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, season))),
+        if (season.overview?.isNotEmpty ?? false)
+          PageAction(
+            RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => openAbout(context, season)),
+          ),
       ],
-      RowAction(label: played.label, icon: played.icon, onSelect: played.onSelect),
-      if (season.overview?.isNotEmpty ?? false)
-        RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => openAbout(context, season)),
-      ?moreAction(context, season, special: [favoriteAction(context, season)]),
-    ];
+    );
   }
 
-  Widget _row(BaseItemDto episode, {required bool isFocused}) {
-    final rating = episode.communityRating ?? 0;
-    return PictureRow(
-      pictureSize: _picture,
-      picture: ItemPicture(item: episode, artwork: episode.wide, width: _picture.width),
-      title: [?episode.indexNumber?.toString(), ?episode.name].join('. '),
-      detail: [
-        if (episode.isMissing)
-          describeAbsence(episode, ServicesScope.of(context).now())
-        else ...[
-          if (episode.runtime case final Duration runtime) formatRuntime(runtime),
-          if (episode.premiereDate case final DateTime date) formatDate(date),
-          if (rating > 0) t('rating', {'rating': formatNumber(rating, decimals: 1)}),
-        ],
-      ].join(' · '),
-      text: episode.overview,
-      onPlay: pressToPlay(context, episode),
-      isFocused: isFocused,
+  /// Says where it goes on, except on a TV: there the remote is on that episode already.
+  RowAction _playButton(BaseItemDto season) {
+    final next = Room.of(context).isAmple || season.isPlayed ? null : _episodes.elementAtOrNull(_firstUnwatched);
+    return RowAction(
+      label: next == null ? t('play') : describePlaying(next, isResuming: next.isStarted) ?? t('play'),
+      detail: next?.remaining == null ? null : formatLeft(next!.remaining!),
+      icon: AppIcons.play,
+      isMain: true,
+      onSelect: () => unawaited(playItem(context, season)),
     );
   }
 }

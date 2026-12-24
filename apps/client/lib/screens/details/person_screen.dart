@@ -14,6 +14,7 @@ import '../../components/reading_page.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/section_column.dart';
+import '../../components/whole_words.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -27,6 +28,7 @@ import 'details_heading.dart';
 import 'details_page.dart';
 import 'related_sections.dart';
 import 'story.dart';
+import 'under_sky.dart';
 
 /// Someone from the cast or crew, and everything they are in.
 class PersonScreen extends StatelessWidget {
@@ -117,15 +119,19 @@ class PersonView extends StatelessWidget {
     );
   }
 
-  List<RowAction> _actions(BuildContext context) => [
-    if (person.isOutside)
-      RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => _openBiography(context, person))
-    else
-      favoriteButton(context, person),
-    if (work.isNotEmpty && canPlayItem(context, person))
-      RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: () => unawaited(shuffleItem(context, person))),
-    if (!person.isOutside) ?moreAction(context, person),
-  ];
+  List<RowAction> _actions(BuildContext context) => person.isOutside
+      ? [RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => _openBiography(context, person))]
+      : pageActions(context, person, [
+          PageAction(favoriteButton(context, person)),
+          if (work.isNotEmpty && canPlayItem(context, person))
+            PageAction(
+              RowAction(
+                label: t('shuffle'),
+                icon: AppIcons.shuffle,
+                onSelect: () => unawaited(shuffleItem(context, person)),
+              ),
+            ),
+        ]);
 
   Section _section(BuildContext context, Work part) {
     final title = _describeKind(part.kind);
@@ -159,13 +165,84 @@ class _Heading extends StatelessWidget {
   /// Under the name, whatever there is to say. So the name stands where it does before that is known.
   static const _roomForLife = 178.0;
 
+  /// How large texts can be for them to stand beside the photo on a narrow page. See [RoomText.growthOf].
+  static const _mostBeside = 1.3;
+
   final BaseItemDto person;
   final FocusNode focusNode;
 
   @override
   Widget build(BuildContext context) {
     final life = _describeLife(person, ServicesScope.of(context).now());
-    final photo = Room.of(context).poster;
+    return Room.of(context).isAmple ? _buildWhole(context, life) : _buildFlowing(context, life);
+  }
+
+  Widget _photo(BuildContext context) {
+    final size = Room.of(context).poster;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Sizes.radius),
+      child: SizedBox.fromSize(
+        size: size,
+        child: ArtworkImage(artwork: person.poster, width: size.width, icon: AppIcons.person),
+      ),
+    );
+  }
+
+  Text _lifeLine(String line) => Text(line, style: TextStyles.small.copyWith(fontSize: 17));
+
+  Widget? _story(BuildContext context, {required int lineCount}) => switch (person.overview) {
+    final String overview when overview.isNotEmpty => Story(
+      text: overview,
+      lineCount: lineCount,
+      focusNode: focusNode,
+      onSelect: () => _openBiography(context, person),
+    ),
+    _ => null,
+  };
+
+  /// As high as its lines are, with the story below the photo and not beside it.
+  Widget _buildFlowing(BuildContext context, List<String> life) {
+    final hasRoomBeside = !Room.of(context).isNarrow || RoomText.growthOf(context) <= _mostBeside;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 4,
+      children: [
+        Markable(child: WholeWords(person.name ?? '', style: TextStyles.display, maxLines: 3)),
+        for (final line in life) _lifeLine(line),
+      ],
+    );
+    return Padding(
+      padding: Room.marginsOf(context, inset: Story.inset).copyWith(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          UnderSky(
+            child: _inInset(
+              hasRoomBeside
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: 18,
+                      children: [
+                        _photo(context),
+                        Expanded(child: words),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 14,
+                      children: [_photo(context), words],
+                    ),
+            ),
+          ),
+          ?_story(context, lineCount: Room.of(context).isLow ? 2 : 4),
+        ],
+      ),
+    );
+  }
+
+  /// As high as [DetailsHeading.heightOf].
+  Widget _buildWhole(BuildContext context, List<String> life) {
     return Container(
       height: DetailsHeading.heightOf(context),
       padding: Room.marginsOf(context).copyWith(bottom: 20),
@@ -175,13 +252,7 @@ class _Heading extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         spacing: 26 - Story.inset,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(Sizes.radius),
-            child: SizedBox.fromSize(
-              size: photo,
-              child: ArtworkImage(artwork: person.poster, width: photo.width, icon: AppIcons.person),
-            ),
-          ),
+          _photo(context),
           Flexible(
             child: SizedBox(
               width: 700,
@@ -205,15 +276,9 @@ class _Heading extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SizedBox(height: 10),
-                        for (final line in life) _inInset(Text(line, style: TextStyles.small.copyWith(fontSize: 17))),
+                        for (final line in life) _inInset(_lifeLine(line)),
                         const SizedBox(height: 6),
-                        if (person.overview case final String overview when overview.isNotEmpty)
-                          Story(
-                            text: overview,
-                            lineCount: life.length > 2 ? 3 : 4,
-                            focusNode: focusNode,
-                            onSelect: () => _openBiography(context, person),
-                          ),
+                        ?_story(context, lineCount: life.length > 2 ? 3 : 4),
                       ],
                     ),
                   ),

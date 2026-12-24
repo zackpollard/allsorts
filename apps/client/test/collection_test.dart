@@ -1,8 +1,11 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_grid.dart';
 import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -174,6 +177,34 @@ void main() {
     expect(find.text('Play'), findsNothing);
     await ctx.press([down, right, select]);
     expect(ctx.choices, isNotEmpty);
+    await ctx.finish();
+  });
+
+  testWidgets('has its grid as a part of the page on a phone, all the way to what comes after it', (tester) async {
+    final ctx = TestContext(tester, {
+      'GET /Items/box': {..._collection, 'Overview': 'Films about rain.'},
+      'GET /Items': (ApiRequest request) => newPage(
+        request.uri.queryParameters['parentId'] == 'box' ? [for (var i = 1; i <= 30; i++) newFilm(i)] : const [],
+      ),
+      'GET /Items/m30': newFilm(30),
+    });
+    await ctx.start(phone: const Size(390, 844), edges: const EdgeInsets.only(top: 47, bottom: 34));
+    ctx.services.hands!.useFinger();
+    openItem(tester.element(find.byType(HomeShell)), const BaseItemDto(_collection));
+    await ctx.settle();
+    expect(find.byType(ItemGrid), findsNothing);
+    expect(tester.getRect(find.text('Film 1').last).top, tester.getRect(find.text('Film 3').last).top);
+    expect(tester.getRect(find.text('Film 4').last).top, greaterThan(tester.getRect(find.text('Film 1').last).bottom));
+
+    for (var i = 0; i < 8; i++) {
+      await ctx.fingers.throwAcross(const Offset(200, 700), const Offset(200, 200));
+      await ctx.settle();
+    }
+    expect(find.text('Films about rain.'), findsNothing);
+    await ctx.fingers.tap(tester.getCenter(find.text('Film 30').last));
+    await ctx.settle();
+
+    expect(tester.widget<DetailsScreen>(find.byType(DetailsScreen).last).itemId, 'm30');
     await ctx.finish();
   });
 }

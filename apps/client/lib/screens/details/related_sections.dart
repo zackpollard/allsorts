@@ -20,7 +20,8 @@ import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 
-/// A row of items on a page about something else. Select opens one, unless told otherwise.
+/// A row of items on a page about something else. Select opens one, unless told otherwise, and so does its name: a wide
+/// picture plays it for a mouse and a finger.
 Section itemSection(
   BuildContext context, {
   required String id,
@@ -45,6 +46,7 @@ Section itemSection(
     initialIndex: initialIndex,
     onSelect: onSelect ?? (item) => openItem(context, item),
     onPlay: (item) => playWithKey(context, item),
+    playerOf: shape == CardShape.wide && onSelect == null ? (item) => pressToPlay(context, item) : null,
     onHold: (item) => unawaited(showItemMenu(context, item, special: special?.call(item) ?? const [])),
   ),
 );
