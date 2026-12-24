@@ -463,6 +463,25 @@ void main() {
       expect(folder.files, {'film': bytesOf(1200)});
     });
 
+    test('wait for what is thrown away when they are wanted again', () async {
+      final gone = Completer<void>();
+      final held = Completer<void>();
+      var pieces = 0;
+      source.hold = () => ++pieces == 2 ? held.future : null;
+      folder.hold = (what) => what == 'delete' ? gone.future : null;
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      await want(sut, []);
+      expect(folder.files['film.1000.part'], hasLength(100));
+
+      await want(sut, [order('film')]);
+      gone.complete();
+      await pumpEventQueue();
+      expect(folder.files, {'film': bytesOf(1000)});
+      expect(source.asked, ['0 /film', '0 /film']);
+      expect(reports.last.phase, FetchPhase.done);
+    });
+
     test('say how much of them is there before their turn comes', () async {
       final held = Completer<void>();
       source.hold = () => held.future;

@@ -134,7 +134,6 @@ class PlainFetcher implements Fetcher {
       _logger.error('Could not fetch a file', error, stack);
       _rest(file, FetchProblem.serverAway);
     }
-    _busy.remove(name);
     final isOver = switch (_files[name]) {
       null => true,
       final other => partOf(other.order) != partOf(file.order),
@@ -145,6 +144,8 @@ class PlainFetcher implements Fetcher {
         await _folder.delete(left).onError<Exception>((error, _) => _logger.debug('Left behind: $error'));
       }
     }
+    // Another file of that name may only begin now, or it would go as well.
+    _busy.remove(name);
     _startNext();
   }
 
