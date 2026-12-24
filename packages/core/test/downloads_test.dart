@@ -354,6 +354,47 @@ void main() {
       expect(ctx.of().wishes, hasLength(1));
     });
 
+    group('with a folder that could not be read at first', () {
+      setUp(() async {
+        home
+          ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100)
+          ..add({'Id': 'other', 'Type': 'Movie'}, bytes: 100);
+        await ctx.take('film');
+        ctx.folder.failReads = true;
+        await expectLater(ctx.restart(), throwsException);
+      });
+
+      test('everything is here once it can be', () async {
+        ctx.folder.failReads = false;
+        await ctx.open();
+        expect(ctx.of().wishes, hasLength(1));
+        expect(ctx.of().findFile('film'), isNotNull);
+      });
+
+      test('another film comes on top of what is here', () async {
+        ctx.folder.failReads = false;
+        await ctx.take('other');
+        expect(ctx.files, {'srv-film.mkv', 'srv-other.mkv'});
+        expect(ctx.of().wishes, hasLength(2));
+      });
+
+      test('nothing goes when the server moves, whether it can be read by then or not', () async {
+        final before = {...ctx.folder.files};
+        await ctx.run(() => ctx.of().look(BaseItemDto(home.items['other']!), DownloadKind.title));
+        for (final host in ['there', 'elsewhere']) {
+          await ctx.run(() async => ctx.accounts.addressesOf('srv')!.moveTo(Uri.parse('https://$host.example')));
+          expect(ctx.folder.files, before);
+          ctx.folder.failReads = false;
+        }
+      });
+
+      test('nothing can be added as long as it cannot be', () async {
+        final before = {...ctx.folder.files};
+        await expectLater(ctx.take('other'), throwsException);
+        expect(ctx.folder.files, before);
+      });
+    });
+
     test('what became of a file meanwhile is known at once', () async {
       home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
       home.source.isAway = true;

@@ -73,17 +73,27 @@ class Downloads {
 
   /// One thing at a time is done in the folder.
   Future<void> _work = Future.value();
-  Future<void>? _opened;
+  bool _isOpen = false;
 
-  /// Reads what there is, and goes on with what is missing. Nothing is here before that.
-  Future<void> open() => _opened ??= _add(() async {
-    _present.addAll(await _folder.list());
-    await _readWishes();
+  /// Reads what there is, and goes on with what is missing. Nothing is here before that. Throws when the folder cannot
+  /// be read. Whatever is to be done in it next tries again then, because nothing may go before it is known what it is.
+  Future<void> open() => _add(() async {});
+
+  Future<void> _makeOpen() async {
+    if (_isOpen) {
+      return;
+    }
+
+    final present = await _folder.list();
+    final wishes = await _readWishes(present);
+    _present.addAll(present);
+    _wishes.addAll(wishes);
+    _isOpen = true;
     _fetcher.reports.listen(_onReport);
     (await _fetcher.recall()).forEach(_note);
     _accounts.all.listen((_) => settle().ignore());
     await _settle();
-  });
+  }
 
   /// Everything of one person. Their notes are kept here as well, see [PersonDownloads.note].
   PersonDownloads of(Account account) => _people[account.id] ??= PersonDownloads(
@@ -238,13 +248,14 @@ class Downloads {
     return _newClient(addresses, token: account.token);
   }
 
-  /// Throws when the folder cannot be read, because then nobody knows what is in there, and nothing may go.
-  Future<void> _readWishes() async {
+  /// By the ID of their account, out of all files that are [present].
+  Future<Map<String, List<DownloadWish>>> _readWishes(Map<String, int> present) async {
     final files = await Future.wait([
-      for (final MapEntry(key: name, value: size) in _present.entries)
+      for (final MapEntry(key: name, value: size) in present.entries)
         if (name.startsWith(_wishPrefix)) _folder.read(name, 0, size),
     ]);
     final bytes = files.fold(0, (sum, file) => sum + file.length);
+    final found = <String, List<DownloadWish>>{};
     for (final (:accountId, :wish, :error) in await runHeavy(bytes, () => [...files.map(_parseWish)])) {
       if (error != null) {
         // One less is better than none. What belongs to it goes, or nobody would ever find it.
@@ -252,11 +263,12 @@ class Downloads {
         continue;
       }
 
-      (_wishes[accountId!] ??= []).add(wish!);
+      (found[accountId!] ??= []).add(wish!);
     }
-    for (final wishes in _wishes.values) {
+    for (final wishes in found.values) {
       wishes.sort((a, b) => a.addedAt.compareTo(b.addedAt));
     }
+    return found;
   }
 
   static ({String? accountId, DownloadWish? wish, String? error}) _parseWish(Uint8List file) {
@@ -308,7 +320,10 @@ class Downloads {
   }
 
   Future<void> _add(Future<void> Function() work) {
-    final done = _work.then((_) => work());
+    final done = _work.then<void>((_) async {
+      await _makeOpen();
+      await work();
+    });
     _work = done.onError((error, stack) => _logger.error('The folder failed', error, stack));
     return done;
   }
