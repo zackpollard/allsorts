@@ -53,7 +53,6 @@ class Walk {
   late final Future<List<Found>> _films = _list([BaseItemKind.movie, BaseItemKind.episode, BaseItemKind.video]);
   final _servers = <TestServer>[];
   final _stopped = Completer<Stopped>();
-  CastVolume? _firstVolume;
 
   /// Whether it got to its end.
   Future<bool> run() async {
@@ -93,7 +92,7 @@ class Walk {
       _note('Server at ${_servers.last.about}');
     }
     _stage.jellyfinPage = page ?? _servers.first.user.configuration?.castReceiverId ?? _jellyfinPage;
-    _firstVolume = (await _stage.checkFree()).volume;
+    await _stage.checkFree();
     for (final part in only) {
       await switch (part) {
         'line' => _walkLine(),
@@ -188,11 +187,13 @@ class Walk {
         await _stage.leave();
         return true;
       }),
-      if (_firstVolume case final CastVolume first when !isUsed && !first.isFixed)
-        'it is as loud as before': await _attempt('turning it back', () async {
-          final last = await _stage.turnBack(first);
-          return last!.isMuted == first.isMuted && (last.level - first.level).abs() < louder ? true : null;
-        }),
+      if (_stage.firstVolume case final CastVolume first when !first.isFixed && (!isUsed || _stage.isTurned))
+        'it is as loud as before': isUsed
+            ? null
+            : await _attempt('turning it back', () async {
+                await _stage.turnBack();
+                return true;
+              }),
       for (final server in _servers)
         'the server at ${server.outside.port} knows what it knew': await _attempt('leaving the server', () async {
           await server.leave();
@@ -264,23 +265,26 @@ class Walk {
     });
     await _step('The proof', () async => (device: await _readProof(), server: ''));
     await _step('How loud it is', () async {
-      final device = await _stage.open();
-      final first = _firstVolume;
+      await _stage.open();
+      final first = _stage.firstVolume;
       if (first == null || first.isFixed) {
         throw const Missing('the device cannot change it');
       }
 
       final wanted = first.level > 0.1 ? first.level - 0.05 : first.level + 0.05;
-      final changed = (await device.setVolume(wanted)).volume?.level ?? -1;
-      final isTurned = (await device.setMuted(isMuted: !first.isMuted)).volume?.isMuted != first.isMuted;
-      final last = await _stage.turnBack(first);
-      final levels = [first.level, changed, last?.level ?? -1].map((level) => level.toStringAsFixed(2)).join(', then ');
+      final (changed, isMuteTurned) = await _stage.turn(
+        (device) async => (
+          (await device.setVolume(wanted)).volume?.level ?? -1,
+          (await device.setMuted(isMuted: !first.isMuted)).volume?.isMuted != first.isMuted,
+        ),
+      );
+      final levels = '${first.level.toStringAsFixed(2)}, then ${changed.toStringAsFixed(2)}';
       // Devices have steps of their own, so it need not be what we wanted.
-      if ((changed < first.level) != (wanted < first.level) || changed == first.level || !isTurned) {
-        throw Failed('$levels, ${isTurned ? 'can be muted' : 'cannot be muted'}');
+      if ((changed < first.level) != (wanted < first.level) || changed == first.level || !isMuteTurned) {
+        throw Failed('$levels, ${isMuteTurned ? 'can be muted' : 'cannot be muted'}');
       }
 
-      return (device: '$levels, can be muted', server: '');
+      return (device: '$levels and back, can be muted', server: '');
     });
   }
 

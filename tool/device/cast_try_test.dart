@@ -231,6 +231,35 @@ void main() {
     expect(device.page, isNull);
   });
 
+  test('turns it back when the device cannot be muted', () async {
+    device.refuses = (words) => words['volume'] is Json && (words['volume']! as Json).containsKey('muted');
+
+    expect(await newWalk(only: ['line', 'google']).run(), isTrue);
+
+    final [_, _, loud, film] = readRows();
+    expect(loud[1], startsWith('failed: Refused'));
+    expect(film[1], 'ok');
+    expect((device.level, device.isMuted), (0.5, false));
+    expect(readTable(), contains('it is as loud as before'));
+    expect(readTable(), isNot(contains('See for yourself')));
+  });
+
+  for (final isUsed in [false, true]) {
+    test('says when it stays louder or quieter${isUsed ? ', also to whoever takes the device then' : ''}', () async {
+      device.steps = 7;
+      if (isUsed) {
+        onceItMoves((page) => page.change('PAUSED'));
+      }
+
+      expect(await newWalk(only: ['line', 'google']).run(), !isUsed);
+
+      final [_, _, loud, film] = readRows();
+      expect(loud[1], 'failed: It does not get back to how loud it was');
+      expect(film[1], isUsed ? startsWith('stopped: ') : 'ok');
+      expect(readTable(), contains('**See for yourself whether** it is as loud as before'));
+    });
+  }
+
   test('ends when nobody is there', () async {
     final walk = newWalk();
     await device.stop();

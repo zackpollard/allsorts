@@ -21,7 +21,7 @@ const _mostBits = 100 * 1000 * 1000;
 const _mostTries = 8;
 
 /// People do not change it by less, and devices round it.
-const louder = 0.01;
+const _louder = 0.01;
 
 const _gone = Stopped('The page is gone without us. Somebody uses the device, or it broke', isUsed: true);
 
@@ -43,7 +43,10 @@ class Stage {
   CastDevice? _device;
 
   /// How loud it was at first, and how loud it is now. We only change that for a moment.
-  CastVolume? _firstVolume, _volume;
+  CastVolume? firstVolume, _volume;
+
+  /// Whether we changed that and it is not back yet.
+  bool isTurned = false;
 
   /// What we put on the device, for as long as it is there.
   CastPage? _page;
@@ -103,7 +106,7 @@ class Stage {
     }
     if (CastStatus.read(message) case final CastStatus status) {
       _volume = status.volume ?? _volume;
-      _firstVolume ??= _volume;
+      firstVolume ??= _volume;
       _isGone |= page != null && (status.pages?.every((other) => other.session != page.session) ?? false);
     }
   }
@@ -193,16 +196,42 @@ class Stage {
     await drop();
   }
 
-  Future<CastVolume?> turnBack(CastVolume first) async {
-    final device = await _connect();
-    final volume = (await device.getStatus()).volume;
-    if (volume?.level == first.level && volume?.isMuted == first.isMuted) {
-      return volume;
+  /// Lets [change] make it louder or quieter, and turns it back whatever comes of that.
+  Future<T> turn<T>(Future<T> Function(CastDevice device) change) async {
+    final device = await open();
+    isTurned = true;
+    try {
+      return await change(device);
+    } finally {
+      await turnBack();
+    }
+  }
+
+  Future<void> turnBack() async {
+    final (device, first) = (await _connect(), firstVolume!);
+    var volume = (await device.getStatus()).volume;
+    if (volume?.level != first.level) {
+      volume = (await device.setVolume(first.level)).volume;
+    }
+    // Only now, as devices with Android are not muted any more after that.
+    if (volume?.isMuted != first.isMuted) {
+      volume = (await device.setMuted(isMuted: first.isMuted)).volume;
+    }
+    if (!_isAsBefore(volume)) {
+      throw const Failed('It does not get back to how loud it was');
     }
 
-    await device.setMuted(isMuted: first.isMuted);
-    return (await device.setVolume(first.level)).volume;
+    isTurned = false;
   }
+
+  /// Does not show while we have changed it ourselves.
+  bool get _isTurnedByOthers => !isTurned && firstVolume != null && !_isAsBefore(_volume);
+
+  bool _isAsBefore(CastVolume? volume) => switch ((firstVolume, volume)) {
+    (final CastVolume first, final CastVolume now) =>
+      now.isMuted == first.isMuted && (now.level - first.level).abs() <= _louder,
+    _ => false,
+  };
 
   // Films
 
@@ -311,12 +340,6 @@ class Stage {
     return now.at!;
   }
 
-  bool get _isAsLoud => switch ((_firstVolume, _volume)) {
-    (final CastVolume first, final CastVolume now) =>
-      now.isMuted == first.isMuted && (now.level - first.level).abs() <= louder,
-    _ => true,
-  };
-
   /// Lets the film play for a while, and takes a picture of it.
   Future<String> watch([int times = 1]) async {
     final span = pace.watch * times;
@@ -327,7 +350,7 @@ class Stage {
       // There was none.
     }
     final to = await look();
-    if (now.isPaused || !_isAsLoud) {
+    if (now.isPaused || _isTurnedByOthers) {
       throw const Stopped('Somebody paused it, or changed how loud it is', isUsed: true);
     }
     if (to - from < span.inMilliseconds / 2000) {

@@ -77,11 +77,17 @@ class PretendedDevice {
   /// Hears everything and does nothing.
   bool isStuck = false;
 
+  /// Whether it says no to these words.
+  bool Function(Json words) refuses = (_) => false;
+
   /// How long it takes until a page is there.
   Duration delay = Duration.zero;
 
   double level = 0.5;
   bool isMuted = false;
+
+  /// From silence to its loudest. It knows no level between two of them.
+  int steps = 100;
   ({String id, String session, PretendedPage page})? _running;
 
   int get port => _server.port;
@@ -232,6 +238,10 @@ class _Sender {
     void refuse(String type, String reason) => answer({'type': type, 'reason': reason});
     void answerStatus(Json status) => answer({'type': 'RECEIVER_STATUS', 'status': status});
 
+    if (_device.refuses(words)) {
+      return refuse('INVALID_REQUEST', 'NOT_ALLOWED');
+    }
+
     switch (words) {
       case {'type': 'GET_STATUS'}:
         answerStatus(_device._status);
@@ -253,7 +263,10 @@ class _Sender {
         answerStatus(_device._status);
       case {'type': 'SET_VOLUME', 'volume': final Json volume}:
         if (volume['level'] case final num level) {
-          _device.level = level.toDouble();
+          // On a TV with Android 11 only silence is muted then, whatever was before.
+          _device
+            ..level = (level * _device.steps).round() / _device.steps
+            ..isMuted = level == 0;
         }
         if (volume['muted'] case final bool isMuted) {
           _device.isMuted = isMuted;
