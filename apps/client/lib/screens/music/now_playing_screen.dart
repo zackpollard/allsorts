@@ -304,7 +304,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   /// In a wide window the buttons are in the middle, and the volume has room beside them.
   double get _volumeRoom =>
-      ServicesScope.of(context).platform.isAtDesk && !Room.of(context).isWide ? VolumeControl.width + 14 : 0;
+      ServicesScope.of(context).platform.hasVolume && !Room.of(context).isWide ? VolumeControl.width + 14 : 0;
 
   @override
   Widget build(BuildContext context) => Directionality(
@@ -341,7 +341,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               ],
             ),
           ),
-          if (ServicesScope.of(context).platform.isAtDesk)
+          if (ServicesScope.of(context).platform.hasVolume)
             // In line with the buttons.
             Positioned(
               right: _margins.right,

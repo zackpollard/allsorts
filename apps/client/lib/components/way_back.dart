@@ -98,7 +98,7 @@ class WithWayBack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = ServicesScope.of(context);
-    if (!services.platform.isAtDesk || !ModalRoute.canPopOf(context)!) {
+    if (!services.platform.isNear || !ModalRoute.canPopOf(context)!) {
       return child;
     }
 

@@ -71,8 +71,7 @@ class _ShortcutHostState extends State<ShortcutHost> {
     return action == null ? KeyEventResult.ignored : KeyEventResult.handled;
   }
 
-  bool _isTab(KeyEvent event) =>
-      event.logicalKey == LogicalKeyboardKey.tab && !isShortcut(event) && widget.services.platform.isAtDesk;
+  bool _isTab(KeyEvent event) => event.logicalKey == LogicalKeyboardKey.tab && !isShortcut(event) && _hasKeyboard;
 
   /// As in a browser, and in the server's own page there.
   VoidCallback? _findAction(KeyDownEvent event) {
@@ -82,7 +81,7 @@ class _ShortcutHostState extends State<ShortcutHost> {
     return switch (event.logicalKey) {
       LogicalKeyboardKey.escape when fullScreen?.isOn.value ?? false => fullScreen!.toggle,
       // The remote of a Samsung TV has Escape for its Back key. The TV answers that by itself, once it is let go.
-      LogicalKeyboardKey.escape || LogicalKeyboardKey.browserBack when platform.isAtDesk => goBack,
+      LogicalKeyboardKey.escape || LogicalKeyboardKey.browserBack when _hasKeyboard => goBack,
       LogicalKeyboardKey.arrowLeft when keyboard.isAltPressed => goBack,
       LogicalKeyboardKey.bracketLeft when keyboard.isMetaPressed => goBack,
       LogicalKeyboardKey.f11 => fullScreen?.toggle,
@@ -100,8 +99,11 @@ class _ShortcutHostState extends State<ShortcutHost> {
     };
   }
 
-  /// A Mac has it in its menu, and with another key.
-  bool get _canQuit => widget.services.platform.isAtDesk && widget.services.platform.menus == null;
+  /// Remotes have some of the same keys, and mean something else with them.
+  bool get _hasKeyboard => widget.services.platform.atHand.value.keyboard;
+
+  /// What has a window can be closed. A Mac has that in its menu, and with another key.
+  bool get _canQuit => widget.services.platform.fullScreen != null && widget.services.platform.menus == null;
 
   /// Nothing over a video, which someone is watching.
   VoidCallback? get _search => switch (widget.session) {

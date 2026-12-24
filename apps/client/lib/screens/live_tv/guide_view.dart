@@ -23,6 +23,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/mouse.dart';
 import '../../input/remote.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../play_item.dart';
@@ -61,7 +62,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
   late final LiveTv _liveTv = _session.liveTv;
   late final Guide _guide = _session.guide;
   late final GuideCursor _cursor = GuideCursor(guide: _guide, now: _liveTv.now);
-  late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+  late final ClientPlatform _platform = ServicesScope.of(context).platform;
   late final bool _hasMouse = Mouse.of(context) != null;
   late final AnimationController _motion;
   late final Animation<double> _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
@@ -506,7 +507,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
     canFocus: false,
     onPress: (_) => false,
     onNumber: (character) => unawaited(_dial(character)),
-    canBeginWithDash: !_isAtDesk,
+    canBeginWithDash: !_platform.hasVolume,
     // Time runs from left to right in every language.
     child: Directionality(
       textDirection: TextDirection.ltr,
@@ -749,7 +750,7 @@ class _GuideViewState extends State<GuideView> with SingleTickerProviderStateMix
       }
 
       // Across the room it is always the same, for the TVs that this was made for.
-      final span = _isAtDesk ? GuideMetrics.spanFor(size.width - GuideMetrics.channelWidth, _texts!) : guideSpan;
+      final span = _platform.isNear ? GuideMetrics.spanFor(size.width - GuideMetrics.channelWidth, _texts!) : guideSpan;
       final boxes = size.height ~/ GuideMetrics.rowHeight * (span.inMinutes ~/ guideStep.inMinutes);
       _texts!.most = max(GuideTexts.least, _textsPerBox * boxes);
       _cursor.fit(rows: size.height / GuideMetrics.rowHeight - _rowsBelow, span: span);

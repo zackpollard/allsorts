@@ -73,7 +73,7 @@ class _SearchViewState extends State<SearchView> {
   static const _widestField = 620.0;
 
   late final Session _session = SessionScope.of(context);
-  late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+  late final bool _hasTextInput = ServicesScope.of(context).platform.hasTextInput;
   late final List<void Function()> _stops;
   final _results = FocusNode();
   final _places = FocusNode();
@@ -240,10 +240,10 @@ class _SearchViewState extends State<SearchView> {
   @override
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
-    onPress: _isAtDesk ? _onPressAtDesk : _onPress,
+    onPress: _hasTextInput ? _onPressAtDesk : _onPress,
     child: Padding(
       padding: EdgeInsets.only(top: widget.top ?? Room.of(context).topBar),
-      child: _isAtDesk ? _belowField() : _besideKeyboard(),
+      child: _hasTextInput ? _belowField() : _besideKeyboard(),
     ),
   );
 

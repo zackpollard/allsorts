@@ -75,7 +75,7 @@ class SettingsView extends StatelessWidget {
               icon: AppIcons.music,
               onSelect: openMusicSettings,
             ),
-            if (!services.platform.isAtDesk || services.platform.fullScreen != null)
+            if (services.platform.needsScreensaver || services.platform.fullScreen != null)
               SettingRow(
                 label: t('screensaver'),
                 detail: () => t('screensaver_detail'),

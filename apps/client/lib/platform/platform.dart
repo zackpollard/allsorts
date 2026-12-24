@@ -136,8 +136,14 @@ abstract interface class ClientPlatform {
   /// Whether people look at it from an arm away, and not from across the room.
   bool get isNear;
 
-  /// Whether people sit right in front of it, with a mouse and a keyboard, and not across the room.
-  bool get isAtDesk;
+  /// Whether texts are typed with keys, or with a keyboard that the system shows. Otherwise the app has one of its own.
+  bool get hasTextInput;
+
+  /// Whether the app plays louder and quieter by itself. Otherwise the device sees to that, and has keys for it.
+  bool get hasVolume;
+
+  /// Whether the screen is the app's to protect. Read each time, because that changes with a window.
+  bool get needsScreensaver;
 
   /// Whether the highlight goes along with a mouse, and its other buttons do something.
   bool get followsMouse;
@@ -202,7 +208,10 @@ abstract interface class ClientPlatform {
   /// it. Null where it does not say.
   bool? get isComingBack;
 
-  /// Whether Back on the first screen asks before it closes the app. At a desk it does not close it.
+  /// Whether Back on the first screen closes the app. Where it does not, people close a window or put the app away.
+  bool get closesOnBack;
+
+  /// Whether it asks before that.
   bool get asksBeforeExit;
 
   Future<void> exit();

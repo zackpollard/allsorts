@@ -129,7 +129,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     LiveGraphs graphs(double labelWidth) => LiveGraphs(stats: widget.playback.liveStats, labelWidth: labelWidth);
 
     // A window can be lower than a TV, and has the way back in this corner.
-    final isLow = platform.isAtDesk && TvCanvas.missingHeight(context) > 0;
+    final isLow = platform.isNear && TvCanvas.missingHeight(context) > 0;
     final screen = MediaQuery.sizeOf(context);
     final room = Room.of(context);
     final edges = WithinEdges.of(context);
@@ -160,7 +160,7 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     return Align(
       alignment: Alignment.topLeft,
       child: Padding(
-        padding: platform.isAtDesk ? EdgeInsets.only(left: left, top: top) : const EdgeInsets.all(40),
+        padding: platform.isNear ? EdgeInsets.only(left: left, top: top) : const EdgeInsets.all(40),
         child: isLow
             ? ConstrainedBox(
                 constraints: BoxConstraints(

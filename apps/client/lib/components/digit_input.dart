@@ -74,18 +74,18 @@ class DigitInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+    final hasTextInput = ServicesScope.of(context).platform.hasTextInput;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (isAtDesk) _typedOver(_cells(isAtDesk: true)) else _cells(isAtDesk: false),
+        if (hasTextInput) _typedOver(_cells(isTyped: true)) else _cells(isTyped: false),
         SizedBox(
           height: messageHeight,
           child: Center(
             child: Text(message, style: TextStyles.body.copyWith(color: Palette.accent)),
           ),
         ),
-        if (isAtDesk)
+        if (hasTextInput)
           DigitPad(onType: _type, onErase: _erase)
         else
           SizedBox(
@@ -96,13 +96,13 @@ class DigitInput extends StatelessWidget {
     );
   }
 
-  Widget _cells({required bool isAtDesk}) => Directionality(
+  Widget _cells({required bool isTyped}) => Directionality(
     textDirection: TextDirection.ltr,
     child: ListenableBuilder(
       listenable: Listenable.merge([controller, focusNode]),
       builder: (context, _) {
         final digits = controller.text.characters;
-        final next = isAtDesk && (focusNode?.hasFocus ?? true) ? digits.length : null;
+        final next = isTyped && (focusNode?.hasFocus ?? true) ? digits.length : null;
         return Row(
           mainAxisSize: MainAxisSize.min,
           spacing: spacing,

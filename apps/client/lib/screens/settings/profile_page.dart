@@ -47,7 +47,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _changePassword() =>
-      _services.platform.isAtDesk ? _changePasswordOnOnePage() : _changePasswordStepByStep();
+      _services.platform.hasTextInput ? _changePasswordOnOnePage() : _changePasswordStepByStep();
 
   Future<void> _changePasswordOnOnePage() async {
     final typed = await fillIn(

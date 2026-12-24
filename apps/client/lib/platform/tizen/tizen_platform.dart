@@ -106,7 +106,13 @@ class TizenPlatform implements ClientPlatform {
   bool get isNear => false;
 
   @override
-  bool get isAtDesk => false;
+  bool get hasTextInput => false;
+
+  @override
+  bool get hasVolume => false;
+
+  @override
+  bool get needsScreensaver => true;
 
   /// From a mouse, or a remote that points, a TV gets clicks and the wheel. It always worked like that here.
   @override
@@ -172,6 +178,9 @@ class TizenPlatform implements ClientPlatform {
   bool? get isComingBack => null;
 
   /// Samsung wants TV apps to, and Back is easily pressed once too often.
+  @override
+  bool get closesOnBack => true;
+
   @override
   bool get asksBeforeExit => true;
 

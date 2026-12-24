@@ -166,7 +166,7 @@ class _ControlsState extends State<_Controls> {
   }
 
   bool _onPress(RemotePress press) {
-    final isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+    final hasKeyboard = ServicesScope.of(context).platform.atHand.value.keyboard;
     final canTurn = _remote.can(GeneralCommandType.setVolume);
     final request = switch (press.key) {
       RemoteKey.playPause => _remote.togglePause,
@@ -179,8 +179,8 @@ class _ControlsState extends State<_Controls> {
       RemoteKey.channelDown when _remote.isChannel => _remote.previous,
       RemoteKey.forward => _skipForward,
       RemoteKey.rewind => _skipBack,
-      RemoteKey.louder when isAtDesk && canTurn => () => _remote.changeVolume(volumeStep),
-      RemoteKey.quieter when isAtDesk && canTurn => () => _remote.changeVolume(-volumeStep),
+      RemoteKey.louder when hasKeyboard && canTurn => () => _remote.changeVolume(volumeStep),
+      RemoteKey.quieter when hasKeyboard && canTurn => () => _remote.changeVolume(-volumeStep),
       RemoteKey.mute when _remote.can(GeneralCommandType.mute) => _remote.toggleMute,
       _ => null,
     };

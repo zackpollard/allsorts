@@ -47,7 +47,7 @@ class _SignInScreenState extends State<SignInScreen> {
   );
 
   /// Null where people have no browser at hand.
-  late final OtherApps? _browser = _services.platform.isAtDesk ? _services.platform.otherApps : null;
+  late final OtherApps? _browser = _services.platform.isNear ? _services.platform.otherApps : null;
   final _browserButton = FocusNode();
   final _list = FocusNode();
   late List<UserDto> _people = [?_returning];
@@ -146,7 +146,7 @@ class _SignInScreenState extends State<SignInScreen> {
     }
 
     final needsPassword = person?.hasPassword ?? true;
-    if (needsPassword && _services.platform.isAtDesk) {
+    if (needsPassword && _services.platform.hasTextInput) {
       return _signInAtDesk(person?.name);
     }
 

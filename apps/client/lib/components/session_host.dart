@@ -238,9 +238,9 @@ class _SessionHostState extends State<SessionHost> {
     final services = ServicesScope.of(context);
     switch (press.key) {
       // A TV has keys of its own for this, which the app never sees.
-      case RemoteKey.louder when _platform.isAtDesk:
+      case RemoteKey.louder when _platform.hasVolume:
         turnVolume(services, _player, steps: 1);
-      case RemoteKey.quieter when _platform.isAtDesk:
+      case RemoteKey.quieter when _platform.hasVolume:
         turnVolume(services, _player, steps: -1);
       case RemoteKey.mute when !press.isRepeat:
         toggleMute(services, _player);

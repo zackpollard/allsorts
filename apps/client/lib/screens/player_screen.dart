@@ -59,7 +59,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final QueuePlayer _player = _session.player;
   late final Playback _playback = _player.playback;
   late final Mouse? _mouse = _services.mouse;
-  late final bool _isAtDesk = _services.platform.isAtDesk;
+  late final bool _hasVolume = _services.platform.hasVolume;
   late final Scrubber _scrubber = Scrubber(player: _player, profile: _session.profile);
   late final PlayerMenu _menu = PlayerMenu(
     session: _session,
@@ -134,7 +134,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Above whatever else is at the bottom, and beside a menu. A button to skip fits beside the subtitles, except in a
   /// window that is narrower than a TV.
   EdgeInsets get _subtitleInsets {
-    final isNarrow = _services.platform.isAtDesk && MediaQuery.sizeOf(context).width < Sizes.canvas.width;
+    final isNarrow = _services.platform.isNear && MediaQuery.sizeOf(context).width < Sizes.canvas.width;
     final offerHeight = switch (_isOfferShown ? _player.offer.value : null) {
       null => 0.0,
       SkipOffer() => isNarrow ? OfferView.skipHeight : 0.0,
@@ -156,7 +156,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// At a desk only keys that mean the controls lead there. Until then up and down are for how loud it is, whatever
   /// brought the controls.
-  FocusNode get _resting => _isAtDesk && !_isAmongControls ? _besideControls : _firstStop;
+  FocusNode get _resting => _hasVolume && !_isAmongControls ? _besideControls : _firstStop;
 
   FocusNode get _besideControls => _isOfferShown ? _offer : _screen;
 
@@ -398,7 +398,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final places = [
       if (_isOfferShown) _offer,
       if (hasButtons) ...[_firstStop, _buttons],
-      if (!_isOfferShown && (_isAtDesk || !hasButtons)) _screen,
+      if (!_isOfferShown && (_hasVolume || !hasButtons)) _screen,
     ];
     if (!places.any((place) => place.hasPrimaryFocus)) {
       (hasButtons ? _resting : places.first).requestFocus();
@@ -432,7 +432,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   bool _onPress(RemotePress press) {
-    final isBeside = _isAtDesk && !_isAmongControls;
+    final isBeside = _hasVolume && !_isAmongControls;
     if (isBeside && !_isCovered && (press.key == RemoteKey.up || press.key == RemoteKey.down)) {
       turnVolume(_services, _player, steps: press.key == RemoteKey.up ? 1 : -1);
       return true;
@@ -497,7 +497,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// A click on the picture itself.
   void _onClick() {
     if (_isReady && !_isCovered) {
-      _select(_isAtDesk ? _besideControls : _firstStop);
+      _select(_hasVolume ? _besideControls : _firstStop);
     }
   }
 
@@ -533,7 +533,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         onPress: _onPress,
         onTab: _onTab,
         onNumber: _live.isOn ? _live.onNumber : null,
-        canBeginWithDash: !_isAtDesk,
+        canBeginWithDash: !_hasVolume,
         child: WheelSteps(
           onStep: (direction) => turnVolume(_services, _player, steps: -direction),
           child: Stack(

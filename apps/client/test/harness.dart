@@ -420,13 +420,22 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   bool isNear = false;
 
   @override
-  bool isAtDesk = false;
+  bool hasTextInput = false;
+
+  @override
+  bool hasVolume = false;
+
+  @override
+  bool get needsScreensaver => !isNear || (fullScreen?.isOn.value ?? false);
+
+  @override
+  bool closesOnBack = true;
 
   @override
   bool followsMouse = false;
 
   @override
-  final Observable<AtHand> atHand = Observable(const (touch: false, pointer: false, keyboard: false));
+  final Observable<AtHand> atHand = Observable(nothingInHand);
 
   @override
   final Observable<Rect?> windowButtons = Observable(null);
@@ -709,10 +718,13 @@ class TestContext {
     final near = window ?? phone;
     platform
       ..isNear = near != null
-      ..isAtDesk = near != null
+      ..hasTextInput = near != null
+      ..hasVolume = window != null
+      ..closesOnBack = near == null
       ..followsMouse = near != null
       ..fullScreen = window == null ? null : FakeFullScreen();
     thisDevice = near == null ? DeviceKind.tv : DeviceKind.computer;
+    platform.atHand.value = near == null ? nothingInHand : onDesk;
     if (phone != null) {
       platform.takeInHand(phone);
     }
@@ -837,7 +849,7 @@ class TestContext {
   Future<void> press(List<LogicalKeyboardKey> keys) async {
     var hasSelected = false;
     for (final wanted in keys) {
-      final key = wanted == select && platform.isAtDesk ? enterKey : wanted;
+      final key = wanted == select && platform.atHand.value.keyboard ? enterKey : wanted;
       final isSelect = key == select || key == enterKey;
       if (isSelect && hasSelected) {
         // Someone looks at what the last one has opened first.
@@ -898,7 +910,7 @@ class TestContext {
   /// Types a line and is done: with Enter at a desk, and otherwise with the last key of the last row.
   Future<void> enter(String text) async {
     await type(text);
-    await press(platform.isAtDesk ? [enterKey] : [down, down, down, down, right, right, right, right, select]);
+    await press(platform.hasTextInput ? [enterKey] : [down, down, down, down, right, right, right, right, select]);
   }
 
   /// Presses keys together, such as Ctrl and A.
@@ -953,8 +965,10 @@ Future<void> saveScreen(String path) async {
   await File(path).writeAsBytes(bytes!.buffer.asUint8List());
 }
 
-/// All there is on a phone.
+/// All there is on a phone, on a computer, and on a TV.
 const AtHand inHand = (touch: true, pointer: false, keyboard: false);
+const AtHand onDesk = (touch: false, pointer: true, keyboard: true);
+const AtHand nothingInHand = (touch: false, pointer: false, keyboard: false);
 
 /// What the system has in front of the app, in points, and how much larger the device wants its texts.
 void setDevice(WidgetTester tester, {EdgeInsets edges = EdgeInsets.zero, double textScale = 1}) {

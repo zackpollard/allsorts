@@ -87,7 +87,13 @@ class AndroidPlatform implements ClientPlatform {
   bool get isNear => false;
 
   @override
-  bool get isAtDesk => false;
+  bool get hasTextInput => false;
+
+  @override
+  bool get hasVolume => false;
+
+  @override
+  bool get needsScreensaver => true;
 
   @override
   bool get followsMouse => false;
@@ -153,6 +159,9 @@ class AndroidPlatform implements ClientPlatform {
   bool get isComingBack => _facts.isComingBack;
 
   /// Google wants Back to lead out of every app without a question.
+  @override
+  bool get closesOnBack => true;
+
   @override
   bool get asksBeforeExit => false;
 

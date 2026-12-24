@@ -212,7 +212,16 @@ void main() {
 
     expect(tester.getRect(find.byType(OfferView)).top, edges.top);
     expect(tester.getRect(find.byType(TransportRow)).bottom, 1180 - edges.bottom);
-    expect(tester.getRect(find.byType(VolumeControl)).bottom, lessThan(1180 - edges.bottom));
+    await ctx.finish();
+  });
+
+  testWidgets('leaves how loud it is to a tablet, which has keys for that', (tester) async {
+    final ctx = TestContext(tester, MusicServer(songs: 1).all());
+    await ctx.start(phone: const Size(820, 1180));
+
+    await ctx.playSongs(1);
+
+    expect(find.byType(VolumeControl), findsNothing);
     await ctx.finish();
   });
 

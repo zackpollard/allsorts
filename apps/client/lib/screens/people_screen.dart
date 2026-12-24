@@ -139,7 +139,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
   final _actions = FocusNode();
 
   /// At a desk each person has a menu, because nobody can see whose buttons those below them are.
-  late final bool _hasMenus = ServicesScope.of(context).platform.isAtDesk;
+  late final bool _hasMenus = ServicesScope.of(context).platform.isNear;
 
   /// Whether the highlight is on the button of the person for that menu.
   bool _isOnMore = false;

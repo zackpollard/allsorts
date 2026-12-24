@@ -22,7 +22,7 @@ class WithLetters extends StatelessWidget {
     final media = MediaQuery.of(context);
     final edges = WithinEdges.of(context);
     // The bar of the list is outside of them.
-    final gap = ServicesScope.of(context).platform.isAtDesk ? ListBehavior.barRoom : 4.0;
+    final gap = ServicesScope.of(context).platform.atHand.value.pointer ? ListBehavior.barRoom : 4.0;
     final taken = letters == null || room.isAmple ? 0.0 : gap + LetterRail.widthIn(room) - room.margin;
     return Stack(
       children: [

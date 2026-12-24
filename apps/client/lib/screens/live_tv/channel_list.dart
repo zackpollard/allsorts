@@ -141,7 +141,7 @@ class ChannelListState extends State<ChannelList> {
     canFocus: false,
     onPress: _onPress,
     onNumber: (character) => unawaited(dial(character)),
-    canBeginWithDash: !ServicesScope.of(context).platform.isAtDesk,
+    canBeginWithDash: !ServicesScope.of(context).platform.hasVolume,
     child: EveryMinute(builder: (context, _) => _content()),
   );
 

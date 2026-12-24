@@ -48,7 +48,13 @@ abstract class ComputerPlatform implements ClientPlatform {
   bool get isNear => true;
 
   @override
-  bool get isAtDesk => true;
+  bool get hasTextInput => true;
+
+  @override
+  bool get hasVolume => true;
+
+  @override
+  bool get needsScreensaver => fullScreen.isOn.value;
 
   @override
   bool get followsMouse => true;
@@ -117,6 +123,9 @@ abstract class ComputerPlatform implements ClientPlatform {
 
   @override
   bool? get isComingBack => null;
+
+  @override
+  bool get closesOnBack => false;
 
   @override
   bool get asksBeforeExit => false;

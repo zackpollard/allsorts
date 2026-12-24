@@ -18,7 +18,7 @@ Future<String?> enterText(
   bool isSecret = false,
   List<String> shortcuts = const [],
 }) async {
-  if (ServicesScope.of(context).platform.isAtDesk) {
+  if (ServicesScope.of(context).platform.hasTextInput) {
     final line = FormLine(
       label: title,
       initial: initial,

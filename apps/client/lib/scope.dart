@@ -37,7 +37,7 @@ class Services {
       limit: () => preferences.screensaverDelay,
       steady: () => clock.steady,
       // A window is one of many, and the screen belongs to the desktop, which has a screensaver of its own.
-      canRest: () => !platform.isAtDesk || (platform.fullScreen?.isOn.value ?? false),
+      canRest: () => platform.needsScreensaver,
       onFree: () => accounts.notePlayed(),
     );
     accounts = AccountStore(

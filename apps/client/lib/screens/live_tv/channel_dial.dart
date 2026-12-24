@@ -60,9 +60,9 @@ class _DialScreenState extends State<_DialScreen> {
   /// Stays until there is a channel, because someone came here to choose one.
   bool get _wasAskedFor => widget.choice == null;
 
-  late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+  late final bool _hasKeyboard = ServicesScope.of(context).platform.atHand.value.keyboard;
 
-  bool get _hasKeys => _wasAskedFor && !_isAtDesk;
+  bool get _hasKeys => _wasAskedFor && !_hasKeyboard;
 
   @override
   void initState() {
@@ -125,7 +125,7 @@ class _DialScreenState extends State<_DialScreen> {
           canFocus: !_hasKeys,
           onPress: _onPress,
           onNumber: _type,
-          onErase: _isAtDesk ? _dial.erase : null,
+          onErase: _hasKeyboard ? _dial.erase : null,
           child: Container(
             width: 400,
             padding: const EdgeInsets.all(22),

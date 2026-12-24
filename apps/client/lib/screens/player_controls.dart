@@ -157,7 +157,7 @@ class _Buttons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final platform = ServicesScope.of(context).platform;
-    final volume = platform.isAtDesk ? player.playback.volume : null;
+    final volume = platform.hasVolume ? player.playback.volume : null;
     final isFull = platform.fullScreen?.isOn;
     return ObserveAll(
       [?volume, ?isFull],

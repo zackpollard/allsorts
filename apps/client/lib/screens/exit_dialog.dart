@@ -5,11 +5,11 @@ import '../constants.dart';
 import '../i18n.dart';
 import '../scope.dart';
 
-/// For Back on the first screen. A computer has a window for people to close, so there it does nothing.
+/// For Back on the first screen. Does nothing where that closes no app.
 Future<void> leaveApp(BuildContext context) async {
   final services = ServicesScope.of(context);
   final session = SessionScope.maybeOf(context);
-  if (services.platform.isAtDesk || services.platform.asksBeforeExit && !await _isSure(context)) {
+  if (!services.platform.closesOnBack || services.platform.asksBeforeExit && !await _isSure(context)) {
     return;
   }
 

@@ -39,7 +39,7 @@ class Timeline extends StatefulWidget {
 
 class _TimelineState extends State<Timeline> {
   /// Across the room the line is only for where someone is.
-  late final bool _isAtDesk = ServicesScope.of(context).platform.isAtDesk;
+  late final bool _isNear = ServicesScope.of(context).platform.isNear;
   bool _hasFocus = false;
 
   /// The line is for this one. While a hand holds the mark it stays, however far that goes.
@@ -59,7 +59,7 @@ class _TimelineState extends State<Timeline> {
 
   void _drop() {
     _scrubber.confirm();
-    if (!_isAtDesk) {
+    if (!_isNear) {
       widget.focusNode.requestFocus();
     }
   }
@@ -90,7 +90,7 @@ class _TimelineState extends State<Timeline> {
             reach: _playback.isComingIn ? _playback.reach.value : null,
             target: target,
             chapters: widget.player.chapters.value,
-            parts: _isAtDesk ? widget.player.parts.value : const [],
+            parts: _isNear ? widget.player.parts.value : const [],
             hasFocus: _hasFocus,
             bubble: target == null || _scrubber.isHeld
                 ? null
@@ -143,7 +143,7 @@ class _TimelineState extends State<Timeline> {
                   textAlign: TextAlign.right,
                 ),
               ),
-              if (_isAtDesk && _playback.isComingIn) _LiveSign(player: widget.player),
+              if (_isNear && _playback.isComingIn) _LiveSign(player: widget.player),
             ],
           );
         },
@@ -153,7 +153,7 @@ class _TimelineState extends State<Timeline> {
 
   /// The room for a time. "10:00 pm" needs more of it, which the line can give at a desk.
   BoxConstraints _widthOf(double width) =>
-      _isAtDesk ? BoxConstraints(minWidth: width) : BoxConstraints.tightFor(width: width);
+      _isNear ? BoxConstraints(minWidth: width) : BoxConstraints.tightFor(width: width);
 
   Widget _buildBubble(
     Duration place,
@@ -176,7 +176,7 @@ class _TimelineState extends State<Timeline> {
       return switch (_programme) {
         final ProgrammeTimes programme => (text: formatTime(programme.end), isLive: false),
         // The sign for it says so.
-        null when _isAtDesk => (text: '', isLive: true),
+        null when _isNear => (text: '', isLive: true),
         null => (text: t('live'), isLive: true),
       };
     }
@@ -198,7 +198,7 @@ class _TimelineState extends State<Timeline> {
     ].join('   ');
   }
 
-  String? _partAt(Duration place) => _isAtDesk
+  String? _partAt(Duration place) => _isNear
       ? switch (widget.player.parts.value.where((part) => part.contains(place)).firstOrNull?.type) {
           MediaSegmentType.intro => t('part_intro'),
           MediaSegmentType.outro => t('part_credits'),
@@ -235,7 +235,7 @@ class _PlaySign extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isPaused = player.playback.state.value.phase == PlaybackPhase.paused;
-    final isButton = ServicesScope.of(context).platform.isAtDesk;
+    final isButton = ServicesScope.of(context).platform.isNear;
     final sign = Icon(isPaused == isButton ? AppIcons.play : AppIcons.pause, size: 26, color: Palette.text);
     if (!isButton) {
       return sign;

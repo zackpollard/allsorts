@@ -63,7 +63,7 @@ class _SubtitleTiming extends StatelessWidget {
             spacing: 8,
             children: [
               Text(t('subtitle_timing'), style: TextStyles.small),
-              if (ServicesScope.of(context).platform.isAtDesk)
+              if (ServicesScope.of(context).platform.isNear)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   // Time runs from left to right in every language.

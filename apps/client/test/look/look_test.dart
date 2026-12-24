@@ -97,10 +97,13 @@ void main() {
     final look = await LookApp.signIn();
     look.platform
       ..isNear = isAtDesk
-      ..isAtDesk = isAtDesk
+      ..hasTextInput = isAtDesk
+      ..hasVolume = isAtDesk && !isPhone
+      ..closesOnBack = !isAtDesk
       ..followsMouse = isAtDesk
       ..fullScreen = isAtDesk && !isPhone ? FakeFullScreen() : null;
     thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
+    look.platform.atHand.value = isAtDesk ? onDesk : nothingInHand;
     if (isPhone) {
       look.platform.takeInHand(tester.view.physicalSize / pixels);
     }

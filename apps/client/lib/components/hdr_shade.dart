@@ -18,7 +18,7 @@ class HdrShade extends StatelessWidget {
     fit: StackFit.expand,
     children: [
       child,
-      if (session case Session(:final player, :final preferences) when !ServicesScope.of(context).platform.isAtDesk)
+      if (session case Session(:final player, :final preferences) when !ServicesScope.of(context).platform.isNear)
         ObserveAll(
           [player.playback.isInHdr, preferences.hdrBrightness],
           builder: (context) => TweenAnimationBuilder(

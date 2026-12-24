@@ -99,7 +99,13 @@ class IosPlatform implements ClientPlatform {
   bool get isNear => true;
 
   @override
-  bool get isAtDesk => true;
+  bool get hasTextInput => true;
+
+  @override
+  bool get hasVolume => false;
+
+  @override
+  bool get needsScreensaver => false;
 
   @override
   bool get followsMouse => true;
@@ -166,6 +172,9 @@ class IosPlatform implements ClientPlatform {
 
   @override
   bool get isComingBack => _facts.isComingBack;
+
+  @override
+  bool get closesOnBack => false;
 
   @override
   bool get asksBeforeExit => false;

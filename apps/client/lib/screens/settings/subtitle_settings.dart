@@ -129,7 +129,7 @@ SettingRow styledLookRow(PersonPreferences person) => SettingRow.choice(
 List<SettingRow> subtitleLookRows(PersonPreferences person, ClientPlatform platform, {bool haveOwnLook = false}) => [
   if (!haveOwnLook) ..._ownLookRows(person),
   // See `HdrShade`.
-  if (!platform.isAtDesk && platform.capabilities.hdr.isNotEmpty)
+  if (!platform.isNear && platform.capabilities.hdr.isNotEmpty)
     SettingRow.choice(
       person.hdrBrightness,
       label: t('hdr_brightness'),
