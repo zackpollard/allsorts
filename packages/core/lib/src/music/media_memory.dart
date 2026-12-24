@@ -134,7 +134,12 @@ class MediaMemory {
       return;
     }
 
-    final QueueState(:entries, :index) = player.queue.state.value;
+    final QueueState(:entries, :index, :current) = player.queue.state.value;
+    // The queue is at the next one already, and the player still tells of the one before.
+    if (item!.id != current?.item.id) {
+      return;
+    }
+
     final place = player.playback.position.value;
     final noted = (entries: entries, index: index, phase: phase);
     if (noted == _noted && (place - _place).abs() < mediaPlaceInterval) {
@@ -149,7 +154,7 @@ class MediaMemory {
 
     _noted = noted;
     _place = place;
-    _keep(LastQueue(title: MediaTitle.of(item!), left: left));
+    _keep(LastQueue(title: MediaTitle.of(item), left: left));
   }
 
   /// A queue that came to its end begins anew the next time. Nobody goes on with a book that is over.

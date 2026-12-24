@@ -81,6 +81,22 @@ void main() {
       expect(ctx.later.last.value!.title.id, 's2');
     });
 
+    test('is the next song at once when someone passes over one', () async {
+      final ctx = _Context();
+      final kept = <(String, int, Duration)>[];
+      ctx.memory.last.listen((queue) {
+        kept.add((queue!.title.id, queue.left.index, queue.left.position));
+      });
+      await ctx.player.playAll(ctx.songs);
+      await ctx.hearUntil(const Duration(seconds: 10));
+      for (var skip = 0; skip < 2; skip++) {
+        await ctx.player.next();
+        await ctx.hearUntil(const Duration(seconds: 10));
+      }
+
+      expect(kept, const [('s1', 0, Duration.zero), ('s2', 1, Duration.zero), ('s3', 2, Duration.zero)]);
+    });
+
     test('stays when someone stops', () async {
       final ctx = _Context();
       await ctx.player.playAll(ctx.songs, start: 1);
