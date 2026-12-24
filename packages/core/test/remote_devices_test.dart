@@ -364,6 +364,20 @@ void main() {
       expect(ctx.server.requests.last.uri.path, '/Sessions/s5/Playing/Pause');
     });
 
+    _check('knows it again when its app started anew before it played what was sent', (ctx) async {
+      ctx.server.answers['POST /Sessions/s5/Playing/Pause'] = 204;
+      await ctx.choose();
+      await ctx.player.playAll([BaseItemDto(_item('a'))]);
+
+      await ctx.say([_device(id: 's5')]);
+      ctx.server.answers['POST /Sessions/s1/Playing/Pause'] = 404;
+      await ctx.remote.pause();
+
+      expect(ctx.server.requests.last.uri.path, '/Sessions/s5/Playing/Pause');
+      expect(ctx.notices, isEmpty);
+      expect(ctx.sut.current.value, isNotNull);
+    });
+
     _check('waits a little for one that is gone, then plays here again and says so', (ctx) async {
       await ctx.choose();
       ctx.know([_device(isReachable: false)]);
