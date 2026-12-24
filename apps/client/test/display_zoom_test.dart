@@ -78,7 +78,7 @@ void main() {
     PersonPreferences(ctx.platform.store, 's1/u1').zoom.value = 80;
     await ctx.start(window: const Size(1920, 1080));
     await ctx.openSettings('Display');
-    expect(find.text('100%'), findsOneWidget);
+    expect(find.text('Automatic'), findsOneWidget);
 
     await ctx.choose('Text and picture size');
     await ctx.choose('150%');
@@ -93,7 +93,7 @@ void main() {
     await ctx.start(window: const Size(1920, 1080));
     await ctx.openSettings('Display');
     await ctx.choose('Text and picture size');
-    expect(ctx.choices, ['60%', '70%', '80%', '90%', '100%', '110%', '125%', '150%', '175%']);
+    expect(ctx.choices, ['Automatic', '60%', '70%', '80%', '90%', '100%', '110%', '125%', '150%', '175%']);
     await ctx.choose('150%');
 
     tester.view.physicalSize = const Size(1200, 700);
@@ -101,7 +101,7 @@ void main() {
     expect(find.text('150%'), findsOneWidget);
     await ctx.press([select]);
 
-    expect(ctx.choices, ['60%', '70%', '80%', '90%', '100%', '110%', '150%']);
+    expect(ctx.choices, ['Automatic', '60%', '70%', '80%', '90%', '100%', '110%', '150%']);
     await ctx.finish();
   });
 

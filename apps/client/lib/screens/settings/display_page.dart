@@ -34,14 +34,14 @@ void openDisplaySettings(BuildContext context) {
         label: t('display_size'),
         icon: AppIcons.textSize,
         setting: zoom,
-        detail: () => _describeZoom(zoom.value),
+        detail: () => ZoomHost.describe(zoom.value),
         onSelect: (context) => SettingRow.choose(
           context,
           zoom,
           label: t('display_size'),
           // A window may have another size by now.
           choices: ZoomHost.roomOf(context).choices(zoom.value),
-          describe: _describeZoom,
+          describe: ZoomHost.describe,
         ),
       ),
       SettingRow.choice(
@@ -90,8 +90,6 @@ void openDisplaySettings(BuildContext context) {
     ],
   );
 }
-
-String _describeZoom(int level) => t('percent', {'number': level});
 
 String _describeClock(ClockFormat format) => switch (format) {
   ClockFormat.automatic => t('as_on_device'),

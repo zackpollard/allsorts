@@ -51,7 +51,7 @@ void main() {
     ('a TV', null, 5),
     ('a narrow window', Size(900, 600), 4),
     ('a window', Size(1280, 800), 6),
-    ('a wide window', Size(2560, 1440), 13),
+    ('a wide window', Size(2560, 1440), 8),
   ]) {
     testWidgets('has room for names, and shows as much time as fits on $screen', (tester) async {
       final ctx = await LiveTvServer(tester).open(window: window);

@@ -101,6 +101,7 @@ void main() {
   ]) {
     testWidgets('the cover fits a canvas of ${canvas.width} x ${canvas.height}', (tester) async {
       final ctx = TestContext(tester, MusicServer(songs: 1).all());
+      ctx.services.preferences.zoom.value = DisplayZoom.usual;
       await ctx.start(window: canvas);
       await ctx.playSongs(1);
       final cover = find.byType(Cover);

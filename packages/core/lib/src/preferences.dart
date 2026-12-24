@@ -47,8 +47,8 @@ class Setting<T> extends Observable<T> {
       Setting._(store, key, initial, (stored) => values.asNameMap()[stored], (value) => value.name);
 
   /// A level of [DisplayZoom].
-  static Setting<int> zoom(KeyValueStore store, String key) =>
-      Setting._(store, key, DisplayZoom.usual, DisplayZoom.read, DisplayZoom.nameOf);
+  static Setting<int> zoom(KeyValueStore store, String key, {int initial = DisplayZoom.usual}) =>
+      Setting._(store, key, initial, DisplayZoom.read, DisplayZoom.nameOf);
 
   /// Something with parts. [read] returns null for what it does not know.
   static Setting<T> json<T>(
@@ -102,7 +102,7 @@ class DevicePreferences {
         initial: DrawnInSubtitles.pictures,
       ),
       maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
-      zoom = Setting.zoom(store, 'zoom'),
+      zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: true),
       timeZone = Setting.text(store, 'time_zone'),

@@ -19,7 +19,7 @@ enum ZoomChange {
   int _from(int level, DisplayZoom room) => switch (this) {
     larger => room.larger(level),
     smaller => room.smaller(level),
-    reset => DisplayZoom.usual,
+    reset => room.initial,
   };
 }
 
@@ -28,7 +28,7 @@ enum ZoomChange {
 class ZoomHost extends StatefulWidget {
   const ZoomHost({super.key, required this.level, required this.child});
 
-  /// In percent, see [DisplayZoom].
+  /// See [DisplayZoom].
   final Observable<int> level;
   final Widget child;
 
@@ -36,6 +36,9 @@ class ZoomHost extends StatefulWidget {
   static DisplayZoom roomOf(BuildContext context) => _of(context)._room;
 
   static void change(BuildContext context, ZoomChange change) => _of(context)._apply(change);
+
+  static String describe(int level) =>
+      level == DisplayZoom.automatic ? t('automatic') : t('percent', {'number': level});
 
   static _ZoomHostState _of(BuildContext context) => context.findAncestorStateOfType<_ZoomHostState>()!;
 
@@ -61,7 +64,8 @@ class _ZoomHostState extends State<ZoomHost> {
 
   bool get _isAtDesk => _services.platform.isAtDesk;
 
-  DisplayZoom get _room => TvCanvas.roomOn(context.size!, isAtDesk: _isAtDesk);
+  DisplayZoom get _room =>
+      TvCanvas.roomOn(context.size!, isAtDesk: _isAtDesk, textScale: MediaQuery.textScalerOf(context).scale(1));
 
   @override
   void initState() {
@@ -106,7 +110,7 @@ class _ZoomHostState extends State<ZoomHost> {
   void _apply(ZoomChange change) {
     final level = widget.level.value = change._from(widget.level.value, _room);
     _services.toasts.show(
-      Toast(t('percent', {'number': level}), icon: AppIcons.textSize, subject: 'zoom', duration: signDuration),
+      Toast(ZoomHost.describe(level), icon: AppIcons.textSize, subject: 'zoom', duration: signDuration),
     );
   }
 

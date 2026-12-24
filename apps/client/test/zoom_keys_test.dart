@@ -1,5 +1,6 @@
 import 'package:client/components/option_menu.dart';
 import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -35,8 +36,9 @@ extension on TestContext {
 }
 
 void main() {
-  Future<TestContext> startAtDesk(WidgetTester tester, [Map<String, Object?> answers = const {}]) async {
-    final ctx = TestContext(tester, answers);
+  Future<TestContext> startAtDesk(WidgetTester tester, {int zoom = 100}) async {
+    final ctx = TestContext(tester, const {});
+    ctx.services.preferences.zoom.value = zoom;
     await ctx.start(window: _window);
     return ctx;
   }
@@ -50,9 +52,7 @@ void main() {
       (_meta, LogicalKeyboardKey.numpadAdd, 150),
       (_control, _minus, 125),
       (_meta, LogicalKeyboardKey.numpadSubtract, 110),
-      (_control, _zero, 100),
-      (_control, _minus, 90),
-      (_control, LogicalKeyboardKey.numpad0, 100),
+      (_control, _minus, 100),
     ]) {
       await ctx.pressWith([held], key);
 
@@ -67,13 +67,42 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('from what suits the window they go a level up or down, and with 0 back to it', (tester) async {
+    final ctx = await startAtDesk(tester, zoom: DisplayZoom.automatic);
+    final text = find.text('Film 1').first;
+    double height() => tester.getRect(text).height;
+    final atFirst = height();
+
+    for (final (key, level) in [(_plus, 150), (_zero, DisplayZoom.automatic), (_minus, 110)]) {
+      await ctx.pressWith([_control], key);
+      expect(ctx.zoom, level);
+      expect(height() / atFirst, closeTo((level == DisplayZoom.automatic ? 125 : level) / 125, 0.03));
+    }
+    await ctx.pressWith([_control], _zero);
+
+    expect(find.text(t('automatic')), findsOneWidget);
+    expect(ctx.platform.store.values, isNot(contains('zoom')));
+    await ctx.finish();
+  });
+
+  testWidgets('what someone chose stays the same in a larger window', (tester) async {
+    final ctx = await startAtDesk(tester, zoom: 90);
+    final before = tester.getRect(find.text('Film 1').first).height;
+
+    tester.view.physicalSize = const Size(3840, 2160);
+    await ctx.settle();
+
+    expect(tester.getRect(find.text('Film 1').first).height, before);
+    await ctx.finish();
+  });
+
   testWidgets('the key for 0 counts where the digits need Shift', (tester) async {
     final ctx = await startAtDesk(tester);
     await ctx.pressWith([_control], _plus);
 
     await ctx.pressWith([_control], LogicalKeyboardKey.keyQ, physical: PhysicalKeyboardKey.digit0);
 
-    expect(ctx.zoom, 100);
+    expect(ctx.zoom, DisplayZoom.automatic);
     await ctx.finish();
   });
 
@@ -99,7 +128,7 @@ void main() {
     }
 
     expect(PersonPreferences(ctx.platform.store, 's1/u1').zoom.value, 125);
-    expect(ctx.zoom, 100);
+    expect(ctx.zoom, DisplayZoom.automatic);
     await ctx.finish();
   });
 
@@ -164,7 +193,7 @@ void main() {
     await ctx.pressWith([_control], _minus);
     await ctx.pressWith([_control], _zero);
 
-    expect(find.text('100%'), findsOneWidget);
+    expect(find.text(t('automatic')), findsOneWidget);
     expect(find.byType(PlayerControls), findsNothing);
     expect(ctx.platform.player.sessions.single.log, log);
     await ctx.finish();

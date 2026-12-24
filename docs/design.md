@@ -93,6 +93,8 @@ A list is one stop for the remote, and moves a highlight of its own (`RemoteArea
 
 **Full screen** is a small port, and null where the app always fills the screen. On Linux the runner asks the desktop for it, on the screen where the window is. The desktop can also do that itself, so the app goes by what the window says it is, and not by what it asked for.
 
+**How large everything is** until someone chooses goes by the window (`TvCanvas.roomOn`). At one unit for each point, a page gets lost in a full window on a large screen. If it grew along with the window, a large screen would only show the same page larger. So 0.7 of the growth, as a power, goes into the size, and the rest is room for more. It is always one of the levels: while a window is pulled larger, the page then changes size a few times and not with every step, and the pictures on it are not fetched anew each time. With that the usual text is about 6 mm high, from its tallest to its lowest letters, on a 27-inch screen with 2560 by 1440 points and 5 mm on one with 3840 by 2160. A laptop with 1280 by 800 has 4 mm, from closer by. Apps get to know the points of a window and not the inches of the screen, so this is a guess that suits most, and the reason why there is a choice.
+
 **Samsung TVs** take a mouse on USB, and some have a remote that points. Flutter for Tizen passes on where it goes, all buttons and the wheel (read in its source, not tried on a TV). So a click opens a card there, the wheel scrolls, and moving it ends the screensaver, and it stays at that: `followsMouse` is false, and the highlight belongs to the remote alone.
 
 ## Structure
