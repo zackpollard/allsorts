@@ -143,6 +143,7 @@ class _HandsHostState extends State<HandsHost> {
     if (widget.hands != null) {
       HardwareKeyboard.instance.addHandler(_onKey);
       FocusManager.instance.addEarlyKeyEventHandler(_onEarlyKey);
+      GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
     }
   }
 
@@ -150,6 +151,9 @@ class _HandsHostState extends State<HandsHost> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     FocusManager.instance.removeEarlyKeyEventHandler(_onEarlyKey);
+    if (widget.hands != null) {
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    }
     super.dispose();
   }
 
@@ -185,6 +189,14 @@ class _HandsHostState extends State<HandsHost> {
 
     _shownBy = event.logicalKey;
     return KeyEventResult.handled;
+  }
+
+  /// What a press meets is looked up before anyone hears of it, and a finger has more room than a mouse, see [Reach].
+  /// Devices tell of a new one each time a finger is about to come down.
+  void _onPointer(PointerEvent event) {
+    if (event is PointerAddedEvent && event.kind == PointerDeviceKind.touch) {
+      widget.hands!.useFinger();
+    }
   }
 
   void _onDown(PointerDownEvent event) {

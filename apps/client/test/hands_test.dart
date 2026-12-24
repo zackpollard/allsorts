@@ -1,6 +1,7 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/picture_card.dart';
+import 'package:client/components/pressable.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:client/constants.dart';
 import 'package:client/input/hands.dart';
@@ -143,6 +144,24 @@ void main() {
     expect((handOf(ctx), highlighted(tester)), (Hand.finger, null));
     await ctx.finish();
   });
+
+  for (final (name, use) in [
+    ('a key', (TestContext ctx) => ctx.press([down])),
+    ('the mouse', (TestContext ctx) => TestMouse(ctx).moveTo(_margin)),
+  ]) {
+    testWidgets('the first finger after $name has as much room as any other', (tester) async {
+      final ctx = await openHome(tester);
+      await use(ctx);
+      expect(handOf(ctx), isNot(Hand.finger));
+
+      final library = find.ancestor(of: find.text('Library 1').first, matching: find.byType(Pressable)).first;
+      await ctx.fingers.tap(tester.getRect(library).bottomCenter + const Offset(0, 2));
+      await ctx.settle();
+
+      expect(find.byType(ItemListView).hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
+  }
 
   testWidgets('a keyboard that is connected or taken away leaves the page as it is', (tester) async {
     final ctx = await openHome(tester);

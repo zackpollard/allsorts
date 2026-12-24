@@ -1394,7 +1394,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 - What someone used last counts, and changes with every press. There is nothing to set. Keyboards, mice and fingers can come, go and take turns while a page is open, and it stays as it is.
 - After a finger, the first key that would move the highlight or press what has it only shows where it is, and that is always something in sight. The next one moves it. Over a video, where nothing is highlighted, the first key does what it is for. Keys for the volume and those of a shortcut do too.
-- A touch takes the highlight away again.
+- A touch takes the highlight away again, and has as much room beside small things as every one after it (PHN-10).
 - A mouse and a touchpad do what they do on a computer (DSK-4), with the pointer, the bars and the arrows that belong to that. The first touch takes them away.
 - Text can be typed on a keyboard and on the screen in turns, in the same field.
 
