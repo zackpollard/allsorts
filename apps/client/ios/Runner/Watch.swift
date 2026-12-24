@@ -19,12 +19,12 @@ struct Watch {
   }
 
   /// [isDue] is whether there should be something, and [isThere] whether it came.
-  mutating func isStuck(isDue: Bool, isThere: Bool) -> Bool {
+  mutating func isStuck(isDue: Bool, isThere: Bool, now: Date = Date()) -> Bool {
     guard isDue, !isThere, let since else {
-      self.since = isDue && !isThere ? Date() : nil
+      self.since = isDue && !isThere ? now : nil
       return false
     }
 
-    return Date().timeIntervalSince(since) >= patience
+    return now.timeIntervalSince(since) >= patience
   }
 }

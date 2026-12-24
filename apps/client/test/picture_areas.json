@@ -1,0 +1,11 @@
+[
+  {"name": "a film in 4K", "picture": [3840, 2160], "room": [1920, 1080], "shape": "fit", "area": [0, 0, 1920, 1080]},
+  {"name": "a wide film", "picture": [1920, 800], "room": [1920, 1080], "shape": "fit", "area": [0, 140, 1920, 800]},
+  {"name": "an old programme", "picture": [720, 540], "room": [1920, 1080], "shape": "fit", "area": [240, 0, 1440, 1080]},
+  {"name": "a video made upright", "picture": [1080, 2160], "room": [1920, 1080], "shape": "fit", "area": [690, 0, 540, 1080]},
+  {"name": "a film on a phone held upright", "picture": [1920, 960], "room": [1080, 2400], "shape": "fit", "area": [0, 930, 1080, 540]},
+  {"name": "a video of unknown size", "picture": [0, 0], "room": [1920, 1080], "shape": "fit", "area": [0, 0, 1920, 1080]},
+  {"name": "an old programme with its edges cut off", "picture": [1440, 1080], "room": [1920, 1080], "shape": "zoom", "area": [0, -180, 1920, 1440]},
+  {"name": "a wide film with its edges cut off", "picture": [1920, 720], "room": [1920, 1080], "shape": "zoom", "area": [-480, 0, 2880, 1080]},
+  {"name": "an old programme out of shape", "picture": [1440, 1080], "room": [1920, 1080], "shape": "stretch", "area": [0, 0, 1920, 1080]}
+]

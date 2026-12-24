@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:client/picture_area.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -22,24 +25,22 @@ void main() {
     }
   });
 
+  // Each case is one for the copy of this in Swift as well, see tool/test_swift.sh.
   group('pictureArea', () {
-    const screen = Size(1920, 1080);
-    for (final (picture, area) in [
-      (const Size(3840, 2160), const Rect.fromLTWH(0, 0, 1920, 1080)),
-      (const Size(1920, 800), const Rect.fromLTWH(0, 140, 1920, 800)),
-      (const Size(720, 540), const Rect.fromLTWH(240, 0, 1440, 1080)),
-      (Size.zero, const Rect.fromLTWH(0, 0, 1920, 1080)),
-    ]) {
-      test('fits $picture without stretching it', () {
-        expect(pictureArea(picture: picture, screen: screen), area);
+    final cases = jsonDecode(File('test/picture_areas.json').readAsStringSync()) as List<Object?>;
+    for (final about in cases.cast<Map<String, Object?>>()) {
+      List<double> read(String key) => [for (final value in about[key]! as List<Object?>) (value! as num).toDouble()];
+
+      test('finds the place for ${about['name']}', () {
+        final [width, height] = read('picture');
+        final [across, down] = read('room');
+        final [x, y, wide, high] = read('area');
+        final shape = PictureShape.values.byName(about['shape']! as String);
+
+        final sut = pictureArea(picture: Size(width, height), screen: Size(across, down), shape: shape);
+
+        expect(sut, Rect.fromLTWH(x, y, wide, high));
       });
     }
-
-    test('fills the screen by cutting off edges or by stretching', () {
-      Rect fill(PictureShape shape) => pictureArea(picture: const Size(1440, 1080), screen: screen, shape: shape);
-
-      expect(fill(PictureShape.zoom), const Rect.fromLTWH(0, -180, 1920, 1440));
-      expect(fill(PictureShape.stretch), Offset.zero & screen);
-    });
   });
 }

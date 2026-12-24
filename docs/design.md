@@ -362,7 +362,7 @@ The window, the menus and whatever else Dart cannot do by itself are in a small 
 **The picture of a video** is on a layer of its own (`CAMetalLayer`) below the app, which is see-through and leaves a hole for it (`VideoView.swift`, `VideoDrawer.m`). Both ways were built and compared: this one, and a texture of Flutter as on Linux.
 
 - Only the layer can be brighter than the white of the app, and so show HDR. It also shows each picture for as long as the film wants it, whatever the app does meanwhile. With a texture, Flutter draws all of the app again for every picture of the film. With the layer it draws nothing while no control is moving. Both take about as much of the processor and of the graphics chip.
-- The price is a part in Objective-C that draws on a thread of its own. The frame of the layer is worked out in the same way twice, in Dart for the hole and in Swift for the layer, so that both change in one go when someone drags the edge of the window.
+- The price is a part in Objective-C that draws on a thread of its own. The frame of the layer is worked out in the same way twice, in Dart for the hole (`picture_area.dart`) and in Swift for the layer (`PictureArea.swift`, the same one as on iPhone and iPad), so that both change in one go when someone drags the edge of the window. Both have to pass the same cases (`test/picture_areas.json`).
 - mpv can only draw with OpenGL for others. It draws into memory that both OpenGL and Metal know (`IOSurface`), with 10 bits for each colour, and Metal copies that onto the layer. mpv's own output for the Mac draws with Vulkan and brings a window with it, which would be more to build and nothing to put below the app.
 - **HDR** goes through mpv as it is (`target-trc=pq`). The layer says so, together with the brightest point of the film, and macOS fits it to what the screen can do at that moment. That changes with the brightness that someone sets and with the light in the room, and only macOS knows it. Some films name no such point. mpv then says 10,000 nits, which is all that PQ can hold, and macOS would show the whole film darker. So the layer names 1000 nits for them. HLG becomes PQ on the way. Where the screen is no brighter than white, mpv makes ordinary colours of it, as on Linux.
 - What the screen can do is asked of the one that the window is on, and again when that changes. The film that plays then changes over too. mpv is told first and the layer after it, and only then the hole opens, so that no picture is seen in the wrong light.
@@ -521,7 +521,7 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
   - It is asked anew when another screen comes or goes.
 - **The sound of the device** belongs to `Sound.swift`, as on Android to its audio focus. The player never touches it.
 - **In a simulator it is mute**, so that no Mac makes a sound for a test. That is decided in one place, in `Video.swift`.
-- `tool/test_ios_player.sh` has the real player keep the same promises as the others, on a simulated iPhone.
+- `tool/test_ios_player.sh` has the real player keep the same promises as the others, on a simulated iPhone. `tool/test_swift.sh` tests the rules in Swift that need nothing of Apple's: where the picture goes, and when one that does not come is given up. That runs on any computer with a Swift compiler, so `tool/check.sh` does it as well.
 
 ### Subtitles
 
