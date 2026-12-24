@@ -31,6 +31,18 @@ void main() {
     return (ctx, TestMouse(ctx));
   }
 
+  /// Someone at a desk chooses a PIN, and enters it once more.
+  Future<(TestContext, TestMouse)> choose(WidgetTester tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(window: const Size(1280, 800));
+    final home = tester.element(find.byType(HomeShell));
+    unawaited(
+      enterPin(home, title: 'Choose').then((_) => enterPin(home, title: 'Repeat')).then((pin) => entered = pin),
+    );
+    await ctx.settle();
+    return (ctx, TestMouse(ctx));
+  }
+
   Finder key(String digit) => find.descendant(of: find.byType(DigitPad), matching: find.text(digit));
 
   /// How many keys look as if the pointer were on them.
@@ -86,15 +98,25 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('the last digit stays dark on the page that comes next, also under a hand that shakes', (tester) async {
+    final (ctx, mouse) = await choose(tester);
+    for (final digit in ['2', '5', '8', '9']) {
+      await mouse.click(key(digit));
+      expect(litOf(tester), 0);
+      await mouse.moveTo(mouse.place + const Offset(2, 1));
+      expect(litOf(tester), 0);
+    }
+    expect(find.text('Repeat'), findsOneWidget);
+    await ctx.shoot('pin_pad_repeat');
+
+    await mouse.pointAt(key('8'));
+
+    expect(litOf(tester), 1);
+    await ctx.finish();
+  });
+
   testWidgets('a PIN that is chosen can be repeated as quickly as it was clicked', (tester) async {
-    final ctx = TestContext(tester, const {});
-    await ctx.start(window: const Size(1280, 800));
-    final home = tester.element(find.byType(HomeShell));
-    unawaited(
-      enterPin(home, title: 'Choose').then((_) => enterPin(home, title: 'Repeat')).then((pin) => entered = pin),
-    );
-    await ctx.settle();
-    final mouse = TestMouse(ctx);
+    final (ctx, mouse) = await choose(tester);
     await mouse.pointAt(key('1'));
 
     for (var i = 0; i < 2 * 4; i++) {

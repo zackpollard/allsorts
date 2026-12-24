@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../i18n.dart';
@@ -63,6 +64,15 @@ class _PadKeyState extends State<_PadKey> {
 
   void _point({required bool isPointed}) => setState(() => _isPointed = isPointed);
 
+  /// Lights it only when the mouse comes from elsewhere. A page that opens after a PIN has the last digit of that under
+  /// the mouse.
+  void _hover(PointerHoverEvent event) {
+    final before = event.localPosition - event.localDelta;
+    if (!context.size!.contains(before)) {
+      _point(isPointed: true);
+    }
+  }
+
   void _press() {
     _point(isPointed: false);
     widget.onPress();
@@ -80,7 +90,7 @@ class _PadKeyState extends State<_PadKey> {
       excludeSemantics: true,
       onTap: widget.onPress,
       child: MouseRegion(
-        onEnter: (_) => _point(isPointed: true),
+        onHover: _hover,
         onExit: (_) => _point(isPointed: false),
         child: Pressable(
           onPress: _press,
