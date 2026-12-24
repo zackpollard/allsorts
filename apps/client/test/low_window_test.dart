@@ -4,15 +4,20 @@ import 'package:client/app.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/desk_field.dart';
 import 'package:client/components/digit_pad.dart';
+import 'package:client/components/item_card.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/screens/form_screen.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/music/music_list_view.dart';
+import 'package:client/screens/open_item.dart';
 import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart';
 
 /// The smallest that the window gets and one that people have beside other windows, as they open and at the largest
 /// zoom level each has room for.
@@ -120,6 +125,23 @@ void main() {
       },
       page: find.byType(AutofillGroup),
       what: find.byWidgetPredicate((widget) => widget is DeskField || widget is ButtonRow),
+    );
+
+    check(
+      'with the songs of an artist',
+      (tester, window) async {
+        final ctx = TestContext(tester, MusicServer().all());
+        await ctx.start(window: window);
+        return ctx;
+      },
+      (ctx) async {
+        final artist = BaseItemDto(const {'Id': 'ar1', 'Name': 'Ada', 'Type': 'MusicArtist'});
+        openItem(ctx.tester.element(find.byType(ItemCard, skipOffstage: false).first), artist);
+        await ctx.settle();
+        await ctx.press([right, right, right, select]);
+      },
+      page: find.byType(MusicListScreen),
+      what: find.descendant(of: find.byType(ButtonRow), matching: find.byType(Pressable)),
     );
   });
 }

@@ -253,8 +253,12 @@ class _MusicListViewState extends State<MusicListView> {
       padding: Room.marginsOf(context).copyWith(bottom: 16),
       child: Row(
         children: [
-          ButtonRow(focusNode: _toolsNode, actions: tools),
-          const Spacer(),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ButtonRow(focusNode: _toolsNode, actions: tools),
+            ),
+          ),
           if (total > 0)
             Text(plural(_kind == MusicKind.songs ? 'song_count' : 'items', total), style: TextStyles.small),
         ],
