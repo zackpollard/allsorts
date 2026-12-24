@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -75,7 +76,16 @@ void main() {
     });
 
     for (final (what, leave) in <(String, Future<void> Function(TestContext))>[
-      ('something plays', (ctx) => ctx.play(newFilm(1, extra: {'MediaType': 'Video'}))),
+      ('a film plays', (ctx) => ctx.play(newFilm(1, extra: {'MediaType': 'Video'}))),
+      (
+        'music goes on beneath the first page',
+        (ctx) async {
+          await ctx.play(newSong(1));
+          await ctx.back();
+          expect(ctx.session.player.isIdle, isFalse);
+          expect(ModalRoute.of(ctx.tester.element(find.byType(HomeShell)))!.isCurrent, isTrue);
+        },
+      ),
       ('somebody is in the settings', (ctx) => ctx.openSettings('Profile')),
       ('another part of the first page is open', (ctx) => ctx.press([up, right, right, right, right, right, right])),
       ('nobody is there', (ctx) async => ctx.services.idle.rest()),
