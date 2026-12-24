@@ -217,12 +217,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }
 
   /// Asks the server for copies of what does not play here. [isEachFile] is for when someone may choose among several of
-  /// one title. Otherwise the one that plays is enough.
-  Future<List<OfferedTitle>> _offer(List<BaseItemDto> titles, {bool isEachFile = false}) async {
+  /// one title. Otherwise the one that plays is enough. [audioIndex] is for one whose sound is known already.
+  Future<List<OfferedTitle>> _offer(List<BaseItemDto> titles, {bool isEachFile = false, int? audioIndex}) async {
     final (capabilities, choices) = (_findCapabilities(), _findChoices());
+    int? findSound(BaseItemDto title, MediaSourceInfo file) => audioIndex ?? _findSound(title, file);
     final listed = {
       for (final title in titles)
-        title: listFiles(title, capabilities, choices: choices, findSound: (file) => _findSound(title, file)),
+        title: listFiles(title, capabilities, choices: choices, findSound: (file) => findSound(title, file)),
     };
     bool isAsked(List<TitleFile> files, TitleFile file) =>
         !file.canPlay && (isEachFile || !files.any((other) => other.canPlay));
@@ -237,7 +238,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       await Future.wait([
         for (final (:title, :file) in asked.skip(answered.length).take(copiesAskedAtOnce))
           maker!
-              .ask(title, file.source, audioIndex: _findSound(title, file.source))
+              .ask(title, file.source, audioIndex: findSound(title, file.source))
               .then(
                 (answer) =>
                     answered[file] = answer.copy == null && canPlayFile(file.source, capabilities, choices: choices)
@@ -306,10 +307,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
       final TitleFile(:source) = file;
       final copy = await _findCopyWith(item, file, audioIndex: audioIndex);
-      chosen.add(keepFile(item, copy?.describe(source) ?? source, version: await _findVersion(item, source)));
+      chosen.add(await _keep(item, copy?.describe(source) ?? source));
     }
     return chosen;
   }
+
+  Future<BaseItemDto> _keep(BaseItemDto item, MediaSourceInfo source) async =>
+      keepFile(item, source, version: await _findVersion(item, source));
 
   /// Another copy is made for the sound of another track.
   Future<TitleCopy?> _findCopyWith(BaseItemDto item, TitleFile file, {required int? audioIndex}) async {
@@ -583,7 +587,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         continue;
       }
 
-      if (await _choose([await _offerAgain(item, own)], wanted: own.mediaSources.first) case [final title]) {
+      if (await _chooseAgain(item, own) case final BaseItemDto title) {
         renewed[id] = title;
       }
     }
@@ -593,37 +597,31 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     });
   }
 
-  /// What there is of [item] by now, of which [own] is meant to come. A copy of the same file stays the same one, so that it
-  /// goes on where it was.
-  Future<OfferedTitle> _offerAgain(BaseItemDto item, BaseItemDto own) async {
+  /// [own] with what the server has of [item] by now, or null when that is nothing for this device. A copy of the same file
+  /// stays the same one, so that it goes on where it was. No other version takes the place of one that is still there:
+  /// someone may have chosen it.
+  Future<BaseItemDto?> _chooseAgain(BaseItemDto item, BaseItemDto own) async {
     final before = own.mediaSources.first;
-    final copy = TitleCopy.of(before);
     final file = item.mediaSources.where((file) => file.id == before.id).firstOrNull;
-    if (copy == null || file == null) {
-      return (await _offer([item])).single;
+    if (file == null) {
+      return (await _choose(await _offer([item]))).firstOrNull;
     }
 
-    if (file.size == before.size && reportOf(own).problem != FetchProblem.gone) {
-      return (item: item, files: [TitleFile(file, canPlay: false, copy: copy)], isHere: false);
+    final copy = TitleCopy.of(before);
+    final audioIndex = findRenumbered(copy?.audioIndex, before: before, after: file);
+    if (copy != null &&
+        file.size == before.size &&
+        audioIndex == copy.audioIndex &&
+        reportOf(own).problem != FetchProblem.gone) {
+      return _keep(item, copy.describe(file));
     }
 
-    final [(:files, item: _, :isHere)] = await _offer([item]);
-    final audioIndex = findRenumbered(copy.audioIndex, before: before, after: file);
-    return (
-      item: item,
-      files: [
-        for (final other in files)
-          other.source.id == file.id
-              ? TitleFile(
-                  file,
-                  canPlay: other.canPlay,
-                  copy: await _findCopyWith(item, other, audioIndex: audioIndex),
-                  refusal: other.refusal,
-                )
-              : other,
-      ],
-      isHere: isHere,
-    );
+    final only = BaseItemDto({
+      ...item.json,
+      'MediaSources': [file.json],
+    });
+    final TitleFile(:canCome, copy: other) = (await _offer([only], audioIndex: audioIndex)).single.files.single;
+    return canCome ? _keep(item, other?.describe(file) ?? file) : null;
   }
 
   Future<void> _findNext() async {

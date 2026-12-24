@@ -23,6 +23,16 @@ void main() {
     home.source.film = FakeFilm(seed: seed);
   }
 
+  Map<String, Object?> withWordsBeside(Map<String, Object?> file) => {
+    ...file,
+    'MediaStreams': [
+      {'Type': 'Subtitle', 'Codec': 'srt', 'Index': 0, 'IsExternal': true, 'Path': '/film.srt'},
+      for (final (index, stream) in (file['MediaStreams']! as List<Map<String, Object?>>).indexed)
+        {...stream, 'Index': index + 1},
+    ],
+    'DefaultAudioStreamIndex': 2,
+  };
+
   setUp(() async {
     await begin();
     addFilm();
@@ -307,6 +317,40 @@ void main() {
       await pumpEventQueue(times: 300);
       expect(ctx.files, {'srv-film.mkv'});
     });
+
+    test('a copy has its own sound also after the server has counted the tracks anew', () async {
+      home.items['film']!['MediaSources'] = [withWordsBeside(wmvOf('film', 90000))];
+      await ctx.run(ctx.downloads.refresh);
+      await ctx.time.pass(fetchFirstPause);
+      await pumpEventQueue(times: 300);
+      expectCopies(1);
+      final (:source, uri: _) = ctx.of().findFile('film')!;
+      expect(TitleCopy.of(source)?.audioIndex, 2);
+      expect(Uri.parse(TitleCopy.of(source)!.recipe).queryParameters['AudioStreamIndex'], '2');
+    });
+
+    for (final (name, bytes, status) in [
+      ('cannot be made that way', 90000, 404),
+      ('is another file by now', 95000, 200),
+    ]) {
+      test('a version that someone chose stays that one when it $name', () async {
+        home.source.statuses['/videos/film/master.m3u8'] = status;
+        home.add({'Id': 'other', 'Type': 'Movie'}, bytes: 100);
+        home.items['film']!['MediaSources'] = [
+          wmvOf('film', bytes),
+          ...home.items['other']!['MediaSources']! as List<Object?>,
+        ];
+        home.addFile('/Items/film/File', bytes);
+        await ctx.time.pass(fetchFirstPause);
+        await pumpEventQueue(times: 300);
+
+        home.source.statuses.clear();
+        await ctx.run(ctx.downloads.refresh);
+        await pumpEventQueue(times: 600);
+        expectCopies(1);
+        expect(ctx.of().find('film')!.mediaSources.single.id, 'film');
+      });
+    }
 
     test('a film that is not converted for someone any more says so', () async {
       home.source.statuses['/videos/film/master.m3u8'] = 403;
