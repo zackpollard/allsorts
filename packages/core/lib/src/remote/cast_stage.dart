@@ -39,6 +39,8 @@ class CastStage {
        _onChanged = onChanged,
        _logger = logger;
 
+  static const _gone = CastRefused('The page is gone');
+
   final Future<CastLine> Function() _open;
   final Future<void> Function(CastDevice device) _vouch;
 
@@ -51,6 +53,9 @@ class CastStage {
   /// Not there yet while the line is made.
   Future<CastDevice>? _device;
   CastPage? _page;
+
+  /// Fails when our page goes, as nobody answers for it after that.
+  var _going = Completer<Never>()..future.ignore();
   Future<void>? _launching;
   bool _isLeft = false;
 
@@ -97,10 +102,10 @@ class CastStage {
   /// The player of our page has said something to this when it completes.
   Future<void> askPlayer(Json question) async {
     final device = await _device!;
-    await device.line.ask(mediaNamespace, to: _findPage().address, question: question);
+    await Future.any([device.line.ask(mediaNamespace, to: _findPage().address, question: question), _going.future]);
   }
 
-  CastPage _findPage() => _page ?? (throw const CastRefused('The page is gone'));
+  CastPage _findPage() => _page ?? (throw _gone);
 
   /// From 0 to 1. Some devices are silent at 0 and stay so.
   Future<void> setVolume(double level) async {
@@ -212,6 +217,8 @@ class CastStage {
 
   void _onCleared() {
     _page = null;
+    _going.completeError(_gone);
+    _going = Completer()..future.ignore();
     _onChanged(CastChange.cleared);
   }
 }

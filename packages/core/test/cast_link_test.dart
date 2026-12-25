@@ -700,6 +700,20 @@ void main() {
       expect(ctx.device.lines, 0);
     });
 
+    check('leaves no question to the page open', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      final link = await ctx.casts.rejoin();
+      ctx.device.isStuck = true;
+
+      var isOver = false;
+      link!.look().then<void>((_) {}, onError: (_) {}).whenComplete(() => isOver = true).ignore();
+      ctx.device.leavePage();
+      await ctx.time.settle();
+
+      expect(isOver, isTrue);
+    });
+
     check('while nothing is on changes nothing, and the next film brings the page back', (ctx) async {
       await ctx.cast();
       ctx.device.leavePage();
