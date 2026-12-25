@@ -32,7 +32,7 @@ class RequestPicture extends StatelessWidget {
     builder: (context, codes) => codes.isEmpty
         ? SizedBox.square(dimension: size)
         : QrView(
-            '${DeviceRequest.of(server, codes: codes, device: ServicesScope.of(context).platform.deviceName).getAddress(overDoorstep: isDoorstepThere)}',
+            '${DeviceRequest.of(server, codes: codes, device: ServicesScope.of(context).platform.deviceName).getAddress()}',
             size: size,
           ),
   );

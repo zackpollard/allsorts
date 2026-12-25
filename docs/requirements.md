@@ -611,7 +611,7 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 
 ### PPL-6: signing in with a phone
 
-- Where the server has Quick Connect, its number is the first thing on the page for signing in, in two groups of three. Beside it is a QR code of `<server>/web/#/quickconnect?code=<number>`. In any phone's own camera that opens Jellyfin in the browser with the number filled in, after a sign-in if nobody is signed in there. One press on "Authorise" signs in the TV.
+- Where the server has Quick Connect, its number is the first thing on the page for signing in, in two groups of three. Beside it is a QR code that leads over our page `https://everyfin.org/in`. In any phone's own camera that opens Everyfin where it is installed, and else Jellyfin in the browser with the number filled in (`<server>/web/#/quickconnect?code=<number>`), after a sign-in if nobody is signed in there. One press on "Authorise" signs in the TV.
 - On a computer, a phone or a tablet, a button above the QR code opens the same page in the browser there, whose password manager can do the rest. Left from the list of people leads to it. When no browser opens, the address is shown.
 - The number stays in sight. The phone may not reach the server at the address the TV uses, the server may have no web client, and people with the app on their phone enter the number there.
 - A number that has expired is replaced, and so is the QR code.

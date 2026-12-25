@@ -57,7 +57,7 @@ void main() {
         final QrView(:address) = tester.widget(find.byType(QrView));
         final request = DeviceRequest.tryParse(address)!;
 
-        expect(address, startsWith('http://10.0.0.2:8096/web/#/quickconnect?code=100001&'));
+        expect(address, startsWith('$doorstepAddress#http://10.0.0.2:8096?code=100001&'));
         expect(find.text('100 001'), findsOneWidget);
         expect(request.codes, hasLength(placesInCode));
         expect(request.device, 'Test TV');

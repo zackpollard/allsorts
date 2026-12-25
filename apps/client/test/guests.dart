@@ -60,7 +60,7 @@ class GuestContext extends TestContext {
   DeviceRequest askFor(int places) => newRequest(door, places: places);
 
   Future<void> show(DeviceRequest request) async {
-    camera.show('${request.getAddress(overDoorstep: false)}');
+    camera.show('${request.getAddress()}');
     await settle();
   }
 

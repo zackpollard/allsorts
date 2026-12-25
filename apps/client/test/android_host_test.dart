@@ -44,7 +44,7 @@ void main() {
       codes: [for (var i = 0; i < placesInCode; i++) '${482913 + 7919 * i}'],
       device: 'Living room TV',
     );
-    final address = '${request.getAddress(overDoorstep: isDoorstepThere)}';
+    final address = '${request.getAddress()}';
     final code = QrCode(address);
     final picture = File('android/app/src/test/resources/code.txt');
     final now = [

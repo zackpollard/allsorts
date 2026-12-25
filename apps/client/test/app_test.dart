@@ -58,7 +58,7 @@ void main() {
       expect(find.text('482 913'), findsOneWidget);
       expect(
         tester.widget<QrView>(find.byType(QrView)).address,
-        startsWith('http://10.0.0.2:8096/web/#/quickconnect?code=482913'),
+        startsWith('$doorstepAddress#http://10.0.0.2:8096?code=482913'),
       );
       await ctx.shoot('sign_in');
       isApproved = true;

@@ -27,26 +27,17 @@ Future<AccountStore> _newAccounts(Map<String, String> servers) async {
 
 void main() {
   group('getAddress', () {
-    test('is the page of the server, with everything that it does not know behind its number', () {
-      final sut = _newRequest(codes: ['482913', '111222', '333444']);
-
-      expect(
-        '${sut.getAddress(overDoorstep: false)}',
-        'http://10.0.0.2:8096/web/#/quickconnect?code=482913&more=111222333444&at=1a2b3c4d&on=Living+room',
-      );
-    });
-
     test('says no more than there is', () {
       final sut = DeviceRequest(server: _home, codes: const ['482913']);
 
-      expect('${sut.getAddress(overDoorstep: false)}', 'http://10.0.0.2:8096/web/#/quickconnect?code=482913');
+      expect('${sut.getAddress()}', '$doorstepAddress#http://10.0.0.2:8096?code=482913');
     });
 
-    test('has nothing in front of the # of our own page but its address', () {
-      final address = _newRequest(codes: ['482913', '111222']).getAddress(overDoorstep: true);
+    test('has nothing in front of the # of our page but its address', () {
+      final address = _newRequest(codes: ['482913', '111222', '333444']).getAddress();
 
       expect('${address.removeFragment()}', doorstepAddress);
-      expect(address.fragment, 'http://10.0.0.2:8096?code=482913&more=111222&at=1a2b3c4d&on=Living+room');
+      expect(address.fragment, 'http://10.0.0.2:8096?code=482913&more=111222333444&at=1a2b3c4d&on=Living+room');
     });
 
     test('is cut where a name is long, so that the code can still be read across a room', () {
@@ -57,22 +48,30 @@ void main() {
   });
 
   group('tryParse', () {
-    for (final overDoorstep in [true, false]) {
-      test('reads what another device shows, ${overDoorstep ? 'over our page' : 'with the page of the server'}', () {
-        final shown = _newRequest(
-          codes: ['482913', '111222', '333444'],
-          device: 'Zoë & Söhne #1 100% ☕',
-          server: Uri.parse('https://films.example.org/jellyfin'),
-        );
+    test('reads what another device shows', () {
+      final shown = _newRequest(
+        codes: ['482913', '111222', '333444'],
+        device: 'Zoë & Söhne #1 100% ☕',
+        server: Uri.parse('https://films.example.org/jellyfin'),
+      );
 
-        final read = DeviceRequest.tryParse('${shown.getAddress(overDoorstep: overDoorstep)}')!;
+      final read = DeviceRequest.tryParse('${shown.getAddress()}')!;
 
-        expect(read.server, Uri.parse('https://films.example.org/jellyfin'));
-        expect(read.codes, ['482913', '111222', '333444']);
-        expect(read.serverMark, '1a2b3c4d');
-        expect(read.device, 'Zoë & Söhne #1 100% ☕');
-      });
-    }
+      expect(read.server, Uri.parse('https://films.example.org/jellyfin'));
+      expect(read.codes, ['482913', '111222', '333444']);
+      expect(read.serverMark, '1a2b3c4d');
+      expect(read.device, 'Zoë & Söhne #1 100% ☕');
+    });
+
+    test('reads the code of a version that led to the page of the server', () {
+      final read = DeviceRequest.tryParse(
+        'http://10.0.0.2:8096/web/#/quickconnect?code=482913&more=111222&at=1a2b3c4d&on=Living+room',
+      )!;
+
+      expect(read.server, _home);
+      expect(read.codes, ['482913', '111222']);
+      expect((read.serverMark, read.device), ('1a2b3c4d', 'Living room'));
+    });
 
     // tool/site_test.mjs has our page read the same ones.
     final written = jsonDecode(File('../../tool/doorstep_codes.json').readAsStringSync()) as List<Object?>;
@@ -84,7 +83,7 @@ void main() {
           server: Uri.parse(server),
         );
 
-        expect('${shown.getAddress(overDoorstep: true)}', code);
+        expect('${shown.getAddress()}', code);
         expect(DeviceRequest.tryParse(code)?.server, Uri.parse(server));
       });
     }

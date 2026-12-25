@@ -9,7 +9,7 @@ import 'harness.dart';
 const _sheet = 'Sign in Bedroom TV';
 
 /// What the camera of a phone opens in the app once our page on the web says that it may.
-String _link(DeviceRequest request) => '${request.getAddress(overDoorstep: true)}';
+String _link(DeviceRequest request) => '${request.getAddress()}';
 
 void main() {
   testWidgets('a code that the camera of the phone has read opens the app with the question', (tester) async {

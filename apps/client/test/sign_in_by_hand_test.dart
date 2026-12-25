@@ -462,7 +462,10 @@ void main() {
 
       await ctx.tap('Use a device that is signed in');
       expect(find.text('482 913'), findsOneWidget);
-      expect(tester.widget<QrView>(find.byType(QrView)).address, contains('/web/#/quickconnect?code=482913'));
+      expect(
+        tester.widget<QrView>(find.byType(QrView)).address,
+        allOf(startsWith('$doorstepAddress#'), contains('?code=482913')),
+      );
       await ctx.shoot('code');
       await ctx.tap('Open in your browser');
       expect('${ctx.platform.otherApps!.opened.single}', endsWith('/web/#/quickconnect?code=482913'));

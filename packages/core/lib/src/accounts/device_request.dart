@@ -42,8 +42,8 @@ class DeviceRequest {
   static String _markOf(String serverId) =>
       serverId.length > _markLength ? serverId.substring(0, _markLength) : serverId;
 
-  /// What the QR code says. It can lead [overDoorstep], which has any phone open the app that is on it.
-  Uri getAddress({required bool overDoorstep}) {
+  /// What the QR code says. It leads to our page, which has any phone open the app that is on it.
+  Uri getAddress() {
     final facts = [
       'code=${codes.first}',
       if (codes.length > 1) 'more=${codes.skip(1).join()}',
@@ -51,7 +51,7 @@ class DeviceRequest {
       if (device case final String name) 'on=${Uri.encodeQueryComponent(name)}',
     ].join('&');
     // Behind a # no browser sends it to anyone. A second one is not allowed there.
-    return Uri.parse(overDoorstep ? '$_doorstep#$server?$facts' : '$server$_serverPage?$facts');
+    return Uri.parse('$_doorstep#$server?$facts');
   }
 
   /// What a QR code asks for that says [text]. Null when that is something else, which is none of our business.

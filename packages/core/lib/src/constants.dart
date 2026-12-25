@@ -39,9 +39,6 @@ const placesInCode = 6;
 /// and the folder `site` have the same address.
 const doorstepAddress = 'https://everyfin.org/in';
 
-/// Whether that page is there yet. Until then QR codes lead to the page of the server, as they always have.
-const isDoorstepThere = false;
-
 /// How long a device waits for more people once one was let in, unless the last one says that these are all.
 const moreGuestsLimit = Duration(seconds: 6);
 

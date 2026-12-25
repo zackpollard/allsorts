@@ -16,6 +16,7 @@ tofu -chdir=infra/domain init
 tofu -chdir=infra/domain plan
 ```
 
+- From nothing it takes `access`, `domain`, and `access` again: Cloudflare ties a domain to a Worker only once that has files.
 - Whoever can read the states has the key for `domain`: `tofu -chdir=infra/access output -raw domain_token`.
 - The states are encrypted with a passphrase of this project, and lie in the folder `everyfin/` of a bucket that other projects use as well.
 - No ID of an account, no name of a bucket and no key belongs into this folder: the repository is public. GitHub has none of them either, so nothing there can change the domain.
