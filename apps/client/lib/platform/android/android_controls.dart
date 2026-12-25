@@ -55,6 +55,7 @@ class AndroidControls implements MediaControls {
 
   /// The queue goes over only when it is another one, like the title.
   Map<String, Object?> _describeRest(NowPlaying playing, {required NowPlaying? before}) => {
+    'awaitsSound': playing.awaitsSound,
     if (playing.repeat case final RepeatMode mode) 'repeat': {'mode': mode.value, 'label': _nameRepeat(mode)},
     if (!playing.title.isVideo && playing.speeds.length > 1)
       'spoken': {

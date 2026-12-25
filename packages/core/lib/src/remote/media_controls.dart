@@ -89,6 +89,7 @@ class NowPlaying {
     this.isShuffled,
     this.repeat,
     this.awaitsServer = false,
+    this.awaitsSound = false,
     this.queue = const [],
   });
 
@@ -128,6 +129,9 @@ class NowPlaying {
   /// back. A device that falls asleep before that would never hear of it.
   final bool awaitsServer;
 
+  /// The same for a sound that the device has taken away for a while, such as for a call.
+  final bool awaitsSound;
+
   /// Of music and audiobooks, where [MediaControls.showsQueue]. It is the same list for as long as nothing in it changes.
   final List<QueuedTitle> queue;
 
@@ -136,7 +140,7 @@ class NowPlaying {
 
   Object get _facts => (
     (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward, volume),
-    (isFavorite, isShuffled, repeat, awaitsServer, queue),
+    (isFavorite, isShuffled, repeat, awaitsServer, awaitsSound, queue),
   );
 }
 

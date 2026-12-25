@@ -243,6 +243,45 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is kept for as long as a call takes, and goes on after it', (tester) async {
+      final ctx = await _begin(tester);
+      await _play(ctx, ['s1']);
+
+      ctx.platform.player.sessions.single.sink.add(const PlayerInterrupted(isBrief: true));
+      await ctx.settle(unseenPauseLimit * 3);
+      expect(ctx.phase, PlaybackPhase.paused);
+      ctx.platform.player.sessions.single.sink.add(const PlayerReleased());
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      expect(ctx.platform.player.sessions, hasLength(1));
+      await ctx.finish();
+    });
+
+    for (final (what, end) in <(String, Future<void> Function(TestContext))>[
+      (
+        'the sound is gone for good after a call',
+        (ctx) async => ctx.platform.player.sessions.single.sink.add(const PlayerInterrupted()),
+      ),
+      ('somebody pressed pause during a call', (ctx) => _press(ctx, ControlButton.pause)),
+    ]) {
+      testWidgets('is let go of a while after $what', (tester) async {
+        final ctx = await _begin(tester);
+        await _play(ctx, ['s1']);
+        ctx.platform.player.sessions.single.sink.add(const PlayerInterrupted(isBrief: true));
+        await ctx.settle(unseenPauseLimit * 3);
+
+        await end(ctx);
+        await ctx.settle(unseenPauseLimit - _minute);
+        expect(ctx.server.to('/Sessions/Playing/Stopped'), isEmpty);
+        await ctx.settle(_minute);
+
+        expect(ctx.server.to('/Sessions/Playing/Stopped'), hasLength(1));
+        expect(ctx.socket.isOpen, isFalse);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('stays as it is while somebody looks, and where nothing could bring it back', (tester) async {
       for (final isPhone in [true, false]) {
         final ctx = TestContext(tester, MusicServer(songs: 3).all());

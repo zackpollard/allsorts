@@ -23,6 +23,7 @@ NowPlaying _newPlaying({
   bool? isShuffled,
   RepeatMode? repeat,
   List<QueuedTitle> queue = const [],
+  bool awaitsSound = false,
 }) => NowPlaying(
   title: title,
   status: status,
@@ -37,6 +38,7 @@ NowPlaying _newPlaying({
   isShuffled: isShuffled,
   repeat: repeat,
   queue: queue,
+  awaitsSound: awaitsSound,
 );
 
 const _book = PlayingTitle(id: 'b1', isVideo: false, name: 'The slow train');
@@ -125,6 +127,14 @@ void main() {
 
     await sut.show(_newPlaying(speeds: const [1, 1.25]));
     expect(last(), isNot(contains('spoken')));
+  });
+
+  test('says that it goes on by itself after a call', () async {
+    for (final awaitsSound in [true, false]) {
+      await sut.show(_newPlaying(status: PlayingStatus.paused, awaitsSound: awaitsSound));
+
+      expect((last()['status'], last()['awaitsSound']), ('paused', awaitsSound));
+    }
   });
 
   test('hands the queue over again only when it is another one', () async {

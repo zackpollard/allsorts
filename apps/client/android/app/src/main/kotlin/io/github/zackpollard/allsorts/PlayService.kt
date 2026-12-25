@@ -96,15 +96,20 @@ class PlayService : MediaLibraryService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
-    /** A film has no notice: it stops when nobody looks. */
+    /**
+     * A film has no notice: it stops when nobody looks. Music that a call has paused keeps the service in front, however long that
+     * takes: Media3 would only let it stay for ten minutes, and newer versions give the sound to nobody whose service is not there.
+     */
     override fun onUpdateNotificationAsync(session: MediaSession, startInForegroundRequired: Boolean): ListenableFuture<Void?> {
-        if (outside.player.playing?.title?.isVideo == true) {
+        val playing = outside.player.playing
+        if (playing?.title?.isVideo == true) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             getSystemService(NotificationManager::class.java).cancel(NOTICE)
             return Futures.immediateFuture(null)
         }
 
-        return super.onUpdateNotificationAsync(session, startInForegroundRequired).also { shown ->
+        val hasToStay = startInForegroundRequired || playing?.awaitsSound == true
+        return super.onUpdateNotificationAsync(session, hasToStay).also { shown ->
             shown.addListener(outside::onNotice) { it.run() }
         }
     }

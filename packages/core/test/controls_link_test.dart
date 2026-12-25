@@ -327,6 +327,27 @@ void main() {
       expect((ctx.shown.status, ctx.shown.position), (PlayingStatus.playing, _second * 10));
     });
 
+    test('that it goes on by itself after a call, unless somebody pauses it or the sound is gone for good', () async {
+      final ctx = given([newSong(1)]);
+      await ctx.play();
+      expect(ctx.shown.awaitsSound, isFalse);
+
+      for (final end in <Future<void> Function()>[
+        () => ctx.press(const ControlPress(ControlButton.pause)),
+        () async => ctx.device.current.emit(const PlayerInterrupted()),
+      ]) {
+        ctx.device.current.emit(const PlayerInterrupted(isBrief: true));
+        await pumpEventQueue();
+        expect((ctx.shown.status, ctx.shown.awaitsSound), (PlayingStatus.paused, true));
+
+        await end();
+        await pumpEventQueue();
+        expect((ctx.shown.status, ctx.shown.awaitsSound), (PlayingStatus.paused, false));
+        await ctx.press(const ControlPress(ControlButton.play));
+        expect((ctx.shown.status, ctx.shown.awaitsSound), (PlayingStatus.playing, false));
+      }
+    });
+
     test('that it still loads, and what', () async {
       final ctx = given([newSong(1)]);
       ctx.device.holdPrepare = Completer();

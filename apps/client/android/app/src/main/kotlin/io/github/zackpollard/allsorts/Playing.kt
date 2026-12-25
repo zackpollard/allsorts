@@ -37,6 +37,7 @@ data class Playing(
     val hasPrevious: Boolean,
     val canSeek: Boolean,
     val awaitsServer: Boolean,
+    val awaitsSound: Boolean,
     /** Null for what has no heart to press. */
     val favorite: Switch?,
     /** Null where there is nothing to mix. */
@@ -51,7 +52,7 @@ data class Playing(
     enum class Status { PLAYING, WAITING, PAUSED }
 
     /** Whether there is a sound that has to go on while nobody looks, or one that comes by itself. */
-    val goesOn get() = !title.isVideo && (status != Status.PAUSED || awaitsServer)
+    val goesOn get() = !title.isVideo && (status != Status.PAUSED || awaitsServer || awaitsSound)
 
     /** Where [title] is in the [queue], or -1 where nobody said so. */
     val place = queue.indexOfFirst { it.id == title.id }
@@ -95,6 +96,7 @@ data class Playing(
                 hasPrevious = said["hasPrevious"] == true,
                 canSeek = said["canSeek"] == true,
                 awaitsServer = said["awaitsServer"] == true,
+                awaitsSound = said["awaitsSound"] == true,
                 favorite = readSwitch(said["favorite"]),
                 shuffle = readSwitch(said["shuffle"]),
                 repeat = (said["repeat"] as Map<*, *>?)?.let { Repeat(it["mode"] as String, it["label"] as String) },

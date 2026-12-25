@@ -267,7 +267,7 @@ class Playback {
   bool _isStarted = false;
 
   /// How the device paused it, as long as nobody has asked for anything since.
-  PlayerInterrupted? _interruption;
+  final interruption = Observable<PlayerInterrupted?>(null);
 
   Delivery _delivery = Delivery.original;
   _IndexHelp _indexHelp = _IndexHelp.unused;
@@ -568,7 +568,7 @@ class Playback {
 
   Future<void> play() async {
     final wasInterrupted = isInterrupted;
-    _interruption = null;
+    interruption.value = null;
     isPaused.value = false;
     if (state.value.phase != PlaybackPhase.paused) {
       if (wasInterrupted) {
@@ -592,7 +592,7 @@ class Playback {
 
   Future<void> pause() async {
     final wasInterrupted = isInterrupted;
-    _interruption = null;
+    interruption.value = null;
     _isCatchingUp = false;
     isPaused.value = true;
     if (state.value.phase != PlaybackPhase.playing) {
@@ -620,10 +620,10 @@ class Playback {
   Future<void> togglePause() => isPaused.value ? play() : pause();
 
   /// Whether the device paused it, and nobody has asked for anything since.
-  bool get isInterrupted => _interruption != null;
+  bool get isInterrupted => interruption.value != null;
 
   /// Whether it did so only for a while. See [PlayerInterrupted.isBrief].
-  bool get isBrieflyInterrupted => _interruption?.isBrief ?? false;
+  bool get isBrieflyInterrupted => interruption.value?.isBrief ?? false;
 
   bool get _isPauseWanted => isPaused.value && !isInterrupted;
 
@@ -1280,7 +1280,7 @@ class Playback {
   /// Pausing from here on is meant for what comes next.
   Future<void> stop() async {
     _attempt++;
-    _interruption = null;
+    interruption.value = null;
     isPaused.value = false;
     _set(phase: PlaybackPhase.stopped);
     final closing = _close();
@@ -1835,12 +1835,12 @@ class Playback {
   }
 
   /// The player is not told to pause: having paused by itself, it may go on by itself as well.
-  void _interrupt(PlayerInterrupted interruption) {
+  void _interrupt(PlayerInterrupted event) {
     if (_isPauseWanted) {
       return;
     }
 
-    _interruption = interruption;
+    interruption.value = event;
     isPaused.value = true;
     _isCatchingUp = false;
     if (state.value.phase == PlaybackPhase.playing) {
@@ -1991,7 +1991,7 @@ class Playback {
     _isAstray = false;
     _isCatchingUp = false;
     // What is opened again after this waits for someone.
-    _interruption = null;
+    interruption.value = null;
     isSeeking.value = isInHdr.value = false;
     _sessionSpeed = 1;
     _earlyFailure = null;

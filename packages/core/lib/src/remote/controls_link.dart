@@ -80,6 +80,7 @@ class ControlsLink {
         _player.awaitsServer,
         _playback.state,
         _playback.isPaused,
+        _playback.interruption,
         _playback.position,
         _playback.isSeeking,
         _playback.volume,
@@ -163,6 +164,7 @@ class ControlsLink {
       isShuffled: item.isSong ? queue.order == PlaybackOrder.shuffle : null,
       repeat: item.isSong ? queue.repeat : null,
       awaitsServer: _player.awaitsServer.value && !_playback.isPaused.value,
+      awaitsSound: _playback.isBrieflyInterrupted,
       queue: _controls.showsQueue && item.isHeard && !_player.isUnnoted.value ? _describeQueue(queue) : const [],
     );
   }

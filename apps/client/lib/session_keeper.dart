@@ -52,6 +52,7 @@ class SessionKeeper {
         _keepUnseen();
         _stayAwake();
       }),
+      _player.playback.interruption.listen((_) => _waitForMusic()),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.all.listen(_onEvent).cancel,
       _session.changes.stream.listen(_onChange).cancel,
@@ -170,9 +171,15 @@ class SessionKeeper {
   }
 
   /// Nobody is waited for forever who has paused their music and gone. Where the device has a way to bring it back, that
-  /// also works once the app has let go of everything.
+  /// also works once the app has let go of everything. The end of a call is waited for, because only a player that is
+  /// open hears of it.
   void _waitForMusic() {
-    final isWaiting = _platform.systemPlayer != null && !_isSeen() && !_isLeaving && !_player.isMoving;
+    final isWaiting =
+        _platform.systemPlayer != null &&
+        !_isSeen() &&
+        !_isLeaving &&
+        !_player.isMoving &&
+        !_player.playback.isBrieflyInterrupted;
     if (!isWaiting) {
       _patience?.cancel();
       _patience = null;

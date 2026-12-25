@@ -54,12 +54,13 @@ class PlayingTest {
     }
 
     @Test
-    fun `goes on out of sight while it is music that plays, loads or waits for the server`() {
+    fun `goes on out of sight while it is music that plays, loads, or waits for the server or the end of a call`() {
         for ((said, goesOn) in listOf(
             arrayOf("status" to "playing") to true,
             arrayOf("status" to "waiting") to true,
             arrayOf("status" to "paused") to false,
             arrayOf("status" to "paused", "awaitsServer" to true) to true,
+            arrayOf("status" to "paused", "awaitsSound" to true) to true,
             arrayOf<Pair<String, Any?>>("title" to title + ("isVideo" to true)) to false,
         )) {
             assertEquals(said.contentToString(), goesOn, read(*said).goesOn)
