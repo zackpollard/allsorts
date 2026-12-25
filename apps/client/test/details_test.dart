@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/components/item_card.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/details/details_heading.dart';
 import 'package:client/screens/details/season_screen.dart';
 import 'package:client/screens/details_screen.dart';
@@ -398,7 +399,12 @@ void main() {
       };
 
       /// On a device that can open other apps, or not.
-      Future<TestContext> open(WidgetTester tester, FakeApps? apps, {Map<String, Object?> extra = const {}}) async {
+      Future<TestContext> open(
+        WidgetTester tester,
+        FakeApps? apps, {
+        Map<String, Object?> extra = const {},
+        FakeCar? car,
+      }) async {
         final ctx = TestContext(tester, {
           'GET /Items/Latest': [newFilm(1)],
           'GET /Items/m1': newFilm(1, extra: {...links, ...extra}),
@@ -406,7 +412,9 @@ void main() {
             {...newFilm(70), 'Type': 'Trailer'},
           ],
         });
-        ctx.platform.otherApps = apps;
+        ctx.platform
+          ..otherApps = apps
+          ..car = car;
         await ctx.start();
         await ctx.press([down, select]);
         return ctx;
@@ -423,6 +431,25 @@ void main() {
         expect(apps.opened.map((page) => '$page'), ['https://www.youtube.com/watch?v=abc']);
         expect(ctx.platform.player.sessions, isEmpty);
         expect(find.textContaining('youtu.be'), findsNothing);
+        await ctx.finish();
+      });
+
+      testWidgets('is on an open page only while the screen it is on lets another app open', (tester) async {
+        final ctx = await open(tester, FakeApps(), car: FakeCar(CarState.away));
+        final trailer = find.text('Trailer');
+        expect(trailer, findsOneWidget);
+
+        ctx.platform
+          ..otherApps = null
+          ..car!.state.value = CarState.moving;
+        await ctx.settle();
+        expect(trailer, findsNothing);
+
+        ctx.platform
+          ..otherApps = FakeApps()
+          ..car!.state.value = CarState.away;
+        await ctx.settle();
+        expect(trailer, findsOneWidget);
         await ctx.finish();
       });
 

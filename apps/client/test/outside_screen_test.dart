@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/constants.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/details/person_screen.dart';
 import 'package:client/screens/requests/outside_screen.dart';
@@ -660,6 +661,26 @@ void main() {
 
     expect(ctx.platform.otherApps!.opened, [Uri.parse('https://www.youtube.com/watch?v=abc')]);
     expect(server.sent, isEmpty);
+    await ctx.finish();
+  });
+
+  testWidgets('has no trailer once it is on a screen that lets no other app open', (tester) async {
+    final server = OutsideServer();
+    final ctx = TestContext(tester, server.answers);
+    ctx.platform
+      ..otherApps = FakeApps()
+      ..car = FakeCar(CarState.away);
+    await ctx.connectSeerr();
+    await ctx.start();
+    await ctx.openPage(newOutsideFilm());
+    expect(ctx.buttons, ['Request', 'Trailer']);
+
+    ctx.platform
+      ..otherApps = null
+      ..car!.state.value = CarState.moving;
+    await ctx.settle();
+
+    expect(ctx.buttons, ['Request']);
     await ctx.finish();
   });
 

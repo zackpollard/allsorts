@@ -128,6 +128,19 @@ void main() {
     expect(phone.asked.single, ('open', 'https://media.example/web/#/quickconnect?code=483992'));
   });
 
+  test(
+    'opens no other app on the screen of a car, because nothing may take its picture away when that drives',
+    () async {
+      final sut = await phone.load();
+
+      await phone.say('car', 'change', 'moving');
+      expect(sut.otherApps, isNull);
+
+      await phone.say('car', 'change', 'away');
+      expect(sut.otherApps, isNotNull);
+    },
+  );
+
   test('can look for Chromecasts', () async {
     expect((await phone.load()).castSearch, isNotNull);
   });

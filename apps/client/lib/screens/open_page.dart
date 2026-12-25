@@ -5,10 +5,11 @@ import '../components/dialog.dart';
 import '../i18n.dart';
 import '../scope.dart';
 
-/// Shows a page of the web in the browser of this device, for [OtherApps] that are there. When none opens, the address
+/// Shows a page of the web in the browser of this device. When none opens, or there are no [OtherApps] any more, the address
 /// is shown, to be typed elsewhere.
 Future<void> openPage(BuildContext context, Uri page) async {
-  if (!await ServicesScope.of(context).platform.otherApps!.open(page) && context.mounted) {
+  final isOpen = await ServicesScope.of(context).platform.otherApps?.open(page) ?? false;
+  if (!isOpen && context.mounted) {
     await tell(context, title: t('sign_in_no_browser'), detail: '$page');
   }
 }

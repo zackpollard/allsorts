@@ -31,7 +31,7 @@ class Device(
                     result.success(null)
                 }
                 "openInYouTube" -> result.success(openInYouTube(Uri.parse(call.arguments as String)))
-                "open" -> result.success(front.open(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String))))
+                "open" -> result.success(leaveFor(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String))))
                 "icon" -> result.success(icons.find())
                 "showIcon" -> {
                     icons.show(call.arguments as String)
@@ -65,7 +65,10 @@ class Device(
     }
 
     /** Only there, and never in a browser: Google allows none on a TV. Returns whether it opened. */
-    private fun openInYouTube(page: Uri) = findYouTube()?.let { front.open(Intent(Intent.ACTION_VIEW, page).setPackage(it)) } ?: false
+    private fun openInYouTube(page: Uri) = findYouTube()?.let { leaveFor(Intent(Intent.ACTION_VIEW, page).setPackage(it)) } ?: false
+
+    /** Android opens it on the same screen. On that of a car nothing here could take its picture away once that drives. */
+    private fun leaveFor(other: Intent) = !front.isInCar && front.open(other)
 
     /** Goes with the window: once the app is out of sight, the screen does as it is set. */
     private fun keepScreenOn(isOn: Boolean) = front.want("on") {

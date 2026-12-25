@@ -175,8 +175,13 @@ class AndroidPlatform implements ClientPlatform {
   @override
   Network? get network => _hand?.network;
 
+  /// None on the screen of a car, where it would open as well: the app could not take its picture away once the car drives.
   @override
   OtherApps? get otherApps {
+    if (_car?.state.value.isInCar ?? false) {
+      return null;
+    }
+
     if (isNear) {
       return PagesElsewhere(_device);
     }

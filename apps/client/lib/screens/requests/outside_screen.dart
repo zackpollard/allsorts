@@ -68,6 +68,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
       _session.seerr.state.listen((state) => state == SeerrState.on ? _askAgain() : null),
       // It can end long after someone stopped waiting for it. After a no the page may have been behind.
       if (widget.item.type != BaseItemKind.person) _session.requests.acts.listen((_) => _askAgain()),
+      ?ServicesScope.of(context).platform.car?.state.listen((_) => setState(() {})),
     ];
   }
 

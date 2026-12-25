@@ -288,6 +288,17 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is an address to read where no browser may open any more', (tester) async {
+      final ctx = await _open(tester, 'About Everyfin');
+      ctx.platform.otherApps = null;
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Source code')));
+      await ctx.settle();
+
+      expect(find.text('https://github.com/zackpollard/everyfin'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('has a code to scan at a desk', (tester) async {
       final ctx = await _open(tester, 'About Everyfin', window: const Size(1280, 800));
 

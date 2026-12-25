@@ -140,7 +140,7 @@ class _DetailsViewState extends State<_DetailsView> {
 
   /// How often it has had another one.
   int _turns = 0;
-  late final void Function() _stop;
+  late final List<void Function()> _stops;
 
   /// Since this page was opened.
   LastPlayed? _lastPlayed;
@@ -158,7 +158,11 @@ class _DetailsViewState extends State<_DetailsView> {
   @override
   void initState() {
     super.initState();
-    _stop = _session.player.lastPlayed.listen(_onPlayed);
+    _stops = [
+      _session.player.lastPlayed.listen(_onPlayed),
+      // A trailer elsewhere is not to be had on the screen of a car.
+      ?ServicesScope.of(context).platform.car?.state.listen((_) => setState(() {})),
+    ];
     unawaited(_loadRelated());
   }
 
@@ -217,7 +221,9 @@ class _DetailsViewState extends State<_DetailsView> {
 
   @override
   void dispose() {
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
     _seasonChange?.cancel();
     _retry?.cancel();
     super.dispose();
