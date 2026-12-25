@@ -9,5 +9,5 @@ terraform {
   }
 }
 
-# CLOUDFLARE_API_TOKEN: a token that reaches everyfin.org and nothing else.
+# CLOUDFLARE_API_TOKEN: a key of the account that may make others. Only this folder needs it, and only when something here changes.
 provider "cloudflare" {}

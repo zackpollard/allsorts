@@ -24,3 +24,4 @@ apps/client/ios/Runner/GeneratedPluginRegistrant.*
 apps/client/.flutter-plugins-dependencies
 .terraform/
 *.tfplan
+.env

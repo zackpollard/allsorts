@@ -1,8 +1,7 @@
-# The state is in a bucket of its own. AWS_ENDPOINT_URL_S3, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY say where and as whom.
+# The bucket is named when this is set up, see README.md.
 terraform {
   backend "s3" {
-    bucket = "everyfin-tofu-state"
-    key    = "infra.tfstate"
+    key    = "everyfin/domain.tfstate"
     region = "auto"
 
     use_lockfile                = true

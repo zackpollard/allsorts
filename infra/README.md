@@ -1,12 +1,21 @@
 # What runs outside of the app
 
-[OpenTofu](https://opentofu.org) looks after everyfin.org at Cloudflare. A change goes through a pull request that shows its plan, and is applied once it is merged.
+[OpenTofu](https://opentofu.org) looks after everyfin.org at Cloudflare. A change goes through a pull request that shows its plan. It is applied by hand once that is merged.
+
+| Folder | What it looks after | Its key |
+| --- | --- | --- |
+| `domain` | The records of everyfin.org | The one that `access` makes: this domain, its records, nothing else |
+| `access` | That key | One of the account that may make others. Only needed when something in this folder changes |
 
 ```sh
-export CLOUDFLARE_API_TOKEN=… AWS_ENDPOINT_URL_S3=… AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=… TF_VAR_state_passphrase=…
-tofu -chdir=infra init
-tofu -chdir=infra plan
+export AWS_ENDPOINT_URL_S3=… AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…   # The bucket with the states
+export TF_CLI_ARGS_init=-backend-config=bucket=…
+export TF_VAR_state_passphrase=…
+export CLOUDFLARE_API_TOKEN=…
+tofu -chdir=infra/domain init
+tofu -chdir=infra/domain plan
 ```
 
-- The token reaches this one domain. The state is encrypted and in a bucket of its own.
-- No ID of an account and no key belongs into this folder: the repository is public.
+- Whoever can read the states has the key for `domain`: `tofu -chdir=infra/access output -raw domain_token`.
+- The states are encrypted with a passphrase of this project, and lie in the folder `everyfin/` of a bucket that other projects use as well.
+- No ID of an account, no name of a bucket and no key belongs into this folder: the repository is public. GitHub has none of them either, so nothing there can change the domain.
