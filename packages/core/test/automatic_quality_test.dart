@@ -315,6 +315,15 @@ void main() {
     });
   });
 
+  test('songs as they are show nothing about what mobile data could carry', () async {
+    final sut = LineBench(lines['fast']!, bitrate: 128000, isSong: true, length: 240);
+
+    await sut.watch(minutes: 2);
+
+    expect((await sut.connection.getLimit()).measured, costlyBitrate);
+    expect((await sut.connection.getLimit(isMusic: true)).measured, mostCostlyMusicBitrate);
+  });
+
   test('the sound of a film plays through on a line that carries nothing else', () async {
     final sut = LineBench((_) => 0.4, bitrate: 20 * _mbit, isSoundAlone: true);
 

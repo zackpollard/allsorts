@@ -56,12 +56,12 @@ class Connection {
   /// Changes whenever there may be another limit.
   LinePlace get place => (address: _client.baseUrl, way: _network?.way.value);
 
-  /// What came in while something played. A test says more, but only where that costs nothing: there a line that was too
-  /// slow is tried out again soon, and one that nobody has tried out is not known by what little it had to do.
+  /// What came in while something played. A line that was not too slow may carry far more than the little it had to, such as
+  /// a song. So that only counts where it is more than what is known, or than what a video begins with where nothing is ever
+  /// tried out. Elsewhere a line that was too slow is tried out again soon.
   void learnSpeed(LineSpeed speed) {
-    final known = _isMeasured ? _measured : null;
-    final isNews = speed.isMost || (known == null ? _isCostly : speed.usable > known);
-    if (isNews) {
+    final known = _isMeasured ? _measured : (_isCostly ? costlyBitrate : null);
+    if (speed.isMost || (known != null && speed.usable > known)) {
       _notePlace();
       _measured = speed.usable;
       _measuredUntil = _now().add(speed.isMost && !_isCostly ? tooMuchRest : speedTestLifetime);

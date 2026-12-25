@@ -247,6 +247,18 @@ void main() {
       expect((await ctx.sut.getLimit(isMusic: true)).measured, mostCostlyMusicBitrate);
     });
 
+    test('may carry more than what needs less than a careful beginning has shown', () async {
+      final ctx = TestContext(isAtHome: false)..network.way.value = _mobile;
+
+      ctx.sut.learnSpeed(_speed(costlyBitrate - 1));
+      expect((await ctx.sut.getLimit()).measured, costlyBitrate);
+
+      ctx.sut
+        ..learnSpeed(_speed(1000000, isMost: true))
+        ..learnSpeed(_speed(2000000));
+      expect((await ctx.sut.getLimit()).measured, 2000000);
+    });
+
     test('may carry more than anyone wants to pay for', () async {
       final ctx = TestContext(isAtHome: false)..network.way.value = _mobile;
 

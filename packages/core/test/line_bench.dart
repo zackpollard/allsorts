@@ -282,6 +282,8 @@ class _Session implements PlayerSession {
     while (fill == _fill && loadedTo < bench.length) {
       if (buffered >= _ahead) {
         await _sleep(_step);
+        // Nothing is asked for again of a file, so the player of Android counts what is still under way.
+        bench.line.busy += isConverted ? 0 : _step;
         continue;
       }
 
@@ -464,6 +466,7 @@ class LineBench {
   late final profile = Profile(client: _client, logger: logger);
   late final relay = _Relay(this);
   late final _player = _Player(this);
+  late final connection = Connection(client: _client, device: _device, logger: logger, network: network, now: time.now);
   late final QueuePlayer sut = _build();
 
   late final Map<String, Object?> source = {
@@ -504,7 +507,7 @@ class LineBench {
       library: Library(client: client, logger: logger),
       extras: VideoExtras(client: client, logger: logger),
       profile: profile,
-      connection: Connection(client: client, device: _device, logger: logger, network: network, now: time.now),
+      connection: connection,
       device: _device,
       person: PersonPreferences(MemoryStore(), 'p'),
       logger: logger,
