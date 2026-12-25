@@ -71,7 +71,8 @@ class _SongLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Session(:music, :player) = SessionScope.of(context);
+    final session = SessionScope.of(context);
+    final Session(:music) = session;
     final isTouched = Hands.canTouch(context);
     final line = ObserveWhat(
       [music.song],
@@ -80,9 +81,9 @@ class _SongLine extends StatelessWidget {
         focusNode: focusNode,
         onSelect: onSelect,
         onHold: onHold,
-        // While music plays, the key belongs to that.
+        // While anything plays, the key belongs to that.
         onPlay: () {
-          final isFree = player.isIdle;
+          final isFree = !session.isAnythingOn;
           if (isFree) {
             onSelect();
           }

@@ -4,6 +4,8 @@ import 'package:client/icons.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
+import 'package:client/screens/open_item.dart';
+import 'package:client/screens/play_item.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/remote/control_screen.dart';
 import 'package:core/core.dart';
@@ -13,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'live_tv_server.dart' show newChannel;
 import 'music_server.dart';
 import 'other_device.dart';
 import 'test_mouse.dart';
@@ -211,6 +214,56 @@ void main() {
     expect(find.byType(PlayerScreen), findsOneWidget);
     expect(ctx.session.player.playback.position.value.inMinutes, 20);
     await ctx.finish();
+  });
+
+  group('the key for play and pause is for the device', () {
+    testWidgets('from the page of another film', (tester) async {
+      final ctx = await newContext(tester);
+      await control(ctx);
+      await ctx.back();
+      await ctx.press([down, select]);
+      expect(find.byType(DetailsScreen), findsOneWidget);
+
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+
+      expect(ordersTo(ctx), ['Pause']);
+      expect(ctx.server.to('/Sessions/s2/Playing'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('from a list of songs', (tester) async {
+      final ctx = await newContext(tester);
+      ctx.server.answers.addAll(MusicServer().all());
+      await control(ctx);
+      await ctx.back();
+      openItem(tester.element(find.byType(HomeShell)), BaseItemDto(newAlbum(1)));
+      await ctx.settle();
+      await ctx.press([right, right, right, right, right]);
+      expect(focusedSong(tester), 'Song 1');
+
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      expect(ordersTo(ctx), ['Pause']);
+
+      await say(ctx, newDevice());
+      await ctx.settle(remoteGapLimit);
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      expect(ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll['itemIds'], ['s1', 's2', 's3']);
+      await ctx.finish();
+    });
+
+    testWidgets('but goes from its channel to the highlighted one', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.session.devices.choose(SessionInfoDto(newDevice(item: newChannel(1))));
+      final page = tester.element(find.byType(HomeShell));
+
+      expect(playWithKey(page, BaseItemDto(newChannel(1))), isFalse);
+      expect(playWithKey(page, BaseItemDto(newFilm(1))), isFalse);
+      expect(playWithKey(page, BaseItemDto(newChannel(2))), isTrue);
+      await ctx.settle();
+
+      expect(ctx.server.to('/Sessions/s2/Playing').single.uri.queryParametersAll['itemIds'], ['c2']);
+      await ctx.finish();
+    });
   });
 
   group('the controls', () {

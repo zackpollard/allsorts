@@ -585,6 +585,26 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has the key for play and pause also from a highlighted card', (tester) async {
+      final ctx = await newContext(tester, phone: null, window: const Size(1280, 800));
+      await ctx.cast();
+      await ctx.play(newFilm(3));
+      await ctx.settle(connected);
+      await ctx.back();
+      final RemoteDevices(:current) = ctx.session.devices;
+
+      await ctx.press([down, LogicalKeyboardKey.mediaPlayPause]);
+      await ctx.settle(connected);
+      expect((ctx.playing, current.value!.isPlaying), ('m3', false));
+
+      await ctx.press([LogicalKeyboardKey.mediaStop]);
+      await ctx.settle();
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      await ctx.settle(connected);
+      expect((ctx.playing, current.value!.isPlaying), ('m1', true));
+      await ctx.finish();
+    });
+
     testWidgets('goes on here from the same place, and stops there', (tester) async {
       final ctx = await play(tester);
 

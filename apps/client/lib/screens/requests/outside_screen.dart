@@ -242,7 +242,7 @@ class _OutsideScreenState extends State<OutsideScreen> {
       return playWithKey(context, ours);
     }
 
-    final trailer = _session.player.isIdle ? outsideTrailer(context, title.item) : null;
+    final trailer = _session.isAnythingOn ? null : outsideTrailer(context, title.item);
     trailer?.call();
     return trailer != null;
   }

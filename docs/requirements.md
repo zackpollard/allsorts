@@ -1050,6 +1050,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A button shows its effect at once, before the device has confirmed it, and turns back if it did not happen.
 - When the device goes away, the controls close, playing happens here again, and the client says so.
 - Something sent to this client from elsewhere always plays here.
+- The keys for playing (pause, stop, next, back and ahead, and those of a keyboard in DSK-8) are for what that device plays, on every page and on a TV too, as they are for music that plays here. The play key then starts nothing that is highlighted, except that it goes from one channel to another (LTV-5). With nothing on there, it sends what is highlighted.
 
 **Check:** play a series on another device. Pause there and here, move along the time line, change the subtitles, and let the next episode start. Turn the other device off halfway.
 
@@ -1305,7 +1306,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - Up and down are for the buttons over a video as soon as those have the highlight. At a desk it only goes there with Tab, or with Enter, which also pauses a film. Tab goes on from the timeline along the buttons and to an offer such as "Skip intro", and Shift+Tab goes back. The mouse, Space and jumping bring the controls without it. Where the mouse went over a button or clicked it, the arrows are still for the video, while Enter and Tab go on from that button for as long as the mouse is there.
 - They work on every keyboard, also on one at a TV, but there how loud it is belongs to the TV. Digits stay channel numbers, and so does a dash after one of them.
 - They never start or open what is highlighted, and do nothing while someone types.
-- On the page for another device they are for that device, and among photos they are for the slideshow.
+- While something plays on another device that was chosen, they are for that device on every page (DEV-2), and on its own page so are those for how loud it is. Among photos they are for the slideshow.
 
 **Check:** play a film and press each. Open the menu for subtitles, and press Space. Put on some music, go to a page with films, and press Space on a film: the music pauses. Press L, then M twice, and hold -. In a film press down five times, once after moving the mouse, once after a click on the picture, and once after turning the sound off and on with the mouse. Press Tab twice and down, and go to the subtitles with the arrows alone. Press Ctrl+F there, and type a word that has all of these letters. Type the number of a channel over another one.
 

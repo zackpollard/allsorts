@@ -268,7 +268,7 @@ class _DetailsViewState extends State<_DetailsView> {
   /// The same as the button to play, or the one for the next episode once this one was played.
   bool _onPlayKey() {
     final target = _next;
-    if (target == null || !_session.player.isIdle) {
+    if (target == null || _session.isAnythingOn) {
       return playWithKey(context, _item);
     }
 

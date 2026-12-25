@@ -125,7 +125,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
   static const _rowsPerStep = 50;
 
   late final MusicPlayer _music = SessionScope.of(context).music;
-  late final QueuePlayer _player = SessionScope.of(context).player;
+  late final Session _session = SessionScope.of(context);
   late final void Function() _stop;
   late void Function() _stopSongs;
   late final _scroll = HighlightScroll(
@@ -314,8 +314,8 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
         if (!press.isRepeat) {
           widget.onSelect(_index);
         }
-      // While music plays, the key belongs to that.
-      case RemoteKey.play || RemoteKey.playPause when !press.isRepeat && _player.isIdle:
+      // While anything plays, the key belongs to that.
+      case RemoteKey.play || RemoteKey.playPause when !press.isRepeat && !_session.isAnythingOn:
         widget.onSelect(_index);
       case _:
         return false;

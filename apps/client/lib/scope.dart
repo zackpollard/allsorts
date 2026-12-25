@@ -393,6 +393,9 @@ class Session {
   /// Everything this app plays goes through this one player.
   late final QueuePlayer player = _newPlayer();
 
+  /// Whether something is on that the keys for playing are for, here or on the device chosen.
+  bool get isAnythingOn => !player.isIdle || devices.playing != null;
+
   /// Where others ask for something to be played, whether or not anybody sees the app.
   late final entrance = Entrance(player: player, music: music, library: library);
 

@@ -36,16 +36,19 @@ Future<void> playItem(BuildContext context, BaseItemDto item) {
       : session.player.play(item, from: session.player.getResumePoint(item, item.resumePosition));
 }
 
-/// For the play key on something highlighted. What plays already keeps the key to itself, except that it leads from one
-/// channel to another. Returns whether it was used.
+/// For the play key on something highlighted. What plays already, here or on the device chosen, keeps the key to itself,
+/// except that it leads from one channel to another. Returns whether it was used.
 bool playWithKey(BuildContext context, BaseItemDto item) {
-  final Session(:player, :watch) = SessionScope.of(context);
-  if (!player.isIdle) {
-    final channel = watch.channel.value;
-    return channel != null && channel.id != item.id && playBroadcast(context, item);
+  final Session(:isAnythingOn, :player, :watch, :devices) = SessionScope.of(context);
+  if (!isAnythingOn) {
+    return _play(context, item);
   }
 
-  return _play(context, item);
+  final channel = switch (devices.playing) {
+    final RemotePlayer other when player.isIdle => other.isChannel ? other.item : null,
+    _ => watch.channel.value,
+  };
+  return channel != null && channel.id != item.id && playBroadcast(context, item);
 }
 
 /// What pressing the picture of [item] does, on a card where the name opens the page. Null when there is nothing to play,

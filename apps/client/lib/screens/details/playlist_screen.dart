@@ -263,7 +263,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
   }
 
   bool _onPlayKey(int index) {
-    if (_isMoving || !SessionScope.of(context).player.isIdle) {
+    if (_isMoving || SessionScope.of(context).isAnythingOn) {
       return false;
     }
 

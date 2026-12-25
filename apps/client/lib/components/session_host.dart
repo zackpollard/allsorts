@@ -214,9 +214,7 @@ class _SessionHostState extends State<SessionHost> {
   /// something is in front of the video. With another device chosen, they are for what that plays.
   bool _onPress(RemotePress press) {
     final canCallOff = _music.isFetching.value && press.key == RemoteKey.stop;
-    final other = _player.isIdle && _session.devices.current.value?.item != null
-        ? _session.devices.current.value
-        : null;
+    final other = _player.isIdle ? _session.devices.playing : null;
     if (_player.isIdle && other == null && !canCallOff) {
       return false;
     }

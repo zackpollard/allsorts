@@ -126,6 +126,9 @@ class RemoteDevices {
     logger: _logger,
   );
 
+  /// The same while it has something on.
+  RemotePlayer? get playing => current.value?.item == null ? null : current.value;
+
   /// The device that can be controlled from here: the one chosen, or else one that plays anyway.
   RemotePlayer? get controlled => current.value ?? elsewhere.remote.value;
 
