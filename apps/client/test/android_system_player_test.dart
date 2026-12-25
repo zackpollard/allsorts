@@ -51,4 +51,13 @@ void main() {
     expect(title, {'name': 'Song', 'detail': 'Ada', 'picture': picture});
     expect(nothing, isNull);
   });
+
+  test('says whether a video is on', () async {
+    final sut = AndroidSystemPlayer();
+
+    await sut.noteVideo(isOn: true);
+    await sut.noteVideo(isOn: false);
+
+    expect(told, [('video', true), ('video', false)]);
+  });
 }

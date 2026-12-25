@@ -207,6 +207,6 @@ class PlayKeys : MediaButtonReceiver() {
     override fun shouldStartForegroundService(context: Context, intent: Intent): Boolean {
         val outside = Outside.of(context)
         outside.sign(intent)
-        return outside.heard.isThere && !outside.hasFilm
+        return outside.heard.isThere && !outside.hasVideo
     }
 }

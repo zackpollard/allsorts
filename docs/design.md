@@ -381,7 +381,7 @@ A phone ends an app that nobody looks at, unless a service of it stands in front
 - **A pause is not waited out forever.** `SessionKeeper` lets go of player and server after ten minutes, only where there is a way back in from outside.
 - **Who may come in is decided at the door** (`mayComeIn`). A service that a car can find can be found by every app, and without a check any of them could read what someone hears and look through their library. Keys count only when Android has sent them, or our own notice: they carry a word that each phone makes up once. It is kept, because until Android 11 a key for an app that was killed comes with the word that this one had. Whoever starts the service all the same gets nothing. It only stands in front for a moment then, since Android ends an app whose service does not.
 - **On a TV the service is not there at all.** Android asks every app that has one what it could go on with, also on a TV. So the manifest has both parts switched off, and the program switches them on where it finds that it is on a phone. Android remembers that.
-- **A film has no notice.** It stops when nobody sees it, and its small window has the buttons of the session.
+- **A film has no notice.** It stops when nobody sees it, and its small window has the buttons of the session. Dart says while there is one (`SystemPlayer.noteVideo`), so that a key of headphones begins no music in its place.
 - **The queue goes over once**, with names, lengths and the names of pictures, and again only when it is another one. What is known about the title that plays, such as its picture, stands beside it. So Android compares 300 titles by identity when a song changes.
 
 ### Android Auto

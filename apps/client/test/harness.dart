@@ -294,6 +294,9 @@ class FakeControls implements MediaControls {
 class FakeSystemPlayer implements SystemPlayer {
   /// All that was remembered, in order.
   final log = <PlayingTitle?>[];
+
+  /// Each time that a video came or went.
+  final videos = <bool>[];
   late Future<bool> Function() goOn;
   late Future<void> Function() rest;
 
@@ -305,6 +308,9 @@ class FakeSystemPlayer implements SystemPlayer {
 
   @override
   Future<void> remember(PlayingTitle? title) async => log.add(title);
+
+  @override
+  Future<void> noteVideo({required bool isOn}) async => videos.add(isOn);
 }
 
 /// Asks when a test does, like a car, and remembers what it was told to ask for again.

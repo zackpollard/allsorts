@@ -28,4 +28,7 @@ class AndroidSystemPlayer implements SystemPlayer {
     PlayingTitle(:final name, :final detail, :final picture) => {'name': name, 'detail': detail, 'picture': picture},
     null => null,
   });
+
+  @override
+  Future<void> noteVideo({required bool isOn}) => _channel.invokeMethod('video', isOn);
 }

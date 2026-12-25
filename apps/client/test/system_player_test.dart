@@ -35,6 +35,12 @@ Future<void> _play(TestContext ctx, List<String> ids) async {
   await ctx.settle();
 }
 
+Future<void> _playFilm(TestContext ctx) async {
+  ctx.server.answers['GET /Items/m1'] = newFilm(1);
+  unawaited(ctx.session.player.play(BaseItemDto(newFilm(1))));
+  await ctx.settle();
+}
+
 Future<void> _press(TestContext ctx, ControlButton button) async {
   unawaited(ctx.session.entrance.press(ControlPress(button)));
   await ctx.settle();
@@ -117,6 +123,37 @@ void main() {
       expect(ctx.system.log, isEmpty);
       await ctx.finish();
     });
+  });
+
+  testWidgets('says that a video is on until it is over, also while it waits out of sight', (tester) async {
+    final ctx = await _begin(tester);
+    ctx.platform.hasWindow!.value = true;
+    await _play(ctx, ['s1']);
+    expect(ctx.system.videos, isEmpty);
+
+    await _playFilm(ctx);
+    expect(ctx.system.videos, [true]);
+    ctx.platform.hasWindow!.value = false;
+    await ctx.settle();
+    expect(ctx.system.videos, [true]);
+    ctx.platform.hasWindow!.value = true;
+    await ctx.settle();
+    await _press(ctx, ControlButton.stop);
+
+    expect(ctx.system.videos, [true, false]);
+    await ctx.finish();
+  });
+
+  testWidgets('says that no video is on any more once somebody else is here', (tester) async {
+    final ctx = await _begin(tester);
+    ctx.platform.hasWindow!.value = true;
+    await _playFilm(ctx);
+
+    await ctx.services.accounts.signIn(_other, address: Uri.parse('http://server'));
+    await ctx.settle();
+
+    expect(ctx.system.videos, [true, false]);
+    await ctx.finish();
   });
 
   group('goes on', () {

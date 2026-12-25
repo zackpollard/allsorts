@@ -73,8 +73,8 @@ class Outside private constructor(private val app: Context) {
     private var isPutAway = true
     private var isEnding = false
 
-    /** Whether a film was what played last. It waits for somebody who looks, so a key of headphones begins nothing else instead. */
-    var hasFilm = false
+    /** Whether a video is on, also one that waits for somebody who looks: a key of headphones begins nothing else instead. */
+    var hasVideo = false
         private set
 
     /** How often somebody has asked for something to begin. */
@@ -123,6 +123,7 @@ class Outside private constructor(private val app: Context) {
                     Heard(it["name"] as String, it["detail"] as String?, it["picture"] as ByteArray?)
                 },
             )
+            "video" -> hasVideo = call.arguments()!!
             else -> return result.notImplemented()
         }
         result.success(null)
@@ -142,7 +143,6 @@ class Outside private constructor(private val app: Context) {
             return letGo()
         }
 
-        hasFilm = playing.title.isVideo
         if (!isHeld) {
             isHeld = app.bindService(Intent(app, PlayService::class.java), hold, Context.BIND_AUTO_CREATE)
         }
@@ -229,7 +229,7 @@ class Outside private constructor(private val app: Context) {
 
     /** Newer versions give the sound only to an app that somebody looks at or whose service stands in front, which takes a moment. */
     private fun inFront(wish: () -> Unit) {
-        if (hasFilm && player.playing != null || service?.isPlaybackOngoing == true) {
+        if (player.playing?.title?.isVideo == true || service?.isPlaybackOngoing == true) {
             return wish()
         }
 
@@ -315,6 +315,7 @@ class Outside private constructor(private val app: Context) {
         systemPlayer = null
         tree = null
         isReady = false
+        hasVideo = false
         forDart.clear()
         forFront.clear()
         isPutAway = true

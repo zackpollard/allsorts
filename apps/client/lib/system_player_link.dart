@@ -18,6 +18,7 @@ class SystemPlayerLink {
        _session = session,
        _services = services {
     _stopFollowing = session.listen((_) => _changePerson());
+    _hasVideo.listen((isOn) => unawaited(player.noteVideo(isOn: isOn)));
     _hearFrom(session.value);
     if (_last == null) {
       _tell();
@@ -32,7 +33,8 @@ class SystemPlayerLink {
   final Observable<Session?> _session;
   final Services _services;
   late final void Function() _stopFollowing;
-  void Function()? _stopHearing;
+  List<void Function()> _stopHearing = const [];
+  final _hasVideo = Observable(false);
 
   /// The title that the device was told of last.
   String? _told;
@@ -41,13 +43,23 @@ class SystemPlayerLink {
 
   void close() {
     _stopFollowing();
-    _stopHearing?.call();
+    for (final stop in _stopHearing) {
+      stop();
+    }
   }
 
   void _hearFrom(Session? session) {
-    _stopHearing?.call();
-    _stopHearing = session?.memory.last.listen((_) => _last?.id == _told ? null : _tell());
+    for (final stop in _stopHearing) {
+      stop();
+    }
+    _stopHearing = [
+      ?session?.memory.last.listen((_) => _last?.id == _told ? null : _tell()),
+      ?session?.player.state.listen((_) => _noteVideo()),
+    ];
+    _noteVideo();
   }
+
+  void _noteVideo() => _hasVideo.value = _session.value?.player.hasVideo ?? false;
 
   /// What the one before heard is nobody else's business.
   void _changePerson() {

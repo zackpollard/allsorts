@@ -127,6 +127,9 @@ abstract interface class SystemPlayer {
 
   /// What someone could go on with, which the device offers also while the app does not run. Null for nothing.
   Future<void> remember(PlayingTitle? title);
+
+  /// Whether a video is on here. It may also wait for someone who looks, and then a key begins nothing else instead.
+  Future<void> noteVideo({required bool isOn});
 }
 
 /// What somebody may ask for where the device draws a [MediaTree] itself. Everything throws a [MediaException] that says
