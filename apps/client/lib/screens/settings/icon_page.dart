@@ -86,7 +86,7 @@ class IconPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SettingsPage.of(
     title: t('app_icon'),
-    text: t(choice.isPassing ? 'app_icon_while_open' : 'app_icon_everywhere'),
+    text: t('app_icon_${keyOf(choice.reach)}'),
     child: Observe(
       choice.icon,
       builder: (context, present) => CustomScrollView(

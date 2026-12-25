@@ -59,7 +59,7 @@ class MacPlatform extends ComputerPlatform {
     return MacPlatform._(
       deviceName: deviceName,
       computer: computer,
-      iconChoice: WindowIcon(files.store, logger),
+      iconChoice: WindowIcon(files.store, logger, reach: IconReach.whileOpen),
       files: files,
       http: http,
       mpv: mpv,

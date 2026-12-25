@@ -1001,8 +1001,8 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 | iPhone, iPad | Everywhere that iOS shows the app. iOS says so itself, and wants an "OK" for that |
 | Mac | In the Dock and with Cmd+Tab, while the app is open. Everywhere else it stays the one that it came with, and so does the app itself for as long as it is closed |
 | Windows | On the window, on the taskbar and in the Start menu, for good. An app that was pinned to the taskbar keeps the icon it had then, until somebody pins it again. The page says so. The program itself keeps the one that it came with |
-| Linux, on X11 | On the window and wherever the desktop shows that, while the app is open |
-| Linux, on Wayland | Nowhere. The desktop takes the icon from what is installed, so the settings have no such page |
+| Linux, on X11 | On the window and wherever the desktop shows that, while the app is open. A desktop that has the app in its menu may go on showing the first one, on the taskbar or everywhere, and the page says so |
+| Linux, in GNOME and on Wayland | Nowhere. The desktop takes the icon from what is installed, so the settings have no such page |
 | Samsung TV | Nowhere, for the same reason |
 
 **Check:** put the app on the home screen, choose Settings > Display > App icon and another one: the app stays open on that page, and the home screen has the new one. Start it from there. Do it again while music plays: nothing is heard of it. Install the same version once more: the icon is still the chosen one, and "opens again after an update" (VER-2) still holds. On a phone switch on icons in one colour: three fins can be told apart. On Windows look at the window, the taskbar and the Start menu, start the app anew and look again. On a Mac quit the app: the Dock has the first one again, and `codesign --verify` finds nothing wrong. Go through the six with a remote, a mouse, a finger and a screen reader. Choose Bright, make the window as low as it goes and open the page again: Bright and its name are in sight.

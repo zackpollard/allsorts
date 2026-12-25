@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:client/app_icon.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/android/android_platform.dart';
+import 'package:client/platform/platform.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -135,7 +136,7 @@ void main() {
     description['icon'] = 'moonlight';
     final sut = (await load()).iconChoice;
     await pumpEventQueue();
-    expect((sut.icon.value, sut.isPassing), (AppIcon.moonlight, false));
+    expect((sut.icon.value, sut.reach), (AppIcon.moonlight, IconReach.everywhere));
 
     expect(await sut.choose(AppIcon.seaGreen), isTrue);
 

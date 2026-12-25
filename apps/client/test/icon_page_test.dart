@@ -3,6 +3,7 @@ import 'package:client/components/app_sign.dart';
 import 'package:client/components/focus_frame.dart';
 import 'package:client/components/lower_edge.dart';
 import 'package:client/icons.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/settings/icon_page.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -28,14 +29,14 @@ String _present(WidgetTester tester) {
 Future<TestContext> _open(
   WidgetTester tester, {
   AppIcon? icon = AppIcon.sunset,
-  bool isPassing = false,
+  IconReach reach = IconReach.everywhere,
   Size? window,
   Size? phone,
   EdgeInsets edges = EdgeInsets.zero,
   double textScale = 1,
 }) async {
   final ctx = TestContext(tester, {});
-  ctx.platform.iconChoice = FakeIconChoice(isPassing: isPassing)..icon.value = icon;
+  ctx.platform.iconChoice = FakeIconChoice(reach: reach)..icon.value = icon;
   await ctx.start(window: window, phone: phone, edges: edges, textScale: textScale);
   await ctx.openSettings('Display');
   await ctx.choose('App icon');
@@ -91,14 +92,15 @@ void main() {
     await ctx.finish();
   });
 
-  for (final (isPassing, said) in [
-    (false, find.textContaining('home screen')),
-    (true, find.textContaining('while it is open')),
+  for (final (reach, said) in [
+    (IconReach.everywhere, 'The home screen shows'),
+    (IconReach.whileOpen, 'while it is open.'),
+    (IconReach.onWindow, 'you may still see the first one'),
   ]) {
-    testWidgets('says how far it goes where it ${isPassing ? 'ends with the app' : 'stays'}', (tester) async {
-      final ctx = await _open(tester, isPassing: isPassing);
+    testWidgets('says how far it goes where that is ${reach.name}', (tester) async {
+      final ctx = await _open(tester, reach: reach);
 
-      expect(said, findsOneWidget);
+      expect(find.textContaining(said), findsOneWidget);
       await ctx.finish();
     });
   }

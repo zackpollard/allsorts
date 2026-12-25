@@ -59,9 +59,10 @@ FlMethodResponse* Device::Answer(const gchar* method, FlValue* value) {
     return screen_.Keep(fl_value_get_bool(value)) ? success() : failure("Nobody here to ask for it");
   }
 
-  if (strcmp(method, "hasIcon") == 0) {
-    // On Wayland GTK 3 has no way to say it, and what is installed decides.
-    return success(fl_value_new_bool(GDK_IS_X11_DISPLAY(gdk_display_get_default())));
+  if (strcmp(method, "windowManager") == 0) {
+    GdkScreen* screen = gtk_window_get_screen(window_);
+    return success(GDK_IS_X11_SCREEN(screen) ? fl_value_new_string(gdk_x11_screen_get_window_manager_name(screen))
+                                             : nullptr);
   }
 
   if (strcmp(method, "showIcon") == 0) {

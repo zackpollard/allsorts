@@ -416,13 +416,13 @@ class FakeMenus implements AppMenus {
 }
 
 class FakeIconChoice implements IconChoice {
-  FakeIconChoice({this.isPassing = false});
+  FakeIconChoice({this.reach = IconReach.everywhere});
 
   /// Whether the device refuses.
   bool isBroken = false;
 
   @override
-  final bool isPassing;
+  final IconReach reach;
 
   @override
   final Observable<AppIcon?> icon = Observable(null);

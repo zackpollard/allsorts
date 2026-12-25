@@ -60,6 +60,7 @@
   "app_icon_failed": "The icon could not be changed",
   "app_icon_jellyfin_blue": "Jellyfin blue",
   "app_icon_moonlight": "Moonlight",
+  "app_icon_on_window": "The app has the one you choose while it is open. If it is in the menu of your desktop, you may still see the first one.",
   "app_icon_sea_green": "Sea green",
   "app_icon_sunset": "Sunset",
   "app_icon_while_open": "The app has the one you choose while it is open.",

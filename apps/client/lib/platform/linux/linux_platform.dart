@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../platform.dart';
 import '../shared/computer.dart';
 import '../shared/computer_platform.dart';
 import '../shared/linux_clock.dart';
@@ -44,12 +45,11 @@ class LinuxPlatform extends ComputerPlatform {
     final program = File(Platform.resolvedExecutable).parent.path;
     LicenseRegistry.addLicense(() => readPlayerLicences(Directory('$program/share/licences')));
     final computer = Computer(logger);
-    // Wayland leaves the icon of a window to what is installed.
-    final hasIcon = Computer.channel.invokeMethod<bool>('hasIcon');
+    final windowManager = Computer.channel.invokeMethod<String>('windowManager');
     final files = await computer.openFolders();
     return LinuxPlatform._(
       computer: computer,
-      iconChoice: await hasIcon == true ? WindowIcon(files.store, logger) : null,
+      iconChoice: _showsIcons(await windowManager) ? WindowIcon(files.store, logger, reach: IconReach.onWindow) : null,
       files: files,
       http: http,
       mpv: await opening,
@@ -57,6 +57,10 @@ class LinuxPlatform extends ComputerPlatform {
       logger: logger,
     );
   }
+
+  /// Whether anyone sees the icon of a window. On Wayland, which has no [windowManager], and in GNOME that of the installed
+  /// app is all there is.
+  static bool _showsIcons(String? windowManager) => windowManager != null && windowManager != 'GNOME Shell';
 
   final VideoTexture _texture;
   final MpvPlayer? _player;

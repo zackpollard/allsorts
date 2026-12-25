@@ -23,7 +23,7 @@ class SystemIcon implements IconChoice {
   final Observable<AppIcon?> icon = Observable(null);
 
   @override
-  bool get isPassing => false;
+  IconReach get reach => IconReach.everywhere;
 
   Future<void> _find(Future<AppIcon> Function() find) async {
     try {

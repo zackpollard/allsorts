@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:client/platform/linux/linux_discovery.dart';
 import 'package:client/platform/linux/linux_platform.dart';
 import 'package:client/platform/linux/sound_outputs.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/lan_cast_search.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,16 +78,17 @@ void main() {
     expect(sut.castSearch, isA<LanCastSearch>());
   });
 
-  for (final hasIcon in [true, false]) {
-    test(
-      '${hasIcon ? 'lets' : 'does not let'} someone choose an icon where a window can${hasIcon ? '' : 'not'} have one',
-      () async {
-        PretendComputer(answers: {'hasIcon': hasIcon});
-        final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+  for (final (place, manager, reach) in [
+    ('a desktop that shows the icon of a window', 'KWin', IconReach.onWindow),
+    ('GNOME, which shows only what is installed', 'GNOME Shell', null),
+    ('Wayland, where a window has none', null, null),
+  ]) {
+    test('${reach == null ? 'offers no' : 'offers a'} choice of the icon on $place', () async {
+      PretendComputer(answers: {'windowManager': manager});
+      final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
 
-        expect(sut.iconChoice?.isPassing, hasIcon ? isTrue : isNull);
-      },
-    );
+      expect(sut.iconChoice?.reach, reach);
+    });
   }
 
   test('closes its window to end the app', () async {

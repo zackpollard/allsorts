@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../constants.dart';
+import '../platform.dart';
 import '../shared/computer.dart';
 import '../shared/computer_platform.dart';
 import '../shared/input_methods.dart';
@@ -62,7 +63,7 @@ class WindowsPlatform extends ComputerPlatform {
     Timer(_patience, player.load);
     return WindowsPlatform._(
       computer: computer,
-      iconChoice: WindowIcon(files.store, logger, isPassing: false),
+      iconChoice: WindowIcon(files.store, logger, reach: IconReach.everywhere),
       files: files,
       http: http,
       layer: layer,

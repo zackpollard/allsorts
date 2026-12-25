@@ -169,13 +169,24 @@ abstract interface class MediaTreeHost {
 /// What people can use the app with, besides a remote.
 typedef AtHand = ({bool touch, bool pointer, bool keyboard});
 
+/// Where a device shows the icon that somebody chose.
+enum IconReach {
+  /// Wherever it shows the app, for good.
+  everywhere,
+
+  /// Wherever it shows the app, while that is open.
+  whileOpen,
+
+  /// On the window. The desktop may go on showing what is installed, even while the app is open.
+  onWindow,
+}
+
 /// The icon that the device shows for the app.
 abstract interface class IconChoice {
   /// Null until the device has said which one it is.
   Observable<AppIcon?> get icon;
 
-  /// Whether it is another one only while the app is open.
-  bool get isPassing;
+  IconReach get reach;
 
   /// Returns whether the device did it.
   Future<bool> choose(AppIcon icon);

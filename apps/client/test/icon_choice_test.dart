@@ -1,4 +1,5 @@
 import 'package:client/app_icon.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/system_icon.dart';
 import 'package:client/platform/shared/window_icon.dart';
 import 'package:flutter/services.dart';
@@ -22,7 +23,7 @@ void main() {
     List<Object?> shown() => [for (final call in computer.calls) (call.method, call.arguments)];
 
     test('is the one of the program until somebody chooses, and then nothing is asked at the start', () async {
-      final sut = WindowIcon(store, logger);
+      final sut = WindowIcon(store, logger, reach: IconReach.whileOpen);
       await pumpEventQueue();
 
       expect(sut.icon.value, AppIcon.sunset);
@@ -30,8 +31,8 @@ void main() {
     });
 
     test('is shown at once, and again at every start', () async {
-      expect(await WindowIcon(store, logger).choose(AppIcon.coralReef), isTrue);
-      final sut = WindowIcon(store, logger);
+      expect(await WindowIcon(store, logger, reach: IconReach.whileOpen).choose(AppIcon.coralReef), isTrue);
+      final sut = WindowIcon(store, logger, reach: IconReach.whileOpen);
       await pumpEventQueue();
 
       expect(sut.icon.value, AppIcon.coralReef);
@@ -39,17 +40,17 @@ void main() {
     });
 
     test('goes back to the one of the program', () async {
-      await WindowIcon(store, logger).choose(AppIcon.bright);
+      await WindowIcon(store, logger, reach: IconReach.whileOpen).choose(AppIcon.bright);
 
-      await WindowIcon(store, logger).choose(AppIcon.sunset);
-      final sut = WindowIcon(store, logger);
+      await WindowIcon(store, logger, reach: IconReach.whileOpen).choose(AppIcon.sunset);
+      final sut = WindowIcon(store, logger, reach: IconReach.whileOpen);
 
       expect(sut.icon.value, AppIcon.sunset);
       expect(shown().last, ('showIcon', 'sunset'));
     });
 
     test('is shown at every start where it is kept outside of the window, also the one of the program', () async {
-      final sut = WindowIcon(store, logger, isPassing: false);
+      final sut = WindowIcon(store, logger, reach: IconReach.everywhere);
       await pumpEventQueue();
 
       expect(sut.icon.value, AppIcon.sunset);
@@ -57,7 +58,7 @@ void main() {
     });
 
     test('stays as it is when the system refuses', () async {
-      final sut = WindowIcon(store, logger);
+      final sut = WindowIcon(store, logger, reach: IconReach.whileOpen);
       computer.refusal = PlatformException(code: 'failed');
 
       expect(await sut.choose(AppIcon.bright), isFalse);
