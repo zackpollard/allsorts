@@ -12,6 +12,7 @@ import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
+import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -20,40 +21,72 @@ import '../../theme.dart';
 import 'live_shelves.dart';
 import 'live_tv_actions.dart';
 
-/// What was recorded. Where cards are small, what is being recorded now stands above them, with both ways to watch it: a
-/// card can be pressed for one thing only.
-class RecordingsView extends StatefulWidget {
+/// What was recorded, and what is being recorded now.
+class RecordingsView extends StatelessWidget {
   const RecordingsView({super.key, required this.focusNode});
 
   final FocusNode focusNode;
 
   @override
-  State<RecordingsView> createState() => _RecordingsViewState();
+  Widget build(BuildContext context) => Room.of(context).isAmple
+      ? LiveShelves(
+          list: (liveTv) => liveTv.getRecordingShelves(),
+          emptyMessage: t('recordings_empty'),
+          focusNode: focusNode,
+        )
+      : _RowsAbove(focusNode: focusNode);
 }
 
-class _RecordingsViewState extends State<RecordingsView> {
-  late final LiveTv _liveTv = SessionScope.of(context).liveTv;
-  late final void Function() _stop;
+/// Where cards are small, what is being recorded now stands above them, with both ways to watch it: a card can be
+/// pressed for one thing only.
+class _RowsAbove extends StatefulWidget {
+  const _RowsAbove({required this.focusNode});
+
+  final FocusNode focusNode;
+
+  @override
+  State<_RowsAbove> createState() => _RowsAboveState();
+}
+
+class _RowsAboveState extends State<_RowsAbove> {
+  late final Session _session = SessionScope.of(context);
+  late final List<void Function()> _stops;
+  late final Timer _clock;
   List<TimerInfoDto> _running = const [];
 
   @override
   void initState() {
     super.initState();
-    _stop = _liveTv.revision.listen((_) => unawaited(_load()));
+    _stops = [
+      _session.liveTv.revision.listen((_) => unawaited(_load())),
+      _session.library.revision.listen((_) => unawaited(_load())),
+    ];
+    _clock = Timer.periodic(programmeTick, (_) => _renew());
     unawaited(_load());
   }
 
   @override
   void dispose() {
-    _stop();
+    _clock.cancel();
+    for (final stop in _stops) {
+      stop();
+    }
     super.dispose();
+  }
+
+  /// A recording ends while nobody touches anything, often some minutes after its programme.
+  void _renew() {
+    final now = _session.liveTv.now();
+    if (_running.any((timer) => Programme.ofTimer(timer)?.isOverAt(now) ?? true)) {
+      unawaited(_load());
+    }
   }
 
   /// All the others are worth showing without them.
   Future<void> _load() async {
     final logger = ServicesScope.of(context).logger;
     try {
-      final timers = await _liveTv.getRunningTimers();
+      final timers = await _session.liveTv.getRunningTimers();
       if (mounted) {
         setState(() => _running = timers);
       }
@@ -63,31 +96,26 @@ class _RecordingsViewState extends State<RecordingsView> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final hasRows = !Room.of(context).isAmple;
-    return LiveShelves(
-      key: ValueKey(hasRows),
-      list: (liveTv) => [
-        for (final shelf in liveTv.getRecordingShelves())
-          if (!hasRows || shelf.kind != ShelfKind.recordings) shelf,
-      ],
-      emptyMessage: t('recordings_empty'),
-      focusNode: widget.focusNode,
-      above: [
-        if (hasRows)
-          for (final (index, timer) in _running.indexed)
-            Section.flowing(
-              id: timer.id,
-              builder: (node, {required isAutofocused}) => _RunningRecording(
-                timer: timer,
-                title: index == 0 ? t('recording_now') : null,
-                focusNode: node,
-                isAutofocused: isAutofocused,
-              ),
-            ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => LiveShelves(
+    list: (liveTv) => [
+      for (final shelf in liveTv.getRecordingShelves())
+        if (shelf.kind != ShelfKind.recordings) shelf,
+    ],
+    emptyMessage: t('recordings_empty'),
+    focusNode: widget.focusNode,
+    above: [
+      for (final (index, timer) in _running.indexed)
+        Section.flowing(
+          id: timer.id,
+          builder: (node, {required isAutofocused}) => _RunningRecording(
+            timer: timer,
+            title: index == 0 ? t('recording_now') : null,
+            focusNode: node,
+            isAutofocused: isAutofocused,
+          ),
+        ),
+    ],
+  );
 }
 
 class _RunningRecording extends StatelessWidget {

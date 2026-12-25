@@ -130,6 +130,33 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('goes when it is over, though nobody says so', (tester) async {
+      final ctx = await open(newServer(tester));
+      // The server is there all the time, or everything would load again once it is back.
+      Future<void> pass(int minutes) async {
+        for (var i = 0; i < 2 * minutes; i++) {
+          ctx.socket.emit(SessionMessageType.keepAlive);
+          await tester.pump(keepAliveInterval);
+        }
+      }
+
+      ctx.server.answers['GET $timersPath'] = newPage(const []);
+      await pass(48);
+      expect(find.text(t('recording_now')), findsOneWidget);
+      await pass(3);
+      expect(find.text(t('recording_now')), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('is a card on a television, and asked for once', (tester) async {
+      final server = newServer(tester);
+      final ctx = await server.open(tab: LiveTvTab.recordings);
+
+      expect(find.text(t('watch_live')), findsNothing);
+      expect(ctx.server.requests.where((it) => it.uri.path == timersPath), hasLength(1));
+      await ctx.finish();
+    });
+
     testWidgets('hides nothing else when the server does not say', (tester) async {
       final server = newServer(tester);
       server.context.server.answers['GET $timersPath'] = 500;
