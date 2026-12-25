@@ -469,6 +469,16 @@ void main() {
       expect(ctx.wait(200, incoming: [40]).next, isNull);
     });
 
+    test('was not too much where the player began anew before the change', () {
+      final ctx = TestContext(current: 6)
+        ..isGivenUp = true
+        ..wait(60, incoming: [4], buffered: 10, change: -0.3)
+        ..sut.noteOpening()
+        ..sut.noteChange();
+
+      expect(ctx.wait(200, incoming: [20]).next, 8);
+    });
+
     test('was not too much where nothing came of getting less, because the line had more again', () {
       final ctx = TestContext(current: 6)..isGivenUp = true;
       expect(ctx.wait(60, incoming: [4], buffered: 10, change: -0.3).next, 3);
