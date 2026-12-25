@@ -4,8 +4,9 @@
   measure_ios.py <folder for what it finds> <folder with server.json>...
       --start "<command>"   starts the app anew on the device, and --front "<command>" brings it back to the front. Without --front
                             whatever needs it is left out. With install_ios.sh on a Mac these are
-                              ssh <Mac> xcrun devicectl device process launch --terminate-existing --device <device> <name of the app> -apart
-                              ssh <Mac> xcrun devicectl device process launch --device <device> <name of the app> -apart
+                              ssh <Mac> xcrun devicectl device process launch --terminate-existing --device <device> <name of the app> -- -apart
+                              ssh <Mac> xcrun devicectl device process launch --device <device> <name of the app> -- -apart
+                            devicectl takes the word for options of its own when "--" is not before it
       --library <folder>    another test server, with a library that is too long to be fetched at once
       --only films,music    only these parts
 
