@@ -88,6 +88,7 @@ class DevBridge {
     SchedulerBinding.instance.addTimingsCallback(_onFrames);
     HardwareKeyboard.instance.addHandler(_heard.onKey);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_heard.onPointer);
+    FocusManager.instance.addListener(_heard.onFocus);
     AppLifecycleListener(onStateChange: (state) => _tellUse(state.name));
     _opening = _timeOpening(opening, launch);
     unawaited(_follow());
@@ -165,7 +166,7 @@ class DevBridge {
       // Letters for a field at a desk come from the system and not from the keys.
       case 'type' when DeskText.inUse != null:
         _begin();
-        DeskText.fill(value);
+        _heard.ignore(() => DeskText.fill(value));
       case 'type':
         for (final character in value.split('')) {
           _press(LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
@@ -402,9 +403,11 @@ class DevBridge {
   PhysicalKeyboardKey _physical(LogicalKeyboardKey key) => PhysicalKeyboardKey(key.keyId);
 
   void _send(KeyEvent event) {
-    _heard.ignore(() => HardwareKeyboard.instance.handleKeyEvent(event));
-    // ignore: deprecated_member_use
-    ServicesBinding.instance.keyEventManager.keyMessageHandler?.call(KeyMessage([event], null));
+    _heard.ignore(() {
+      HardwareKeyboard.instance.handleKeyEvent(event);
+      // ignore: deprecated_member_use
+      ServicesBinding.instance.keyEventManager.keyMessageHandler?.call(KeyMessage([event], null));
+    });
   }
 
   Future<void> _screenshot(String name) async {
