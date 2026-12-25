@@ -84,6 +84,9 @@ class PlayQueue {
   int _names = 0;
   bool _isAdopted = false;
 
+  /// Goes up with each new queue, so that what was taken out of one never gets into another.
+  int _queues = 0;
+
   /// Someone else decides what is in it, so nothing may be added on our own account.
   bool get isAdopted => _isAdopted;
 
@@ -92,6 +95,7 @@ class PlayQueue {
 
   void replace(List<BaseItemDto> items, {int start = 0, bool isShuffled = false}) {
     _isAdopted = false;
+    _queues++;
     _ordered = _name(items);
     _set(entries: _ordered, index: start, repeat: RepeatMode.repeatNone, order: PlaybackOrder.defaultValue);
     if (isShuffled) {
@@ -102,6 +106,7 @@ class PlayQueue {
   /// Takes over a queue that has names already, such as that of a group watching together.
   void adopt(List<QueueEntry> entries, {required int index, RepeatMode? repeat, PlaybackOrder? order}) {
     _isAdopted = true;
+    _queues++;
     _ordered = [...entries];
     _set(entries: _ordered, index: index, repeat: repeat, order: order);
   }
@@ -187,6 +192,32 @@ class PlayQueue {
 
     _ordered = [..._ordered.where((entry) => entry.id != id)];
     _keep(current, [...state.value.entries.where((entry) => entry.id != id)]);
+  }
+
+  /// As [remove]. Returns what puts it back where it was, as long as there is this queue. Null where a [director] decides,
+  /// who only ever puts something at the end, and for the one playing.
+  void Function()? takeOut(String id) {
+    final QueueState(:entries, :current) = state.value;
+    final place = entries.indexWhere((entry) => entry.id == id);
+    final orderedPlace = _ordered.indexWhere((entry) => entry.id == id);
+    remove(id);
+    if (director != null || place < 0 || current?.id == id) {
+      return null;
+    }
+
+    final entry = entries[place];
+    final queue = _queues;
+    return () => _putBack(entry, place: place, orderedPlace: orderedPlace, queue: queue);
+  }
+
+  void _putBack(QueueEntry entry, {required int place, required int orderedPlace, required int queue}) {
+    final QueueState(:entries, :current) = state.value;
+    if (current == null || queue != _queues || entries.any((other) => other.id == entry.id)) {
+      return;
+    }
+
+    _ordered = [..._ordered]..insert(min(orderedPlace, _ordered.length), entry);
+    _keep(current, [...entries]..insert(min(place, entries.length), entry));
   }
 
   /// Takes away everything but the one playing.
@@ -275,6 +306,7 @@ class PlayQueue {
 
   void clear() {
     _isAdopted = false;
+    _queues++;
     _ordered = const [];
     state.value = const QueueState();
   }

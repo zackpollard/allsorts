@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/fake.dart';
 import 'package:test/test.dart';
 
 List<BaseItemDto> _items(String ids) => [
@@ -13,6 +14,13 @@ String _ids(PlayQueue queue) => queue.state.value.entries.map((entry) => entry.i
 String? _current(PlayQueue queue) => queue.state.value.current?.item.id;
 
 QueueEntry _entry(PlayQueue queue, String id) => queue.state.value.entries.firstWhere((entry) => entry.item.id == id);
+
+class _Director extends Fake implements PlaybackDirector {
+  final removed = <String>[];
+
+  @override
+  Future<void> remove(String id) async => removed.add(id);
+}
 
 void main() {
   PlayQueue newSut(String ids, {int start = 0}) => PlayQueue(random: Random(1))..replace(_items(ids), start: start);
@@ -103,6 +111,70 @@ void main() {
     sut.remove(_entry(sut, 'c').id);
 
     expect((_ids(sut), _current(sut)), ('dbc', 'c'));
+  });
+
+  group('what was taken out', () {
+    test('goes back to where it was, also in the original order', () {
+      final sut = newSut('abcdef', start: 2)..setOrder(PlaybackOrder.shuffle);
+      final shuffled = _ids(sut);
+
+      final putBack = sut.takeOut(_entry(sut, 'e').id)!;
+      expect(_ids(sut), shuffled.replaceAll('e', ''));
+      putBack();
+
+      expect(_ids(sut), shuffled);
+      sut.setOrder(PlaybackOrder.defaultValue);
+      expect(_ids(sut), 'abcdef');
+      expect(_current(sut), 'c');
+    });
+
+    test('goes to the end when the queue got shorter meanwhile', () {
+      final sut = newSut('abcd');
+
+      final putBack = sut.takeOut(_entry(sut, 'd').id)!;
+      sut.keepCurrent();
+      putBack();
+
+      expect(_ids(sut), 'ad');
+    });
+
+    test('goes back only once', () {
+      final sut = newSut('abc');
+
+      sut.takeOut(_entry(sut, 'b').id)!
+        ..call()
+        ..call();
+
+      expect(_ids(sut), 'abc');
+    });
+
+    for (final (name, end) in <(String, void Function(PlayQueue queue))>[
+      ('another one began', (queue) => queue.replace(_items('xy'))),
+      ('someone else took over', (queue) => queue.adopt([QueueEntry(id: 'x', item: _items('x').single)], index: 0)),
+      ('nothing plays', (queue) => queue.clear()),
+    ]) {
+      test('stays away once $name', () {
+        final sut = newSut('abc');
+        final putBack = sut.takeOut(_entry(sut, 'b').id)!;
+        end(sut);
+        final ids = _ids(sut);
+
+        putBack();
+
+        expect(_ids(sut), ids);
+      });
+    }
+
+    test('cannot come back where someone else decides, and the one playing never leaves', () {
+      final sut = newSut('abc');
+      expect(sut.takeOut(_entry(sut, 'a').id), isNull);
+      expect(_ids(sut), 'abc');
+      final director = sut.director = _Director();
+
+      expect(sut.takeOut(_entry(sut, 'b').id), isNull);
+
+      expect(director.removed, [_entry(sut, 'b').id]);
+    });
   });
 
   test('what is known about an item changes wherever it is, and nothing else does', () {
