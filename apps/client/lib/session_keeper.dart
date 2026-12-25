@@ -156,7 +156,6 @@ class SessionKeeper {
 
     _isAsleep = false;
     _resume();
-    _session.devices.show();
     _comeBackToCast();
     _followCar();
     unawaited(_session.comeback?.comeBack());
@@ -210,6 +209,8 @@ class SessionKeeper {
     _session.controls?.start();
     _session.events.open();
     _session.devices.wake();
+    // Also after a sleep in sight, when nobody had to come back.
+    _isSeen() ? _session.devices.show() : null;
   }
 
   /// Something may be asked for while nobody sees the app, or while it asks who is there. Music has all it needs back

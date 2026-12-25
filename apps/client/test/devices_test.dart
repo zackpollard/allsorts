@@ -1,6 +1,7 @@
 import 'package:client/components/line_mouse.dart';
 import 'package:client/constants.dart';
 import 'package:client/icons.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/player_screen.dart';
@@ -17,7 +18,12 @@ import 'other_device.dart';
 import 'test_mouse.dart';
 
 void main() {
-  Future<TestContext> newContext(WidgetTester tester, {List<Object>? devices, Size? window}) async {
+  Future<TestContext> newContext(
+    WidgetTester tester, {
+    List<Object>? devices,
+    Size? window,
+    void Function(FakePlatform platform)? begin,
+  }) async {
     final ctx = TestContext(tester, {
       'GET /Sessions': devices ?? [newDevice()],
       'POST /Sessions/s2/Playing': 204,
@@ -33,6 +39,7 @@ void main() {
         ),
       'POST /UserFavoriteItems/m3': {'IsFavorite': true},
     });
+    begin?.call(ctx.platform);
     await ctx.start(window: window);
     return ctx;
   }
@@ -147,6 +154,37 @@ void main() {
     expect(find.byType(ControlScreen), findsOneWidget);
     await ctx.finish();
   });
+
+  for (final (what, window) in [('a chosen device', null), ('what plays elsewhere', const Size(560, 800))]) {
+    testWidgets('$what is heard of again after a computer has slept in sight', (tester) async {
+      final sleep = FakeSleep();
+      final ctx = await newContext(
+        tester,
+        devices: [newDevice(item: newPlayingFilm(1))],
+        window: window ?? const Size(1280, 800),
+        begin: (platform) => platform
+          ..whileHidden = WhileHidden.everything
+          ..sleep = sleep,
+      );
+      final film = SessionInfoDto(newDevice(item: newPlayingFilm(1)));
+      window == null ? await ctx.session.devices.choose(film) : null;
+      await ctx.settle();
+      expect(ctx.session.devices.controlled!.item!.id, 'm1');
+
+      await sleep.fallAsleep();
+      await ctx.settle();
+      final asked = ctx.server.to('/Sessions').length;
+      await ctx.settle(const Duration(seconds: 10));
+      expect(ctx.server.to('/Sessions'), hasLength(asked));
+
+      ctx.server.answers['GET /Sessions'] = [newDevice(item: newPlayingFilm(2))];
+      sleep.wakeUp();
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(ctx.session.devices.controlled!.item!.id, 'm2');
+      await ctx.finish();
+    });
+  }
 
   testWidgets('what plays here moves there, and back again', (tester) async {
     final ctx = await newContext(tester);
