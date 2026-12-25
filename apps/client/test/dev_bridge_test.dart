@@ -16,6 +16,12 @@ import 'bare_app.dart';
 /// Longer than the app takes to close.
 const _aWhile = Duration(milliseconds: 800);
 
+/// Longer than it takes even on a busy PC.
+const _atMost = Duration(seconds: 20);
+
+/// What the news of a touch has at least to get out, before the app is gone.
+const _timeToTell = Duration(milliseconds: 400);
+
 void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   const device = MethodChannel('client/development');
@@ -23,19 +29,23 @@ void main() {
   HttpOverrides.global = null;
 
   late HttpServer pc;
-  late List<String> asked;
   late StreamController<String> news;
+
+  /// When the app has asked the device to close it.
+  late Completer<void> closed;
 
   /// Where the app waits for what to do next.
   late Completer<HttpResponse> next;
 
   /// The app, and a PC that has nothing for it yet.
   Future<void> open({required bool isApart}) async {
-    asked = [];
+    closed = Completer();
     next = Completer();
     news = StreamController<String>.broadcast();
     messenger.setMockMethodCallHandler(device, (call) async {
-      asked.add(call.method);
+      if (call.method == 'close' && !closed.isCompleted) {
+        closed.complete();
+      }
       return call.method == 'describe' ? {'isApart': isApart} : null;
     });
     pc = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -75,7 +85,7 @@ void main() {
     touch();
     await Future<void>.delayed(_aWhile);
 
-    expect(asked, isNot(contains('close')));
+    expect(closed.isCompleted, isFalse);
   });
 
   test('stays when a test ends that no longer has it', () async {
@@ -84,7 +94,7 @@ void main() {
     await say('leave', 'apart');
     await Future<void>.delayed(_aWhile);
 
-    expect(asked, isNot(contains('close')));
+    expect(closed.isCompleted, isFalse);
   });
 
   // The last two, because a bridge stays for as long as the app runs.
@@ -99,26 +109,25 @@ void main() {
       await say('type', 'ab');
       await Future<void>.delayed(_aWhile);
       expect(text.text, 'ab');
-      expect(asked, isNot(contains('close')));
+      expect(closed.isCompleted, isFalse);
 
-      final told = news.stream.first.timeout(_aWhile, onTimeout: () => 'nothing');
+      final told = news.stream.first.timeout(_atMost, onTimeout: () => 'nothing');
       tester.testTextInput.updateEditingValue(const TextEditingValue(text: 'abc'));
 
       expect(await told, 'typed something');
-      await Future<void>.delayed(_aWhile);
-      expect(asked, contains('close'));
+      await closed.future.timeout(_atMost);
     });
   });
 
   test('closes at a touch while a test has it, whatever the PC does', () async {
     await open(isApart: true);
-    final told = news.stream.first;
+    final told = news.stream.first.timeout(_atMost, onTimeout: () => 'nothing');
+    final sinceTouch = Stopwatch()..start();
 
     touch();
 
     expect(await told, 'touched the screen');
-    expect(asked, isNot(contains('close')));
-    await Future<void>.delayed(_aWhile);
-    expect(asked, contains('close'));
+    await closed.future.timeout(_atMost);
+    expect(sinceTouch.elapsed, greaterThan(_timeToTell));
   });
 }
