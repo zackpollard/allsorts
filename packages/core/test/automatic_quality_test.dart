@@ -223,6 +223,19 @@ void main() {
       });
     }
 
+    test(
+      'a picture that stands still waits for the other quality, because the server would only begin again',
+      () async {
+        final sut = newSut(slowTo(1), bitrate: 26, work: 25);
+
+        final report = await sut.watch(minutes: 5);
+
+        expect((report.stops, report.changes), (0, 1));
+        expect(report.changing, inInclusiveRange(stallLimit.inSeconds, stallLimit.inSeconds * 2));
+        expect(sut.asked, hasLength(2));
+      },
+    );
+
     test('a piece that takes too much room is not fetched beforehand', () async {
       final sut = newSut(slowTo(100), bitrate: 115);
       var others = 0;

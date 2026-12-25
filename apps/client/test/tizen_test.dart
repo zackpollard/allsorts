@@ -563,6 +563,10 @@ Inter-|   Receive                                                |  Transmit
       });
     }
 
+    test('knows that the player begins every list at its beginning', () {
+      expect(tizenCapabilities(const TvFacts()).beginsAnywhere, isFalse);
+    });
+
     test('takes Windows Media files only with the video that the TV decodes', () {
       final all = tizenCapabilities(const TvFacts());
       final none = answering({
