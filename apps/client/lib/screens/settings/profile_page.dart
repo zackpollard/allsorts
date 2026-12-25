@@ -11,6 +11,7 @@ import '../../icons.dart';
 import '../../scope.dart';
 import '../form_screen.dart';
 import '../people_screen.dart';
+import '../pin_screen.dart';
 import '../text_entry_screen.dart';
 import 'approve_device_screen.dart';
 import 'settings_page.dart';
@@ -42,17 +43,20 @@ class ProfilePage extends StatelessWidget {
   ];
 
   static List<SettingRow> rowsIn(BuildContext context) {
-    final Services(:accounts, :preferences) = ServicesScope.of(context);
+    final Services(:accounts, :platform, :preferences) = ServicesScope.of(context);
     final Session(:profile) = SessionScope.of(context);
+    final account = _accountOf(context);
+    final isCarried = platform.use == DeviceUse.carried;
     return [
       if (profile.canChange) ...[
         SettingRow(label: t('password_change'), icon: AppIcons.password, onSelect: _changePassword),
         // The server never lets an administrator go without one.
         if (!profile.isAdministrator)
           SettingRow(label: t('password_remove'), icon: AppIcons.lockOpen, onSelect: _removePassword),
-        if (_accountOf(context).imageTag != null)
+        if (account.imageTag != null)
           SettingRow(label: t('picture_remove'), icon: AppIcons.hidePicture, onSelect: _removePicture),
       ],
+      if (isCarried) ..._pinRows(account),
       SettingRow(
         label: t('approve_device'),
         detail: () => t('approve_device_detail'),
@@ -61,12 +65,35 @@ class ProfilePage extends StatelessWidget {
       ),
       SettingRow(label: t('manage_people'), icon: AppIcons.group, onSelect: managePeople),
       if (accounts.all.value.length > 1)
-        SettingRow.flag(preferences.isAskingWho, label: t('ask_who'), icon: AppIcons.switchPerson),
+        SettingRow.flag(
+          preferences.isAskingWho,
+          label: t(isCarried ? 'ask_who_always' : 'ask_who'),
+          icon: AppIcons.switchPerson,
+          about: isCarried ? t('ask_who_always_about') : null,
+        ),
       if (profile.canChange)
         SettingRow(label: t('sign_out_elsewhere'), icon: AppIcons.signOutAll, onSelect: _signOutElsewhere),
       SettingRow(label: t('sign_out'), icon: AppIcons.signOut, onSelect: _signOut),
     ];
   }
+
+  /// On a device that others use as well, this is with everyone who is signed in there.
+  static List<SettingRow> _pinRows(Account account) => [
+    SettingRow(
+      label: t(account.pin == null ? 'pin_set' : 'pin_change'),
+      icon: AppIcons.lock,
+      onSelect: (context) => choosePin(context, account),
+    ),
+    if (account.pin != null) ...[
+      SettingRow(
+        label: t('pin_always'),
+        icon: AppIcons.lockClock,
+        detail: () => SettingRow.describeFlag(isOn: account.isPinAlwaysAsked, about: t('pin_always_about')),
+        onSelect: (context) => askPinAlways(context, account, isAlways: !account.isPinAlwaysAsked),
+      ),
+      SettingRow(label: t('pin_clear'), icon: AppIcons.lockOpen, onSelect: (context) => clearPin(context, account)),
+    ],
+  ];
 
   /// As it is now. What the session began with may have another name or PIN by then.
   static Account _accountOf(BuildContext context) {

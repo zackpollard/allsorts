@@ -62,6 +62,26 @@ Future<void> choosePin(BuildContext context, Account account) async {
   }
 }
 
+/// Has [account] do without a PIN, once it is clear that it is them. Returns whether they do now.
+Future<bool> clearPin(BuildContext context, Account account) async {
+  final accounts = ServicesScope.of(context).accounts;
+  if (!await checkPin(context, account)) {
+    return false;
+  }
+
+  await accounts.update(account, (known) => known.copyWith(pin: () => null, isPinAlwaysAsked: false));
+  return true;
+}
+
+/// Whether [account] is asked for their PIN each time. Only they can end that, or whoever has their phone for a moment
+/// could.
+Future<void> askPinAlways(BuildContext context, Account account, {required bool isAlways}) async {
+  final accounts = ServicesScope.of(context).accounts;
+  if (isAlways || await checkPin(context, account)) {
+    await accounts.update(account, (known) => known.copyWith(isPinAlwaysAsked: isAlways));
+  }
+}
+
 class PinScreen extends StatelessWidget {
   const PinScreen({super.key, required this.title, required this.accepts});
 

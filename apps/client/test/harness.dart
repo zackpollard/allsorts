@@ -636,6 +636,7 @@ extension PretendHand on FakePlatform {
   void takeInHand(Size screen) {
     final isTablet = screen.shortestSide >= 600;
     thisDevice = isTablet ? DeviceKind.tablet : DeviceKind.phone;
+    use = DeviceUse.carried;
     screenCare = FakeScreenCare()..canTurn.value = !isTablet;
     smallWindow = FakeSmallWindow();
     systemPlayer = FakeSystemPlayer();
@@ -831,7 +832,7 @@ class TestContext {
       ..hasTextInput = near != null
       ..hasVolume = window != null
       ..backAtStart = near == null ? platform.backAtStart : BackAtStart.nothing
-      ..use = phone == null ? DeviceUse.shared : DeviceUse.carried
+      ..use = DeviceUse.shared
       ..fullScreen = window == null ? null : FakeFullScreen();
     thisDevice = near == null ? DeviceKind.tv : DeviceKind.computer;
     platform.atHand.value = near == null ? nothingInHand : onDesk;

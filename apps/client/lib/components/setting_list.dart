@@ -16,9 +16,11 @@ class SettingRow {
         label: label,
         icon: icon,
         setting: setting,
-        detail: () => [t(setting.value ? 'on' : 'off'), ?about].join('  ·  '),
+        detail: () => describeFlag(isOn: setting.value, about: about),
         onSelect: (_) => setting.value = !setting.value,
       );
+
+  static String describeFlag({required bool isOn, String? about}) => [t(isOn ? 'on' : 'off'), ?about].join('  ·  ');
 
   /// Opens a menu of choices. What is to know about one of them, [explain] says there.
   static SettingRow choice<T>(

@@ -7,6 +7,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../home_shell.dart';
 import 'settings_page.dart';
 
 /// Half past six in the evening shows the difference between the two clocks best.
@@ -75,7 +76,8 @@ List<SettingRow> displayRows(BuildContext context) {
         choices: ['', ...timeZones.keys],
         describe: (name) => name.isEmpty ? t('as_on_device') : t('zone_$name'),
       ),
-    SettingRow.flag(preferences.hasClock, label: t('clock_shown'), icon: AppIcons.schedule),
+    if (!HomeShell.hasBar(context))
+      SettingRow.flag(preferences.hasClock, label: t('clock_shown'), icon: AppIcons.schedule),
     SettingRow.flag(preferences.hasBackdrops, label: t('backdrops'), icon: AppIcons.photo),
     SettingRow.flag(preferences.hasThemeSongs, label: t('theme_songs'), icon: AppIcons.music),
     SettingRow.flag(preferences.hasThemeVideos, label: t('theme_videos'), icon: AppIcons.trailer),

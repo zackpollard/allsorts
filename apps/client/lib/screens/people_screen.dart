@@ -147,9 +147,8 @@ class _PeopleScreenState extends State<PeopleScreen> {
   }
 
   Future<void> _clearPin(Account account) async {
-    if (await checkPin(context, account)) {
+    if (await clearPin(context, account)) {
       _people.requestFocus();
-      await _accounts.update(account, (known) => known.copyWith(pin: () => null));
     }
   }
 
