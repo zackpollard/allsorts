@@ -504,7 +504,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - Several people can be signed in on one device. Switching takes a few presses, from the picture of the person. That is at the start of the top bar, and in the corner of every other screen, where up from the top of the screen leads to it. It is only missing where something fills the screen: over a photo, a book, a video and the music. On a page that scrolls under it, it goes with the top of the page and comes back with it.
 - Over a video it is in "More". The video waits while someone enters a PIN, unless others are watching along.
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
-- The page with everyone is also where PINs are set and people are removed. On a TV the buttons for that are below, for whoever has the highlight. At a desk each person has a menu for it: a small button under them shows while the mouse or the highlight is there, and the other button of the mouse, the menu key or holding Enter open it too. Down leads to the button, and Up back. A click on a person is always them, also when the highlight is on that button. On phones and tablets, and in a small window, that page has another form (PHN-27).
+- The page with everyone is also where PINs are set and people are removed. On a TV the buttons for that are below, for whoever has the highlight. At a desk each person has a menu for it: a small button under them shows while the mouse or the highlight is there, and the other button of the mouse, the menu key or holding Enter open it too. Down leads to the button, and Up back. A click on a person is always them, also when the highlight is on that button. On phones and tablets, and in a small window, that page has another form (PHN-27). There someone also finds their own PIN in their profile, in the settings (PHN-35).
 - A PIN is optional for each person. With a PIN, nobody gets in as that person without it, also not by signing in again without a password, or by removing them first. Someone the server has signed out can be removed without it.
 - The number keys of a remote type the PIN, and digits wherever else there is a keyboard on screen.
 - Removing someone also forgets what they chose and searched for on this device. Someone the server has signed out keeps that.
@@ -557,10 +557,11 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - The number stays in sight. The phone may not reach the server at the address the TV uses, the server may have no web client, and people with the app on their phone enter the number there.
 - A number that has expired is replaced, and so is the QR code.
 - Beside that are the people the server shows to anyone (`/Users/Public`), for whoever would rather type a password. A space before or after a typed name does not count, because the keyboard of a phone puts one after every word it suggests. They have their pictures, or the first letter of their name in the same colour as in "Who's watching?" (PPL-1). When nobody here is on that server in the end, those pictures do not stay on the device.
-- The same kind of QR code stands in About, for the source code.
+- The same kind of QR code stands in About, for the source code. On a phone, on a tablet and in a small window a line there opens that page instead, because nobody can scan their own screen.
+- Whoever is signed in on a phone or a tablet signs in a TV with "Sign in a TV", on the sheet under their face. It takes the six digits that the TV shows, on keys as large as those for a channel (PHN-22), all of them in sight at every size. The sixth digit sends the number. A wrong one says so and makes room for the next. An administrator can choose somebody else to be signed in there.
 - On a phone, on a tablet with a touchscreen and in a small window none of this comes first. There it goes by PHN-27.
 
-**Check:** sign in on the TV with the camera of a phone from the couch, once with a browser that is signed in and once with one that is not. Do it again with a Jellyfin app on the phone and the number. On a computer, do it in the browser. Look at the list with someone who has a picture and someone who has none, and at the whole page in the largest size.
+**Check:** sign in on the TV with the camera of a phone from the couch, once with a browser that is signed in and once with one that is not. Do it again with a Jellyfin app on the phone and the number. On a computer, do it in the browser. Look at the list with someone who has a picture and someone who has none, and at the whole page in the largest size. On a phone, open the sheet under your face and sign in a TV by its number, with a wrong one first, held upright and on its side.
 
 ### PPL-7: one server with an address at home and one outside
 
@@ -1403,6 +1404,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Two settings are for those who want to be asked, and off until someone turns them on:
   - "Always ask for my PIN" belongs to a person who has one. It is asked for whenever the app opens with them, and when the app was out of sight for a minute or longer. Looking at a message costs no PIN.
   - "Always show who's watching" belongs to the device. The page with everyone is the first thing when the app opens, and after ten minutes out of sight. Whoever is chosen there enters their PIN if they have one, whether or not they want it asked for each time. With one person signed in there is no such setting and no such page.
+- Both are in the profile of the person, in the settings (PHN-35). Turning the first one off takes the PIN, so that nobody does so who only holds the phone for a moment.
 - With both it is first who, and then the PIN. Nobody is ever asked for two.
 - While that is asked, no page of the person before can be seen, but what they play goes on: music, a TV that this device controls, and the car. It only ends when somebody else is chosen. A video that another device asks for meanwhile waits for the answer, as it does while the app is out of sight.
 - A trailer in another app, and pages of the system such as the one for choosing a picture, do not count as time away for the first 15 minutes.
@@ -1765,6 +1767,18 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A comic grows between two fingers like a photo. On a tablet on its side it is an open book with two pages, until someone wants one. A strip is as wide as the phone and goes along with the finger, and on to the next page past its end.
 
 **Check:** open an album with thousands on a phone, throw it far, open a photo, pull through ten of them, and pull it down. Pinch one, move to its edge, and go on. Turn the phone there. Play a video between two photos and come back. Read a chapter with pulls and with touches, change the size of the text in the settings of the phone, and turn the phone. Read a comic from right to left, one on a tablet on its side, and a strip.
+
+### PHN-35: the settings in the hand
+
+- On a phone a page of settings begins with its name, and all of it scrolls as one. No name and no word is cut, whatever size the texts have: they go on in further lines.
+- Above the settings there is a field to search them, on phones and tablets and in a small window. It finds a page by its name, and every setting on any of them by the beginning of its words: "wifi" finds "Wi-Fi". First come those whose own name has the words, then all others of a page that is called so. Each says which page it is from and what it is set to, and a tap does the same as there. What someone may not change, or what this device has not, is not found. Whatever takes a PIN on its page takes it here as well.
+- What was found is above the keyboard, which goes as soon as a finger scrolls. Whoever comes back from a page that was found there finds the words and the list as they were.
+- The profile of someone on a phone or a tablet has their PIN: to set one, to change it and to remove it, and once there is one, "Always ask for my PIN". With several people there is "Always show who's watching". Each says in a line when that is (PHN-4).
+- The subtitles are shown as they will be on the phone held on its side. That stays in sight above the settings that change it. On a phone on its side it is beside them, and with very large texts it goes up with them.
+- The order of the libraries is changed by pulling a library by the grip at its end. "Move" is there as well, for whoever cannot pull.
+- Nothing speaks of a remote, a screensaver or a clock where there is none.
+
+**Check:** on a phone, go through all pages of the settings with the usual texts and with the largest ones, held both ways. Search for "quality", "pin", "subtitle size" and for something that is not there, change something that was found, and open a page from there and go back. Set a PIN in the profile, turn on "Always ask for my PIN", put the phone away for two minutes and come back. Turn it off again, with a wrong PIN first, and do the same through the search. Change the size and the position of the subtitles and watch the line above. Pull a library to another place, and look at the first page. On a TV and in a large window everything is as before.
 
 ## On an iPhone or iPad
 

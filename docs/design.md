@@ -718,6 +718,12 @@ A page for a hand asks for one thing (`StepPage`): a title, what there is to cho
 - **A page with lines ends above the keyboard** (`AboveKeyboard`) and scrolls, where every other page is pushed up as a whole (`KeyboardRoom`). So the button below the line is in sight as well, and nothing is out of reach.
 - **The form says when it ends.** A password manager keeps what was typed if the form goes once somebody is let in, and forgets it if it goes in any other way. All pages go at once then, so the form looks that up as it goes (`SignIn.isIn`). On the page of one person there is no line for the name, so the form tells it who that is (`_KnownName`). Without that it would keep a password that belongs to nobody.
 
+### Settings in the hand
+
+- **A setting is a line that knows all about itself** (`SettingRow`): its name, what it is set to, and what a tap does. Each page is a list of them (`rowsIn`), apart from the page that shows it. So the search shows the very same lines, with nothing to keep in step: a setting that is added to a page is found, one that is hidden there is not, and a PIN is asked for in both places. They are only listed once somebody types.
+- **What a list begins with is a part of it** (`ListHead`), for menus and settings as for rows with pictures. The field to search in is in there and not above it, so on a phone on its side it leaves the room to the list. While someone types, the list stays the same one with other lines, or the field in it would lose the keyboard.
+- **Turning off "Always ask for my PIN" takes the PIN**, turning it on does not. Otherwise somebody who was handed the phone could make sure to get in later.
+
 ### Subtitles
 
 Text subtitles are drawn by the app, and so are styled ones and the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.
