@@ -15,6 +15,8 @@ import 'device_profile.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'line_judge.dart';
+import 'next_pieces.dart';
+import 'piece_session.dart';
 import 'live_stats.dart';
 import 'open_streams.dart';
 import 'pgs_reader.dart';
@@ -260,6 +262,7 @@ class Playback {
     isStalled: () =>
         state.value.isStalled && state.value.phase == PlaybackPhase.playing && _stoodStill >= standstillLimit,
     findStarts: () async => [for (final piece in await _findPieces(_plan)) piece.start],
+    countOthers: () => _ownBytes + (_next?.received ?? 0),
     room: _planner.room,
     relay: _relay,
     now: _now,
@@ -412,6 +415,16 @@ class Playback {
   int? _automaticBitrate;
   LineJudge? _judge;
   bool _isChangingQuality = false;
+
+  /// How long it took the last time until the first piece of another quality was made, with all that was asked for it. Null
+  /// until there was one.
+  Duration? _changeTook;
+
+  /// The first pieces of another quality: while they come in, and for as long as the player may still read them. Then how
+  /// much came in for all those before them, and whoever waits for the moment to go over.
+  NextPieces? _next;
+  int _ownBytes = 0;
+  Completer<void>? _change;
 
   /// Those that the player can go over to by itself, by their bits per second, and what the server has said about them. Null
   /// where it has to be opened again for another one.
@@ -944,12 +957,9 @@ class Playback {
       return target;
     }
 
-    final pieces = await _findPieces(_plan).timeout(pieceListLimit, onTimeout: () => const []);
-    return _findPiece(pieces, target)?.start ?? target;
+    final list = await _findList(_plan).timeout(pieceListLimit, onTimeout: () => null);
+    return list?.pieceAt(target)?.start ?? target;
   }
-
-  static VideoPiece? _findPiece(List<VideoPiece> pieces, Duration at) =>
-      pieces.where((piece) => piece.start <= at).lastOrNull;
 
   /// The pieces that the server makes of a finished video. None for a file, or when nobody knows.
   Future<List<VideoPiece>> _findPieces(PlaybackPlan? plan) async => (await _findList(plan))?.pieces ?? const [];
@@ -980,7 +990,9 @@ class Playback {
       }
 
       final list = await askForPieceList(uri, relay: relay);
-      return WholeList(await relay.read(list), of: list);
+      final text = await relay.read(list);
+      _ownBytes += text.length;
+      return WholeList(text, of: list);
     } on Exception catch (error) {
       _logger.debug('Where the pieces begin is not known: $error');
       // The line may only be gone for a moment.
@@ -1478,6 +1490,9 @@ class Playback {
 
     _updateReach();
     _leaveQuality();
+    if (!_isChangingQuality) {
+      _next?.leave(position.value);
+    }
     unawaited(liveStats.keepUp());
     if (_isCatchingUp && !(session is GrowingSession && session.isCatchingUp)) {
       _isCatchingUp = false;
@@ -1573,7 +1588,10 @@ class Playback {
     if (judge == null || plan == null || !_isFollowing) {
       return;
     }
-    if (_isChangingQuality || isSeeking.value || !_canLowerQuality) {
+    if (_isChangingQuality) {
+      return _checkChange();
+    }
+    if (isSeeking.value || !_canLowerQuality) {
       return;
     }
 
@@ -1591,7 +1609,7 @@ class Playback {
             isMade: plan.method == PlayMethod.transcode,
             left: duration - position.value,
             speed: speed,
-            isSeen: _qualities == null,
+            cost: _qualities == null ? _changeCost : null,
             whole: _qualities == null || isWhole ? null : source?.bitrate,
           );
     lineSpeed.value = judge.speed;
@@ -1617,8 +1635,13 @@ class Playback {
     required LineJudge judge,
     required PlaybackPlan before,
   }) async {
+    if (bitrate > _neededRate && !await _isServerAhead()) {
+      return;
+    }
+
     final PlaybackPlan plan;
     final qualities = _qualities;
+    final askedAt = _now();
     try {
       plan = qualities?[bitrate] ?? await _planner.plan(_describe(bitrate));
     } on Exception catch (error) {
@@ -1628,17 +1651,36 @@ class Playback {
     }
 
     final isInPlace = qualities != null && qualities.containsKey(bitrate) && plan.method == PlayMethod.transcode;
-    if (session == _session && !isInPlace) {
-      await _warmUp(plan, from: position.value);
-    }
     // Another line has another judge.
-    if (session != _session || judge != _judge || (!isInPlace && isSeeking.value)) {
+    bool isStale() => session != _session || judge != _judge || (!isInPlace && isSeeking.value);
+    final isLess = bitrate < _neededRate;
+    final (waiting, list) = (_leastWaiting, _list);
+    if (!isInPlace && !isStale()) {
+      final isMade = await _warmUp(plan, from: position.value);
+      final took = _now().difference(askedAt);
+      _changeTook = isMade ? (took < mostChangeWork ? took : mostChangeWork) : _changeTook;
+      if (!isStale()) {
+        await _fetchNext(plan, bitrate: bitrate, rate: judge.speed?.usable ?? bitrate);
+      }
+    }
+    // A line that was only slow for a moment has brought more by the time that all of this is ready.
+    final hasMore =
+        _leastWaiting > waiting + pieceLength * piecesBeforeChange ||
+        LineJudge.keepsUp(liveStats.samples.value, speed: state.value.speed);
+    final hasRecovered = _next != null && isLess && hasMore && !_isNearlyDry;
+    if (isStale() || (!isInPlace && hasRecovered)) {
+      if (session == _session) {
+        _dropNext();
+        _list = list;
+      }
       return _reporter.abandon(plan);
     }
 
     _logger.debug('The line carries ${judge.speed?.usable} bits a second, so on with $bitrate');
     _foundBitrate = bitrate;
     if (!isInPlace) {
+      // The picture goes on where the pieces that are here begin.
+      position.value = _next?.findStart(position.value) ?? position.value;
       return _open(given: plan);
     }
 
@@ -1649,6 +1691,93 @@ class Playback {
     _left = (plan: before, at: _now());
     await _command((session) => session.setBitrate(bitrate));
     _reportProgress();
+  }
+
+  /// Whether nobody has to wait for the server. A player that does not say what it has rests after each piece when the
+  /// server is slow, just as it does when it has enough.
+  Future<bool> _isServerAhead() async {
+    final room = _planner.room;
+    final view = liveStats.view;
+    if (room == null || _plan?.method != PlayMethod.transcode) {
+      return true;
+    }
+
+    liveStats.hear(
+      await VideoExtras(client: _client, logger: _logger).getConversion(),
+      asked: view,
+    );
+    final wanted = position.value + room.pieces + serverLead;
+    final made = liveStats.conversion.made;
+    return made != null && made >= (wanted < state.value.duration ? wanted : state.value.duration);
+  }
+
+  /// The list of the pieces comes with another quality, and that of a long film is large.
+  ChangeCost get _changeCost => switch (_changeTook) {
+    null => (
+      work: firstChangeWork,
+      bits: state.value.duration.inMilliseconds ~/ pieceLength.inMilliseconds * pieceEntryBits,
+    ),
+    final took => (work: took, bits: 0),
+  };
+
+  /// Has the first pieces of another quality on this device by the time that the player is opened again for it, and waits for
+  /// that. What waits to be shown until then is still seen. [rate] is what the line carries.
+  Future<void> _fetchNext(PlaybackPlan plan, {required int bitrate, required int rate}) async {
+    final list = state.value.source?.videoStream == null ? null : await _findList(plan);
+    final relay = _relay;
+    final room = mostBytesBeforeChange * 8 ~/ (bitrate * pieceLength.inSeconds);
+    if (list == null || relay == null || list.pieces.isEmpty || room == 0) {
+      return;
+    }
+
+    // They get half of the line, and the one that is on when they are here is the first that counts.
+    final half = rate / 2;
+    final loading = pieceLength * (piecesBeforeChange * bitrate / half);
+    final lost = 1 - half / _neededRate;
+    final waiting = _leastWaiting;
+    final isLasting = lost <= 0 || waiting > (loading + pieceLength) * lost;
+    _dropNext();
+    _next = NextPieces(
+      list: list,
+      relay: relay,
+      count: min(piecesBeforeChange, room),
+      from: position.value + (isLasting ? loading + pieceLength : waiting * (1 / lost) - nearlyDry * 2),
+    );
+    final change = _change = Completer();
+    _checkChange();
+    await change.future;
+  }
+
+  Duration get _leastWaiting => liveStats.samples.value.lastOrNull?.least ?? Duration.zero;
+
+  bool get _isNearlyDry {
+    final least = liveStats.samples.value.lastOrNull?.least;
+    return state.value.isStalled || (least != null && least < nearlyDry);
+  }
+
+  void _checkChange() {
+    final (change, next) = (_change, _next);
+    if (change == null || next == null || change.isCompleted) {
+      return;
+    }
+
+    next.follow(position.value, isStuck: state.value.isStalled);
+    final canBegin = _isNearlyDry && next.findStart(position.value) != null;
+    if (canBegin || next.isReady(position.value) || isSeeking.value) {
+      change.complete();
+    }
+  }
+
+  void _dropNext() {
+    if (_next case final NextPieces next) {
+      next.drop();
+      _ownBytes += next.received;
+      _next = null;
+    }
+    if (_change case final Completer<void> change when !change.isCompleted) {
+      change.complete();
+    }
+    _change = null;
   }
 
   void _leaveQuality({bool isAtOnce = false}) {
@@ -1663,20 +1792,22 @@ class Playback {
     }
   }
 
-  /// The server takes a moment to begin to convert. This has it make the piece that comes next, going on [from] there.
-  Future<void> _warmUp(PlaybackPlan plan, {required Duration from}) async {
+  /// The server takes a moment to begin to convert. This has it make the piece that comes next, going on [from] there. Says
+  /// whether it has.
+  Future<bool> _warmUp(PlaybackPlan plan, {required Duration from}) async {
     final relay = _relay;
     // A song is there in a moment.
-    final pieces = state.value.source?.videoStream == null ? const <VideoPiece>[] : await _findPieces(plan);
-    final next = _findPiece(pieces, from);
+    final list = state.value.source?.videoStream == null ? null : await _findList(plan);
+    final next = list?.pieceAt(from);
     if (relay == null || next == null) {
-      return;
+      return false;
     }
 
     try {
-      await relay.getSize(next.uri);
+      return await relay.getSize(next.uri) != null;
     } on PlayerException catch (error) {
       _logger.debug('Not ready beforehand: $error');
+      return false;
     }
   }
 
@@ -1777,13 +1908,19 @@ class Playback {
     bool isStale() => attempt != _attempt;
     _set(phase: PlaybackPhase.loading, isStalled: false);
     final list = given == null ? null : _list;
+    final next = given == null ? null : _next;
+    if (next != null) {
+      _next = null;
+    }
     await _close();
     if (isStale()) {
+      next?.drop();
       given == null ? null : unawaited(_reporter.abandon(given));
       return;
     }
 
     _list = list;
+    _next = next;
 
     if (state.value.isLive) {
       position.value = reach.value = Duration.zero;
@@ -2035,13 +2172,21 @@ class Playback {
     final relay = _relay;
     final picture = _isSoundAlone ? null : _expectPicture(plan.source);
     if (relay == null || !state.value.isGrowing) {
-      return _player.open(
-        await _offerQualities(plan) ?? await _offerList(plan) ?? plan.uri,
+      Future<PlayerSession> open(Uri uri) => _player.open(
+        uri,
         isGrowing: isGrowingList(plan.uri),
         picture: picture,
         hasSound: _hasSound(plan),
         isSoundAlone: _isSoundAlone,
       );
+      final list = _planner.beginsAnywhere || _openedAt == Duration.zero ? null : await _findListHere(plan);
+      return relay == null || list == null
+          ? open(await _offerQualities(plan) ?? await _offerList(plan) ?? plan.uri)
+          : PieceSession(
+              list: list,
+              offer: (start) => relay.offer(() async => _write(list, from: start)),
+              open: open,
+            );
     }
 
     return GrowingSession(
@@ -2074,9 +2219,10 @@ class Playback {
     final steps = automaticQualitySteps.where((step) => step <= most && step < file);
     final offered = {_bitrateLimit: plan, for (final step in steps) step: step == _bitrateLimit ? plan : null};
     try {
-      final uri = await relay.offerQualities([
-        ...offered.keys,
-      ], (bitrate) async => (await _findList(offered[bitrate]))?.text);
+      final uri = await relay.offerQualities([...offered.keys], (bitrate) async {
+        final list = await _findList(offered[bitrate]);
+        return list == null ? null : _write(list);
+      });
       _qualities = offered;
       return uri;
     } on PlayerException catch (error) {
@@ -2087,19 +2233,25 @@ class Playback {
 
   /// The player need not fetch a list again that is here already. Null when it is not.
   Future<Uri?> _offerList(PlaybackPlan plan) async {
-    final (relay, known) = (_relay, _list);
-    final list = known?.uri == plan.uri ? await known!.list : null;
+    final relay = _relay;
+    final list = await _findListHere(plan);
     if (relay == null || list == null) {
       return null;
     }
 
     try {
-      return await relay.offer(() async => list.text);
+      return await relay.offer(() async => _write(list));
     } on PlayerException catch (error) {
       _logger.debug('The player fetches the list itself: $error');
       return null;
     }
   }
+
+  Future<WholeList?> _findListHere(PlaybackPlan plan) async => _list?.uri == plan.uri ? _list!.list : null;
+
+  /// With the pieces that are on this device already, where the list is the one of those.
+  String _write(WholeList list, {Duration from = Duration.zero}) =>
+      _next?.list == list ? _next!.write(from: from) : list.write(from: from);
 
   /// Only of the file itself is it known what is in there.
   bool _hasSound(PlaybackPlan plan) =>
@@ -2347,6 +2499,7 @@ class Playback {
     _leaveQuality(isAtOnce: true);
     _qualities = null;
     _isChangingQuality = false;
+    _dropNext();
     _list = null;
     _session = null;
     _plan = null;
@@ -2414,6 +2567,11 @@ class Playback {
     // Where the video ends for now, there is nothing to do but wait for more of it.
     if (state.value.isGrowing && reach.value - position.value <= growingEdge) {
       return stoodStill >= growingStallLimit ? _open() : null;
+    }
+
+    // Another quality is on its way, which is all that can be done.
+    if (_isChangingQuality && _qualities == null && stoodStill < stallLimit * 2) {
+      return;
     }
 
     final session = _session!;

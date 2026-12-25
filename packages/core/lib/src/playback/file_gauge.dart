@@ -57,8 +57,7 @@ class FileGauge {
     // Right after a jump more waits than the player can take at once, although it still has room.
     final isFull = !isStalled && isHeldUp && bits / seconds < bitrate * fillingRate * max(1, speed);
     Duration playsFor(double bits) => Duration(microseconds: (bits / bitrate * Duration.microsecondsPerSecond).round());
-    final byBytes = playsFor(room.bytes * 8);
-    final space = byBytes < room.length ? byBytes : room.length;
+    final space = room.holds(bitrate);
     final most = position + space + playsFor(waiting * 8);
     final before = _supply;
     final counted = before == null ? null : before + playsFor(bits);

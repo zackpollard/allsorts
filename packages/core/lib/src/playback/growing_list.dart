@@ -95,6 +95,25 @@ class WholeList {
         : null;
   }
 
+  /// Which piece is on at a moment. Negative when there is none.
+  int indexAt(Duration moment) => pieces.lastIndexWhere((piece) => piece.start <= moment);
+
+  VideoPiece? pieceAt(Duration moment) => pieces.elementAtOrNull(max(0, indexAt(moment)));
+
+  /// The list from the piece that is on at [from], as if the video began there. Each address in [instead] is replaced.
+  String write({Duration from = Duration.zero, Map<Uri, Uri> instead = const {}}) {
+    final skipped = max(0, indexAt(from));
+    final lines = text.split('\n');
+    final begins = lines.indexWhere((line) => line.startsWith(_pieceMark));
+    var piece = 0;
+    final rest = [
+      for (final line in lines.skip(max(0, begins)))
+        if (line.startsWith('#') ? piece >= skipped : line.isNotEmpty && piece++ >= skipped)
+          line.startsWith('#') ? line : '${instead[pieces[piece - 1].uri] ?? line}',
+    ];
+    return [...lines.take(max(0, begins)), ...rest].join('\n');
+  }
+
   static String _mapEntries(String text, String Function(String entry) map) => [
     for (final line in text.split('\n').map((line) => line.trim()))
       line.startsWith('#')

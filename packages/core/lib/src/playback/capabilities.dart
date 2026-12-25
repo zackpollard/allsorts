@@ -8,6 +8,14 @@ import 'player.dart';
 /// it asks for the next one when it has less than [pieces] left.
 typedef PlayerRoom = ({int bytes, Duration length, Duration pieces});
 
+extension FileRoom on PlayerRoom {
+  /// How much of a whole file with so many bits a second it holds.
+  Duration holds(int bitrate) {
+    final byBytes = Duration(microseconds: (bytes * 8 / bitrate * Duration.microsecondsPerSecond).round());
+    return byBytes < length ? byBytes : length;
+  }
+}
+
 enum SegmentFormat {
   ts('ts', files: ['ts', 'mpegts', 'm2ts']),
   fmp4('mp4', files: ['mp4', 'm4v', 'mov']);
@@ -110,6 +118,7 @@ class PlaybackCapabilities {
     this.canSeekGrowing = false,
     this.opensPieceLists = false,
     this.hasQualities = false,
+    this.beginsAnywhere = true,
     this.piecesAhead,
     this.room,
     this.maxStreams,
@@ -160,6 +169,10 @@ class PlaybackCapabilities {
 
   /// Whether the player goes over from one quality of a video to another without a gap. See [PlayerSession.setBitrate].
   final bool hasQualities;
+
+  /// Whether the player begins where it is told to in a video that comes in pieces. If not, it loads the first piece before
+  /// it goes there.
+  final bool beginsAnywhere;
 
   /// How many pieces of a video that is still being made the player loads ahead before it rests, counting them as long
   /// as the longest. Lets us work out how much it has when it does not say so.

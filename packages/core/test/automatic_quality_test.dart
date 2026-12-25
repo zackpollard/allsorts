@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -96,7 +97,7 @@ void main() {
       final report = await sut.watch(minutes: 5);
 
       expect((report.stops, report.changes), (0, 1));
-      expect(report.changing, lessThan(3.5));
+      expect(report.changing, lessThan(1));
       expect(sut.reportedStarts, 2);
       expect(sut.ended, ['session1', 'session2']);
     });
@@ -176,6 +177,132 @@ void main() {
 
       expect(sut.asked, [3, 8, 8]);
       expect(sut.speedTests, isEmpty);
+    });
+  });
+
+  group('on a TV, whose player is opened again and begins every list at its beginning', () {
+    LineBench newSut(LineShape shape, {required double bitrate, double length = 1200, double? work}) => LineBench(
+      shape,
+      bitrate: (bitrate * _mbit).round(),
+      length: length,
+      work: work,
+      player: BenchPlayer.samsung,
+      network: NetworkKind.free,
+      isAtHome: true,
+      chosen: const {'max_bitrate': 'automatic'},
+    );
+
+    /// Fast for long enough to fill the player, and then as fast as told.
+    LineShape slowTo(double speed) =>
+        (second) => second < 40 ? 300 : speed;
+
+    // The first two are the films and lines that were tried on a TV, where the picture was gone for 17 to 36 seconds.
+    for (final (what, film, speed, length, work) in [
+      ('a film in 1080p that gets half of what it needs', 6.5, 3.5, 1200.0, null),
+      ('a film in 4K that gets a third', 26.0, 10.0, 1200.0, null),
+      ('a film in 4K, from a server that is busy with other things', 26.0, 10.0, 1200.0, 12.0),
+      ('a film of two hours, whose list of pieces is large', 8.0, 3.5, 7200.0, null),
+      ('a film that gets a little too little', 8.0, 7.0, 1200.0, null),
+      ('a film that gets next to nothing', 10.0, 1.8, 1200.0, null),
+    ]) {
+      test('$what goes over to less of it within three seconds', () async {
+        final sut = newSut(slowTo(speed), bitrate: film, length: length, work: work);
+
+        final report = await sut.watch(minutes: 5);
+
+        expect((report.stops, report.changes), (0, 1));
+        expect(report.changing, lessThan(3));
+        expect(sut.asked.last, lessThan(speed));
+      });
+    }
+
+    test('a piece that takes too much room is not fetched beforehand', () async {
+      final sut = newSut(slowTo(100), bitrate: 115);
+      var others = 0;
+
+      final report = await sut.watch(minutes: 2, onStep: (_) => others = max(others, sut.relay.here));
+
+      expect((sut.asked.last, others), (80, 0));
+      expect((report.stops, report.changes), (0, 1));
+      expect(report.changing, lessThan(4));
+    });
+
+    test('a film that the server converts by then goes over once more', () async {
+      final sut = newSut((second) => second < 40 ? 90 : (second < 150 ? 5 : 2), bitrate: 10);
+
+      final report = await sut.watch(minutes: 5);
+
+      expect(sut.asked.skip(1), [3, 1.5]);
+      expect((report.stops, report.changes), (0, 2));
+      expect(report.changing, lessThan(3));
+    });
+
+    for (final (what, pace, changes) in [
+      ('gets better again once the line does', 4.0, 2),
+      ('is left alone while the server is only just ahead of it', 1.0, 1),
+    ]) {
+      test('a film $what', () async {
+        final sut = newSut((second) => second < 40 || second > 150 ? 90 : 5, bitrate: 10, length: 3000);
+
+        final report = await sut.watch(
+          minutes: 9,
+          onStep: (second) => sut.server.pace = second > 100 ? pace : sut.server.pace,
+        );
+
+        expect(report.changes, changes);
+      });
+    }
+
+    test('nothing changes on a good line', () async {
+      final sut = newSut((_) => 60, bitrate: 26);
+
+      final report = await sut.watch(minutes: 5);
+
+      expect((report.stops, report.changes), (0, 0));
+      expect(sut.asked, hasLength(1));
+    });
+
+    test('nothing changes when the line is good again before the other quality is ready', () async {
+      final sut = newSut((second) => second >= 40 && second < 64 ? 3 : 90, bitrate: 10, work: 12);
+
+      final report = await sut.watch(minutes: 3);
+
+      expect(sut.asked, hasLength(2));
+      expect(sut.ended, ['session2']);
+      expect((report.stops, report.changes), (0, 0));
+    });
+
+    test('a jump plays on from there, in the quality it has by then', () async {
+      final sut = newSut(slowTo(3.5), bitrate: 6.5);
+      final places = <Duration>[];
+
+      final report = await sut.watch(
+        minutes: 4,
+        onStep: (second) {
+          if (second == 150) {
+            unawaited(sut.sut.seekTo(const Duration(seconds: 30)));
+          }
+          if (second == 170) {
+            places.add(sut.playback.position.value);
+          }
+        },
+      );
+
+      expect(places.single.inSeconds, inInclusiveRange(38, 50));
+      expect((sut.asked.length, report.changes), (2, 1));
+    });
+
+    test('away from home a film goes over in time as well', () async {
+      final sut = LineBench(
+        lines['gets slow after 2 minutes']!,
+        bitrate: 8 * _mbit,
+        player: BenchPlayer.samsung,
+        network: NetworkKind.free,
+      );
+
+      final report = await sut.watch();
+
+      expect(report.stopped + report.changing, lessThan(3));
     });
   });
 

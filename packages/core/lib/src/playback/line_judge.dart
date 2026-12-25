@@ -6,9 +6,14 @@ import 'live_stats.dart';
 /// What a line can be counted on to carry, in bits a second. It may be more, unless it was too slow by then.
 typedef LineSpeed = ({int usable, bool isMost, DateTime at});
 
+/// What it takes to have another quality ready for a player that is opened again for it: how long the server works on that,
+/// and how many bits come in besides the video itself.
+typedef ChangeCost = ({Duration work, int bits});
+
 /// Says when what plays should take less of the line, and when it may take more again, from how it comes in.
 ///
-/// Less before the picture stands still: as soon as what waits to be shown would be used up within [dryLimit]. More once
+/// Less before the picture stands still: as soon as what waits to be shown would be used up within [dryLimit], or by the
+/// time that a player which is opened again has the other quality ready. More once
 /// there was room for a while, and only as much as the line has shown to carry. A line that is gone, as in a tunnel, says
 /// nothing about how much it carries once it is back. A quality that was too much rests, longer each time, so that it never
 /// goes to and fro.
@@ -37,8 +42,8 @@ class LineJudge {
 
   /// The one of [steps], which are limits with the best first, that is better by now than [current]. Null to leave it.
   /// [isMade] by the server, a video never needs more than [current], and a file does now and then. [left] is how much of
-  /// it is still to come, watched at this [speed]. Where the change [isSeen], because the picture is gone for a moment, it
-  /// has to be worth that. So has the one to [whole], which is what the file itself takes where only that is seen.
+  /// it is still to come, watched at this [speed]. Where the change has a [cost], the picture is gone for a moment, so it has
+  /// to be worth that. So has the one to [whole], which is what the file itself takes where only that is seen.
   int? choose(
     List<LiveSample> looks, {
     required Iterable<int> steps,
@@ -46,35 +51,42 @@ class LineJudge {
     required bool isMade,
     required Duration left,
     required double speed,
-    required bool isSeen,
+    required ChangeCost? cost,
     int? whole,
   }) {
+    final isSeen = cost != null;
     final cut = looks.lastIndexWhere((look) => look.incoming == null || look.loaded == null);
     if (cut >= 0 && looks[cut].at.isAfter(_changedAt)) {
       _oldUpTo = null;
     }
     final known = looks.sublist(cut + 1)
       ..removeWhere((look) => !look.at.isAfter(_changedAt) || look.loaded! < (_oldUpTo ?? Duration.zero));
-    if (known.length < _fewest || known.last.buffered! >= left - _nearly) {
+    if (known.length < _fewest || known.last.least! >= left - _nearly) {
       return null;
     }
 
     // The look at which something came again has part of the time without.
     final steady = known.skip(known.lastIndexWhere(_isQuiet) + 2).toList();
-    final recent = _lastOf(steady, judgedSpan);
+    final last = _lastOf(steady, judgedSpan);
+    final recent = isSeen ? _skipFull(last, of: looks) : last;
     final isEnough = isMade && recent.isNotEmpty && _average(recent) >= current * speed * _spare;
-    if (!isEnough &&
-        recent.length >= _fewest &&
-        _isRunningDry(recent, speed: speed, limit: isSeen ? seenDryLimit : dryLimit)) {
-      final usable = (_average(recent) * tightSpeed).round();
-      _speed = (usable: usable, isMost: true, at: known.last.at);
-      noteFall(from: current);
-      _oldUpTo = isSeen ? null : known.last.loaded! + pieceLength;
+    if (!isEnough && recent.length >= _fewest) {
+      final rate = _average(recent);
+      final usable = (rate * tightSpeed).round();
       final lower = steps.where((step) => step < current);
-      return lower.where((step) => step <= min(usable, current * qualityDrop)).firstOrNull ?? lower.lastOrNull;
+      final next = lower.where((step) => step <= min(usable, current * qualityDrop)).firstOrNull ?? lower.lastOrNull;
+      double findReserve(double lost) => cost == null
+          ? _secondsOf(dryLimit) * lost
+          : _findReserve(cost, next: next ?? current, rate: rate, lost: lost, speed: speed);
+      if (_isRunningDry(recent, speed: speed, rate: rate / current, findReserve: findReserve)) {
+        _speed = (usable: usable, isMost: true, at: known.last.at);
+        noteFall(from: current);
+        _oldUpTo = isSeen ? null : known.last.loaded! + pieceLength;
+        return next;
+      }
     }
 
-    if (_lastOf(known, roomSpan).any((look) => look.buffered! < roomLimit)) {
+    if (_lastOf(known, roomSpan).any((look) => look.least! < roomLimit)) {
       return null;
     }
 
@@ -134,6 +146,10 @@ class LineJudge {
   /// How much more than the video itself comes in with it.
   static const _spare = 1.1;
 
+  /// A player that is full holds this much of a video at least, and up to [_full] less than its most now and then.
+  static const _leastFull = Duration(seconds: 10);
+  static const _full = Duration(milliseconds: 500);
+
   /// Pieces do not come evenly, so less than this may be missing for a moment and means nothing.
   static const _least = Duration(seconds: 1);
 
@@ -144,12 +160,55 @@ class LineJudge {
     null => true,
   };
 
-  /// Whether so much less comes in than is watched that nothing will be left soon, of [looks] at which something always
-  /// comes. A picture that stands still changes nothing about that.
-  static bool _isRunningDry(List<LiveSample> looks, {required double speed, required Duration limit}) {
+  /// How many seconds have to wait to be shown for another quality to be ready before they are gone, on a line that carries
+  /// [rate] while [lost] seconds of what waits are used up with every second. What comes in for the change takes half of the
+  /// line from what plays.
+  static double _findReserve(
+    ChangeCost cost, {
+    required int next,
+    required double rate,
+    required double lost,
+    required double speed,
+  }) {
+    final loading = (cost.bits + next * _secondsOf(pieceLength * piecesBeforeChange)) / (rate / 2);
+    final reserve = lost * _secondsOf(cost.work) + (speed + lost) / 2 * loading + _secondsOf(_least);
+    return min(reserve, _secondsOf(mostReserve));
+  }
+
+  /// Whether what plays gets by with what comes in after all, although the first pieces of another quality came in beside it.
+  static bool keepsUp(List<LiveSample> looks, {required double speed}) {
+    final recent = looks.sublist(max(0, looks.length - _fewest));
+    if (recent.length < _fewest || recent.any((look) => look.loaded == null)) {
+      return false;
+    }
+
+    final (first, last) = (recent.first, recent.last);
+    return last.least! > nearlyDry && last.loaded! - first.loaded! >= last.at.difference(first.at) * speed;
+  }
+
+  /// The part of [recent] in which more could have come. A player that had as much as it ever has [of] this video took no
+  /// more than it needed.
+  static List<LiveSample> _skipFull(List<LiveSample> recent, {required List<LiveSample> of}) {
+    final most = of.fold(Duration.zero, (most, look) => look.least != null && look.least! > most ? look.least! : most);
+    return most < _leastFull
+        ? recent
+        : recent.sublist(recent.lastIndexWhere((look) => look.least! >= most - _full) + 1);
+  }
+
+  /// Whether so much less comes in than is watched that not enough will be left soon, of [looks] at which something always
+  /// comes: [rate] seconds of the video with every second. A picture that stands still changes nothing about that.
+  static bool _isRunningDry(
+    List<LiveSample> looks, {
+    required double speed,
+    required double rate,
+    required double Function(double lost) findReserve,
+  }) {
     final passed = _secondsOf(looks.last.at.difference(looks.first.at));
-    final lost = speed - _secondsOf(looks.last.loaded! - looks.first.loaded!) / passed;
-    return lost * passed >= _secondsOf(_least) && _secondsOf(looks.last.buffered!) < _secondsOf(limit) * lost;
+    final came = looks.last.loaded! - looks.first.loaded!;
+    // Where only a guess says how much there is, it is wrong as soon as it says that nothing is left. What came is not.
+    final isGuess = looks.last.buffered == null && looks.last.least == Duration.zero;
+    final lost = speed - (isGuess ? min(rate, 1) : _secondsOf(came) / passed);
+    return lost * passed >= _secondsOf(_least) && _secondsOf(looks.last.least!) < findReserve(lost);
   }
 
   /// What the line carries while something comes in. Once the player is full it fetches a piece now and then, and rests in
