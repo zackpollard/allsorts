@@ -17,7 +17,9 @@ import 'pressable.dart';
 import 'room.dart';
 import 'room_text.dart';
 import 'running_text.dart';
+import 'section_column.dart';
 import 'sheet.dart';
+import 'single_stop.dart';
 
 class Option<T> {
   const Option({required this.value, required this.label, this.detail, this.icon, this.picture});
@@ -305,6 +307,23 @@ class _OptionListState<T> extends State<OptionList<T>> {
     ),
   );
 }
+
+/// One choice in a column with other things. An [OptionList] scrolls by itself, and this goes with all of that.
+Section optionSection(Option<Object?> option, {required Object id, required VoidCallback onSelect}) => Section.flowing(
+  id: id,
+  isRow: true,
+  builder: (node, {required isAutofocused}) => SingleStop(
+    focusNode: node,
+    isAutofocused: isAutofocused,
+    onSelect: onSelect,
+    builder: (context, {required isFocused}) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _sectionHeight),
+      child: OptionRow(option: option, isFocused: isFocused, isSelected: false, isWrapping: true),
+    ),
+  ),
+);
+
+const _sectionHeight = 56.0;
 
 /// One choice in such a list.
 class OptionRow extends StatelessWidget {

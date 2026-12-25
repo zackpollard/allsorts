@@ -24,7 +24,6 @@ class ActionSheet extends StatefulWidget {
 
 class _ActionSheetState extends State<ActionSheet> {
   static const _mostTiles = 4;
-  static const _rowHeight = 56.0;
   static const _inset = 8.0;
 
   final _list = FocusNode();
@@ -76,10 +75,10 @@ class _ActionSheetState extends State<ActionSheet> {
                 builder: (node, {required isAutofocused}) => _buildQuick(quick, node, isAutofocused: isAutofocused),
               ),
             for (final (index, action) in others.indexed)
-              Section.flowing(
+              optionSection(
+                Option(value: action, label: action.label, detail: action.detail, icon: action.icon),
                 id: _idOf(others, index),
-                isRow: true,
-                builder: (node, {required isAutofocused}) => _buildRow(action, node, isAutofocused: isAutofocused),
+                onSelect: () => _choose(action),
               ),
           ],
         ),
@@ -117,21 +116,6 @@ class _ActionSheetState extends State<ActionSheet> {
             onSelect: () => _choose(action),
           ),
       ],
-    ),
-  );
-
-  Widget _buildRow(ItemAction action, FocusNode node, {required bool isAutofocused}) => SingleStop(
-    focusNode: node,
-    isAutofocused: isAutofocused,
-    onSelect: () => _choose(action),
-    builder: (context, {required isFocused}) => ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _rowHeight),
-      child: OptionRow(
-        option: Option(value: action, label: action.label, detail: action.detail, icon: action.icon),
-        isFocused: isFocused,
-        isSelected: false,
-        isWrapping: true,
-      ),
     ),
   );
 }
