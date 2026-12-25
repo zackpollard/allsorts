@@ -176,6 +176,22 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('with a screen reader the word to undo it stays', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      accessibleNavigation: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final ctx = await open(tester);
+    await begin(ctx, 1);
+    await tap(ctx, find.text('Favourite'));
+
+    await ctx.settle(undoDuration * 3);
+    await tap(ctx, find.text('Undo'));
+
+    expect(films.favorites, isEmpty);
+    await ctx.finish();
+  });
+
   testWidgets('a button says what all of them are, and takes that back', (tester) async {
     final ctx = await open(tester);
     await begin(ctx, 0);

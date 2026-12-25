@@ -202,7 +202,8 @@ class ChoosingState extends State<Choosing> {
 
     if (result.undo case final Undo undo) {
       setState(() => _done = (text: says, undo: undo));
-      _clock = Timer(undoDuration, _forget);
+      // With a screen reader it takes a while to get there, so it stays until something else is done.
+      _clock = MediaQuery.accessibleNavigationOf(context) ? null : Timer(undoDuration, _forget);
       return _chosen!.end();
     }
 
