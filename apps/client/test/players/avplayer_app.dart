@@ -77,12 +77,18 @@ Future<void> _try() async {
       });
     }
 
-    test('waits for a picture that takes long over a slow line, rather than refuse the film', () async {
-      server.pace = 112 * 1000;
-
+    for (final (where, start, pace) in [
       // The last whole picture is 9 seconds before this one, and all of them in between have to come first.
-      await expectLater(open('long.mp4', start: const Duration(seconds: 69)), completes);
-    });
+      ('in the middle', const Duration(seconds: 69), 112 * 1000),
+      // It is 18 seconds before this one, and what little follows comes sooner than those.
+      ('close to its end', const Duration(milliseconds: 198500), 160 * 1000),
+    ]) {
+      test('waits for a picture that takes long over a slow line $where, rather than refuse the film', () async {
+        server.pace = pace;
+
+        await expectLater(open('long.mp4', start: start), completes);
+      });
+    }
 
     test('bears with a picture that comes late after a jump, while the sound goes on already', () async {
       // Enough for the sound never to stop, which would hide the fault.

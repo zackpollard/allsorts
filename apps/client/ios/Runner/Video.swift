@@ -54,6 +54,7 @@ final class Video {
   private var clock: Timer?
   private var pictureWatch: Watch
   private var fileWatch = Watch(patience: filePatience)
+  private var lastReceived: Int64 = 0
   /// Where it was last sent to.
   private var place = CMTime.zero
   private var preparing: Answer?
@@ -228,9 +229,13 @@ final class Video {
 
   var position: Int { Int(item.currentTime().seconds * 1000) }
 
+  private var events: [AVPlayerItemAccessLogEvent] { item.accessLog()?.events ?? [] }
+
+  /// In bytes.
+  private var received: Int64 { events.map(\.numberOfBytesTransferred).filter { $0 > 0 }.reduce(0, +) }
+
   func describe() -> [String: Any?] {
     let picture = findTracks(.video).first?.assetTrack?.formatDescriptions.first.map { $0 as! CMFormatDescription }
-    let events = item.accessLog()?.events ?? []
     let end = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(item.currentTime()) }?.end
     return [
       "hasPicture": layer?.isReadyForDisplay == true,
@@ -238,7 +243,7 @@ final class Video {
       "isDolbyVision": picture?.isDolbyVision == true,
       "colours": picture?.colours,
       "dropped": events.map(\.numberOfDroppedVideoFrames).filter { $0 > 0 }.reduce(0, +),
-      "received": events.map(\.numberOfBytesTransferred).filter { $0 > 0 }.reduce(0, +),
+      "received": received,
       "buffered": end.map { Int(($0 - item.currentTime()).seconds * 1000) } ?? 0,
     ]
   }
@@ -338,8 +343,14 @@ final class Video {
     let isThere: Bool
     if preparing != nil {
       isThere = layer.isReadyForDisplay
-      let whole = (item.duration - place).seconds - lastBit
-      isDue = item.loadedTimeRanges.contains { ($0.timeRangeValue.end - place).seconds >= min(enough, whole) }
+      let rest = (item.duration - place).seconds - lastBit
+      // A short rest is there sooner than what comes before the place, back to the last whole picture.
+      let isArriving = received > lastReceived
+      lastReceived = received
+      isDue = item.loadedTimeRanges.contains {
+        let loaded = ($0.timeRangeValue.end - place).seconds
+        return loaded >= enough || (loaded >= rest && !isArriving)
+      }
     } else {
       let played = (item.currentTime() - place).seconds
       let left = (item.duration - item.currentTime()).seconds
