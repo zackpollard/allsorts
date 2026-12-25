@@ -2,7 +2,6 @@
 AppRun
 org.everyfin.desktop
 org.everyfin.svg
-usr/everyfin
 usr/data/flutter_assets/AssetManifest.bin
 usr/data/flutter_assets/FontManifest.json
 usr/data/flutter_assets/NOTICES.Z
@@ -21,6 +20,7 @@ usr/data/flutter_assets/shaders/ink_sparkle.frag
 usr/data/flutter_assets/shaders/stretch_effect.frag
 usr/data/flutter_assets/version.json
 usr/data/icudtl.dat
+usr/everyfin
 usr/lib/libapp.so
 usr/lib/libavcodec.so.63
 usr/lib/libavfilter.so.12

@@ -1,7 +1,7 @@
-Everyfin.app/Everyfin
 Everyfin.app/AppIcon60x60@2x.png
 Everyfin.app/AppIcon76x76@2x~ipad.png
 Everyfin.app/Assets.car
+Everyfin.app/Everyfin
 Everyfin.app/Frameworks/App.framework/App
 Everyfin.app/Frameworks/App.framework/Info.plist
 Everyfin.app/Frameworks/App.framework/_CodeSignature/CodeResources
