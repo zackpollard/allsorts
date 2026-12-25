@@ -175,9 +175,10 @@ class _Server implements ApiTransport {
       '/Items/first' || '/Items/second' => ApiResponse(200, bench.describeTitle(request.uri.pathSegments.last)),
       '/Items/first/PlaybackInfo' ||
       '/Items/second/PlaybackInfo' => ApiResponse(200, _offer(request.body! as Map<String, Object?>)),
+      // It says no number any more once it is done.
       '/Sessions' => ApiResponse(200, [
         {
-          'TranscodingInfo': {'CompletionPercentage': _made / bench.length * 100},
+          'TranscodingInfo': {if (_made < bench.length) 'CompletionPercentage': _made / bench.length * 100},
         },
       ]),
       _ => const ApiResponse(204),
@@ -323,7 +324,7 @@ class _Piece implements PieceAhead {
   Future<void> _fetch() async {
     final asked = uri.queryParameters;
     await bench.server.make(asked['Session']!, _Relay.numberOf(uri));
-    size = int.parse(asked['Bitrate']!) * _pieceLength.toDouble();
+    size = int.parse(asked['Bitrate']!) * _pieceLength * bench.findShare(_Relay.numberOf(uri) * _pieceLength * 1.0);
     await bench.line.load(size!, onBegin: (load) => _load = load, onBits: (bits) => _come += bits);
     isWhole = true;
   }
@@ -340,6 +341,7 @@ class _Session implements PlayerSession {
   bool isPlaying = false;
   bool isWaiting = false;
   bool isClosed = false;
+  bool _hasMoved = false;
   double _pieceFrom = 0;
   bool _isDropped = false;
 
@@ -428,7 +430,7 @@ class _Session implements PlayerSession {
       final from = max(loadedTo, isConverted ? next * _pieceLength.toDouble() : loadedTo);
       final to = min(_length, isConverted ? (next + 1) * _pieceLength.toDouble() : from + 0.5);
       next++;
-      final size = (to - from) * rate;
+      final size = (to - from) * rate * (isConverted ? bench.findShare(from) : 1);
       _pieceFrom = from;
       _rates
         ..removeWhere((rate) => rate.$1 >= from)
@@ -474,6 +476,7 @@ class _Session implements PlayerSession {
       isPlaying = false;
       _events.add(const PlayerEnded());
     } else if (!isWaiting) {
+      _hasMoved = true;
       position += _step;
       bench.watched += shownBitrate * _step;
     }
@@ -499,7 +502,13 @@ class _Session implements PlayerSession {
   Future<void> pause() async => isPlaying = false;
 
   @override
-  Future<Duration> getPosition() async => Duration(milliseconds: (position * 1000).round());
+  Future<Duration> getPosition() async => Duration(milliseconds: ((_begins + position) * 1000).round());
+
+  /// Where in the film its list begins, for a player that says so once it plays.
+  int get _begins {
+    final first = bench.isClockOfFilm && _hasMoved ? _pieces?.firstOrNull : null;
+    return first == null ? 0 : _Relay.numberOf(first.uri) * _pieceLength;
+  }
 
   @override
   Future<Arrival> getArrival() async => bench.player.room == null
@@ -581,6 +590,7 @@ class LineBench {
     this.canConvert = true,
     this.isSong = false,
     this.isSoundAlone = false,
+    this.isClockOfFilm = false,
     this.length = 1200,
     double? work,
   }) : work = work ?? player.work,
@@ -601,6 +611,12 @@ class LineBench {
 
   /// Whether nobody sees the picture.
   final bool isSoundAlone;
+
+  /// Whether the player counts in the time of the film where it is given only the end of that, but not before it plays.
+  final bool isClockOfFilm;
+
+  /// How much of its limit what the server converts has at a place. An encoder only keeps below that.
+  double Function(double second) findShare = (_) => 1;
 
   /// Of a title, in seconds.
   final double length;
