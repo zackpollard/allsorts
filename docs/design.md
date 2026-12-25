@@ -673,6 +673,16 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 - **A song that was taken out can come back only into the same queue** (`PlayQueue.takeOut`), and to its place in both orders, the shuffled one and the one without Shuffle.
 - **The songs of an album are lines of its page** (`songSections`) and not a list inside it. A list in the middle of a page keeps every finger that lands on it, and what is below could only be reached beside it. A TV keeps the list: a remote moves through it, and nobody pulls.
 
+### A phone as remote control
+
+- **What plays elsewhere is not chosen** (`PlayingElsewhere` beside `RemoteDevices.current`). Both are a `RemotePlayer`, with the same page and the same strip. But a device that somebody chose gets everything they play from then on, and somebody who only pauses the TV from the sofa wants the next song on the phone.
+- **The server tells, nobody asks.** It sends a list of sessions when something changes in one of them. One question comes first, because it does not send the list to begin with, and one after each new line. A line takes one such wish, so `SessionNews` shares it between the strip and whoever controls a device.
+- **Only where somebody would see it:** a page with a strip at its lower edge, and an app in sight (`RemoteHost`). A TV asks for nothing.
+- **It is one device for as long as that plays.** With two TVs on, a strip that changes with every message of the server could not be pressed.
+- **The page never measures itself.** The arrows give way first, then words below signs. What is left over goes to the picture, and all of it scrolls when even that is too little (`HandRemote`).
+- **The keys at the side** come to the page before the system uses them, on devices that say so (`DeviceVolume.lendsKeys`), and it keeps them only while it is in front.
+- **One text at a time is on its way** while someone types. Each says all that is in the field, so whatever comes in between can be left out, and none can overtake another.
+
 ### Signing in with a finger
 
 A page for a hand asks for one thing (`StepPage`): a title, what there is to choose or to type, and buttons over the whole line, in one column that scrolls as one. Choosing a server, its address, a password and every other line of text have that form (`form_screen.dart`). Everything about a server that somebody signs in to is in one place, for the page of a TV as well (`ServerDoor`): who is on it, their faces, the number, and why somebody was refused.

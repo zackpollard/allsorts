@@ -993,6 +993,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The client tells the server what it can do, and tells it again after every new connection. Without that, phones do not list it.
 - It does everything it says it can: play, add to the queue, pause, seek, next and previous, tracks, quality, volume, repeat, shuffle, the arrow keys, text into the field that is open, opening a page, going home, and messages.
 - The state it reports is right within a second of a change, so that the buttons on the phone are.
+- It opens its guide when a phone asks for that, where there is live TV.
 - What someone else changes is shown to whoever is watching, such as the volume. What cannot be done is explained on the screen.
 - A page sent from a phone never opens in front of a video, and never plays anything, not even the page of a channel. The next one takes its place, so that Back leads to where someone was before.
 - A message without a time stays until someone presses OK or Back, also when the video behind it ends meanwhile. No page sent from a phone covers it. One with a time goes by itself.
@@ -1003,7 +1004,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - Can be chosen from the menu of the person, from the menu of a title, and while something plays. Then everything someone plays goes to that device, until they choose this one again.
 - What plays here moves there with its queue, at the same place and with the same tracks. The menu of the song or book that plays does the same. "Continue here" brings it back.
-- While a device is chosen there is a button at the top of the first screen, which leads to its controls.
+- While a device is chosen there is a button at the top of the first screen, which leads to its controls. On phones, tablets with a touchscreen and small windows it stands at the lower edge instead, and the controls have the form of a remote (PHN-28).
 - The controls show what plays there, also when someone starts it on the device itself. They offer only what the device says it can do.
 - A button shows its effect at once, before the device has confirmed it, and turns back if it did not happen.
 - When the device goes away, the controls close, playing happens here again, and the client says so.
@@ -1712,6 +1713,21 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Whoever goes elsewhere and comes back finds what they typed and what was found, without the keyboard over it. With nothing typed the keyboard is there again.
 
 **Check:** on a phone, open the search and type one letter without touching the field first. Type on quickly over a slow line: what is on the page always belongs to what is in the field. Scroll, tap the field, type something that nobody has, and empty it with its button. Open a film from there and go back. Go to Libraries, open one, go back and to the search: it offers that library. Choose it, and Everywhere again. Turn the phone while words are typed. Do it on a small phone and with the largest texts.
+
+### PHN-28: the phone as remote control
+
+- What the same person has on elsewhere, such as their TV, stands at the lower edge of every page a few seconds after it began: the name of the device, the title, how much is left, and a button for pause. It goes when it stops there. Nobody has to choose anything for that, and what is played on the phone still plays on the phone.
+- What plays on the phone itself comes first there. Of two TVs it is the one that is there already, and then the one that moves. A device that was chosen (DEV-2) is always there, also with nothing on.
+- A touch opens its remote: the line, seconds back and on, pause, the tracks, the loudness, and the arrows with OK, Back and Home. An arrow that is held goes on. Below them are Type, Number, Guide and More. All of it is in sight on every phone, upright and on its side. Only the largest texts make it scroll.
+- A device that knows fewer buttons has fewer there. Without arrows, the picture of what it plays has their place.
+- **Type** opens the keyboard of the phone. Each letter is in the open field of the TV at once.
+- **Number** asks for the number of a channel as on every page of live TV (PHN-22), and the TV goes there. **Guide** opens the guide on the TV.
+- **Continue on this phone** goes on with it here, from the same second and with the same queue and tracks, and ends it there. A channel goes on as it is now. The other way round, "Play on another device" over a video sends it to the TV.
+- The keys at the side of the phone make the TV louder and quieter while this page is in front, and the phone on every other page. Where a phone keeps its keys to itself, as an iPhone does, they are always for the phone.
+- When nothing plays there any more, the page stays for whoever is using the arrows. When the device goes away, the page closes and says so.
+- While nobody sees the app, it asks and hears nothing about other devices.
+
+**Check:** play a film on a TV and open the app of the same person on a phone: the TV is at the lower edge within a few seconds. Pause it from there. Open the remote and use every button, also a held arrow through a long list, and type into the search of the TV. Go to a channel by its number and open the guide. Press the keys for the loudness on that page and on another one. Continue on the phone, and send it back to the TV from the video. Stop the film with the remote of the TV: it goes from the phone. Do it with two TVs, with a channel, with a song, and pull the plug of the TV while the page is open.
 
 ## On an iPhone or iPad
 
