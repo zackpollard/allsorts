@@ -1268,7 +1268,7 @@ The rules are in `core` (`NewVersions`): which version is newer, when to ask, wh
 
 ## Getting it on the TV
 
-The app's ID is `io.github.zackpollard.everyfin`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
+The app's ID is `org.everyfin`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
 
 Sideloading comes first. It needs Developer Mode on the TV, and two certificates in the package: one says who made it (author), the other that it may be handed out (distributor).
 

@@ -434,7 +434,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - When Android has ended the app meanwhile, the next touch begins it again, and the lists that the car still shows work.
 - No sentence asks anybody to do something on the phone while they drive.
 
-**Check:** sign out on the phone while the car shows a list, touch something, and sign in again. Switch the server off, open Playlists, switch it on and touch the sentence. Ask for something that is not there while a song plays. `adb shell am kill io.github.zackpollard.everyfin` while nothing plays, and choose an album in the car.
+**Check:** sign out on the phone while the car shows a list, touch something, and sign in again. Switch the server off, open Playlists, switch it on and touch the sentence. Ask for something that is not there while a song plays. `adb shell am kill org.everyfin` while nothing plays, and choose an album in the car.
 
 ### CAR-5: films, series and channels, to listen to
 
@@ -1064,7 +1064,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - When Android has ended the app in the meantime, it starts from the beginning, with everybody still signed in. What the same person had on is there again, paused at the same place, with the same tracks and what was lined up. So is every version of a film (TTL-1), and every file of one in several files. A channel is not, nor what a group watched (DEV-3), nor anything that was not to be noted (PPL-8). Nothing is there after somebody closed the app in the list of apps, or once someone else has used it.
 - Nothing about the device or the screen starts it anew: another resolution or size of text, turning it, a keyboard that is plugged in, another language.
 
-**Check:** start the app from the menu of the TV. Go back on the first screen, and start it again. Open a film, press Home, and start it again: the film is there. Do the same with the screen switched off and on. Press Home on a page, end it with `adb shell am kill io.github.zackpollard.everyfin`, and start it: it opens on the home page. Do the same during a film, during the second file of one in several files, during an album, during a channel, and once more as someone else. On a page of a library, change the resolution of the TV, or `adb shell wm size` and `adb shell wm density`: the highlight stays where it is.
+**Check:** start the app from the menu of the TV. Go back on the first screen, and start it again. Open a film, press Home, and start it again: the film is there. Do the same with the screen switched off and on. Press Home on a page, end it with `adb shell am kill org.everyfin`, and start it: it opens on the home page. Do the same during a film, during the second file of one in several files, during an album, during a channel, and once more as someone else. On a page of a library, change the resolution of the TV, or `adb shell wm size` and `adb shell wm density`: the highlight stays where it is.
 
 ### ATV-2: the remote
 
@@ -1081,7 +1081,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - What people watch stays between them and their server. So the row "Continue watching" of the TV's own start menu does not have it: the present way to be in there ends in 2027, and the next one tells Google what somebody watches.
 - Pictures (ENV-5) go when Android needs the room, and come again.
 
-**Check:** `adb shell bmgr backupnow io.github.zackpollard.everyfin` says that a backup is not allowed. In the settings of the TV the app has no permissions.
+**Check:** `adb shell bmgr backupnow org.everyfin` says that a backup is not allowed. In the settings of the TV the app has no permissions.
 
 ### ATV-4: the screen
 
@@ -1147,7 +1147,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - When the settings cannot be read, the app starts with new ones. The old ones stay beside them (`settings.json.unreadable`), and a report says so.
 - Two people with accounts of their own on a computer have an app of their own.
 
-**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.everyfin ~/.cache/io.github.zackpollard.everyfin`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`. On Windows, `icacls %LOCALAPPDATA%\io.github.zackpollard.everyfin` names nobody but this person and `SYSTEM`, and `settings.json` in there is not text that anyone could read. Add `/grant *S-1-1-0:(OI)(CI)R /T` to let everyone in, start the app, and look again with `/T`, which goes through all that is in there. Close the app, write anything into `settings.json`, and start it: it asks for a server, and the old file is still there under its new name.
+**Check:** on Linux, `ls -la ~/.local/share/org.everyfin ~/.cache/org.everyfin`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`. On Windows, `icacls %LOCALAPPDATA%\org.everyfin` names nobody but this person and `SYSTEM`, and `settings.json` in there is not text that anyone could read. Add `/grant *S-1-1-0:(OI)(CI)R /T` to let everyone in, start the app, and look again with `/T`, which goes through all that is in there. Close the app, write anything into `settings.json`, and start it: it asks for a server, and the old file is still there under its new name.
 
 ### DSK-3: what the computer does meanwhile
 

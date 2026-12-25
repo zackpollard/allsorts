@@ -1,7 +1,7 @@
 ; The installer: for one person, without the rights of an administrator, and with a single press.
 ; tool/build_windows.ps1 makes it with Inno Setup (https://jrsoftware.org/isinfo.php).
 ; Names what is installed the same way as CMakeLists.txt does.
-#define Id "io.github.zackpollard.everyfin"
+#define Id "org.everyfin"
 #define Name "Everyfin"
 #if Suffix != ""
   #define Id Id + "." + Suffix

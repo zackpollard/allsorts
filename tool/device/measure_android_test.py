@@ -8,7 +8,7 @@ sys.dont_write_bytecode = True  # Keeps the source folder clean.
 import measure_android as measure
 
 TOOL = pathlib.Path(__file__).with_name("android.sh")
-APP = "io.github.zackpollard.everyfin.dev"
+APP = "org.everyfin.dev"
 
 LAYERS = f"""presentToPresent histogram is as below:
 0ms=0 16ms=9

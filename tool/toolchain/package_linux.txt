@@ -1,7 +1,7 @@
 .DirIcon
 AppRun
-io.github.zackpollard.everyfin.desktop
-io.github.zackpollard.everyfin.svg
+org.everyfin.desktop
+org.everyfin.svg
 usr/everyfin
 usr/data/flutter_assets/AssetManifest.bin
 usr/data/flutter_assets/FontManifest.json
@@ -36,8 +36,8 @@ usr/lib/stand-ins/libasound.so.2
 usr/lib/stand-ins/libpulse.so.0
 usr/lib/stand-ins/libva-drm.so.2
 usr/lib/stand-ins/libva.so.2
-usr/share/applications/io.github.zackpollard.everyfin.desktop
-usr/share/icons/hicolor/scalable/apps/io.github.zackpollard.everyfin.svg
+usr/share/applications/org.everyfin.desktop
+usr/share/icons/hicolor/scalable/apps/org.everyfin.svg
 usr/share/licences/appimage-runtime.txt
 usr/share/licences/dav1d.txt
 usr/share/licences/ffmpeg.txt

@@ -41,7 +41,7 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${APP_SUFFIX:-dev}
   name="$name ($suffix)"
   # Flutter hands these on to Xcode.
-  export FLUTTER_XCODE_PRODUCT_NAME=$name FLUTTER_XCODE_PRODUCT_BUNDLE_IDENTIFIER=io.github.zackpollard.everyfin.$suffix
+  export FLUTTER_XCODE_PRODUCT_NAME=$name FLUTTER_XCODE_PRODUCT_BUNDLE_IDENTIFIER=org.everyfin.$suffix
   export FLUTTER_XCODE_SWIFT_ACTIVE_COMPILATION_CONDITIONS=DEVELOPMENT
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi

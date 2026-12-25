@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 
-const _host = 'android/app/src/main/kotlin/io/github/zackpollard/everyfin';
+const _host = 'android/app/src/main/kotlin/org/everyfin';
 
 /// An Android that pretends to be a phone.
 class _Phone {

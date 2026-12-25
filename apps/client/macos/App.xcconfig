@@ -2,7 +2,7 @@
 #include "Flutter/ephemeral/Flutter-Generated.xcconfig"
 
 PRODUCT_NAME = Everyfin
-PRODUCT_BUNDLE_IDENTIFIER = io.github.zackpollard.everyfin
+PRODUCT_BUNDLE_IDENTIFIER = org.everyfin
 
 // The oldest one that Flutter runs on.
 MACOSX_DEPLOYMENT_TARGET = 12.0

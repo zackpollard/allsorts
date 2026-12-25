@@ -26,7 +26,7 @@
 #                                             has, such as android-36/default
 #   android.sh emulator-5580 end              switches that one off
 # The address is the one of the device in its network settings, or what `adb devices` calls it.
-# APP=io.github.zackpollard.everyfin does it to the real app instead of the one for development.
+# APP=org.everyfin does it to the real app instead of the one for development.
 # tool/build_android.sh makes that one. measure_android.py uses this to try out a device by itself.
 set -euo pipefail
 here=$(dirname "$(realpath "$0")")
@@ -40,7 +40,7 @@ usage() {
 address=$1 what=$2
 shift 2
 [[ $address != *[!0-9.]* && $address == *.*.*.* ]] && address+=:5555
-app=${APP:-io.github.zackpollard.everyfin.dev}
+app=${APP:-org.everyfin.dev}
 
 device() { adb -s "$address" "$@" </dev/null; }
 
@@ -81,7 +81,7 @@ case $what in
       esac
     done
     device shell am force-stop "$app"
-    device shell am start -W -n "$app/io.github.zackpollard.everyfin.MainActivity" "${how[@]}" | sed -n 's/^TotalTime: //p'
+    device shell am start -W -n "$app/org.everyfin.MainActivity" "${how[@]}" | sed -n 's/^TotalTime: //p'
     ;;
   stop) device shell am force-stop "$app" ;;
   remove) device uninstall "$app" ;;

@@ -43,7 +43,7 @@ sys.path.append(str(pathlib.Path(__file__).parents[1] / "test_server"))
 import bridge, live_tv, tour
 
 TOOL = pathlib.Path(__file__).with_name("android.sh")
-APP = os.environ.get("APP", "io.github.zackpollard.everyfin.dev")
+APP = os.environ.get("APP", "org.everyfin.dev")
 WAYS = {"surface": (), "texture": ("texture",), "surface, old": ("old",), "texture, old": ("texture", "old")}
 # What the table says of each way of drawing. Everything else is in numbers.jsonl.
 SHOWN = (
@@ -724,7 +724,7 @@ class Evening:
                 if is_ended:
                     self.device.ask(f"am kill {APP}")
                 place = self.server.ask(f"/Items/{film['Id']}", userId=self.tour.person)["UserData"]["PlaybackPositionTicks"] / 10**7
-                self.device.ask(f"am start -n {APP}/io.github.zackpollard.everyfin.MainActivity")
+                self.device.ask(f"am start -n {APP}/org.everyfin.MainActivity")
                 time.sleep(2 * SETTLE_SECONDS)
                 now = self.wait_for_picture()
             self.away_seen.append({
@@ -1060,7 +1060,7 @@ def follow_key(device, app, key):
     time.sleep(KEY_SECONDS)
     front = device.find_front()
     if front != APP:
-        device.ask(f"am start -n {APP}/io.github.zackpollard.everyfin.MainActivity")
+        device.ask(f"am start -n {APP}/org.everyfin.MainActivity")
     return {"key": key, "the app heard": ", ".join(app.do("heard")["keys"]) or "nothing", "on the screen": "the app" if front == APP else front or "nothing"}
 
 

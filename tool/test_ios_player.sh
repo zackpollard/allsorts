@@ -26,5 +26,5 @@ if [[ -n ${MAC:-} ]]; then
 fi
 device install
 # It ends when it is through.
-device simctl launch --console --terminate-running-process DEVICE io.github.zackpollard.everyfin.players 2>&1 |
+device simctl launch --console --terminate-running-process DEVICE org.everyfin.players 2>&1 |
   awk '{ print; fflush() } /All tests passed!/ { passed = 1 } END { exit !passed }'

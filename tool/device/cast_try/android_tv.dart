@@ -8,7 +8,7 @@ class AndroidTv {
 
   final String _address;
   final String _script;
-  final app = Platform.environment['APP'] ?? 'io.github.zackpollard.everyfin.dev';
+  final app = Platform.environment['APP'] ?? 'org.everyfin.dev';
   bool _wasAsleep = false;
 
   /// Of our app. It may still be on its way. Null when we have not started it, or closed it again.

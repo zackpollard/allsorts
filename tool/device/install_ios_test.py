@@ -6,7 +6,7 @@ import json, os, pathlib, plistlib, shutil, subprocess, sys, tempfile, unittest,
 sys.dont_write_bytecode = True  # Keeps the source folder clean.
 TOOL = pathlib.Path(__file__).with_name("install_ios.sh")
 ORDINARY = "bash awk sed cut wc cat find mkdir rm cp dirname unzip".split()
-NAME = "io.github.zackpollard.everyfin.dev"
+NAME = "org.everyfin.dev"
 
 # Every tool of Apple's is this one, by the name that it is called by. It writes down what it was asked.
 PRETENDED = '''#!/usr/bin/python3

@@ -240,7 +240,7 @@ void MediaControls::SetTitle(FlValue* title) {
   GVariantBuilder facts;
   g_variant_builder_init(&facts, G_VARIANT_TYPE_VARDICT);
   track_ =
-      "/io/github/zackpollard/everyfin/" + std::to_string(fl_value_get_int(fl_value_lookup_string(title, "number")));
+      "/org/everyfin/" + std::to_string(fl_value_get_int(fl_value_lookup_string(title, "number")));
   add(&facts, "mpris:trackid", g_variant_new_object_path(track_.c_str()));
   add(&facts, "xesam:title", g_variant_new_string(find_text(title, "name")));
   if (const gchar* artist = find_text(title, "detail")) {

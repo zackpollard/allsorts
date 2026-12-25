@@ -96,7 +96,7 @@ There is no download for it yet. `tool/build_linux.sh` makes it. This is how a d
 
 To have it in the menu of your desktop, open the file with [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever). That also finds a place for it and allows it to run.
 
-The app says when a new version is there, and opens the page to download it from. Put it in the place of the old one, and everybody stays signed in. To remove the app, delete the file. Your settings and sign-ins are in `~/.local/share/io.github.zackpollard.everyfin`, and pictures it has kept in `~/.cache/io.github.zackpollard.everyfin`. If you used Gear Lever, remove the app there first.
+The app says when a new version is there, and opens the page to download it from. Put it in the place of the old one, and everybody stays signed in. To remove the app, delete the file. Your settings and sign-ins are in `~/.local/share/org.everyfin`, and pictures it has kept in `~/.cache/org.everyfin`. If you used Gear Lever, remove the app there first.
 
 If nothing happens when you open it, open it in a terminal: it says what is missing. "Cannot mount AppImage" means that FUSE is missing: install the package `fuse3`.
 

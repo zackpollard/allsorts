@@ -35,7 +35,7 @@ esac
 what=$2
 shift 2
 suffix=${APP_SUFFIX:-dev}
-app=io.github.zackpollard.everyfin.$suffix
+app=org.everyfin.$suffix
 if [[ -n ${MAC:-} ]]; then
   folder=${MAC_FOLDER:-everyfin-build} code=ios
 else
@@ -60,7 +60,7 @@ hand=$(
 set -euo pipefail
 code=$1/tool/device/ios_hands device=$2 app=$3
 shift 3
-hands=io.github.zackpollard.everyfin.hands.xctrunner
+hands=org.everyfin.hands.xctrunner
 runner=simulators/hands/Build/Products/Debug-iphonesimulator/Hands-Runner.app
 work=$PWD/simulators/hands/$device
 

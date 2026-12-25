@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest package="io.github.zackpollard.everyfin" version="0.1.1" api-version="6.0" xmlns="http://tizen.org/ns/packages">
+<manifest package="org.everyfin" version="0.1.1" api-version="6.0" xmlns="http://tizen.org/ns/packages">
     <profile name="tv"/>
-    <ui-application appid="io.github.zackpollard.everyfin" exec="Runner.dll" type="dotnet" multiple="false" nodisplay="false" taskmanage="true">
+    <ui-application appid="org.everyfin" exec="Runner.dll" type="dotnet" multiple="false" nodisplay="false" taskmanage="true">
         <label>Everyfin</label>
         <icon>ic_launcher.png</icon>
         <metadata key="http://tizen.org/metadata/prefer_dotnet_aot" value="true"/>

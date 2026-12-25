@@ -83,7 +83,7 @@ void main() {
   });
 
   test('calls everything as the host does', () {
-    final host = File('android/app/src/main/kotlin/io/github/zackpollard/everyfin/Installer.kt').readAsStringSync();
+    final host = File('android/app/src/main/kotlin/org/everyfin/Installer.kt').readAsStringSync();
     Set<String> findNames(String function) => RegExp('-> "([A-Za-z]+)"')
         .allMatches(host.split('fun $function(')[1].split('\n}\n')[0].split('\n    }\n')[0])
         .map((match) => match[1]!)
