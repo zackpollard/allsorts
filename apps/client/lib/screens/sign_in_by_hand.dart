@@ -338,7 +338,7 @@ class _SignInForm extends StatefulWidget {
   final Future<bool> Function(String name, String password, {required bool Function() isWanted}) onEnter;
 
   /// See [ServerDoor.describeRefusal].
-  final String Function(Exception error, {String? name}) describe;
+  final String Function(Exception error, {String? name, String? password}) describe;
 
   /// Returns a new password.
   final Future<String?> Function(BuildContext context, String name) onForgotten;
@@ -406,13 +406,14 @@ class _SignInFormState extends State<_SignInForm> {
       _isBusy = true;
       _problem = null;
     });
+    final password = _texts.values.last;
     FormProblem? problem;
     try {
-      if (await widget.onEnter(_name, _texts.values.last, isWanted: () => mounted)) {
+      if (await widget.onEnter(_name, password, isWanted: () => mounted)) {
         return;
       }
     } on Exception catch (error) {
-      problem = FormProblem(widget.describe(error, name: _name));
+      problem = FormProblem(widget.describe(error, name: _name, password: password));
       if (error case RequestRejected(isUnauthorized: true) when mounted) {
         _texts.retype(_password);
       }

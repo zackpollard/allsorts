@@ -174,6 +174,17 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says so when nothing was typed', (tester) async {
+      final ctx = await _start(tester);
+      await ctx.tap('Home');
+      await ctx.tap('Zed');
+
+      await ctx.tap('Sign in');
+
+      expect(find.text('Home refused “Zed” without a password.'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('has a form for whoever is not on the list', (tester) async {
       final ctx = await _start(tester);
       await ctx.tap('Home');

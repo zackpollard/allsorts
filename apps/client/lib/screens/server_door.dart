@@ -70,7 +70,11 @@ class ServerDoor {
       Avatar(account: _faces.accountOf(person), size: size, route: _route);
 
   /// Why someone is not let in. With a [name], what was typed for them is still there to be looked at.
-  String describeRefusal(Exception error, {String? name}) => switch (error) {
+  String describeRefusal(Exception error, {String? name, String? password}) => switch (error) {
+    RequestRejected(isUnauthorized: true) when name != null && password == '' => t('sign_in_error_blank', {
+      'server': server.name,
+      'name': name,
+    }),
     RequestRejected(isUnauthorized: true) when name != null => t('sign_in_error_check', {
       'server': server.name,
       'name': name,
