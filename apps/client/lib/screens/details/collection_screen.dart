@@ -13,10 +13,12 @@ import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/picture_card.dart';
 import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
@@ -67,6 +69,7 @@ class _CollectionView extends StatelessWidget {
   const _CollectionView({required this.collection, required this.contents, required this.missing});
 
   static const _rowGap = 16.0;
+  static const _failureHeight = 230.0;
 
   final BaseItemDto collection;
   final CollectionContents contents;
@@ -86,8 +89,18 @@ class _CollectionView extends StatelessWidget {
     ];
   }
 
+  /// A grid that scrolls by itself would fill a page with less room, and under a finger nobody finds a way past it.
+  static bool _hasGrid(BuildContext context) => Room.of(context).isAmple && !Hands.canTouch(context);
+
   @override
   Widget build(BuildContext context) {
+    final list = contents.list;
+    return list == null || _hasGrid(context)
+        ? _buildPage(context)
+        : Observe(list.revision, builder: (context, _) => _buildPage(context));
+  }
+
+  Widget _buildPage(BuildContext context) {
     final session = SessionScope.of(context);
     return DetailsPage(
       backdrop: collection.backdrop ?? _firstItem?.backdrop,
@@ -138,7 +151,7 @@ class _CollectionView extends StatelessWidget {
             special: (item) => _special(context, item),
           ),
         if (contents.list case final PagedList<BaseItemDto> list)
-          if (Room.of(context).isAmple) _grid(context, list) else ..._gridRows(context, list),
+          if (_hasGrid(context)) _grid(context, list) else ..._gridRows(context, list),
         if (missing.isNotEmpty) missingSection(context, missing),
       ],
     );
@@ -174,60 +187,97 @@ class _CollectionView extends StatelessWidget {
   void _onHold(BuildContext context, BaseItemDto item) =>
       unawaited(showItemMenu(context, item, special: _special(context, item)));
 
-  /// The same cards as part of the page. A grid that scrolls by itself would fill a page with less room, and no finger
-  /// would find a way past it.
+  /// The same cards as part of the page.
   List<Section> _gridRows(BuildContext context, PagedList<BaseItemDto> list) {
     final shape = _shapeOf(list[0]?.type);
     final (:columns, :card) = shape.gridOn(context);
-    final total = list.total ?? 0;
     return [
-      for (var first = 0; first < total; first += columns)
+      if (list case PagedList(total: null, :final Exception failure))
+        Section(
+          id: 'all-failure',
+          height: _failureHeight * RoomText.growthOf(context),
+          builder: (node, {required isAutofocused}) =>
+              ErrorPanel.of(failure, focusNode: node, onRetry: () => unawaited(list.retry(0))),
+        ),
+      for (var first = 0; first < (list.total ?? 0); first += columns)
         Section(
           id: 'all-$first',
           height: card.height + PictureCard.labelHeightOf(context) + _rowGap,
           isRow: true,
-          builder: (node, {required isAutofocused}) => Observe(
-            list.revision,
-            builder: (context, _) => _row(context, list, first: first, node: node, shape: shape, size: card),
+          builder: (node, {required isAutofocused}) => _GridRow(
+            list: list,
+            first: first,
+            count: min(columns, list.total! - first),
+            shape: shape,
+            focusNode: node,
+            onHold: (item) => _onHold(context, item),
           ),
         ),
     ];
   }
+}
 
-  Widget _row(
-    BuildContext context,
-    PagedList<BaseItemDto> list, {
-    required int first,
-    required FocusNode node,
-    required CardShape shape,
-    required Size size,
-  }) {
-    final (:columns, card: _) = shape.gridOn(context);
-    BaseItemDto? at(int index) => list[first + index];
-    void onItem(int index, ValueChanged<BaseItemDto> onItem) {
-      if (at(index) case final BaseItemDto item) {
-        onItem(item);
-      }
+/// Some of the cards beside each other. What did not come is asked for again each time that they come into sight, and
+/// when someone presses its place.
+class _GridRow extends StatefulWidget {
+  const _GridRow({
+    required this.list,
+    required this.first,
+    required this.count,
+    required this.shape,
+    required this.focusNode,
+    required this.onHold,
+  });
+
+  final PagedList<BaseItemDto> list;
+  final int first;
+  final int count;
+  final CardShape shape;
+  final FocusNode focusNode;
+  final ValueChanged<BaseItemDto> onHold;
+
+  @override
+  State<_GridRow> createState() => _GridRowState();
+}
+
+class _GridRowState extends State<_GridRow> {
+  BaseItemDto? _at(int index) => widget.list[widget.first + index];
+
+  @override
+  void initState() {
+    super.initState();
+    for (final index in {0, widget.count - 1}) {
+      unawaited(widget.list.retry(widget.first + index));
     }
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final size = widget.shape.gridOn(context).card;
     return CardRow(
-      count: min(columns, list.total! - first),
+      count: widget.count,
       extent: size.width + Room.of(context).cardGap,
       height: size.height + PictureCard.labelHeightOf(context),
-      focusNode: node,
-      idOf: (index) => at(index)?.id,
-      onSelect: (index) => onItem(index, (item) => openItem(context, item)),
-      onHold: (index) => onItem(index, (item) => _onHold(context, item)),
-      onPlay: (index) => switch (at(index)) {
+      focusNode: widget.focusNode,
+      idOf: (index) => _at(index)?.id,
+      onSelect: (index) => switch (_at(index)) {
+        final BaseItemDto item => openItem(context, item),
+        null => unawaited(widget.list.retry(widget.first + index)),
+      },
+      onHold: (index) => switch (_at(index)) {
+        final BaseItemDto item => widget.onHold(item),
+        null => null,
+      },
+      onPlay: (index) => switch (_at(index)) {
         final BaseItemDto item => playWithKey(context, item),
         null => false,
       },
       builder: (context, index, {required isFocused}) {
-        unawaited(list.ensure(first + index));
-        final item = at(index);
+        unawaited(widget.list.ensure(widget.first + index));
+        final item = _at(index);
         return item == null
-            ? EmptyCard(shape: shape, size: size, isFocused: isFocused)
-            : ItemCard(item: item, shape: shape, size: size, isFocused: isFocused);
+            ? EmptyCard(shape: widget.shape, size: size, isFocused: isFocused)
+            : ItemCard(item: item, shape: widget.shape, size: size, isFocused: isFocused);
       },
     );
   }

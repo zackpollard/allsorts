@@ -180,31 +180,114 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('has its grid as a part of the page on a phone, all the way to what comes after it', (tester) async {
-    final ctx = TestContext(tester, {
-      'GET /Items/box': {..._collection, 'Overview': 'Films about rain.'},
-      'GET /Items': (ApiRequest request) => newPage(
-        request.uri.queryParameters['parentId'] == 'box' ? [for (var i = 1; i <= 30; i++) newFilm(i)] : const [],
-      ),
-      'GET /Items/m30': newFilm(30),
-    });
-    await ctx.start(phone: const Size(390, 844), edges: const EdgeInsets.only(top: 47, bottom: 34));
-    ctx.services.hands!.useFinger();
-    openItem(tester.element(find.byType(HomeShell)), const BaseItemDto(_collection));
-    await ctx.settle();
-    expect(find.byType(ItemGrid), findsNothing);
-    expect(tester.getRect(find.text('Film 1').last).top, tester.getRect(find.text('Film 3').last).top);
-    expect(tester.getRect(find.text('Film 4').last).top, greaterThan(tester.getRect(find.text('Film 1').last).bottom));
+  group('under a finger', () {
+    /// Opens a collection of so many [films] there. Their pages come as long as [isUp] says so.
+    Future<TestContext> onScreen(
+      WidgetTester tester, {
+      required int films,
+      Size size = const Size(390, 844),
+      bool Function(int start)? isUp,
+    }) async {
+      final ctx = TestContext(tester, {
+        'GET /Items/box': {..._collection, 'Overview': 'Films about rain.'},
+        'GET /Items': (ApiRequest request) {
+          final query = request.uri.queryParameters;
+          final (start, limit) = (int.parse(query['startIndex'] ?? '0'), int.parse(query['limit'] ?? '1000'));
+          if (query['parentId'] != 'box') {
+            return newPage(const []);
+          }
 
-    for (var i = 0; i < 8; i++) {
-      await ctx.fingers.throwAcross(const Offset(200, 700), const Offset(200, 200));
+          return isUp?.call(start) ?? true
+              ? newPage([for (var i = start + 1; i <= start + limit && i <= films; i++) newFilm(i)], total: films)
+              : const ApiResponse(500);
+        },
+        for (var i = 1; i <= films; i++) 'GET /Items/m$i': newFilm(i),
+      });
+      await ctx.start(phone: size, edges: const EdgeInsets.only(top: 47, bottom: 34));
+      ctx.services.hands!.useFinger();
+      openItem(tester.element(find.byType(HomeShell)), const BaseItemDto(_collection));
       await ctx.settle();
+      return ctx;
     }
-    expect(find.text('Films about rain.'), findsNothing);
-    await ctx.fingers.tap(tester.getCenter(find.text('Film 30').last));
-    await ctx.settle();
 
-    expect(tester.widget<DetailsScreen>(find.byType(DetailsScreen).last).itemId, 'm30');
-    await ctx.finish();
+    Future<void> goDown(TestContext ctx, {required int times}) async {
+      final Size(:width, :height) = ctx.tester.view.physicalSize;
+      for (var i = 0; i < times; i++) {
+        await ctx.fingers.throwAcross(Offset(width / 2, height * 0.85), Offset(width / 2, height * 0.25));
+        await ctx.settle();
+      }
+    }
+
+    for (final (form, size, columns) in [
+      ('a phone', const Size(390, 844), 3),
+      ('a tablet', const Size(820, 1180), 4),
+      ('a tablet on its side', const Size(1180, 820), 6),
+    ]) {
+      testWidgets('has its cards as a part of the page on $form, all the way to the last', (tester) async {
+        final ctx = await onScreen(tester, films: 40, size: size);
+        final first = tester.getRect(find.text('Film 1').last);
+        expect(tester.getRect(find.text('Film $columns').last).top, first.top);
+        expect(tester.getRect(find.text('Film ${columns + 1}').last).top, greaterThan(first.bottom));
+
+        await goDown(ctx, times: 12);
+        expect(find.text('Films about rain.').hitTestable(), findsNothing);
+        await ctx.fingers.tap(tester.getCenter(find.text('Film 40').last));
+        await ctx.settle();
+
+        expect(tester.widget<DetailsScreen>(find.byType(DetailsScreen).last).itemId, 'm40');
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('asks again for cards that did not come, when one is touched and when they come back', (tester) async {
+      var isUp = false;
+      final ctx = await onScreen(tester, films: 600, isUp: (start) => isUp || start == 0);
+      final blank = find.byType(EmptyCard).hitTestable();
+      Future<void> pullUntil({required bool isBlank, required double by}) async {
+        final middle = tester.view.physicalSize.center(Offset.zero);
+        while (blank.evaluate().isNotEmpty != isBlank) {
+          await ctx.fingers.pull(middle, middle + Offset(0, by));
+          await ctx.settle();
+        }
+      }
+
+      await pullUntil(isBlank: true, by: -300);
+      isUp = true;
+      await ctx.settle();
+      expect(blank, findsWidgets);
+      await ctx.fingers.tap(tester.getCenter(blank.first));
+      await ctx.settle();
+      expect(blank, findsNothing);
+
+      isUp = false;
+      await pullUntil(isBlank: true, by: -300);
+      await pullUntil(isBlank: false, by: 400);
+      final middle = tester.view.physicalSize.center(Offset.zero);
+      await ctx.fingers.pull(middle, middle + const Offset(0, 400));
+      await ctx.fingers.pull(middle, middle + const Offset(0, 400));
+      isUp = true;
+      for (var i = 0; i < 4; i++) {
+        await ctx.fingers.pull(middle, middle - const Offset(0, 400));
+        await ctx.settle();
+      }
+      expect(blank, findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('says that nothing came, and tries again', (tester) async {
+      var limits = 0;
+      var isUp = false;
+      final ctx = await onScreen(tester, films: 600, isUp: (start) => limits++ == 0 || isUp);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Play'), findsOneWidget);
+
+      isUp = true;
+      await ctx.fingers.tap(tester.getCenter(find.text('Try again')));
+      await ctx.settle();
+
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Film 1').hitTestable(), findsWidgets);
+      await ctx.finish();
+    });
   });
 }
