@@ -409,6 +409,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - A song goes on with others like it, an artist plays mixed, an album and a playlist in their order, and a book or a film where it was left. A series goes on with the episode that is next.
 - "Play jazz" plays a genre mixed when the device understood it as one, and only where a genre is called exactly that.
 - When nothing goes by that name, it says so. It never plays something else instead.
+- The list of channels is only waited for where nothing else is called what was said, and then for a few seconds at most. Without it everything else is still found.
 - "Play" and nothing more goes on with what was on last, at its place. Where this device knows of nothing, it is the album, playlist or book heard last on any device, and else the whole library mixed.
 
 **Check:** ask for each of the eight kinds, for a song by its artist, for a name with an accent without saying it, and for a name that is both a song and an album. Ask for something that is not there. Pause a song in the middle, end the app and say "play".
@@ -441,12 +442,13 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - Films & TV begins with what someone has begun, then the next episodes, then the favourite channels, each under its heading. Below stand Films, Series, Videos, Channels and Recordings, and only those that hold something for this person.
 - A film, a channel or a recording plays when it is chosen. A series opens, with Go on above its episodes, which stand by season with the specials last. A channel says what is on right now.
 - Everything goes on where it was left on any device, a film as well as an episode. The server hears where someone is and what they have finished, so it goes on from there at home.
+- What someone finished elsewhere in the meantime is over. Go on takes what comes next, past everything they saw since, and begins anew where nothing comes next. A film in several files goes on in the file that was on.
 - An episode is followed by the next one, unless this person has switched that off (Settings, Playback). There is no question and nothing to skip, and no trailer comes first.
 - What plays says the name and the series with the number of the episode, on the car, the lock screen and in the app. There it looks like music, and has the buttons for back and on by some seconds, as far as this person has set them.
 - What was begun for its sound stays that. When somebody opens such a title in the app, it has the button "Watch": the picture comes at the place the sound has, and what follows has one too.
 - Only sound comes over the line: at most about 90 MB an hour, however large the film is. The server makes it on the way, as a radio station does. Where it cannot leave the picture out, which are channels, running recordings and another language than the usual one, it sends one the size of a stamp, and the phone does not even decode it. A server that may not convert for this person sends the file as it is.
 
-**Check:** begin a film at home and stop in the middle, choose it in the car, listen for five minutes and go on with it at home. Let an episode end in the car. Jump back and on, and look at the data that the phone has used after an hour. Choose a favourite channel, a recording that is still running, and a film of which you usually hear another language. Search for a series by its name.
+**Check:** begin a film at home and stop in the middle, choose it in the car, listen for five minutes and go on with it at home. Let an episode end in the car. Jump back and on, and look at the data that the phone has used after an hour. Choose a favourite channel, a recording that is still running, and a film of which you usually hear another language. Search for a series by its name. Leave an episode in the middle in the car, watch it and the next one to the end at home, and press play in the car. Go through a tunnel with a film: it goes on where it was, and nothing from before is heard.
 
 ### CAR-6: the app on the screen of a car
 
