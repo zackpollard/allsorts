@@ -410,9 +410,12 @@ class Evening:
         try:
             yield self.play(film, playlist)
         finally:
-            self.stop()
-            self.tour.forget(film)
-            time.sleep(TELL_SECONDS)
+            with self.finishing():
+                try:
+                    self.stop()
+                finally:
+                    self.tour.forget(film)
+                    time.sleep(TELL_SECONDS)
 
     @contextlib.contextmanager
     def tuned(self, number):
@@ -421,11 +424,17 @@ class Evening:
         try:
             self.app.do("go", "home")
             self.app.do("open", number)
-            self.app.rest()
+            # Not with rest(), which would keep the app from hearing anything else until then.
+            self.wait_for_picture(number)
             yield self.wait_for(number)
         finally:
             self.stop()
             time.sleep(TELL_SECONDS)
+
+    def finishing(self):
+        """Around what changes a test server and what puts it back. Where the app closes at once for whoever wants the device, all of
+        that is still done after it."""
+        return contextlib.nullcontext()
 
     def stop(self):
         # For somebody who wants the device it is closed already.
@@ -504,21 +513,25 @@ class Evening:
         """Records what nobody else does and what goes on for longest, and leaves nothing of it."""
         on_now = self.server.ask("/LiveTv/Programs", userId=self.tour.person, isAiring="true")["Items"]
         show = max((show for show in on_now if "TimerId" not in show), key=lambda show: show["EndDate"])["Id"]
-        self.server.ask("/LiveTv/Timers", self.server.ask("/LiveTv/Timers/Defaults", programId=show))
-        timer = next(timer["Id"] for timer in self.server.ask("/LiveTv/Timers")["Items"] if timer["ProgramId"] == show)
+        timer = None
 
         def find():
             running = self.server.ask("/LiveTv/Recordings", userId=self.tour.person, isInProgress="true")["Items"]
             return next((recording["Id"] for recording in running if recording.get("TimerId") == timer), None)
 
         try:
+            with self.finishing():
+                self.server.ask("/LiveTv/Timers", self.server.ask("/LiveTv/Timers/Defaults", programId=show))
+                timer = next(timer["Id"] for timer in self.server.ask("/LiveTv/Timers")["Items"] if timer["ProgramId"] == show)
             yield find
         finally:
-            recording = find()
-            self.server.ask(f"/LiveTv/Timers/{timer}", method="DELETE")
-            time.sleep(END_SECONDS)
-            if recording:
-                self.server.ask(f"/Items/{recording}", method="DELETE")
+            if timer:
+                with self.finishing():
+                    recording = find()
+                    self.server.ask(f"/LiveTv/Timers/{timer}", method="DELETE")
+                    time.sleep(END_SECONDS)
+                    if recording:
+                        self.server.ask(f"/Items/{recording}", method="DELETE")
 
     def watch_channel(self, channel, kind):
         with self.tuned(channel["Id"]) as answer:

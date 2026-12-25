@@ -321,6 +321,17 @@ class Playing(unittest.TestCase):
             self.assertEqual(answer, {"moving": 400})
         self.assertEqual(evening.app.done, ["home", "film", "select", "next", "stop", "forget film"])
 
+    def test_can_be_heard_while_a_channel_tunes_in(self):
+        """That takes many seconds, and the app hears nothing else while it says how long something took."""
+        evening, asked, phases = self.play(), [], iter(["loading", "loading"])
+        evening.app.do = lambda name, value="": asked.append(name) or {"keys": [], "phase": next(phases, "playing") if name == "info" else None, "playing": "channel"}
+        evening.app.rest = lambda: asked.append("times")
+
+        with mock.patch.object(time, "sleep"), evening.tuned("channel"):
+            asked.append("it plays")
+
+        self.assertEqual(asked, ["heard", "go", "open", "info", "info", "info", "info", "times", "it plays", "key", "times"])
+
     def test_asks_nothing_of_an_app_that_somebody_closed(self):
         evening = self.play("film")
 

@@ -74,7 +74,7 @@ class Noticing(unittest.TestCase):
             (["opened the app", "resumed"], True, "Somebody opened the app"),
         ):
             with self.subTest(news=news, is_expected=is_expected):
-                sut = measure.Hands()
+                sut = measure.Hands(lambda: None)
                 sut.is_expected = is_expected
 
                 self.assertEqual(sut.judge(news), reason)
@@ -82,7 +82,7 @@ class Noticing(unittest.TestCase):
     def test_ends_whatever_goes_on(self):
         for answer, reason in ((["touched the screen"], "Somebody touched"), (OSError("gone"), "The bridge no longer says")):
             with self.subTest(reason), self.assertRaisesRegex(measure.InUse, reason):
-                sut = measure.Hands()
+                sut = measure.Hands(lambda: None)
                 sut.ask = mock.Mock(side_effect=[[], answer])
                 with mock.patch.object(measure, "LOOK_SECONDS", 0.01), sut.watching():
                     time.sleep(10)
@@ -91,7 +91,7 @@ class Noticing(unittest.TestCase):
         self.assertEqual(signal.getsignal(signal.SIGUSR1), signal.SIG_DFL)
 
     def test_goes_on_while_nobody_is_there(self):
-        sut = measure.Hands()
+        sut = measure.Hands(lambda: None)
         sut.ask = lambda: []
         with mock.patch.object(measure, "LOOK_SECONDS", 0.01), sut.watching():
             time.sleep(0.05)
@@ -184,6 +184,15 @@ class Apart(unittest.TestCase):
 
         self.assertNotIn("awake", self.done)
 
+    def test_ends_when_nothing_is_heard_of_the_app(self):
+        """Somebody may have touched it while the line was gone. Then it has closed, and this never heard why."""
+        sut = self.new_round()
+        sut.app.do = mock.Mock(side_effect=urllib.error.URLError("no answer"))
+
+        for go_on in (sut.check_here, lambda: sut.attempt("music", lambda: None)):
+            with self.assertRaisesRegex(measure.InUse, "no longer answers"):
+                go_on()
+
     def test_signs_in_nowhere_else(self):
         sut = self.new_round()
         sut.servers = [(self.folder, mock.Mock(id="ours"))]
@@ -196,8 +205,9 @@ class Apart(unittest.TestCase):
     def test_only_closes_what_it_opened(self):
         for self.is_apart, closed in ((True, ["device", "leave"]), (False, ["device"])):
             self.done.clear()
-            with self.subTest(closed=closed):
-                measure.close_app(self.new_round().app)
+            pretended = self.new_round().app.do
+            with self.subTest(closed=closed), mock.patch.object(measure.tour.App, "do", lambda _, *command: pretended(*command)):
+                measure.App(measure.Hands(None)).close()
 
                 self.assertEqual(self.done, closed)
 
@@ -217,12 +227,6 @@ class OutOfSight(unittest.TestCase):
 
         self.assertEqual(self.done, ["hide", "info", "away", "front", "info"])
         self.assertFalse(self.sut.hands.is_expected)
-
-    def test_does_not_come_in_front_of_somebody(self):
-        with self.assertRaises(measure.InUse), self.sut.hidden():
-            raise measure.InUse("Somebody touched the screen")
-
-        self.assertNotIn("front", self.done)
 
     def test_does_not_leave_without_a_way_back(self):
         for part, commands in (("start", {}), ("music", {"start": "x"})):
@@ -325,6 +329,137 @@ class Ending(unittest.TestCase):
 
         self.assertEqual(table.count("\n## "), 12)
         self.assertIn("| film |  | 20 (20) |  |  |  | 9 (9) |", table)
+
+
+class Server:
+    """What a test server says to the parts that are tried below, until it fails with [error]."""
+
+    id, state = "ours", {"url": "http://here"}
+
+    def __init__(self, hear):
+        self.hear, self.error = hear, None
+
+    def ask(self, path, body=None, method=None, **query):
+        self.hear(f"{method or ('GET' if body is None else 'POST')} {path}")
+        if self.error:
+            raise self.error
+        films = [{**film, "UserData": {}} for film in (new_film("file"), new_film("wrapped", container="mkv"))]
+        return {
+            "/UserViews": {"Items": [{"Id": "library", "CollectionType": "movies"}]},
+            "/Items": {"Items": films, "TotalRecordCount": len(films)},
+            "/Items/file": {"UserData": {"PlaybackPositionTicks": 0}},
+            "/LiveTv/Channels": {"Items": [{"Id": "channel", "Number": "1", "Name": "One"}]},
+            "/LiveTv/Programs": {"Items": [{"Id": "show", "EndDate": "9"}]},
+            "/LiveTv/Timers/Defaults": {"ProgramId": "show"},
+            "/LiveTv/Timers": {"Items": [{"Id": "timer", "ProgramId": "show"}]},
+            "/LiveTv/Recordings": {"Items": [{"Id": "recording", "TimerId": "timer"}]},
+            "/Sessions": [],
+        }.get(path)
+
+
+class LastWord(unittest.TestCase):
+    """The round with its real parts, an app, a server and a Mac that only pretend, and somebody who touches the screen."""
+
+    def setUp(self):
+        self.enterContext(contextlib.redirect_stdout(None))
+        self.enterContext(contextlib.redirect_stderr(None))
+        self.enterContext(mock.patch.multiple(measure, LOOK_SECONDS=0.01, HIDDEN_SECONDS=0.05))
+
+    def hear(self, what):
+        """Whatever comes to the app, to the server or to the Mac."""
+        self.heard.append(what)
+        if what == self.touched_at and self.heard.count(what) == 1:
+            self.news.append("touched the screen")
+            self.server.error = self.error
+            if threading.current_thread() is threading.main_thread():
+                # Whatever it is that goes on at that moment, it takes a while.
+                time.sleep(0.2)
+
+    def look(self):
+        """What the app says of whoever uses it. The Mac only leaves lines in a file."""
+        done = self.orders.read_text().split() if self.orders.exists() else []
+        for name in done[self.done:]:
+            self.done += 1
+            self.is_hidden = False
+            self.hear(name)
+        news, self.news = self.news, []
+        return news
+
+    def do(self, name, value=""):
+        self.hear(f"{name} {value}".strip())
+        if self.is_deaf and self.touched_at in self.heard:
+            raise TimeoutError("no answer")
+        if name == "open":
+            self.page, self.playing = value, value if value in ("channel", "recording") else None
+        elif name == "key":
+            self.playing = {"select": self.page, "stop": None}.get(value, self.playing)
+        elif name in ("hide", "leave"):
+            self.is_hidden = True
+        playing = {"playing": self.playing, "phase": "playing", "method": "DirectPlay", "position": 1000} if self.playing else {}
+        now = {**FREE, "server": "ours", "person": "tester", "keptPicturesMb": 3, "state": "hidden" if self.is_hidden else "resumed", **playing}
+        return {
+            "device": DEVICE, "opening": {"process id": self.done, "page": 1}, "jump": {"tookMs": 1, **playing},
+            "picture": {"decoder": "graphicsChip", "dropped": 0, "isConverted": False, **playing},
+        }.get(name, now)
+
+    def touch(self, at, *parts, error=None, is_deaf=False):
+        """Runs these parts, and somebody touches the app as soon as that came. Returns everything that came after it."""
+        self.touched_at, self.error, self.server, self.is_deaf = at, error, Server(self.hear), is_deaf
+        self.heard, self.news, self.page, self.playing, self.is_hidden, self.done = [], [], None, None, False, 0
+        quick = mock.Mock(wraps=time, sleep=lambda seconds: time.sleep(min(seconds, 0.01)))
+        with (
+            tempfile.TemporaryDirectory() as folder, mock.patch.object(measure.tour, "Server", lambda _: self.server),
+            mock.patch.object(measure.tour.App, "do", self.do), mock.patch.object(measure.tour, "is_there", lambda: True),
+            mock.patch.object(measure.Hands, "ask", lambda _: self.look()), mock.patch.object(measure.bridge, "listen"),
+            mock.patch.object(measure, "time", quick), mock.patch.object(measure.measure_android, "time", quick),
+        ):
+            folder = pathlib.Path(folder)
+            self.orders = folder / "orders"
+            orders = {name: f"echo {name} >>{self.orders}; sleep 0.2" for name in ("start", "front")}
+            with self.assertRaises(SystemExit) as end:
+                measure.run(argparse.Namespace(folder=folder, servers=[folder], library=None, only=set(parts), **orders))
+            self.table = (folder / "table.md").read_text()
+        self.assertEqual(end.exception.code, "Somebody touched the screen. So this ends here.")
+        self.assertIn(f"Not done, or not to its end: {', '.join(parts)}", self.table)
+        return self.heard[self.heard.index(at) + 1:]
+
+    def is_for_server(self, what):
+        return what.split()[0] in ("GET", "POST", "DELETE")
+
+    def test_nothing_comes_after_a_touch_whatever_the_server_does(self):
+        for at, *parts in (("picture", "films", "live"), ("jump 5", "live", "away"), ("GET /Sessions", "away")):
+            for error in (None, TimeoutError("timed out"), urllib.error.HTTPError("http://here", 500, "Broken", {}, None)):
+                with self.subTest(at=at, error=error):
+                    after = self.touch(at, *parts, error=error)
+
+                    self.assertEqual([what for what in after if not self.is_for_server(what)], ["device", "leave apart"])
+
+    def test_closes_the_app_before_it_tidies_up(self):
+        film, recording = ["DELETE /UserPlayedItems/file", "POST /UserItems/file/UserData"], ["GET /LiveTv/Recordings", "DELETE /LiveTv/Timers/timer", "DELETE /Items/recording"]
+        for at, part, tidied in (
+            ("picture", "films", film), ("key stop", "films", film), ("DELETE /UserPlayedItems/file", "films", film[1:]),
+            ("jump 5", "live", recording), ("open channel", "live", recording), ("DELETE /LiveTv/Timers/timer", "live", recording[2:]),
+            ("POST /LiveTv/Timers", "live", ["GET /LiveTv/Timers", *recording]),
+        ):
+            with self.subTest(at):
+                self.assertEqual(self.touch(at, part), ["device", "leave apart", *tidied])
+
+    def test_closes_what_the_mac_still_opens(self):
+        for name, part in (("start", "start"), ("front", "away")):
+            with self.subTest(name):
+                after = self.touch(name, part)
+
+                self.assertEqual([what for what in after if not self.is_for_server(what)], ["device", "leave apart"] * 2)
+
+    def test_tidies_up_after_an_app_that_no_longer_answers(self):
+        after = self.touch("jump 5", "live", "away", is_deaf=True)
+
+        self.assertEqual(after, ["device", "GET /LiveTv/Recordings", "DELETE /LiveTv/Timers/timer", "DELETE /Items/recording"])
+
+    def test_says_what_may_be_left_on_the_server(self):
+        self.touch("picture", "films", error=TimeoutError("timed out"))
+
+        self.assertIn("- something may be left on the test server: timed out", self.table)
 
 
 if __name__ == "__main__":

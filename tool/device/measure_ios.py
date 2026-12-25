@@ -26,8 +26,9 @@ settings of the device stay as they are.
 Whoever uses the app on that device keeps everything they have there. "-apart" gives the app a place of its own for as long as it runs,
 as if it was just installed, and only in there does this sign in anywhere. Whoever opens the app after that finds what they left.
 It waits until somebody has opened the app and put the device down, and begins once nobody has touched it for a while and nothing plays,
-is read or is typed there. It stops at once when somebody touches the screen or a key in the app, or when that goes out of sight. In
-the end the app is closed. So tell whoever has the device before you start this. Out of sight, which is at each start and for up to a
+is read or is typed there. It stops when somebody touches the screen or a key in the app, or when that goes out of sight: the app
+closes at once, nothing else is done with the device, and then this tidies up on the test server. In the end the app is closed too.
+So tell whoever has the device before you start this. Out of sight, which is at each start and for up to a
 minute with "music" and with "away", the app does not see what they do, and comes back in front of it.
 Everything it finds goes into the folder: table.md, numbers.jsonl, and pictures of the pages of the app, which it draws itself. In those
 a video is a hole. All servers are test servers, as for tour.py. The first one needs channels and music. The device has to reach them at
@@ -117,8 +118,11 @@ def sum_up_throws(throws):
 class Hands:
     """Notices when somebody uses the device, and ends the round then, wherever it is."""
 
-    def __init__(self):
-        self.reason, self.is_expected, self.is_over = None, False, threading.Event()
+    def __init__(self, close):
+        self.close = close
+        # Why the round has to end. Nothing takes that back.
+        self.reason = None
+        self.noticed, self.is_expected, self.is_finishing, self.is_over = None, False, False, threading.Event()
 
     def ask(self):
         return json.loads(bridge.ask("used", ""))
@@ -126,7 +130,7 @@ class Hands:
     def look(self):
         try:
             return self.judge(self.ask())
-        except OSError as error:
+        except Exception as error:
             return f"The bridge no longer says whether somebody uses the device ({error})"
 
     def judge(self, news):
@@ -140,12 +144,34 @@ class Hands:
     def watch(self):
         while not self.is_over.wait(LOOK_SECONDS):
             if reason := self.look():
-                self.reason = reason
+                self.noticed = reason
                 return signal.pthread_kill(threading.main_thread().ident, signal.SIGUSR1)
 
     def interrupt(self, *_):
-        if not self.is_over.is_set():
+        if not self.reason and not self.is_over.is_set():
+            self.end(self.noticed)
+
+    def end(self, reason):
+        """The app closes first. Whatever is still to be done elsewhere comes after that."""
+        self.reason = reason
+        self.close()
+        if not self.is_finishing:
+            self.check()
+
+    def check(self):
+        """An error on the way out may have taken the place of the first InUse, so everything that uses the device asks here."""
+        if self.reason:
             raise InUse(self.reason)
+
+    @contextlib.contextmanager
+    def finishing(self):
+        """What is in here goes on to its end, although the app closes. Then the round ends, also when it failed."""
+        self.is_finishing = True
+        try:
+            yield
+        finally:
+            self.is_finishing = False
+            self.check()
 
     @contextlib.contextmanager
     def watching(self):
@@ -171,13 +197,33 @@ class Hands:
             self.is_expected = False
 
 
+class App(tour.App):
+    """Hears nothing more of the round once somebody wants the device, except that it has to close."""
+
+    def __init__(self, hands):
+        self.hands = hands
+
+    def do(self, name, value=""):
+        self.hands.check()
+        return super().do(name, value)
+
+    def close(self):
+        """By itself, as no Mac may be there any more. One that is out of sight for long hears nothing, and ends when it is opened
+        again. One that somebody opened for themselves stays open."""
+        # The round ends whether it was heard or not.
+        with contextlib.suppress(Exception):
+            if super().do("device").get("isApart"):
+                super().do("leave", "apart")
+
+
 class Round(measure_android.Evening):
     minutes = PARTS
 
     def __init__(self, folder, servers, library, commands, parts):
         super().__init__(None, folder, [*servers, *filter(None, [library])], PAGE_TIMES, parts)
         self.about = ["A device that never said what it is"]
-        self.commands, self.hands, self.notes = commands, Hands(), tour.Notes()
+        self.commands, self.hands, self.notes = commands, Hands(lambda: self.app.close()), tour.Notes()
+        self.app = App(self.hands)
         self.library = len(self.servers) - 1
         self.film_servers = range(len(servers))
         # What the device said of itself in the beginning, and most lately.
@@ -236,11 +282,16 @@ class Round(measure_android.Evening):
         self.check_here()
 
     def check_here(self):
-        if not self.app.do("device")["isApart"]:
-            raise InUse("The app was opened without -apart, so somebody may be using it")
+        try:
+            is_apart = self.app.do("device")["isApart"]
+        except OSError as error:
+            # It closes at a touch, and the news of that may have been lost.
+            self.hands.end(f"The app no longer answers ({error})")
+        if not is_apart:
+            self.hands.end("The app was opened without -apart, so somebody may be using it")
         self.app.do("awake", str(AWAKE_SECONDS))
         if (state := self.app.do("info")["state"]) != "resumed":
-            raise InUse(f"The app is {state}")
+            self.hands.end(f"The app is {state}")
 
     def enter(self, index):
         self.check_here()
@@ -260,8 +311,15 @@ class Round(measure_android.Evening):
             raise RuntimeError(f"needs --{name}")
 
     def order(self, name):
-        """Has the Mac do something with the app."""
-        done = subprocess.run(self.commands[name], shell=True, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=COMMAND_SECONDS)
+        """Has the Mac do something with the app. It would go on there without this, and open the app again behind the back of
+        somebody who touches it meanwhile. So this waits for it, and closes that one as well."""
+        self.hands.check()
+        with self.hands.finishing():
+            try:
+                done = subprocess.run(self.commands[name], shell=True, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=COMMAND_SECONDS)
+            finally:
+                if self.hands.reason:
+                    self.app.close()
         if done.returncode:
             raise RuntimeError(f"--{name}: {(done.stderr or done.stdout).strip()[-300:]}")
 
@@ -276,10 +334,8 @@ class Round(measure_android.Evening):
             try:
                 yield
             finally:
-                # Not in front of whoever uses the device now.
-                if not isinstance(sys.exc_info()[1], InUse):
-                    self.order("front")
-                    self.wait_until(lambda now: now["state"] == "resumed")
+                self.order("front")
+                self.wait_until(lambda now: now["state"] == "resumed")
 
     def feel(self, part):
         """How warm it is after a part, and how much memory the app has."""
@@ -289,8 +345,20 @@ class Round(measure_android.Evening):
             "left for the app, MB": facts["memoryLeftMb"], "pictures kept, MB": self.app.do("info")["keptPicturesMb"],
         })
 
+    @contextlib.contextmanager
+    def finishing(self):
+        with self.hands.finishing():
+            try:
+                yield
+            except OSError as error:
+                # Otherwise that goes unsaid, as the touch is why this ends.
+                if self.hands.reason:
+                    self.wrong.append(f"something may be left on the test server: {error}")
+                raise
+
     def attempt(self, what, do):
         done = super().attempt(what, do)
+        self.hands.check()
         if what in PARTS:
             super().attempt(f"the heat after {what}", lambda: self.feel(what))
         return done
@@ -547,14 +615,6 @@ class Round(measure_android.Evening):
         yield "Was it warm in the hand after the films?"
 
 
-def close_app(app):
-    """By itself, as no Mac may be there any more. One that is out of sight for long hears nothing, and ends when it is opened again.
-    One that somebody opened for themselves stays open."""
-    with contextlib.suppress(OSError, RuntimeError):
-        if app.do("device").get("isApart"):
-            app.do("leave")
-
-
 def run(options):
     options.folder.mkdir(parents=True, exist_ok=True)
     parts = [part for part in PARTS if not options.only or part in options.only]
@@ -569,12 +629,13 @@ def run(options):
                 trial.go_through()
             trial.say("Done")
         except BaseException as error:
-            trial.broken_off = str(error) or type(error).__name__
-            if not isinstance(error, InUse):
+            trial.broken_off = trial.hands.reason or str(error) or type(error).__name__
+            if not trial.hands.reason:
                 raise
-            sys.exit(f"{error}. So this ends here.")
+            sys.exit(f"{trial.hands.reason}. So this ends here.")
         finally:
-            close_app(trial.app)
+            if not trial.hands.reason:
+                trial.app.close()
             table = trial.sum_up()
             (options.folder / "table.md").write_text(table)
             print("", table, sep="\n")
