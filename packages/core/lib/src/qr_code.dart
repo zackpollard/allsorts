@@ -2,16 +2,17 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-/// A text as a pattern of dark and light squares that a phone reads off the screen, by ISO/IEC 18004. Always in bytes,
-/// and with error correction M, which gets by with up to 15 % of it unreadable.
+/// A text as a pattern of dark and light squares that a phone reads off the screen, by ISO/IEC 18004. With error
+/// correction M, which gets by with up to 15 % of it unreadable.
 class QrCode {
   /// Throws an [ArgumentError] for more than 2331 bytes.
   factory QrCode(String text) {
-    final bytes = utf8.encode(text);
-    final version = [
-      for (var version = 1; version <= _checksPerBlock.length; version++) version,
-    ].firstWhere((version) => bytes.length <= _capacity(version), orElse: () => throw ArgumentError('Text too long'));
-    final codewords = _spread(_encode(bytes, version), version);
+    final parts = _cut(text);
+    final version = [for (var version = 1; version <= _checksPerBlock.length; version++) version].firstWhere(
+      (version) => _write(parts, version).length <= _dataCodewords(version) * 8,
+      orElse: () => throw ArgumentError('Text too long'),
+    );
+    final codewords = _spread(_fill(_write(parts, version), _dataCodewords(version)), version);
     final plans = [for (var mask = 0; mask < _masks.length; mask++) _Grid(version)..fill(codewords, mask)];
     final best = plans.reduce((best, next) => next.measureClutter() < best.measureClutter() ? next : best);
     return QrCode._(best.size, best.dark);
@@ -60,10 +61,6 @@ int _codewords(int version) {
 
 int _dataCodewords(int version) => _codewords(version) - _checksPerBlock[version - 1] * _blocks[version - 1];
 
-int _lengthBits(int version) => version < 10 ? 8 : 16;
-
-int _capacity(int version) => (_dataCodewords(version) * 8 - 4 - _lengthBits(version)) ~/ 8;
-
 /// Where the small marks stand, across and down alike.
 List<int> _findMarks(int version) {
   if (version == 1) {
@@ -76,15 +73,51 @@ List<int> _findMarks(int version) {
   return [6, for (var i = count - 2; i >= 0; i--) last - i * step];
 }
 
-/// The bytes with what they are and how many, filled up to what the version holds.
-Uint8List _encode(Uint8List bytes, int version) {
-  const asBytes = 4;
-  final bits = [
-    ..._toBits(asBytes, 4),
-    ..._toBits(bytes.length, _lengthBits(version)),
-    for (final byte in bytes) ..._toBits(byte, 8),
-  ];
-  final length = _dataCodewords(version);
+/// How what follows is written.
+enum _Writing {
+  digits(1, [10, 12, 14]),
+  bytes(4, [8, 16, 16]);
+
+  const _Writing(this.sign, this._lengthBits);
+
+  final int sign;
+  final List<int> _lengthBits;
+
+  int lengthBitsIn(int version) => _lengthBits[version < 10 ? 0 : (version < 27 ? 1 : 2)];
+}
+
+typedef _Part = ({_Writing writing, int length, List<int> bits});
+
+/// Digits take less than half the room when they are written as numbers. Each change of the writing costs some of that,
+/// so only long ones are.
+final _runs = RegExp(r'(\d{10,})|((?!\d{10}).)+', dotAll: true);
+
+List<_Part> _cut(String text) => [
+  for (final run in _runs.allMatches(text)) run[1] == null ? _writeBytes(utf8.encode(run[0]!)) : _writeDigits(run[0]!),
+];
+
+_Part _writeBytes(List<int> bytes) =>
+    (writing: _Writing.bytes, length: bytes.length, bits: [for (final byte in bytes) ..._toBits(byte, 8)]);
+
+/// Three digits at a time, in ten bits.
+_Part _writeDigits(String digits) => (
+  writing: _Writing.digits,
+  length: digits.length,
+  bits: [
+    for (final group in RegExp('.{1,3}').allMatches(digits)) ..._toBits(int.parse(group[0]!), 1 + 3 * group[0]!.length),
+  ],
+);
+
+List<int> _write(List<_Part> parts, int version) => [
+  for (final (:writing, :length, :bits) in parts) ...[
+    ..._toBits(writing.sign, 4),
+    ..._toBits(length, writing.lengthBitsIn(version)),
+    ...bits,
+  ],
+];
+
+/// The [bits] in bytes, filled up to what there is room for.
+Uint8List _fill(List<int> bits, int length) {
   bits.addAll(List.filled(min(4, length * 8 - bits.length), 0));
   bits.addAll(List.filled(-bits.length % 8, 0));
 

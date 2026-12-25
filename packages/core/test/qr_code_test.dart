@@ -5,6 +5,7 @@ const _server = 'http://server.example.org:8096';
 const _way = '/a/rather/long/way/to/a/server/behind/another/one';
 const _more = '/which/its/owner/has/put/there/because/this/address/needs/a/length/in/two/bytes/instead/of/one';
 const _end = '/web/#/quickconnect?code=123456';
+const _numbers = '111222333444555666777888999000';
 
 /// Made by the program `qrencode`, which many use. Each row in hexadecimal, filled up with zeros at its end.
 const _known = {
@@ -37,6 +38,30 @@ const _known = {
       'bacbb8442b1be40 8253a90fa5aece0 fed0fa0d3e75a90 ',
 };
 
+/// The same, with a number that takes less room as one.
+const _knownWithNumbers = {
+  'x12345678901y':
+      'fe13f8 82aa08 ba52e8 ba0ae8 badae8 821208 feabf8 006000 aa2890 f4f7c0 bf12a8 9c5d50 da3280 00e428 fe49b8 822200 '
+      'ba8cc8 ba74f0 ba90c8 821d90 fed2d8 ',
+  'x123456789012':
+      'fe73f8 82ca08 ba52e8 ba22e8 ba9ae8 827208 feabf8 002000 aa4890 a034c0 9f92a8 e95d50 5752c0 00e248 fe69b8 824200 '
+      'baaac8 ba54f0 baf6c8 825d90 fed6d8 ',
+  'http://server.example.org/web/more=$_numbers&on=abcd':
+      'fe5875bf8 82290ca08 baca49ae8 bab96c2e8 baf7d3ae8 82ae5ba08 feaaaabf8 00eaa5000 be0e523e0 14dcf9668 2a1fa64b0 '
+      '05e5ea6e8 3bf35aac0 751d45d78 62ed570f0 adfd07ea0 1a2143dc8 35de9f378 7e2380cb0 c980c30f8 93a3a2fd8 a11d31c48 '
+      'b372e4d70 9c05a5db8 a35ccafe0 00acbd8a8 fe438bab0 8292cf8b0 baaa3cfd8 bad9245a8 baeec4f20 822d075e0 feac633d0 ',
+  '$_server$_way$_more?n=$_numbers&z':
+      'fe49c3df816f3f8 824308a9e841208 baabdfae47cb2e8 bae8ac47f9512e8 baa1b7be95e92e8 829363e3b2de208 feaaaaaaaaaabf8 '
+      '00ebe662d5e9000 be12027f0c483e0 08dc5dc7d571c48 1fa02d559a4b250 29a78956ebcb7e8 db00e5af7033418 55b9789bc5a98a8 '
+      '92e239c8331fcd0 90696698c7edae0 a3b05c471e66240 c5e675d6157c848 5e595d00f747310 04c7dd5a817d2f8 3f16b2261910518 '
+      '79c5ebd29175918 ced6aadf7117330 2ca5f99b65a8ef0 62124c260c20f50 d4e9238b086d5e8 4fd57afe3bc3fc0 58c69e62a2ed8a0 '
+      'caa3462a783ea88 a8d28ca3a4e9888 cfbc867e4a8aff0 885c9289ededef8 ba9f8a9b4c505d8 912dbb2144f5c38 720fb27b26d6dc8 '
+      '081a7750a49b2a0 02bfbc656832980 8d5b47d41471168 bb0cb92776878f0 548d6b55c16b538 773b7e0c2af2fd8 91ede7811878668 '
+      'dfd671eefbc60b0 6897e0d407f9268 bf5daa7dda706c0 f5a21fa084f7648 a6006375f2d3550 f99561e3d380e78 0393bd7f1d2efc0 '
+      '00d577e355208e8 fe3049eb121fab0 8286b1a3d18b8e0 bab701ff5b33fd8 baad7ebd45c15c0 bacbbdc43b5be40 82132e8fa5aece0 '
+      'feb0f60d3e75a90 ',
+};
+
 String _write(QrCode code) => [
   for (var y = 0; y < code.size; y++)
     [
@@ -51,6 +76,15 @@ void main() {
   for (final MapEntry(key: text, value: rows) in _known.entries) {
     test('draws $text as others do', () => expect(_write(QrCode(text)), rows.trim()));
   }
+
+  for (final MapEntry(key: text, value: rows) in _knownWithNumbers.entries) {
+    test('writes the long number in $text as a number, as others do', () => expect(_write(QrCode(text)), rows.trim()));
+  }
+
+  test('takes less room for a long number than for other text', () {
+    expect(QrCode('x' * 30).size, 29);
+    expect(QrCode('1' * 30).size, 21);
+  });
 
   test('grows with the text, up to what fits', () {
     expect(QrCode('').size, 21);
