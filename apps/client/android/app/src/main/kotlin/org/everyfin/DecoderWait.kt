@@ -32,8 +32,11 @@ class Chip {
     fun mayBeTaken(now: Long) = releasedAt?.let { now - it <= LETTING_GO_MS } == true
 }
 
-/** Tells how long to wait for a decoder that is taken, which may be by the video before. */
-class DecoderWait(private val chip: Chip) {
+/** Tells how long to wait for a decoder that is taken, which may be by the video before. This one was opened at [openedAt]. */
+class DecoderWait(private val chip: Chip, private val openedAt: Long) {
+    /** Whether the chip still had to let go of the video before when this one was opened. */
+    val isRightAfter get() = chip.mayBeTaken(openedAt)
+
     private var tries = 0
     private var isWorthIt = false
 

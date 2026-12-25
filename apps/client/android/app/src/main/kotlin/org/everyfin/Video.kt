@@ -144,7 +144,7 @@ class Video(
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
     private val losses = LossWatch()
     private val received = Received(SystemClock::elapsedRealtime)
-    private val decoderWait = DecoderWait(chip)
+    private val decoderWait = DecoderWait(chip, SystemClock.elapsedRealtime())
     private val look = object : Runnable {
         override fun run() {
             checkPicture()
@@ -176,7 +176,7 @@ class Video(
         }
 
     private fun newPlayer(): ExoPlayer {
-        renderers = Renderers(context, choice) {
+        renderers = Renderers(context, choice, wish.frameRate) {
             preparing != null && decoderWait.mayWait(SystemClock.elapsedRealtime())
         }
         trackChoice = TrackChoice(context, qualities ?: AdaptiveTrackSelection.Factory())
@@ -479,6 +479,7 @@ class Video(
         }
 
         // Another decoder may do better, and without one Media3 says that the picture cannot be decoded.
+        renderers.giveUp(failed)
         val place = player.currentPosition
         watch.reset()
         hasShown = false
@@ -515,7 +516,7 @@ class Video(
         if (wait == null) {
             return fail(
                 describe(error),
-                isRefusal(error.errorCode, error.causes),
+                isRefusal(error.errorCode, error.causes, decoderWait.isRightAfter),
                 isDecoderLost(error.errorCode, error.causes),
             )
         }
