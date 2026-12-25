@@ -224,6 +224,7 @@ class RemotePlayer implements PlaybackDirector {
       'PlayState': {...play, for (final MapEntry(:key, :value) in _wishes.entries) key: value.value},
     });
     _followQueue();
+      'NowPlayingItem': ?_complete(_told.nowPlayingItem),
     if (_wishes.isNotEmpty || _seekUntil != null) {
       _awaitWord(remoteSilenceLimit);
     }
@@ -479,6 +480,9 @@ class RemotePlayer implements PlaybackDirector {
   void _followQueue() {
     final playing = item;
     if (playing == null) {
+  /// With what was learnt about it since. A Chromecast says neither whose a title is nor what its picture is.
+  Map<String, Object?>? _complete(BaseItemDto? item) => item == null ? null : {...?_known[item.id]?.json, ...item.json};
+
       queue.value = const RemoteQueue();
       return;
     }
@@ -531,6 +535,7 @@ class RemotePlayer implements PlaybackDirector {
       _followQueue();
     } on Exception catch (error) {
       _logger.debug('Could not look up the queue of the other device: $error');
+      session.value = SessionInfoDto({...session.value.json, 'NowPlayingItem': ?_complete(item)});
       _asked.removeAll(unknown);
     }
   }

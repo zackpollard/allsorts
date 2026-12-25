@@ -956,6 +956,32 @@ void main() {
       expect(ctx.remote.queue.value.index, 1);
       expect(ctx.server.to('/Items'), hasLength(1));
     });
+
+    _check('fills in what the device leaves out of the title that is on', (ctx) async {
+      ctx.server.answers['GET /Items'] = {
+        'Items': [
+          {
+            ..._item('b'),
+            'Name': 'As the server has it',
+            'ImageTags': {'Primary': 'cover'},
+          },
+        ],
+      };
+      final device = _device(
+        item: _item('b'),
+        entryId: 'e1',
+        queue: [
+          {'Id': 'b', 'PlaylistItemId': 'e1'},
+        ],
+      );
+      await ctx.choose(device);
+      expect(ctx.remote.item!.poster, isNotNull);
+
+      await ctx.say([device]);
+
+      expect(ctx.remote.item!.poster!.tag, 'cover');
+      expect(ctx.remote.item!.name, 'Film b');
+    });
   });
 
   group('coming back', () {
