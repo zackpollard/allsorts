@@ -314,5 +314,30 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
       expect(await ending.timeout(const Duration(seconds: 25)), isA<PlayerEnded>());
       expect(server.pieces, greaterThanOrEqualTo(12));
     }, timeout: const Timeout(Duration(minutes: 1)));
+
+    test('is gone to where the server has only just got to, and no jump counts that did not get there', () async {
+      final session = await open('live.m3u8', isGrowing: true);
+      await session.play();
+      await waitUntil(() async => await session.getPosition() > const Duration(milliseconds: 500));
+      const place = Duration(seconds: 7);
+      server.pieces = 11;
+
+      // Until the player has looked at the list again it knows of nothing there.
+      await waitUntil(() => session.seek(place).then((_) => true, onError: (_) => false));
+
+      expect(await session.getPosition(), isNear(place, by: const Duration(milliseconds: 500)));
+      await waitUntil(() async => await session.getPosition() > const Duration(milliseconds: 7500));
+    });
+
+    test('is never said to have got to where there is nothing of it', () async {
+      final session = await open('live.m3u8', isGrowing: true);
+      await session.play();
+      await waitUntil(() async => await session.getPosition() > const Duration(milliseconds: 500));
+
+      final jump = session.seek(const Duration(hours: 1)).then((_) => true, onError: (_) => false);
+
+      // One player says no, and another waits for it.
+      expect(await jump.timeout(const Duration(seconds: 3), onTimeout: () => false), isFalse);
+    });
   });
 }

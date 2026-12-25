@@ -287,6 +287,11 @@ class Video(
         }
 
         val length = player.duration
+        // It reads the list again every few seconds, and what has come since is not there for it.
+        if (player.isCurrentMediaItemDynamic && length != C.TIME_UNSET && toMs > length) {
+            return answer.fail("There is nothing there yet")
+        }
+
         val last = if (wish.isGrowing && length != C.TIME_UNSET) maxOf(length - OFF_THE_END_MS, 0) else toMs
         jumps += answer
         isEndTold = false

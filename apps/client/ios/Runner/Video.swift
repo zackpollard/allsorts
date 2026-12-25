@@ -183,11 +183,15 @@ final class Video {
     isEndTold = false
     let number = jumpCount
     place = CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
-    player.seek(to: place, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+    player.seek(to: place, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] isThere in
       // The last of several answers for all of them.
       guard let self, number == jumpCount else { return }
 
-      takeJumps().forEach { $0(nil) }
+      // It gives up at once on a place far beyond what its list has. That list it reads again every few seconds.
+      if !isThere {
+        place = item.currentTime()
+      }
+      takeJumps().forEach { $0(isThere ? nil : Failure("AVPlayer did not go there")) }
     }
     askForPicture()
   }

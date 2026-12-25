@@ -149,8 +149,9 @@ Future<void> _try() async {
       final session = await open('live.m3u8', isGrowing: true);
       await session.play();
 
-      await session.seek(const Duration(hours: 1)).timeout(const Duration(seconds: 5));
+      final jump = session.seek(const Duration(hours: 1)).timeout(const Duration(seconds: 5));
 
+      await expectLater(jump, throwsA(isA<PlayerException>()));
       expect(await session.getPosition(), lessThan(const Duration(seconds: 4)));
     });
 

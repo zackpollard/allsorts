@@ -54,13 +54,21 @@ Future<void> main() async {
       await expectLater(open('disc.m2ts'), isRefused());
     });
 
-    test('goes no further than there is of a video that is still being made', () async {
+    test('stops a second before the end of a video that is still being made', () async {
+      final session = await open('live.m3u8', isGrowing: true);
+
+      await session.seek(const Duration(milliseconds: 2900)).timeout(const Duration(seconds: 5));
+
+      expect((await session.getPosition()).inMilliseconds, inInclusiveRange(1900, 2100));
+    });
+
+    test('says no to a place beyond that, and stays where it is', () async {
       final session = await open('live.m3u8', isGrowing: true);
       await session.play();
 
-      await session.seek(const Duration(hours: 1)).timeout(const Duration(seconds: 5));
+      await expectLater(session.seek(const Duration(hours: 1)), throwsA(isA<PlayerException>()));
 
-      expect(await session.getPosition(), lessThan(const Duration(seconds: 4)));
+      expect(await session.getPosition(), lessThan(const Duration(seconds: 2)));
     });
 
     test('waits for a video that has stopped growing, and goes on with it', () async {
