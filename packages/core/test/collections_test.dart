@@ -117,6 +117,19 @@ void main() {
     expect(library.revision.value, 1);
   });
 
+  test('create puts no more into its address than fits there, and the rest in afterwards', () async {
+    final (sut, server, library) = newSut({
+      'POST /Collections': {'Id': 'c3'},
+      'POST /Collections/c3/Items': 204,
+    });
+    final ids = [for (var i = 0; i < idsPerRequest + 2; i++) 'm$i'];
+
+    await sut.create('Winter', itemIds: ids);
+
+    expect(server.requests.map((request) => request.uri.queryParametersAll['ids']!.length), [idsPerRequest, 2]);
+    expect(library.revision.value, 1);
+  });
+
   test('a change the server turns down does not reload lists', () async {
     final (sut, _, library) = newSut({'DELETE /Collections/c1/Items': 403});
 

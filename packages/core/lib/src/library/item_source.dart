@@ -2,6 +2,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../once.dart';
+import '../portions.dart';
 import 'item_filters.dart';
 import 'item_query.dart';
 import 'name_range.dart';
@@ -116,9 +117,9 @@ class ItemSource {
   /// Leaves out those that are gone.
   Future<List<BaseItemDto>> getInOrder(List<String> ids) async {
     final answers = await Future.wait([
-      for (var start = 0; start < ids.length; start += idsPerRequest)
+      for (final portion in portionsOf(ids, idsPerRequest))
         _client.library.getItems(
-          ids: [...ids.skip(start).take(idsPerRequest)],
+          ids: portion,
           fields: _fields,
           enableImageTypes: cardImages,
           imageTypeLimit: 1,

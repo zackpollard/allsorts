@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../portions.dart';
 import 'item_source.dart';
 import 'library.dart';
 import 'paged_list.dart';
@@ -116,20 +117,39 @@ class Collections {
     return (items: page.items, total: page.totalRecordCount ?? page.items.length);
   }
 
+  /// Of all that is in one.
+  Future<Set<String>> listIds(String id) async {
+    final all = await _client.library.getItems(
+      parentId: id,
+      enableImages: false,
+      enableUserData: false,
+      enableTotalRecordCount: false,
+    );
+    return {for (final item in all.items) item.id!};
+  }
+
   /// Locked, so that the server does not look for something of the same name on the internet.
   Future<String> create(String name, {List<String> itemIds = const []}) async {
-    final created = await _client.collection.createCollection(name: name, ids: itemIds, isLocked: true);
-    _library.markChanged();
+    final created = await _client.collection.createCollection(
+      name: name,
+      ids: [...itemIds.take(idsPerRequest)],
+      isLocked: true,
+    );
+    // Without any that are left, this only says that something is there now.
+    await add(created.id!, [...itemIds.skip(idsPerRequest)]);
     return created.id!;
   }
 
-  Future<void> add(String id, List<String> itemIds) async {
-    await _client.collection.addToCollection(collectionId: id, ids: itemIds);
-    _library.markChanged();
-  }
+  Future<void> add(String id, List<String> itemIds) =>
+      _change(itemIds, (ids) => _client.collection.addToCollection(collectionId: id, ids: ids));
 
-  Future<void> remove(String id, List<String> itemIds) async {
-    await _client.collection.removeFromCollection(collectionId: id, ids: itemIds);
+  Future<void> remove(String id, List<String> itemIds) =>
+      _change(itemIds, (ids) => _client.collection.removeFromCollection(collectionId: id, ids: ids));
+
+  Future<void> _change(List<String> itemIds, Future<void> Function(List<String> ids) change) async {
+    for (final ids in portionsOf(itemIds, idsPerRequest)) {
+      await change(ids);
+    }
     _library.markChanged();
   }
 }

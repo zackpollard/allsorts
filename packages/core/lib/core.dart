@@ -28,6 +28,7 @@ export 'src/books/zip_archive.dart';
 export 'src/constants.dart';
 export 'src/display_zoom.dart';
 export 'src/observable.dart';
+export 'src/portions.dart';
 export 'src/ports.dart';
 export 'src/preferences.dart';
 export 'src/qr_code.dart';

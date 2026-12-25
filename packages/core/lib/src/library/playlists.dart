@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../portions.dart';
 import 'item_source.dart';
 import 'library.dart';
 import 'paged_list.dart';
@@ -96,8 +97,11 @@ class Playlists {
     return created.id!;
   }
 
-  Future<void> add(String id, List<String> itemIds) =>
-      _change(() => _client.playlist.addItemToPlaylist(playlistId: id, ids: itemIds, userId: _userId));
+  Future<void> add(String id, List<String> itemIds) => _change(() async {
+    for (final ids in portionsOf(itemIds, idsPerRequest)) {
+      await _client.playlist.addItemToPlaylist(playlistId: id, ids: ids, userId: _userId);
+    }
+  });
 
   Future<void> rename(String id, String name) => _update(id, UpdatePlaylistDto.of(name: name));
 
@@ -132,6 +136,13 @@ class Playlists {
 
     if (order.find(itemId, near: index) case final int found) {
       await _putAgain(id, itemId, order, [...order.ids]..removeAt(order.seen[found]));
+    }
+  });
+
+  /// Takes out every entry with one of these titles.
+  Future<void> removeAll(String id, List<String> itemIds) => _change(() async {
+    for (final ids in portionsOf(itemIds, idsPerRequest)) {
+      await _client.playlist.removeItemFromPlaylist(playlistId: id, entryIds: ids);
     }
   });
 
