@@ -366,6 +366,8 @@ class ProgressLine extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(height / 2),
     child: SizedBox(
+      // Without it, it would end where the progress does, and not say how much is left.
+      width: double.infinity,
       height: height,
       child: ColoredBox(
         color: const Color(0x99FFFFFF),

@@ -1,3 +1,4 @@
+import 'package:client/components/item_card.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/live_tv/programme_rows.dart';
@@ -31,6 +32,8 @@ void main() {
     expect(topOf(tester, 'Show 2-0'), lessThan(tester.getTopLeft(find.textContaining('Show 2-1')).dy));
     expect(find.text(t('time_left', {'time': '49m'})), findsWidgets);
     expect(find.byType(PlanMark), findsOneWidget);
+    // As long as what is on, however little of that is over.
+    expect(tester.getSize(find.byType(ProgressLine).first).width, greaterThan(200));
     expectTargets(tester);
     await ctx.finish();
   });
