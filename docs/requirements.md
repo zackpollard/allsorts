@@ -484,7 +484,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - Several people can be signed in on one device. Switching takes a few presses, from the picture of the person. That is at the start of the top bar, and in the corner of every other screen, where up from the top of the screen leads to it. It is only missing where something fills the screen: over a photo, a book, a video and the music. On a page that scrolls under it, it goes with the top of the page and comes back with it.
 - Over a video it is in "More". The video waits while someone enters a PIN, unless others are watching along.
 - With one person signed in, "Who's watching?" is never shown and the app opens on the home screen.
-- The page with everyone is also where PINs are set and people are removed. On a TV the buttons for that are below, for whoever has the highlight. At a desk each person has a menu for it: a small button under them shows while the mouse or the highlight is there, and the other button of the mouse, the menu key or holding Enter open it too. Down leads to the button, and Up back. A click on a person is always them, also when the highlight is on that button.
+- The page with everyone is also where PINs are set and people are removed. On a TV the buttons for that are below, for whoever has the highlight. At a desk each person has a menu for it: a small button under them shows while the mouse or the highlight is there, and the other button of the mouse, the menu key or holding Enter open it too. Down leads to the button, and Up back. A click on a person is always them, also when the highlight is on that button. On phones and tablets, and in a small window, that page has another form (PHN-27).
 - A PIN is optional for each person. With a PIN, nobody gets in as that person without it, also not by signing in again without a password, or by removing them first. Someone the server has signed out can be removed without it.
 - The number keys of a remote type the PIN, and digits wherever else there is a keyboard on screen.
 - Removing someone also forgets what they chose and searched for on this device. Someone the server has signed out keeps that.
@@ -538,6 +538,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - A number that has expired is replaced, and so is the QR code.
 - Beside that are the people the server shows to anyone (`/Users/Public`), for whoever would rather type a password. A space before or after a typed name does not count, because the keyboard of a phone puts one after every word it suggests. They have their pictures, or the first letter of their name in the same colour as in "Who's watching?" (PPL-1). When nobody here is on that server in the end, those pictures do not stay on the device.
 - The same kind of QR code stands in About, for the source code.
+- On a phone, on a tablet with a touchscreen and in a small window none of this comes first. There it goes by PHN-27.
 
 **Check:** sign in on the TV with the camera of a phone from the couch, once with a browser that is signed in and once with one that is not. Do it again with a Jellyfin app on the phone and the number. On a computer, do it in the browser. Look at the list with someone who has a picture and someone who has none, and at the whole page in the largest size.
 
@@ -1570,6 +1571,24 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A small window of a computer has the same keys for the mouse.
 
 **Check:** with channels 1, 10.1, 10.2 and 11, tap 1 and wait; 1 and 1; 1, 0 and wait; 1, 0 and a tap on the second; 1, 0, point, and see both stay; 2. Type 99, and then a right one. Do it from the list, from the guide and over a channel, on a phone held both ways and on a tablet. Connect a keyboard and type a number without opening the sheet. With TalkBack or VoiceOver on, type 1, wait for ten seconds, and type another 1.
+
+### PHN-27: signing in on a phone or a tablet
+
+- Nobody sees any of this at every start: the app opens with whoever used it last (PHN-4). It is there when nobody is signed in, when the server has signed somebody out, and for those who want to be asked who is watching.
+- People come first, as large faces with their names, and nothing else but one button to add someone. That goes for those who are signed in here, and at the very first start for those the server shows to anyone. All of them fit across the screen, and the page scrolls.
+- A tap on a face goes in: at once, after the PIN, or after the password on a page with that face, one line and one button.
+- The lines for a name and a password open with "Add someone", or where the server shows nobody. People it shows who are not signed in here yet are above them as small faces, and a tap on one fills in the name.
+- Nothing asks for a second device by itself. There is no QR code, since the phone would have to scan itself, and the number of Quick Connect is behind "Use a device that is signed in". Before that no number is asked for.
+- "Add someone" leads to the server that everyone here is on. The line with its address has the way to another one. With several servers it is the list of them.
+- The address of a server is typed with the keys for addresses. The button goes over the whole line and shows that it is busy. What is wrong stands below the line, and what was typed stays there.
+- After a wrong password the line stays as it was, marked, so that what is typed next takes its place, and the eye shows it. Enter goes on to the next line, and signs in from the last one.
+- While someone types, the line in use and the button are above the keyboard. On a phone on its side the two lines are beside each other for that. Turning the phone leaves what was typed.
+- A password manager can fill in both lines. It is only asked to keep what has let someone in.
+- Someone the server has signed out finds their face and the line for the password. A server that does not answer says so over the page, which stays open below, with the way to try again and to another address.
+- Holding a face, or the other button of a mouse, opens what can be done with that person. In "Manage people" a tap does the same, and whoever is there stays signed in meanwhile.
+- A small window of a computer has the same pages. With more room they are those of PPL-1 and PPL-6.
+
+**Check:** remove the app from a phone, install it and start it. Choose the server, a person with a password and one without, with a wrong password first. Do it again with the address typed by hand, once wrong. With one person there, add another: once with a face above the lines, once with a name, and once with the number on a device that is signed in. Use the keyboard of the phone and look at the button while it is open, held both ways, and turn the phone in the middle of a password. Let a password manager fill in the lines, and look at what it wants to keep after a wrong password. End someone's sign-in in the dashboard and open the app. Switch the server off, choose somebody who is signed out, and switch it on again. Do it all with the largest texts, on a tablet, and in the smallest window of a computer with the keys alone. On a TV and in a large window everything is as before.
 
 ### PHN-30: music out of sight, on Android
 

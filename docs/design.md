@@ -617,6 +617,14 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 - **On a low page the tabs of a view and its tools share a line** (`ToolLine`), and the name of the place is not said above it, because it stands beside it. With three lines above it, the guide had two channels in sight, now it has five.
 - **Running recordings are not cards on a small page.** There are two ways to watch one, and a card can be pressed for one thing only. Hiding the other behind holding would hide what people come for.
 
+### Signing in with a finger
+
+A page for a hand asks for one thing (`StepPage`): a title, what there is to choose or to type, and buttons over the whole line, in one column that scrolls as one. Choosing a server, its address, a password and every other line of text have that form (`form_screen.dart`). Everything about a server that somebody signs in to is in one place, for the page of a TV as well (`ServerDoor`): who is on it, their faces, the number, and why somebody was refused.
+
+- **The page is there before the server has answered.** Somebody who comes back would wait for it otherwise, and it almost always answers. Whether it is still there, and who it knows, is looked up behind the page. Only an answer that changes something shows.
+- **A page with lines ends above the keyboard** (`AboveKeyboard`) and scrolls, where every other page is pushed up as a whole (`KeyboardRoom`). So the button below the line is in sight as well, and nothing is out of reach.
+- **The form says when it ends.** A password manager keeps what was typed if the form goes while somebody is let in, and forgets it if it goes in any other way.
+
 ### Subtitles
 
 Text subtitles are drawn by the app, and so are styled ones and the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.
