@@ -232,29 +232,10 @@ class _SplitPageState extends State<SplitPage> {
         const CornerSpace.above(),
         Padding(
           padding: EdgeInsets.fromLTRB(_rowInset, room.titleTop, _rowInset, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 18,
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) => Row(
-                  spacing: room.isNarrow ? 16 : 28,
-                  children: [
-                    _buildPicture(min(1, constraints.maxWidth * _sideShare / widget.pictureSize.width)),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildWords(WholeWords(widget.title, style: TextStyles.title, maxLines: 3)),
-                          if (!room.isNarrow && actions != null) ...[const SizedBox(height: 18), actions],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (room.isNarrow) ?actions,
-            ],
+          child: SplitHead(
+            picture: (widest) => _buildPicture(min(1, widest / widget.pictureSize.width)),
+            words: _buildWords(WholeWords(widget.title, style: TextStyles.title, maxLines: 3)),
+            actions: actions,
           ),
         ),
       ],
@@ -280,4 +261,45 @@ class _SplitPageState extends State<SplitPage> {
       ],
     ),
   );
+}
+
+/// What a list belongs to, above it: its picture and the words about it beside each other, with what can be done below the
+/// words, or below both on a narrow page.
+class SplitHead extends StatelessWidget {
+  const SplitHead({super.key, required this.picture, required this.words, this.actions});
+
+  /// The most of the width that the picture takes.
+  static const _pictureShare = 0.4;
+
+  /// Draws it no wider than it is told.
+  final Widget Function(double widest) picture;
+  final Widget words;
+  final Widget? actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final isNarrow = Room.of(context).isNarrow;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 18,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) => Row(
+            spacing: isNarrow ? 16 : 28,
+            children: [
+              picture(constraints.maxWidth * _pictureShare),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 18,
+                  children: [words, if (!isNarrow) ?actions],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isNarrow) ?actions,
+      ],
+    );
+  }
 }
