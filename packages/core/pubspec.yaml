@@ -5,6 +5,8 @@ version: 0.1.0
 environment:
   sdk: ^3.8.0
 dependencies:
+  cast:
+    path: ../cast
   jellyfin_api:
     path: ../jellyfin_api
 dev_dependencies:

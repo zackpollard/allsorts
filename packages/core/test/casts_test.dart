@@ -1,0 +1,526 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:cast/cast.dart';
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'cast_context.dart';
+
+const _refused = RequestRejected(401, '/QuickConnect');
+
+void main() {
+  group('choosing a Chromecast', () {
+    check('gets the page ready and says each step', (ctx) async {
+      expect(await ctx.cast(), isTrue);
+
+      expect(ctx.news, ['connecting', 'starting', 'ready']);
+      expect(ctx.remote.session.value.id, 'den');
+      expect(ctx.remote.name, 'Den');
+      expect(ctx.remote.item, isNull);
+      expect(ctx.told, isEmpty);
+      expect(ctx.questions, 0);
+    });
+
+    check('takes along what plays here, and plays here until the page is told', (ctx) async {
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second);
+      expect(ctx.player.isIdle, isFalse);
+
+      await ctx.time.pass(second * 5);
+
+      expect(await done, isTrue);
+      expect(ctx.player.isIdle, isTrue);
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.remote.item!.id, 'e1');
+      expect(ctx.starts, 1);
+    });
+
+    check('changes nothing when it is chosen already, or on its way', (ctx) async {
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second);
+      expect(await ctx.sut.cast(den, mayTrust: ctx.ask), isTrue);
+      await ctx.time.pass(second * 3);
+      expect(await done, isTrue);
+
+      expect(await ctx.sut.cast(den, mayTrust: ctx.ask), isTrue);
+
+      expect(ctx.deviceWords().where((word) => word == 'LAUNCH'), hasLength(1));
+      expect(ctx.news, ['connecting', 'starting', 'ready']);
+    });
+
+    check('ends the last one first, and only then lets the next one in', (ctx) async {
+      final first = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second);
+
+      expect(await ctx.cast(kitchen), isTrue);
+
+      expect(await first, isFalse);
+      expect(ctx.device.page, isNull);
+      expect(ctx.remote.name, 'Kitchen');
+      expect(ctx.tokens, ['t1', 'cast-token-2']);
+      await ctx.play(['a']);
+      expect(ctx.remote.isPlaying, isTrue);
+    });
+
+    check('does not wait long for one that hangs, and keeps the new sign-in', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.device.isStuck = true;
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+
+      final done = ctx.sut.cast(kitchen, mayTrust: ctx.ask);
+      await ctx.time.pass(second * 12);
+      expect(await done, isTrue);
+
+      await ctx.time.pass(minute);
+      expect(ctx.tokens, contains('cast-token-2'));
+      expect(ctx.remote.name, 'Kitchen');
+    });
+
+    check('is over when they go back to this device meanwhile', (ctx) async {
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second);
+
+      ctx.sut.release();
+      await ctx.time.pass(second * 5);
+
+      expect(await done, isFalse);
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.device.page, isNull);
+      expect(ctx.news.last, '-');
+      expect(ctx.tokens, ['t1']);
+    });
+
+    check('does not send a channel there', (ctx) async {
+      ctx.server.answers['POST /Items/e1/PlaybackInfo'] = {
+        'PlaySessionId': 'p',
+        'MediaSources': [
+          {'Id': 'e1', 'IsInfiniteStream': true, 'SupportsDirectPlay': true, 'Container': 'ts'},
+        ],
+      };
+      final channel = newFilm('e1', type: 'TvChannel')..remove('MediaSources');
+      ctx.server.answers['GET /Items/e1'] = channel;
+      await ctx.player.play(BaseItemDto(channel));
+      await ctx.time.settle();
+
+      expect(await ctx.cast(), isFalse);
+
+      expect(ctx.news.last, 'live!');
+      expect(ctx.deviceWords(), isEmpty);
+      expect(ctx.player.isIdle, isFalse);
+    });
+  });
+
+  group('a device', () {
+    for (final finding in [ProofFinding.genuine, ProofFinding.outdated]) {
+      check('that is ${finding.name} is no question', (ctx) async {
+        ctx.finding = finding;
+
+        expect(await ctx.cast(), isTrue);
+        expect(ctx.questions, 0);
+      });
+    }
+
+    for (final finding in [
+      ProofFinding.untimely,
+      ProofFinding.unknown,
+      ProofFinding.forged,
+      ProofFinding.copied,
+      ProofFinding.damaged,
+    ]) {
+      check('that is ${finding.name} gets nothing before the person says so', (ctx) async {
+        ctx.finding = finding;
+        final answer = Completer<bool>();
+        ctx.answer = answer;
+        final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+        await ctx.time.pass(minute);
+
+        expect(ctx.questions, 1);
+        expect(ctx.server.changes, isEmpty);
+        expect(ctx.told, isEmpty);
+        expect(ctx.news, ['connecting', 'starting']);
+
+        answer.complete(true);
+        await ctx.time.pass(second);
+        expect(await done, isTrue);
+        expect(ctx.news.last, 'ready');
+      });
+    }
+
+    check('that shows nothing is a question, and a no is no trouble', (ctx) async {
+      ctx.device.proof = Uint8List(0);
+      ctx.answer = false;
+
+      expect(await ctx.cast(), isFalse);
+
+      expect(ctx.questions, 1);
+      expect(ctx.news, ['connecting', 'starting', '-']);
+      expect(ctx.device.page, isNull);
+      expect(ctx.server.changes, isEmpty);
+      expect(ctx.told, isEmpty);
+    });
+
+    check('that vanishes during the question does not answer', (ctx) async {
+      ctx
+        ..finding = ProofFinding.unknown
+        ..answer = Completer<bool>();
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second);
+
+      ctx.device.cutLines();
+      await ctx.time.pass(second);
+
+      expect(await done, isFalse);
+      expect(ctx.news.last, 'unanswered!');
+    });
+  });
+
+  group('says why nothing came of it', () {
+    Future<void> expectTrouble(CastContext ctx, CastTrouble trouble) async {
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second * 30);
+
+      expect(await done, isFalse);
+      expect(ctx.last!.trouble, trouble);
+      expect(ctx.last!.device, den);
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.device.page, isNull);
+      expect(ctx.tokens, ['t1']);
+      expect(ctx.notices, isEmpty);
+    }
+
+    check('when the device is not there', (ctx) async {
+      ctx.device.isAway = true;
+      await expectTrouble(ctx, CastTrouble.unanswered);
+    });
+
+    check('when the device hears and says nothing', (ctx) async {
+      ctx.device.isStuck = true;
+      await expectTrouble(ctx, CastTrouble.unanswered);
+    });
+
+    check('when the device does not show what it is', (ctx) async {
+      ctx.device.proof = null;
+      await expectTrouble(ctx, CastTrouble.unanswered);
+    });
+
+    check('when the device does not take the page', (ctx) async {
+      ctx.device.refuses = (words) => words['type'] == 'LAUNCH';
+      await expectTrouble(ctx, CastTrouble.unanswered);
+    });
+
+    check('when only this device gets to the server, without a page', (ctx) async {
+      ctx.restart(address: 'http://localhost:8096');
+      await expectTrouble(ctx, CastTrouble.outOfReach);
+      expect('${ctx.last!.server}', 'http://localhost:8096');
+      expect(ctx.deviceWords(), isEmpty);
+    });
+
+    check('when the server does not answer', (ctx) async {
+      ctx.server.answers['POST /QuickConnect/Initiate'] = const ServerUnreachable('gone');
+      await expectTrouble(ctx, CastTrouble.serverAway);
+    });
+
+    check('when the server has signed them out', (ctx) async {
+      ctx.server.answers['POST /QuickConnect/Authorize'] = _refused;
+      await expectTrouble(ctx, CastTrouble.signedOut);
+    });
+
+    check('until another device is chosen', (ctx) async {
+      ctx.device.isAway = true;
+      await ctx.cast();
+      expect(ctx.last!.trouble, isNotNull);
+
+      await ctx.sut.choose(SessionInfoDto(const {'Id': 's1', 'DeviceName': 'Bedroom'}));
+
+      expect(ctx.last, isNull);
+    });
+  });
+
+  group('the limit for the quality', () {
+    check('is always ours', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      expect(ctx.bitrates, [castBitrate]);
+    });
+
+    check('is the one that somebody has chosen', (ctx) async {
+      ctx.bitrate = 8000000;
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      expect(ctx.bitrates, [8000000]);
+    });
+  });
+
+  check('takes the sign-in of the person where the server makes no other', (ctx) async {
+    ctx.server.answers['POST /QuickConnect/Initiate'] = _refused;
+    await ctx.cast();
+    await ctx.play(['a']);
+    expect(ctx.page.asked.last['accessToken'], 't1');
+    expect(ctx.remote.isPlaying, isTrue);
+
+    await ctx.sut.takeBack();
+    await ctx.time.pass(second * 5);
+
+    expect(ctx.tokens, ['t1']);
+  });
+
+  group('leaving', () {
+    check('lets a film play on, and keeps its sign-in', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      ctx.sut.release();
+      await ctx.time.pass(minute);
+
+      expect(ctx.device.lines, 0);
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.page.place, greaterThan(60));
+      expect(ctx.tokens, contains('cast-token-1'));
+      expect(ctx.refusedReports, 0);
+      expect(ctx.last, isNull);
+    });
+
+    check('with nothing on ends the page and the sign-in', (ctx) async {
+      await ctx.cast();
+
+      ctx.sut.release();
+      await ctx.time.pass(second);
+
+      expect(ctx.device.page, isNull);
+      expect(ctx.device.lines, 0);
+      expect(ctx.ended, ['cast-token-1']);
+    });
+
+    check('while a film is on its way lets that come', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], wait: const Duration(milliseconds: 100));
+
+      ctx.sut.release();
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.tokens, contains('cast-token-1'));
+    });
+  });
+
+  group('watching here', () {
+    check('stops there first, and lets the page tell the server where', (ctx) async {
+      ctx.reportTime = second * 2;
+      await ctx.cast();
+      await ctx.play(['e1', 'e2'], start: 1, from: minute * 10);
+      await ctx.time.pass(second * 30);
+
+      unawaited(ctx.sut.takeBack());
+      await ctx.time.pass(second);
+      expect(ctx.page.isOn, isFalse);
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.playing.playing, 'e2');
+      expect(ctx.ended, isEmpty);
+
+      await ctx.time.pass(second * 4);
+      expect(ctx.refusedReports, 0);
+      expect(ctx.places['e2'], greaterThan(minute * 10 + second * 30));
+      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.device.page, isNull);
+    });
+
+    check('does not wait for ever for the server', (ctx) async {
+      ctx.reportTime = minute;
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.server.answers['GET /Sessions'] = [
+        {
+          'Client': 'Chromecast',
+          'UserId': 'u1',
+          'NowPlayingItem': {'Id': 'a'},
+        },
+      ];
+
+      unawaited(ctx.sut.takeBack());
+      await ctx.time.pass(castReportLimit + second);
+
+      expect(ctx.device.page, isNull);
+      expect(ctx.ended, ['cast-token-1']);
+      await ctx.time.pass(minute);
+    });
+  });
+
+  group('coming back', () {
+    check('goes on with what plays there, and starts nothing', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], start: 1, from: minute);
+      ctx.sut.release();
+      await ctx.time.pass(minute);
+      ctx.restart();
+      final words = [...ctx.told];
+      ctx.news.clear();
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+
+      expect(ctx.told, [...words, 'Identify']);
+      expect(ctx.news, ['ready']);
+      expect(ctx.remote.item!.name, 'Film b');
+      expect(ctx.remote.queue.value.items.map((item) => item.name), ['Film a', 'Film b']);
+      expect(ctx.remote.queue.value.index, 1);
+      expect(ctx.remote.position, greaterThan(minute * 2));
+      expect(ctx.deviceWords().where((word) => word == 'LAUNCH'), hasLength(1));
+      expect(ctx.tokens, contains('cast-token-1'));
+    });
+
+    check('goes on the same way when the device is chosen again', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+
+      expect(await ctx.cast(), isTrue);
+
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.tokens, ['t1', 'cast-token-1']);
+      expect(ctx.told.where((word) => word == 'PlayNow'), hasLength(1));
+    });
+
+    check('does not ask again about a device that they trust', (ctx) async {
+      ctx.finding = ProofFinding.unknown;
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.questions, 1);
+    });
+
+    check('forgets it when it is over, and ends its sign-in', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(minute * 45);
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.device.page, isNull);
+      expect(ctx.news.last, '-');
+      expect(ctx.store.values, isEmpty);
+    });
+
+    check('keeps it for later when the device does not answer', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      ctx.device.isAway = true;
+      await ctx.sut.rejoinCast();
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.news.last, '-');
+
+      ctx.device.isAway = false;
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    check('does not take another device at its address for the end of the film', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      final home = ctx.devices['den']!;
+      ctx.devices['den'] = ctx.devices['kitchen']!;
+      await ctx.sut.rejoinCast();
+      expect(ctx.ended, isEmpty);
+
+      ctx.devices['den'] = home;
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    check('leaves it alone when something plays here', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+
+      await ctx.sut.rejoinCast();
+
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.device.lines, 0);
+    });
+  });
+
+  group('signing out', () {
+    Future<void> signOut(CastContext ctx) async {
+      final done = ctx.casts.signOut();
+      await ctx.time.pass(second * 6);
+      await done;
+    }
+
+    check('stops the film, lets the server hear of it, and ends the sign-in', (ctx) async {
+      ctx.reportTime = second;
+      await ctx.cast();
+      await ctx.play(['a']);
+      await ctx.time.pass(second * 20);
+
+      await signOut(ctx);
+
+      expect(ctx.places['a'], greaterThan(second * 20));
+      expect(ctx.refusedReports, 0);
+      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.device.page, isNull);
+    });
+
+    check('does so too when the app was gone in between', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second * 20);
+      ctx.restart();
+
+      await signOut(ctx);
+
+      expect(ctx.places['a'], greaterThan(second * 20));
+      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.device.page, isNull);
+      expect(ctx.store.values, isEmpty);
+    });
+
+    check('ends the sign-in also when the device is off', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      ctx.device.isAway = true;
+
+      await signOut(ctx);
+
+      expect(ctx.ended, ['cast-token-1']);
+    });
+
+    check('asks nobody anything when they never used one', (ctx) async {
+      await signOut(ctx);
+
+      expect(ctx.server.changes, isEmpty);
+      expect(ctx.deviceWords(), isEmpty);
+    });
+  });
+}

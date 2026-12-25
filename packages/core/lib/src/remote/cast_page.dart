@@ -1,0 +1,215 @@
+import 'package:cast/cast.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../library/item_facts.dart';
+
+/// The channel on which Jellyfin's page for Chromecasts takes what it should do, and says what it does.
+const jellyfinNamespace = 'urn:x-cast:com.connectsdk';
+
+/// Everything that is asked of the page. It takes any other word for a wish to play.
+enum CastCommand {
+  play('PlayNow'),
+  addLast('PlayLast'),
+  stop('Stop'),
+  pause('Pause'),
+  unpause('Unpause'),
+  seek('Seek'),
+  next('NextTrack'),
+  previous('PreviousTrack'),
+
+  /// Tells what is on, to whoever asks this last. It changes nothing.
+  identify('Identify');
+
+  const CastCommand(this.word);
+
+  final String word;
+}
+
+/// Who asks something of the page, and at which server. It wants to hear all of this with every word.
+class CastSender {
+  const CastSender({
+    required this.server,
+    required this.serverId,
+    required this.userId,
+    required this.token,
+    required this.device,
+    required this.bitrate,
+  });
+
+  /// As the device reaches it.
+  final Uri server;
+  final String serverId;
+  final String userId;
+  final String token;
+
+  /// What the server is to call the device.
+  final String device;
+
+  /// The most that is sent there, in bits per second.
+  final int bitrate;
+
+  Json write(CastCommand command, Json options) => {
+    'command': command.word,
+    'options': options,
+    'userId': userId,
+    'serverId': serverId,
+    'serverAddress': '$server',
+    'accessToken': token,
+    'receiverName': device,
+    'maxBitrate': bitrate,
+  };
+}
+
+/// So much of [item] as the page needs. It asks the server for the rest, and a long queue would not fit into a message.
+Json shortenForCast(BaseItemDto item) => {
+  'Id': item.id,
+  'Type': ?item.type?.value,
+  'MediaType': ?item.mediaType?.value,
+  'IsFolder': false,
+};
+
+enum CastPhase {
+  /// Nothing is on.
+  idle,
+
+  /// Something is on that does not move yet, or not any more.
+  loading,
+  playing,
+  paused,
+}
+
+/// Why nothing is on any more. Null when the page has not said.
+enum CastEnd { finished, stopped, replaced, failed }
+
+/// What Jellyfin's page has on, put together from its own words and from those of Google's player in it. The player knows
+/// first what happens, and the page what it happens to.
+class CastPlaying {
+  CastPhase phase = CastPhase.idle;
+  CastEnd? end;
+
+  /// Whether the page has said anything at all. It does not hear the first words after its start.
+  bool hasSpoken = false;
+
+  /// Counts what the player was given. The same film is another one when it begins anew.
+  int? session;
+  String? itemId;
+
+  /// Where it is played from. Has the token in it that the page was given.
+  String? address;
+  String? sourceId;
+  int? audioIndex;
+  int? subtitleIndex;
+  bool canSeek = false;
+
+  /// Where it began.
+  Duration start = Duration.zero;
+
+  /// Where it is. Until it has moved the page only says zero, wherever it begins.
+  Duration? place;
+
+  /// Whether the last words told [place].
+  bool isPlaceNew = false;
+
+  /// As the page got it from the server, with the tracks of the version that plays.
+  BaseItemDto? item;
+
+  /// The words with which the page said no.
+  Json? refusal;
+
+  /// Where the film begins that the server makes for it. The player counts from there.
+  Duration _offset = Duration.zero;
+
+  /// Whether the server did not answer the page.
+  bool get isCutOff => refusal?['type'] == 'connectionerror';
+
+  /// Returns whether [message] was about this.
+  bool hear(CastMessage message) {
+    isPlaceNew = false;
+    switch ((message.namespace, message.words)) {
+      case (mediaNamespace, {'type': 'MEDIA_STATUS', 'status': final List<Object?> status}):
+        final said = status.firstOrNull;
+        said is Json ? _hearPlayer(said) : phase = CastPhase.idle;
+      case (jellyfinNamespace, {'type': 'error' || 'playbackerror' || 'connectionerror'} && final Json words):
+        refusal = words;
+      case (jellyfinNamespace, {'data': {'PlayState': final Json state} && final Json data}):
+        _hearPage(state, data['NowPlayingItem']);
+      default:
+        return false;
+    }
+    return hasSpoken = true;
+  }
+
+  void _hearPlayer(Json said) {
+    if (said['mediaSessionId'] case final int session when session != this.session) {
+      _begin(session);
+    }
+    if (said['media'] case {'contentId': final String address, 'customData': final Json about}) {
+      _learn(address, about);
+    }
+    phase = switch (said) {
+      {'playerState': 'PLAYING'} => CastPhase.playing,
+      {'playerState': 'PAUSED'} => CastPhase.paused,
+      {'playerState': 'BUFFERING' || 'LOADING'} => CastPhase.loading,
+      {'playerState': 'IDLE', 'extendedStatus': {'playerState': 'LOADING'}} => CastPhase.loading,
+      {'playerState': 'IDLE'} => CastPhase.idle,
+      _ => phase,
+    };
+    end = switch (said['idleReason']) {
+      'FINISHED' => CastEnd.finished,
+      'CANCELLED' => CastEnd.stopped,
+      'INTERRUPTED' => CastEnd.replaced,
+      'ERROR' => CastEnd.failed,
+      _ => null,
+    };
+    if (said['currentTime'] case final num seconds when seconds.isFinite) {
+      _put(_offset + Duration(milliseconds: (seconds * Duration.millisecondsPerSecond).round()));
+    }
+  }
+
+  void _put(Duration? place) {
+    if (place != null && _isMoving) {
+      this.place = place;
+      isPlaceNew = true;
+    }
+  }
+
+  bool get _isMoving => phase == CastPhase.playing || phase == CastPhase.paused;
+
+  void _begin(int session) {
+    this.session = session;
+    itemId = address = sourceId = refusal = null;
+    audioIndex = subtitleIndex = null;
+    place = item = null;
+    start = _offset = Duration.zero;
+  }
+
+  void _learn(String address, Json about) {
+    this.address = address;
+    if (about['itemId'] case final String id) {
+      itemId = id;
+    }
+    start = _ticks(about['startPositionTicks']) ?? start;
+    _offset = about['canClientSeek'] == false ? start : Duration.zero;
+    canSeek = about['canSeek'] == true;
+    _choose(about['mediaSourceId'], about['audioStreamIndex'], about['subtitleStreamIndex']);
+  }
+
+  void _hearPage(Json state, Object? item) {
+    // Without a film it says all of this too, with nothing in it.
+    if (state case {'ItemId': final String id} when id.isNotEmpty) {
+      itemId = id;
+      canSeek = state['CanSeek'] == true;
+      _choose(state['MediaSourceId'], state['AudioStreamIndex'], state['SubtitleStreamIndex']);
+      _put(_ticks(state['PositionTicks']));
+      this.item = item is Json && item['Id'] == id ? BaseItemDto(item) : this.item;
+    }
+  }
+
+  void _choose(Object? source, Object? audio, Object? subtitle) {
+    sourceId = source is String ? source : sourceId;
+    audioIndex = audio is int ? audio : audioIndex;
+    subtitleIndex = subtitle is int ? subtitle : subtitleIndex;
+  }
+
+  static Duration? _ticks(Object? ticks) => ticks is num && ticks.isFinite ? ticks.round().ticks : null;
+}

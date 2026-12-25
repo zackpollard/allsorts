@@ -10,6 +10,8 @@ import '../playback/queue_player.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
 import '../sync_play/sync_play.dart';
+import 'cast_news.dart';
+import 'casts.dart';
 import 'remote_link.dart';
 import 'remote_player.dart';
 import 'server_link.dart';
@@ -34,6 +36,7 @@ class RemoteDevices {
     required String userId,
     required Duration Function() steady,
     required Logger logger,
+    Casts? casts,
   }) : _client = client,
        _events = events,
        _player = player,
@@ -41,7 +44,8 @@ class RemoteDevices {
        _syncPlay = syncPlay,
        _userId = userId,
        _steady = steady,
-       _logger = logger;
+       _logger = logger,
+       _casts = casts;
 
   final JellyfinClient _client;
   final ServerEvents _events;
@@ -51,6 +55,13 @@ class RemoteDevices {
   final String _userId;
   final Duration Function() _steady;
   final Logger _logger;
+
+  /// Null where nothing plays on Chromecasts from here.
+  final Casts? _casts;
+
+  /// How it goes with a Chromecast that was chosen, from the first moment on, and what went wrong with it. Null when none
+  /// is under way or in use.
+  late final Observable<CastNews?> casting = _casts?.news ?? Observable(null);
 
   /// The device chosen. Null while this one plays.
   final current = Observable<RemotePlayer?>(null);
@@ -104,23 +115,92 @@ class RemoteDevices {
     }
 
     _drop();
-    late final RemotePlayer remote;
-    remote = RemotePlayer(
-      link: ServerLink(
-        client: _client,
-        events: _events,
-        userId: _userId,
-        session: device,
-        steady: _steady,
-        logger: _logger,
-      ),
-      library: _library,
+    final link = ServerLink(
+      client: _client,
+      events: _events,
+      userId: _userId,
       session: device,
       steady: _steady,
       logger: _logger,
-      onStarted: () => remote == current.value ? _started.add(null) : null,
-      onProblem: (problem) => _onProblem(remote, problem),
     );
+    return _playOn(_control(link, device, _onProblem), choice);
+  }
+
+  /// The same for a Chromecast that was found at home. It takes some seconds, and [casting] tells about them and about
+  /// whatever goes wrong, then and later. [mayTrust] asks the person whether to play there although the device cannot show
+  /// that it is real.
+  Future<bool> cast(CastNeighbour device, {required Future<bool> Function() mayTrust}) async {
+    final casts = _casts!;
+    if (casting.value case CastNews(trouble: null, device: final other) when other.id == device.id) {
+      return true;
+    }
+
+    final choice = ++_choices;
+    await _syncPlay.leave();
+    if (choice != _choices) {
+      return false;
+    }
+
+    _drop();
+    if (_player.playback.state.value.isGrowing) {
+      casting.value = CastNews(device, trouble: CastTrouble.live);
+      return false;
+    }
+
+    final link = await casts.open(device, mayTrust: mayTrust);
+    if (link == null) {
+      return false;
+    }
+
+    if (choice != _choices) {
+      link.close();
+      return false;
+    }
+
+    return _playOn(_control(link, link.session, _onCastProblem), choice);
+  }
+
+  /// Goes on with what this person left playing on a Chromecast, for when somebody comes back to the app. Starts nothing
+  /// there, and leaves everything as it is when something plays here or elsewhere.
+  Future<void> rejoinCast() async {
+    bool isFree() => current.value == null && _player.isIdle;
+    if (!isFree() || casting.value?.step != null) {
+      return;
+    }
+
+    final choice = _choices;
+    final link = await _casts?.rejoin();
+    if (link == null) {
+      return;
+    }
+
+    if (choice != _choices || !isFree()) {
+      link.close();
+      return;
+    }
+
+    _follow(_control(link, link.session, _onCastProblem));
+  }
+
+  RemotePlayer _control(
+    RemoteLink link,
+    SessionInfoDto session,
+    void Function(RemotePlayer remote, RemotePlayerProblem problem) onProblem,
+  ) {
+    late final RemotePlayer remote;
+    return remote = RemotePlayer(
+      link: link,
+      library: _library,
+      session: session,
+      steady: _steady,
+      logger: _logger,
+      onStarted: () => remote == current.value ? _started.add(null) : null,
+      onProblem: (problem) => onProblem(remote, problem),
+    );
+  }
+
+  /// Hands over what plays here, if [choice] is still the last one, and everything from then on.
+  Future<bool> _playOn(RemotePlayer remote, int choice) async {
     final isHandedOver = !_player.isIdle;
     if (isHandedOver && !await _handOver(remote, choice)) {
       remote.close();
@@ -170,6 +250,7 @@ class RemoteDevices {
   }
 
   void _drop() {
+    _casts?.leave();
     final remote = current.value;
     if (remote == null) {
       return;
@@ -189,24 +270,27 @@ class RemoteDevices {
       return;
     }
 
-    final queue = remote.queue.value;
-    // A channel is only ever where it is.
-    final position = remote.duration == Duration.zero ? Duration.zero : remote.position;
-    final tracks = remote.tracks;
-    final stopped = queue.items.isEmpty ? null : remote.stop();
+    // What a Chromecast did not manage is what they want to see here.
+    final place = remote.item != null || casting.value?.trouble != null ? remote.place : null;
+    final stopped = place == null ? null : remote.stop();
     release();
-    if (stopped == null) {
+    if (place == null) {
       return;
     }
 
     await stopped;
-    await (queue.items.length == 1
-        ? _player.play(queue.items.single, from: position, tracks: tracks)
-        : _player.playAll(queue.items, start: queue.index, from: position, tracks: tracks));
+    final (queue: RemoteQueue(:items, :index), :position, :tracks) = place;
+    await (items.length == 1
+        ? _player.play(items.single, from: position, tracks: tracks)
+        : _player.playAll(items, start: index, from: position, tracks: tracks));
   }
 
   void _onProblem(RemotePlayer remote, RemotePlayerProblem problem) =>
       problem == RemotePlayerProblem.gone ? _lose(remote) : _tell(remote, problem);
+
+  /// [casting] tells about it.
+  void _onCastProblem(RemotePlayer remote, RemotePlayerProblem problem) =>
+      problem == RemotePlayerProblem.gone && remote == current.value ? release() : null;
 
   void _lose(RemotePlayer remote) {
     if (remote == current.value) {

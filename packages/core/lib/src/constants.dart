@@ -626,6 +626,49 @@ const remoteLookInterval = Duration(seconds: 2);
 /// A device gone for this long will not be back in a moment.
 const remoteAbsenceLimit = Duration(seconds: 12);
 
+/// The page for Chromecasts that Jellyfin has published, for servers that name none.
+const jellyfinCastPage = 'F007D354';
+
+/// The most that a Chromecast gets in bits per second when nobody has chosen that. Without a number the page measures
+/// one by itself, and gets it wrong.
+const castBitrate = 100 * 1000 * 1000;
+
+/// The page of a Chromecast does not hear the first words after its start, so it is told the same again until it says
+/// something, and at most so many times.
+const castAgainInterval = Duration(seconds: 2);
+const castTries = 8;
+
+/// A page that has heard what it should play has begun with that long ago. It is told only once more, because it begins
+/// anew each time.
+const castInsistDelay = Duration(seconds: 8);
+
+/// After this long people should hear that nothing has come yet.
+const castPatience = Duration(seconds: 25);
+
+/// A page that has not even begun with something after this long does not get to the server.
+const castTakeLimit = Duration(seconds: 10);
+
+/// How often to look after a film that does not move yet.
+const castBeat = Duration(seconds: 1);
+
+/// The page tells four times a second where a film is.
+const castTellInterval = Duration(seconds: 1);
+
+/// What ends before it got this far has not really begun.
+const castMoved = Duration(seconds: 1);
+
+/// How long a page may take to stop a film, and what it needs after that before the next.
+const castStopLimit = Duration(seconds: 3);
+const castSettle = Duration(seconds: 1);
+
+/// How long the page of a Chromecast may take to tell the server where a film stopped, and how often to ask.
+const castReportLimit = Duration(seconds: 5);
+const castReportInterval = Duration(milliseconds: 250);
+
+/// How to get back a line to a Chromecast that was cut, which on a phone happens each time it sleeps.
+const castComebackPause = Duration(seconds: 2);
+const castComebackTries = 6;
+
 /// What a device counts for its media controls is right for as long as it is off by less than this.
 const controlsTolerance = Duration(seconds: 1);
 

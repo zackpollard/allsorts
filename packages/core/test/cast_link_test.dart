@@ -1,0 +1,593 @@
+import 'dart:async';
+
+import 'package:cast/cast.dart';
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'cast_context.dart';
+
+void main() {
+  group('a film', () {
+    check('goes there with its place, and stands still until it moves there', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5, wait: second);
+
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.remote.position, minute * 5);
+      expect(ctx.last!.step, CastStep.starting);
+
+      await ctx.time.pass(second * 10);
+      expect(ctx.remote.position, greaterThan(minute * 5 + second * 8));
+      expect(ctx.remote.position, lessThan(minute * 5 + second * 11));
+      expect(ctx.last!.step, CastStep.ready);
+      expect(ctx.told, ['PlayNow']);
+    });
+
+    check('goes there without its name, and is shown here with all we know', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], start: 1, from: minute * 5);
+
+      expect(ctx.lastOptions, {
+        'items': [
+          {'Id': 'a', 'Type': 'Movie', 'MediaType': 'Video', 'IsFolder': false},
+          {'Id': 'b', 'Type': 'Movie', 'MediaType': 'Video', 'IsFolder': false},
+        ],
+        'startIndex': 1,
+        'startPositionTicks': (minute * 5).inTicks,
+      });
+      expect(ctx.remote.item!.name, 'Film b');
+      expect(ctx.remote.queue.value.index, 1);
+      expect(ctx.remote.queue.value.items.map((item) => item.name), ['Film a', 'Film b']);
+      expect(ctx.remote.audioStreams, hasLength(2));
+      expect(ctx.server.to('/Items'), isEmpty);
+      expect(ctx.starts, 1);
+    });
+
+    check('is told once more when the page did not hear it', (ctx) async {
+      ctx.newPage = () => ctx.makePage(deaf: 1);
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 12);
+
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.remote.isPlaying, isTrue);
+      expect(ctx.last!.step, CastStep.ready);
+    });
+
+    check('is told every two seconds while the page says nothing', (ctx) async {
+      ctx.newPage = () => ctx.makePage(wakes: second * 9);
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 14);
+
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.remote.isPlaying, isTrue);
+    });
+
+    check('is given up when the page never says anything', (ctx) async {
+      ctx.newPage = () => ctx.makePage(wakes: null);
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 25);
+
+      expect(ctx.news, ['connecting', 'starting', 'ready', 'starting', 'unanswered!']);
+      final words = ctx.device.asked.where((message) => message.words?['command'] == 'PlayNow');
+      expect(words, hasLength(castTries));
+      await ctx.time.pass(second * 5);
+      expect(ctx.remote.item, isNull);
+    });
+
+    check('has a reason when the device does not get to the server', (ctx) async {
+      await ctx.cast();
+      ctx.isCutOff = true;
+      await ctx.play(['a'], wait: second * 24);
+      expect(ctx.last!.step, CastStep.starting);
+
+      await ctx.time.pass(second * 3);
+
+      expect(ctx.last!.trouble, CastTrouble.outOfReach);
+      expect('${ctx.last!.server}', 'http://192.168.1.2');
+      expect(ctx.told, ['PlayNow', 'PlayNow', 'Stop']);
+      expect(ctx.sut.current.value, isNotNull);
+    });
+
+    check('has the same reason when the page says so itself', (ctx) async {
+      await ctx.cast();
+      ctx.isStreamless = true;
+      await ctx.play(['a'], wait: second);
+
+      expect(ctx.last!.trouble, CastTrouble.outOfReach);
+    });
+
+    check('that the server converts too slowly is said to be late, and then given up', (ctx) async {
+      ctx.newPage = () => ctx.makePage(isSlow: true);
+      await ctx.cast();
+      await ctx.play(['e1'], from: minute * 5, wait: second * 24);
+      expect(ctx.last!.step, CastStep.starting);
+
+      await ctx.time.pass(second * 3);
+      expect(ctx.last!.step, CastStep.waiting);
+      expect(ctx.remote.item!.id, 'e1');
+      expect(ctx.remote.position, minute * 5);
+
+      await ctx.time.pass(second * 20);
+      expect(ctx.last!.trouble, CastTrouble.gaveUp);
+      expect(ctx.told, ['PlayNow']);
+
+      await ctx.time.pass(minute);
+      expect(ctx.remote.item, isNull);
+      await ctx.sut.takeBack();
+      await ctx.time.settle();
+      expect(ctx.playing.playing, 'e1');
+      expect(ctx.player.playback.position.value, minute * 5);
+    });
+
+    check('that stops right away is a trouble, and can go on here', (ctx) async {
+      ctx.newPage = () => ctx.makePage(stopsAtOnce: true);
+      await ctx.cast();
+      await ctx.play(['e1'], from: minute * 5);
+
+      expect(ctx.last!.trouble, CastTrouble.stopped);
+
+      await ctx.sut.takeBack();
+      await ctx.time.settle();
+      expect(ctx.playing.playing, 'e1');
+      expect(ctx.player.playback.position.value - minute * 5, lessThan(second * 2));
+    });
+
+    check('that ends is no trouble', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 39);
+      await ctx.time.pass(minute * 2);
+
+      expect(ctx.news.last, 'ready');
+      expect(ctx.remote.item, isNull);
+      expect(ctx.places['a'], greaterThan(minute * 39 + second * 59));
+    });
+
+    check('that somebody stops there is no trouble', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      unawaited(ctx.page.press('Stop'));
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.news.last, 'ready');
+      expect(ctx.remote.item, isNull);
+    });
+
+    check('gives way to the one asked for after it', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], wait: Duration.zero);
+      await ctx.play(['b']);
+
+      expect(ctx.page.itemId, 'b');
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.told.last, 'PlayNow');
+      expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+    });
+
+    check('that is stopped on its way is stopped when it comes', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], wait: const Duration(milliseconds: 100));
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second * 10);
+
+      expect(ctx.told.first, 'PlayNow');
+      expect(ctx.told.skip(1), everyElement('Stop'));
+      expect(ctx.page.isOn, isFalse);
+      expect(ctx.remote.item, isNull);
+      expect(ctx.last!.step, CastStep.ready);
+    });
+
+    check('that nobody can send there leaves the last one on', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      await ctx.player.play(BaseItemDto(newFilm('b', type: 'TvChannel')));
+      await ctx.time.pass(second);
+
+      expect(ctx.news.last, 'ready');
+      expect(ctx.news, contains('live!'));
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.told, ['PlayNow']);
+    });
+  });
+
+  group('other tracks', () {
+    check('are shown at once, and begin where the film is', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], start: 1, from: minute * 5);
+      await ctx.time.pass(second * 10);
+
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.settle();
+      expect(ctx.remote.tracks.audioIndex, 2);
+      expect(ctx.remote.isPlaying, isTrue);
+
+      await ctx.time.pass(second * 4);
+      expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow']);
+      expect(ctx.lastOptions, containsPair('mediaSourceId', 'b'));
+      expect(ctx.lastOptions, containsPair('audioStreamIndex', 2));
+      expect(ctx.lastOptions, containsPair('subtitleStreamIndex', -1));
+      expect(ctx.lastOptions, containsPair('startIndex', 1));
+      final from = (ctx.lastOptions['startPositionTicks']! as int).ticks;
+      expect(from, greaterThan(minute * 5 + second * 9));
+      expect(from, lessThan(minute * 5 + second * 13));
+      expect(ctx.page.stream!.audio, 2);
+      expect(ctx.remote.tracks.audioIndex, 2);
+      expect(ctx.remote.queue.value.index, 1);
+      expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+    });
+
+    check('keep each other', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], tracks: const TrackChoice(sourceId: 'a', audioIndex: 2));
+
+      unawaited(ctx.remote.selectSubtitle(3));
+      await ctx.time.pass(second * 4);
+      expect((ctx.page.stream!.audio, ctx.page.stream!.subtitle), (2, 3));
+
+      unawaited(ctx.remote.selectSubtitle(null));
+      await ctx.time.pass(second * 4);
+      expect((ctx.page.stream!.audio, ctx.page.stream!.subtitle), (2, -1));
+    });
+
+    check('chosen right after each other count both', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.pass(const Duration(milliseconds: 200));
+      unawaited(ctx.remote.selectSubtitle(3));
+      await ctx.time.pass(second * 5);
+
+      expect((ctx.page.stream!.audio, ctx.page.stream!.subtitle), (2, 3));
+      expect(ctx.told.where((word) => word == 'PlayNow'), hasLength(2));
+    });
+  });
+
+  group('the queue', () {
+    check('goes on by itself', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c'], from: minute * 39);
+      await ctx.time.pass(minute + second * 5);
+
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.remote.queue.value.index, 1);
+      expect(ctx.remote.position, lessThan(second * 10));
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.news.last, 'ready');
+    });
+
+    check('knows which of two is on that are the same', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'a'], from: minute * 39);
+      await ctx.time.pass(minute * 41 + second * 10);
+
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.remote.queue.value.index, 2);
+    });
+
+    check('shows the next one at once', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c']);
+
+      unawaited(ctx.remote.next());
+      await ctx.time.settle();
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.remote.position, Duration.zero);
+
+      await ctx.time.pass(second * 4);
+      expect(ctx.page.itemId, 'b');
+      expect(ctx.told, ['PlayNow', 'NextTrack']);
+      expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+
+      unawaited(ctx.remote.previous());
+      await ctx.time.pass(second * 4);
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.remote.queue.value.index, 0);
+    });
+
+    check('takes two steps when somebody presses twice', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c']);
+
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(const Duration(milliseconds: 100));
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.page.itemId, 'c');
+      expect(ctx.remote.queue.value.index, 2);
+    });
+
+    check('jumps with everything sent once more', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c']);
+
+      unawaited(ctx.remote.jumpTo(2));
+      await ctx.time.pass(second * 4);
+
+      expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow']);
+      expect(ctx.lastOptions['startIndex'], 2);
+      expect(ctx.page.itemId, 'c');
+    });
+
+    check('takes more at its end', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 39);
+
+      await ctx.remote.add([BaseItemDto(newFilm('b'))], isNext: true);
+      await ctx.time.pass(second);
+      expect(ctx.remote.queue.value.items.map((item) => item.name), ['Film a', 'Film b']);
+
+      await ctx.time.pass(minute * 2);
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.told, ['PlayNow', 'PlayLast']);
+    });
+
+    check('has no place in its middle, and says so', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b']);
+
+      await ctx.remote.add([BaseItemDto(newFilm('c'))], isNext: true);
+      await ctx.time.settle();
+
+      expect(ctx.news, contains('impossible!'));
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.remote.queue.value.items, hasLength(2));
+    });
+
+    check('may go on with what only the page knows', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 39);
+      await ctx.page.addItself(newFilm('c'));
+      await ctx.time.pass(minute * 2);
+
+      expect(ctx.remote.item!.id, 'c');
+      expect(ctx.remote.item!.name, 'Film c');
+      expect(ctx.remote.queue.value.items, hasLength(1));
+    });
+  });
+
+  group('the buttons', () {
+    check('pause, go on and jump to a whole second', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      unawaited(ctx.remote.pause());
+      await ctx.time.pass(second);
+      expect(ctx.page.state, 'PAUSED');
+      final place = ctx.remote.position;
+      await ctx.time.pass(minute);
+      expect(ctx.remote.position, place);
+
+      unawaited(ctx.remote.seekTo(const Duration(minutes: 20, milliseconds: 700)));
+      await ctx.time.pass(second);
+      expect(ctx.lastOptions, {'position': 1200});
+      expect(ctx.remote.position, greaterThanOrEqualTo(minute * 20));
+
+      unawaited(ctx.remote.unpause());
+      await ctx.time.pass(second * 10);
+      expect(ctx.remote.position, greaterThan(minute * 20 + second * 9));
+      expect(ctx.told, ['PlayNow', 'Pause', 'Seek', 'Unpause']);
+    });
+
+    check('jump before the film is there', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], wait: const Duration(milliseconds: 100));
+
+      unawaited(ctx.remote.seekTo(minute * 7));
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.remote.position, greaterThanOrEqualTo(minute * 7));
+      expect(ctx.page.place, greaterThanOrEqualTo(7 * 60));
+    });
+
+    check('are those that the page has', (ctx) async {
+      await ctx.cast();
+
+      expect(ctx.remote.session.value.supportedCommands, [
+        GeneralCommandType.setVolume,
+        GeneralCommandType.mute,
+        GeneralCommandType.unmute,
+        GeneralCommandType.setAudioStreamIndex,
+        GeneralCommandType.setSubtitleStreamIndex,
+      ]);
+      await ctx.remote.press(RemoteButton.up);
+      expect(ctx.news.last, 'impossible!');
+      expect(ctx.told, isEmpty);
+    });
+  });
+
+  group('the volume', () {
+    check('is that of the device, whoever changes it', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      expect(ctx.remote.playState.volumeLevel, 50);
+
+      ctx.device.turn(0.2);
+      await ctx.time.pass(second);
+      expect(ctx.remote.playState.volumeLevel, 20);
+
+      unawaited(ctx.remote.changeVolume(5));
+      await ctx.time.pass(second);
+      expect(ctx.device.level, 0.25);
+      expect(ctx.remote.playState.volumeLevel, 25);
+    });
+
+    check('comes back out of silence', (ctx) async {
+      await ctx.cast();
+      unawaited(ctx.remote.toggleMute());
+      await ctx.time.pass(second);
+      expect(ctx.device.isMuted, isTrue);
+      expect(ctx.remote.playState.isMuted, isTrue);
+
+      ctx.device.staysMuted = true;
+      unawaited(ctx.remote.changeVolume(5));
+      await ctx.time.pass(second);
+
+      expect(ctx.device.isMuted, isFalse);
+    });
+  });
+
+  group('a line that is cut', () {
+    check('comes back by itself, and nothing begins anew', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], from: minute * 39);
+      ctx.device.cutLines();
+      await ctx.time.settle();
+      expect(ctx.last!.step, CastStep.connecting);
+      final position = ctx.remote.position;
+      await ctx.time.pass(second);
+      expect(ctx.remote.position, position + second);
+
+      await ctx.time.pass(second * 3);
+
+      expect(ctx.last!.step, CastStep.ready);
+      expect(ctx.told, ['PlayNow', 'Identify']);
+      expect(ctx.device.lines, 1);
+      await ctx.time.pass(minute);
+      expect(ctx.remote.item!.id, 'b');
+    });
+
+    check('keeps what is asked for meanwhile', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.device.cutLines();
+      await ctx.time.settle();
+
+      unawaited(ctx.remote.pause());
+      await ctx.time.pass(second * 4);
+
+      expect(ctx.page.state, 'PAUSED');
+      expect(ctx.remote.isPlaying, isFalse);
+    });
+
+    check('comes back after words that nobody can read', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      ctx.device.bring([0, 1, 0, 1, ...List.filled(65 * 1024, 7)]);
+      await ctx.time.pass(second * 4);
+
+      expect(ctx.last!.step, CastStep.ready);
+      expect(ctx.remote.isPlaying, isTrue);
+    });
+
+    check('that does not come back lets go, and the film is kept', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.device
+        ..isAway = true
+        ..cutLines();
+      await ctx.time.pass(second * 30);
+
+      expect(ctx.news.last, 'gone!');
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.notices, isEmpty);
+      expect(ctx.tokens, contains('cast-token-1'));
+
+      ctx.device.isAway = false;
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    check('tells nothing to another device that has its address now', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.finding = ProofFinding.forged;
+      ctx.device.cutLines();
+      await ctx.time.pass(second * 30);
+
+      expect(ctx.questions, 0);
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.news.last, 'gone!');
+    });
+
+    check('does not keep them from watching here', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['e1']);
+      ctx.device
+        ..isAway = true
+        ..cutLines();
+      await ctx.time.settle();
+
+      unawaited(ctx.sut.takeBack());
+      await ctx.time.pass(castStopLimit + second);
+
+      expect(ctx.playing.playing, 'e1');
+      await ctx.time.pass(minute);
+      expect(ctx.tokens, contains('cast-token-1'));
+    });
+  });
+
+  group('somebody who uses the device', () {
+    check('for something else ends it, and the sign-in', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      ctx.device.leavePage();
+      await ctx.time.pass(second * 10);
+
+      expect(ctx.news.last, 'gone!');
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.device.lines, 0);
+    });
+
+    check('while nothing is on changes nothing, and the next film brings the page back', (ctx) async {
+      await ctx.cast();
+      ctx.device.leavePage();
+      await ctx.time.pass(second);
+      expect(ctx.last!.step, CastStep.ready);
+
+      await ctx.play(['a'], wait: second * 6);
+
+      expect(ctx.remote.isPlaying, isTrue);
+      expect(ctx.page.itemId, 'a');
+    });
+
+    check('with the same page keeps their film until something is sent there', (ctx) async {
+      final other = CastDevice(ctx.device.connect());
+      final launched = other.launch(jellyfinCastPage);
+      await ctx.time.pass(second * 3);
+      final theirs = await launched;
+      ctx.tokens.add('theirs');
+      other.line.say(
+        jellyfinNamespace,
+        to: theirs.address,
+        words:
+            CastSender(
+              server: Uri.parse('http://192.168.1.2'),
+              serverId: 's1',
+              userId: 'u2',
+              token: 'theirs',
+              device: 'Den',
+              bitrate: castBitrate,
+            ).write(CastCommand.play, {
+              'items': [
+                {'Id': 'c'},
+              ],
+            }),
+      );
+      await ctx.time.pass(second * 4);
+      expect(ctx.page.itemId, 'c');
+
+      await ctx.cast();
+      expect(ctx.remote.item, isNull);
+      expect(ctx.told, ['PlayNow']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      expect(ctx.page.itemId, 'c');
+      expect(ctx.ended, ['cast-token-1']);
+
+      await ctx.cast();
+      await ctx.play(['a']);
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.told, ['PlayNow', 'PlayNow']);
+      other.line.cut();
+    });
+  });
+}

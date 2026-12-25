@@ -1,0 +1,378 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:cast/cast.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../accounts/account.dart';
+import '../constants.dart';
+import '../observable.dart';
+import '../ports.dart';
+import 'cast_address.dart';
+import 'cast_link.dart';
+import 'cast_news.dart';
+import 'cast_page.dart';
+import 'cast_sign_in.dart';
+import 'cast_stage.dart';
+import 'remote_link.dart';
+
+/// What was sent to a Chromecast, to go on with it from here after the app was gone.
+class _Kept {
+  const _Kept(this.device, {required this.items, required this.isTrusted});
+
+  final CastNeighbour device;
+  final List<String> items;
+
+  /// Whether the person wants it there although the device could not show that it is real.
+  final bool isTrusted;
+
+  static _Kept? read(String? text) {
+    if (text == null) {
+      return null;
+    }
+
+    final json = jsonDecode(text) as Json;
+    return _Kept(
+      (
+        id: json['id']! as String,
+        name: json['name']! as String,
+        model: json['model']! as String,
+        address: json['address']! as String,
+        port: json['port']! as int,
+        hasPicture: json['hasPicture']! as bool,
+      ),
+      items: (json['items']! as List).cast(),
+      isTrusted: json['isTrusted']! as bool,
+    );
+  }
+
+  String write() => jsonEncode({
+    'id': device.id,
+    'name': device.name,
+    'model': device.model,
+    'address': device.address,
+    'port': device.port,
+    'hasPicture': device.hasPicture,
+    'items': items,
+    'isTrusted': isTrusted,
+  });
+}
+
+/// One time that a device is used.
+class _Cast {
+  _Cast(this.device, {this.mayTrust, this.isTrusted = false}) : isShown = mayTrust != null;
+
+  final CastNeighbour device;
+
+  /// Asks the person, once and not out of the blue when a line comes back. Null when nobody is there to answer.
+  Future<bool> Function()? mayTrust;
+  bool isTrusted;
+  bool isDeclined = false;
+
+  /// Whether anybody waits for it, and wants to know how it goes.
+  bool isShown;
+
+  /// As the device gets to it.
+  Uri? server;
+  int bitrate = castBitrate;
+}
+
+/// The Chromecast that somebody plays on from here. There is one at a time.
+class Casts {
+  /// [open] makes a line to a device. [findBitrate] tells the most that it may get in bits per second, null when nobody
+  /// has chosen that, and [findPage] which page the server wants to be there. [check] looks at what a device shows of
+  /// itself.
+  Casts({
+    required JellyfinClient client,
+    required Account account,
+    required CastSignIn signIn,
+    required CastAddress address,
+    required KeyValueStore store,
+    required Future<CastLine> Function(CastNeighbour device) open,
+    required Future<int?> Function() findBitrate,
+    required String? Function() findPage,
+    required ProofFinding Function(DeviceProof proof) check,
+    required Duration Function() steady,
+    required Logger logger,
+  }) : _client = client,
+       _account = account,
+       _signIn = signIn,
+       _address = address,
+       _store = store,
+       _open = open,
+       _findBitrate = findBitrate,
+       _findPage = findPage,
+       _check = check,
+       _steady = steady,
+       _logger = logger;
+
+  /// What the page calls itself at the server.
+  static const _pageClient = 'Chromecast';
+
+  final JellyfinClient _client;
+  final Account _account;
+  final CastSignIn _signIn;
+  final CastAddress _address;
+  final KeyValueStore _store;
+  final Future<CastLine> Function(CastNeighbour device) _open;
+  final Future<int?> Function() _findBitrate;
+  final String? Function() _findPage;
+  final ProofFinding Function(DeviceProof proof) _check;
+  final Duration Function() _steady;
+  final Logger _logger;
+
+  /// How it goes with the device that was chosen last. A trouble stays here until something else is chosen, and there is
+  /// nothing here when nothing is under way.
+  final news = Observable<CastNews?>(null);
+
+  /// The last one, which may still be on its way out.
+  CastLink? _link;
+  int _turns = 0;
+
+  /// The one that the sign-in for devices belongs to, and that ends it.
+  _Cast? _letIn;
+
+  /// Below the name of the person, so it goes when they do.
+  String get _key => '${_account.id}/castDevice';
+
+  /// Gets [device] ready to play for this person, and goes on with what they have on there already. [mayTrust] asks them
+  /// whether to play there although it cannot show that it is real. Null when nothing came of it, and then [news] says
+  /// why.
+  Future<CastLink?> open(CastNeighbour device, {required Future<bool> Function() mayTrust}) async {
+    final askedAt = _steady();
+    final cast = _Cast(device, mayTrust: mayTrust);
+    news.value = CastNews(device, step: CastStep.connecting);
+    final link = await _enter(cast);
+    if (link == null) {
+      return null;
+    }
+
+    try {
+      if (!await _reach(link, cast)) {
+        _abandon(link, cast, 'Only this device gets to the server', CastTrouble.outOfReach);
+        return null;
+      }
+
+      if (!await _join(link, cast)) {
+        await _launch(link, cast);
+      }
+      return link..askedAt = askedAt;
+    } on CastException catch (error) {
+      _abandon(link, cast, error, cast.isDeclined ? null : CastTrouble.unanswered);
+    } on RequestRejected catch (error) {
+      _abandon(link, cast, error, error.isUnauthorized ? CastTrouble.signedOut : CastTrouble.serverAway);
+    } on ServerUnreachable catch (error) {
+      _abandon(link, cast, error, CastTrouble.serverAway);
+    }
+    return null;
+  }
+
+  /// Goes on with what this person left playing on a device, and starts nothing there. Null when it is over, and when the
+  /// device does not answer. Nobody has asked for it, so there is no news of that.
+  Future<CastLink?> rejoin() async {
+    final kept = _Kept.read(_store.read(_key));
+    if (kept == null) {
+      return null;
+    }
+
+    final cast = _Cast(kept.device, isTrusted: kept.isTrusted);
+    final link = await _enter(cast);
+    if (link == null) {
+      return null;
+    }
+
+    try {
+      if (await _reach(link, cast) && await _join(link, cast)) {
+        cast.isShown = true;
+        return link;
+      }
+
+      // In another network there may be another device at its address.
+      _letIn = await _isOn() == false ? cast : _letIn;
+    } on CastException catch (error) {
+      _logger.debug('Could not get back to the Chromecast: $error');
+    }
+    link.close();
+    return null;
+  }
+
+  /// Lets go of the device. What plays there plays on.
+  void leave() {
+    _turns++;
+    _link?.close();
+    news.value = null;
+  }
+
+  /// Ends what plays there for this person, and then the sign-in of the device. That has to come before their own ends:
+  /// the page tells the server where the film stopped, and has no other where the server makes none.
+  Future<void> signOut() async {
+    final open = _link;
+    final link = open == null || open.isLeft ? await rejoin() : open;
+    try {
+      await link?.control(PlaystateCommand.stop);
+    } on RemoteLinkFailed catch (error) {
+      _logger.debug('Could not stop the Chromecast: $error');
+    }
+    leave();
+    await link?.leave();
+    await _signIn.end();
+  }
+
+  /// A new one in place of the last. Null when yet another was chosen before that was gone.
+  Future<CastLink?> _enter(_Cast cast) async {
+    final turn = ++_turns;
+    await _link?.leave().timeout(castReportLimit + castStopLimit, onTimeout: () {});
+    return turn == _turns ? _link = _create(cast) : null;
+  }
+
+  CastLink _create(_Cast cast) {
+    late final CastLink link;
+    return link = CastLink(
+      device: cast.device,
+      openStage: ({required onSaid, required onChanged}) => CastStage(
+        open: () => _open(cast.device),
+        vouch: (device) => _vouch(device, cast),
+        page: _findPage() ?? jellyfinCastPage,
+        onSaid: onSaid,
+        onChanged: onChanged,
+        logger: _logger,
+      ),
+      // Nobody waits for a server that does not answer.
+      isReported: (itemId) async => await _isOn(itemId) != true,
+      onStep: (step) => _tell(link, cast, step: step),
+      onTrouble: (trouble) => _tell(link, cast, trouble: trouble),
+      onSent: (items) => unawaited(_keep(cast, items)),
+      onLeft: ({required isDone}) => isDone && cast == _letIn ? _forget() : Future.value(),
+      steady: _steady,
+      logger: _logger,
+    );
+  }
+
+  void _tell(CastLink link, _Cast cast, {CastStep? step, CastTrouble? trouble}) {
+    final last = news.value;
+    final isKnown = trouble == null && last?.device.id == cast.device.id && last?.step == step;
+    if (link == _link && cast.isShown && !isKnown) {
+      news.value = CastNews(cast.device, step: step, trouble: trouble, server: cast.server);
+    }
+  }
+
+  void _abandon(CastLink link, _Cast cast, Object reason, CastTrouble? trouble) {
+    _logger.debug('Could not play on the Chromecast: $reason');
+    if (link == _link && !link.isLeft) {
+      news.value = trouble == null ? null : CastNews(cast.device, trouble: trouble, server: cast.server);
+    }
+    link.close();
+  }
+
+  /// Makes the line, and finds out how the device gets to the server. Returns whether it does at all.
+  Future<bool> _reach(CastLink link, _Cast cast) async {
+    final server = _address.find(_client.baseUrl, serverId: _account.serverId, device: cast.device.address)..ignore();
+    final bitrate = _findBitrate()..ignore();
+    await link.stage.open();
+    final found = await server;
+    cast
+      ..server = found ?? _client.baseUrl
+      ..bitrate = await bitrate ?? castBitrate;
+    link.sender = _speakFor(cast, _signIn.token);
+    return found != null;
+  }
+
+  CastSender _speakFor(_Cast cast, String token) => CastSender(
+    server: cast.server!,
+    serverId: _account.serverId,
+    userId: _account.userId,
+    token: token,
+    device: cast.device.name,
+    bitrate: cast.bitrate,
+  );
+
+  /// Goes on with what was sent there before. Returns whether that is still on.
+  Future<bool> _join(CastLink link, _Cast cast) async {
+    final kept = _Kept.read(_store.read(_key));
+    if (kept == null || kept.device.id != cast.device.id) {
+      return false;
+    }
+
+    cast.isTrusted |= kept.isTrusted;
+    final items = [for (final id in kept.items) BaseItemDto.of(id: id)];
+    if (!await link.join(items)) {
+      return false;
+    }
+
+    await link.stage.vouch();
+    _letIn = cast;
+    // It may have another address by now.
+    await _keep(cast, items);
+    await link.look();
+    return true;
+  }
+
+  Future<void> _launch(CastLink link, _Cast cast) async {
+    _tell(link, cast, step: CastStep.starting);
+    // It takes seconds until the page is there, and nobody has told it anything until then.
+    final launching = link.launch()..ignore();
+    await link.stage.vouch();
+    _letIn = cast;
+    link.sender = _speakFor(cast, await _signIn.renew(name: cast.device.name));
+    await launching;
+  }
+
+  /// Throws when [device] may not be told anything.
+  Future<void> _vouch(CastDevice device, _Cast cast) async {
+    final ask = cast.mayTrust;
+    cast.mayTrust = null;
+    final doubt = cast.isTrusted ? null : await _findDoubt(device);
+    if (doubt == null) {
+      return;
+    }
+
+    _logger.debug('A Chromecast does not show that it is real: $doubt');
+    final answer = await Future.any<bool?>([ask?.call() ?? Future.value(false), device.line.ended.then((_) => null)]);
+    if (answer == null) {
+      throw CastLineOver(await device.line.ended);
+    }
+
+    cast
+      ..isTrusted = answer
+      ..isDeclined = !answer;
+    if (!answer) {
+      throw CastRefused(doubt);
+    }
+  }
+
+  /// Null when the device is one of Google's makers. Theirs stay real when their certificates have run out.
+  Future<String?> _findDoubt(CastDevice device) async {
+    try {
+      final finding = _check(await device.askForProof());
+      return finding == ProofFinding.genuine || finding == ProofFinding.outdated ? null : finding.name;
+    } on CastRefused catch (error) {
+      return '$error';
+    }
+  }
+
+  /// Whether something plays on a Chromecast for this person, or just the title with [itemId], as far as the server
+  /// knows. Null when it does not answer.
+  Future<bool?> _isOn([String? itemId]) async {
+    try {
+      final sessions = await _client.session.getSessions();
+      final titles = sessions
+          .where((session) => session.client == _pageClient && session.userId == _account.userId)
+          .map((session) => session.nowPlayingItem?.id)
+          .nonNulls;
+      return itemId == null ? titles.isNotEmpty : titles.contains(itemId);
+    } on ApiException catch (error) {
+      _logger.debug('Could not ask the server what plays on the Chromecast: $error');
+      return null;
+    }
+  }
+
+  Future<void> _keep(_Cast cast, List<BaseItemDto> items) => _store.write(
+    _key,
+    _Kept(cast.device, items: [for (final item in items) item.id!], isTrusted: cast.isTrusted).write(),
+  );
+
+  Future<void> _forget() async {
+    await _store.write(_key, null);
+    await _signIn.end();
+  }
+}

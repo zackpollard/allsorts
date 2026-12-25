@@ -1,0 +1,213 @@
+import 'dart:async';
+
+import 'package:cast/cast.dart';
+
+import '../constants.dart';
+import '../ports.dart';
+
+enum CastChange {
+  /// It is louder or quieter.
+  volume,
+
+  /// The line is cut. It is tried again by itself, and until that ends everything asked of the device waits.
+  away,
+
+  /// The line is there again, and our page is where it was.
+  back,
+
+  /// Our page is gone without us, so somebody uses the device for something else.
+  cleared,
+
+  /// The line did not come back.
+  lost,
+}
+
+/// A Chromecast for as long as it is used from here: the line to it, and our page on it.
+class CastStage {
+  /// [open] makes a line, and [vouch] throws when the device at its end is none that may be told anything.
+  CastStage({
+    required Future<CastLine> Function() open,
+    required Future<void> Function(CastDevice device) vouch,
+    required String page,
+    required void Function(CastMessage message) onSaid,
+    required void Function(CastChange change) onChanged,
+    required Logger logger,
+  }) : _open = open,
+       _vouch = vouch,
+       _id = page,
+       _onSaid = onSaid,
+       _onChanged = onChanged,
+       _logger = logger;
+
+  final Future<CastLine> Function() _open;
+  final Future<void> Function(CastDevice device) _vouch;
+
+  /// Of our page.
+  final String _id;
+  final void Function(CastMessage message) _onSaid;
+  final void Function(CastChange change) _onChanged;
+  final Logger _logger;
+
+  /// Not there yet while the line is made.
+  Future<CastDevice>? _device;
+  CastPage? _page;
+  Future<void>? _launching;
+  bool _isLeft = false;
+
+  /// Null until the device has said it.
+  CastVolume? volume;
+
+  bool get hasPage => _page != null;
+
+  /// Nobody has vouched for the device yet, and a line that is cut stays so.
+  Future<void> open() => _device = _connect();
+
+  /// From now on the line is made again when it is cut.
+  Future<void> vouch() async {
+    final device = await _device!;
+    await _vouch(device);
+    _watch(device.line);
+  }
+
+  /// Whether our page is there already, which it then listens to.
+  Future<bool> join() async => (_page = await (await _device!).join(_id)) != null;
+
+  /// Puts our page there if it is not.
+  Future<void> launch() async {
+    if (_page == null) {
+      await (_launching ??= _launch().whenComplete(() => _launching = null));
+    }
+  }
+
+  /// One that is there already may have the film of somebody else on.
+  Future<void> _launch() async {
+    final device = await _device!;
+    _page = await device.join(_id) ?? await device.launch(_id);
+  }
+
+  /// Says something to our page, which may not answer.
+  Future<void> tell(String namespace, Json words) async {
+    final device = await _device!;
+    device.line.say(namespace, to: _findPage().address, words: words);
+  }
+
+  /// The player of our page has said something to this when it completes.
+  Future<void> askPlayer(Json question) async {
+    final device = await _device!;
+    await device.line.ask(mediaNamespace, to: _findPage().address, question: question);
+  }
+
+  CastPage _findPage() => _page ?? (throw const CastRefused('The page is gone'));
+
+  /// From 0 to 1. Some devices are silent at 0 and stay so.
+  Future<void> setVolume(double level) async {
+    final device = await _device!;
+    final status = await device.setVolume(level);
+    if (level > 0 && (status.volume?.isMuted ?? false)) {
+      await device.setMuted(isMuted: false);
+    }
+  }
+
+  Future<void> setMuted({required bool isMuted}) async => (await _device!).setMuted(isMuted: isMuted);
+
+  /// Ends our page, so that the device is free, and lets go of it.
+  Future<void> clear() async {
+    try {
+      // One that is on its way would come when nobody is there to end it.
+      await _launching?.timeout(castStopLimit);
+      if (_page case final CastPage page) {
+        final device = await _device!.timeout(answerLimit);
+        await device.stop(page);
+      }
+    } on Exception catch (error) {
+      _logger.debug('Could not end the page on the Chromecast: $error');
+    }
+    leave();
+  }
+
+  /// Lets go of it. What plays there plays on.
+  void leave() {
+    _isLeft = true;
+    _device?.then((device) => device.line.cut()).ignore();
+  }
+
+  Future<CastDevice> _connect() async {
+    final line = await _open();
+    line.heard.listen(_hear);
+    return CastDevice(line);
+  }
+
+  void _watch(CastLine line) => unawaited(line.ended.then((end) => _isLeft ? null : _onCut(end)));
+
+  void _onCut(LineEnd end) {
+    _logger.debug('The line to the Chromecast is ${end.name}');
+    // Whoever asks for something meanwhile hears of it when that fails.
+    _device = _comeBack()..ignore();
+    _onChanged(CastChange.away);
+  }
+
+  Future<CastDevice> _comeBack() async {
+    for (var tries = 1; ; tries++) {
+      await Future<void>.delayed(castComebackPause);
+      if (_isLeft) {
+        throw const CastLineOver(LineEnd.left);
+      }
+
+      try {
+        return await _greetAgain(await _connect());
+      } on CastException catch (error) {
+        if (_isLeft) {
+          rethrow;
+        }
+
+        _logger.debug('The Chromecast does not come back: $error');
+        if (tries == castComebackTries) {
+          _onChanged(CastChange.lost);
+          rethrow;
+        }
+      }
+    }
+  }
+
+  Future<CastDevice> _greetAgain(CastDevice device) async {
+    try {
+      // Another one may have its address by now.
+      await _vouch(device);
+      if (_page case final CastPage page when (await device.join(_id))?.session != page.session) {
+        _onCleared();
+      }
+    } on CastException {
+      device.line.cut();
+      rethrow;
+    }
+    if (!_isLeft) {
+      _watch(device.line);
+      _onChanged(CastChange.back);
+    }
+    return device;
+  }
+
+  void _hear(CastMessage message) {
+    if (_isLeft) {
+      return;
+    }
+
+    final page = _page;
+    if (page != null && message.source == page.address) {
+      return message.namespace == connectionNamespace ? _onCleared() : _onSaid(message);
+    }
+
+    if (CastStatus.read(message) case final CastStatus status) {
+      volume = status.volume ?? volume;
+      _onChanged(CastChange.volume);
+      if (page != null && (status.pages?.every((other) => other.session != page.session) ?? false)) {
+        _onCleared();
+      }
+    }
+  }
+
+  void _onCleared() {
+    _page = null;
+    _onChanged(CastChange.cleared);
+  }
+}

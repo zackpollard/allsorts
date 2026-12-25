@@ -1,0 +1,330 @@
+import 'dart:async';
+
+import 'package:cast/cast.dart';
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import '../../cast/test/hex.dart';
+import '../../cast/test/pretended_device.dart';
+import '../../cast/test/pretended_jellyfin_page.dart';
+import 'accounts_test.dart' show newAccount;
+import 'fake_line.dart';
+import 'fake_time.dart';
+import 'fakes.dart';
+import 'queue_player_test.dart' as queue;
+
+const second = Duration(seconds: 1);
+const minute = Duration(minutes: 1);
+
+/// Can be read, and shows nothing.
+const _proof = '12130a097369676e61747572651206646576696365';
+
+const den = (id: 'den', name: 'Den', model: 'Chromecast', address: '192.168.1.7', port: 8009, hasPicture: true);
+const kitchen = (id: 'kitchen', name: 'Kitchen', model: '', address: '192.168.1.8', port: 8009, hasPicture: true);
+
+Json newFilm(String id, {int minutes = 40, String type = 'Movie'}) => {
+  'Id': id,
+  'Name': 'Film $id',
+  'Type': type,
+  'MediaType': 'Video',
+  'RunTimeTicks': Duration(minutes: minutes).inTicks,
+  'MediaSources': [
+    {
+      'Id': id,
+      'MediaStreams': [
+        {'Type': 'Audio', 'Index': 1},
+        {'Type': 'Audio', 'Index': 2},
+        {'Type': 'Subtitle', 'Index': 3},
+      ],
+    },
+  ],
+};
+
+/// Nobody but this device gets to a server at `localhost`.
+class _Ways implements Ways {
+  @override
+  String? findOwn({required String towards}) => null;
+
+  @override
+  Future<List<String>> lookUp(String name) async => [name == 'localhost' ? '127.0.0.1' : '192.168.1.2'];
+}
+
+/// The server as the page sees it. It plays the first tracks unless it is told which version is meant.
+class _Shelf implements PretendedJellyfin {
+  _Shelf(this._ctx, {required this.address, required this.token});
+
+  final CastContext _ctx;
+  final Uri address;
+  final String token;
+
+  void _checkHere() =>
+      _ctx.isCutOff || !_ctx.tokens.contains(token) ? throw const ServerUnreachable('not from there') : null;
+
+  @override
+  Future<Json> getItem(String id) async {
+    _checkHere();
+    return newFilm(id);
+  }
+
+  @override
+  Future<PretendedStream> open(
+    String id, {
+    required int from,
+    required int? bitrate,
+    String? source,
+    int? audio,
+    int? subtitle,
+  }) async {
+    if (_ctx.isStreamless) {
+      throw const ServerUnreachable('gone');
+    }
+
+    _checkHere();
+    _ctx.bitrates.add(bitrate);
+    final isMeant = source != null;
+    return (
+      address: '${address}videos/$id/master.m3u8?ApiKey=$token',
+      source: source ?? id,
+      audio: isMeant ? audio ?? 1 : 1,
+      subtitle: isMeant ? subtitle ?? -1 : -1,
+    );
+  }
+
+  @override
+  Future<void> report(String what, Json state) async {
+    await Future<void>.delayed(_ctx.reportTime);
+    if (!_ctx.tokens.contains(token)) {
+      _ctx.refusedReports++;
+      return;
+    }
+
+    final id = state['ItemId']! as String;
+    _ctx.places[id] = (state['PositionTicks']! as int).ticks;
+    _ctx.server.answers['GET /Sessions'] = [
+      if (what != '/Stopped')
+        {
+          'Client': 'Chromecast',
+          'UserId': 'u1',
+          'NowPlayingItem': {'Id': id},
+        },
+    ];
+  }
+
+  @override
+  void close() {}
+}
+
+/// Someone who plays on Chromecasts from here. The devices and the server only pretend, and so does the player.
+class CastContext {
+  CastContext(this.time) : playing = queue.TestContext(type: 'Movie') {
+    server.answers.addAll({
+      'GET /Users/Me': {
+        'Id': 'u1',
+        'Policy': {'SyncPlayAccess': 'CreateAndJoinGroups'},
+      },
+      'GET /Items': {
+        'Items': [newFilm('a'), newFilm('b'), newFilm('c')],
+      },
+      'GET /Sessions': const <Object>[],
+      'POST /QuickConnect/Initiate': () => {'Code': 'code', 'Secret': 'secret'},
+      'POST /QuickConnect/Authorize': true,
+      'POST /Users/AuthenticateWithQuickConnect': () {
+        // The last one ends with the next.
+        tokens.removeWhere((token) => token.startsWith('cast-token'));
+        final token = 'cast-token-${++_signIns}';
+        tokens.add(token);
+        return {
+          'AccessToken': token,
+          'User': {'Id': 'u1'},
+        };
+      },
+      'POST /Sessions/Logout': (ApiRequest request) {
+        final token = RegExp('Token="([^"]*)"').firstMatch(request.headers['Authorization']!)![1]!;
+        tokens.remove(token);
+        ended.add(token);
+        return null;
+      },
+    });
+    devices = {
+      for (final neighbour in [den, kitchen])
+        neighbour.id:
+            PretendedDevice(pages: {jellyfinCastPage: () => page = newPage(), 'other': () => PretendedGooglePage()})
+              ..proof = hex(_proof)
+              ..delay = const Duration(seconds: 2),
+    };
+    restart();
+  }
+
+  final FakeTime time;
+  final queue.TestContext playing;
+  final line = FakeLine();
+  final store = MemoryStore();
+  late final Map<String, PretendedDevice> devices;
+  late RemoteDevices sut;
+  late Casts casts;
+
+  /// What it said, one after the other, such as `connecting` or `outOfReach!`.
+  final news = <String>[];
+  final notices = <RemotePlayerProblem>[];
+  int starts = 0;
+
+  /// Those that the server lets in.
+  final tokens = {'t1'};
+  final ended = <String>[];
+  int _signIns = 0;
+
+  /// Where films are, as the page has told the server.
+  final places = <String, Duration>{};
+  int refusedReports = 0;
+  Duration reportTime = Duration.zero;
+  final bitrates = <int?>[];
+
+  /// The device does not get to the server. With [isStreamless] it only gets no film.
+  bool isCutOff = false;
+  bool isStreamless = false;
+
+  ProofFinding finding = ProofFinding.genuine;
+  int questions = 0;
+  Object answer = true;
+  int? bitrate;
+
+  late PretendedJellyfinPage page;
+  PretendedJellyfinPage Function() newPage = () => throw UnimplementedError();
+
+  FakeServer get server => playing.server;
+
+  QueuePlayer get player => playing.sut;
+
+  RemotePlayer get remote => sut.current.value!;
+
+  PretendedDevice get device => devices['den']!;
+
+  /// What the page was told, without the greeting of the player.
+  List<String> get told => [for (final words in page.asked) words['command']! as String];
+
+  Json get lastOptions => page.asked.last['options']! as Json;
+
+  CastNews? get last => sut.casting.value;
+
+  PretendedJellyfinPage makePage({
+    Duration? wakes = const Duration(milliseconds: 15),
+    int deaf = 0,
+    bool isSlow = false,
+    bool stopsAtOnce = false,
+  }) => PretendedJellyfinPage(
+    open: ({required address, required token, required name}) => _Shelf(this, address: address, token: token),
+    now: time.now,
+    wakes: wakes,
+    deaf: deaf,
+    isSlow: isSlow,
+    stopsAtOnce: stopsAtOnce,
+  );
+
+  /// The app begins anew, with what it has kept. Nothing on the devices changes.
+  void restart({String address = 'http://server', String token = 't1'}) {
+    final client = server.client(token: token, address: address);
+    final account = newAccount(token: token);
+    final events = line.events(client);
+    final library = Library(client: client, logger: playing.logger);
+    Duration steady() => time.now().difference(DateTime.utc(2026));
+    casts = Casts(
+      client: client,
+      account: account,
+      signIn: CastSignIn(client: client, account: account, store: store, logger: playing.logger),
+      address: CastAddress(ways: _Ways(), check: (address, {required id}) async => null),
+      store: store,
+      open: (device) async => devices[device.id]!.connect(),
+      check: (_) => finding,
+      findBitrate: () async => bitrate,
+      findPage: () => null,
+      steady: steady,
+      logger: playing.logger,
+    );
+    casts.news.listen(
+      (last) => news.add(switch (last) {
+        CastNews(:final trouble?) => '${trouble.name}!',
+        CastNews(:final step?) => step.name,
+        _ => '-',
+      }),
+    );
+    sut = RemoteDevices(
+      client: client,
+      events: events,
+      player: player,
+      library: library,
+      syncPlay: SyncPlay(
+        client: client,
+        events: events,
+        player: player,
+        library: library,
+        profile: Profile(client: client, logger: playing.logger),
+        settings: GroupSettings(MemoryStore()),
+        steady: steady,
+        logger: playing.logger,
+      ),
+      casts: casts,
+      userId: 'u1',
+      steady: steady,
+      logger: playing.logger,
+    );
+    sut.notices.listen((notice) => notices.add(notice.problem));
+    sut.started.listen((_) => starts++);
+  }
+
+  Future<bool> ask() async {
+    questions++;
+    return switch (answer) {
+      final Completer<bool> later => later.future,
+      final Object answer => answer as bool,
+    };
+  }
+
+  /// Chooses a device and waits until that is done.
+  Future<bool> cast([CastNeighbour device = den]) async {
+    final done = sut.cast(device, mayTrust: ask);
+    await time.pass(const Duration(seconds: 5));
+    return done;
+  }
+
+  /// Films [ids] on the device, from the one at [start], and time for them to move.
+  Future<void> play(
+    List<String> ids, {
+    int start = 0,
+    Duration from = Duration.zero,
+    TrackChoice tracks = const TrackChoice(),
+    Duration wait = const Duration(seconds: 4),
+  }) async {
+    unawaited(
+      player.playAll([for (final id in ids) BaseItemDto(newFilm(id))], start: start, from: from, tracks: tracks),
+    );
+    await time.pass(wait);
+  }
+
+  /// What the device was asked to do by itself, such as `LAUNCH`.
+  Iterable<String> deviceWords([String id = 'den']) => [
+    for (final message in devices[id]!.asked)
+      if (message.namespace == deviceNamespace) message.words!['type']! as String,
+  ];
+}
+
+/// A test with [CastContext], after which nothing secret is in the log.
+void check(String description, Future<void> Function(CastContext ctx) body) => test(description, () async {
+  final time = FakeTime();
+  await time.run(() async {
+    final ctx = CastContext(time);
+    ctx.newPage = ctx.makePage;
+    ctx.sut.start();
+    ctx.line.open();
+    await time.settle();
+    await body(ctx);
+    ctx.sut.stop();
+    ctx.line.drop();
+    await time.pass(const Duration(seconds: 20));
+    expect([
+      ...ctx.playing.logger.notes,
+      ...ctx.playing.logger.errors,
+    ], everyElement(isNot(matches(r'token|192\.168|//server'))));
+    expect(ctx.devices.values.map((device) => device.lines), everyElement(0));
+  });
+});
