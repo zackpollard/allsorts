@@ -236,6 +236,15 @@ ffi.Pointer<ffi.Char> _toPointer(String? str) {
   return result.cast<ffi.Char>();
 }
 
+String _readString(ffi.Pointer<ffi.Char> ptr) {
+  final ffi.Pointer<ffi.Uint8> bytes = ptr.cast<ffi.Uint8>();
+  var length = 0;
+  while (bytes[length] != 0) {
+    length++;
+  }
+  return utf8.decode(bytes.asTypedList(length));
+}
+
 void _freePointer(ffi.Pointer<ffi.Char> ptr) {
   if (ptr != ffi.nullptr) {
     calloc.free(ptr);
@@ -259,6 +268,7 @@ class VideoPlayerFFIBindings {
   late int Function(int) _ffiPause;
   late int Function(int, int) _ffiSeekTo;
   late int Function(int) _ffiGetPosition;
+  late ffi.Pointer<ffi.Char> Function(int) _ffiDescribe;
   late ffi.Pointer<ffi.Char> Function(int) _ffiGetDuration;
   late int Function(int, double) _ffiSetVolume;
   late int Function(int, double) _ffiSetPlaybackSpeed;
@@ -329,6 +339,10 @@ class VideoPlayerFFIBindings {
       _ffiGetPosition = _lib!
           .lookup<ffi.NativeFunction<_FFIGetPositionNative>>('ffi_get_position')
           .asFunction<_FFIGetPositionDart>();
+
+      _ffiDescribe = _lib!
+          .lookup<ffi.NativeFunction<_FFIGetDurationNative>>('ffi_describe')
+          .asFunction<_FFIGetDurationDart>();
 
       _ffiGetDuration = _lib!
           .lookup<ffi.NativeFunction<_FFIGetDurationNative>>('ffi_get_duration')
@@ -519,6 +533,24 @@ class VideoPlayerVideoholeFFIApi {
     return bindings._ffiGetPosition(playerId);
   }
 
+  /// What a prepared player has to say about its video, as the event that tells of it. Null when the player is gone.
+  String? describe(int playerId) {
+    final VideoPlayerFFIBindings bindings = VideoPlayerFFIBindings.instance;
+    if (!bindings.isLoaded) {
+      bindings.load();
+    }
+    final ffi.Pointer<ffi.Char> ptr = bindings._ffiDescribe(playerId);
+    if (ptr == ffi.nullptr) {
+      return null;
+    }
+
+    try {
+      return _readString(ptr);
+    } finally {
+      bindings._ffiFreeString(ptr);
+    }
+  }
+
   /// Returns the duration information of the player identified by [playerId].
   DurationMessage duration(int playerId) {
     final VideoPlayerFFIBindings bindings = VideoPlayerFFIBindings.instance;
@@ -533,12 +565,7 @@ class VideoPlayerVideoholeFFIApi {
       );
     }
     try {
-      final ffi.Pointer<ffi.Uint8> bytes = ptr.cast<ffi.Uint8>();
-      var length = 0;
-      while (bytes[length] != 0) {
-        length++;
-      }
-      final String jsonString = utf8.decode(bytes.asTypedList(length));
+      final String jsonString = _readString(ptr);
       if (jsonString == '-1') {
         throw PlatformException(
           code: 'FFI_GET_DURATION_FAILED',
@@ -639,12 +666,7 @@ class VideoPlayerVideoholeFFIApi {
           message: 'FFI getTrackInfo failed - returned null pointer',
         );
       }
-      final ffi.Pointer<ffi.Uint8> bytes = ptr.cast<ffi.Uint8>();
-      var length = 0;
-      while (bytes[length] != 0) {
-        length++;
-      }
-      final String jsonString = utf8.decode(bytes.asTypedList(length));
+      final String jsonString = _readString(ptr);
       if (jsonString == '-1') {
         throw PlatformException(
           code: 'FFI_GET_TRACK_INFO_FAILED',

@@ -35,8 +35,11 @@ class _BusyPlayers extends NativePlayers {
     return answer;
   }
 
+  /// Where the players tell what happens to them.
+  static late SendPort events;
+
   @override
-  void listen(RawReceivePort events) {}
+  void listen(RawReceivePort port) => events = port.sendPort;
 
   /// A player is called by the number at the end of its address.
   @override
@@ -50,6 +53,13 @@ class _BusyPlayers extends NativePlayers {
 
     return _take('create $id', id);
   }
+
+  @override
+  String? describe(int id) =>
+      _take('describe $id', '{"event":"initialized","duration":[0,5000],"width":1920,"height":1080}');
+
+  @override
+  int pause(int id) => _take('pause $id', 0);
 
   @override
   int play(int id) => _take('play $id', 0);
@@ -174,5 +184,40 @@ void main() {
     await (playing, closing).wait;
 
     expect(players.log.skip(2), ['play 1', 'play 1 is over', 'dispose 1', 'dispose 1 is over']);
+  });
+
+  test('a player that is ready is asked about its video beside the app', () async {
+    await create(1);
+    final events = sut.videoEventsFor(1);
+    players.hold('describe 1');
+    Timer(aWhile, () => players.letGo('describe 1'));
+    _BusyPlayers.events.send([1, '{"event":"prepared"}']);
+
+    final event = await events.first;
+
+    expect(
+      (event.eventType, event.size, event.duration!.end),
+      (VideoEventType.initialized, const Size(1920, 1080), const Duration(seconds: 5)),
+    );
+    noteStandstill();
+    expect(standstill, lessThan(aWhile ~/ 2));
+  });
+
+  test('a player that closes meanwhile says nothing more', () async {
+    await create(1);
+    final heard = sut.videoEventsFor(1).toList();
+    _BusyPlayers.events.send([1, '{"event":"prepared"}']);
+    await sut.dispose(1);
+
+    expect(await heard, isEmpty);
+  });
+
+  test('a player at the end of its video is paused, so that it can play again', () async {
+    await create(1);
+    final events = sut.videoEventsFor(1);
+    _BusyPlayers.events.send([1, '{"event":"completed"}']);
+
+    expect((await events.first).eventType, VideoEventType.completed);
+    await until('pause 1 is over');
   });
 }

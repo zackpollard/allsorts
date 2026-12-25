@@ -7,6 +7,7 @@
 #include <system_info.h>
 #include <unistd.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
@@ -63,7 +64,8 @@ MediaPlayer::MediaPlayer(flutter::BinaryMessenger *messenger,
 
 MediaPlayer::~MediaPlayer() { Dispose(); }
 
-static int64_t player_id_counter = 1;
+// Players are made in threads of their own.
+static std::atomic<int64_t> player_id_counter = 1;
 
 int64_t MediaPlayer::Create(const std::string &uri,
                             const CreateMessage &create_message,
@@ -968,7 +970,7 @@ void MediaPlayer::OnPrepared(void *user_data) {
   }
 
   if (!self->is_initialized_) {
-    self->SendInitialized();
+    self->SendPrepared();
   }
 }
 
@@ -1025,8 +1027,8 @@ void MediaPlayer::OnPlayCompleted(void *user_data) {
     return;
   }
 
+  // Whoever hears this pauses it.
   self->SendPlayCompleted();
-  self->Pause();
 }
 
 void MediaPlayer::OnInterrupted(player_interrupted_code_e code,

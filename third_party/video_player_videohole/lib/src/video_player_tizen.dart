@@ -188,6 +188,17 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     await _tell(playerId, 'prepare', 'FFI_PREPARE_FAILED', _Calls.prepare(_native, playerId));
   }
 
+  Future<void> _describe(int playerId) async {
+    try {
+      final String? facts = await _run(playerId, 'describe', _Calls.describe(_native, playerId));
+      if (facts != null) {
+        _eventControllers[playerId]?.add(_parseVideoEventFromMap(jsonDecode(facts) as Map<String, dynamic>));
+      }
+    } on PlatformException catch (error) {
+      _eventControllers[playerId]?.addError(error);
+    }
+  }
+
   void _ensureEventPortRegistered() {
     if (_eventPort == null) {
       _eventPort = RawReceivePort();
@@ -199,6 +210,17 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
             final eventJson = message[1] as String;
 
             final eventMap = jsonDecode(eventJson) as Map<String, dynamic>;
+
+            // No callback asks the player anything, because it may run on the thread that draws.
+            if (eventMap['event'] == 'prepared') {
+              unawaited(_describe(receivingPlayerId));
+              return;
+            }
+
+            if (eventMap['event'] == 'completed') {
+              // One that is over but not paused does nothing when it is told to play again.
+              _run(receivingPlayerId, 'pause', _Calls.pause(_native, receivingPlayerId)).ignore();
+            }
 
             if (eventMap['event'] == 'seekCompleted') {
               _handleSeekCompleted(receivingPlayerId);
@@ -686,6 +708,8 @@ abstract final class _Calls {
       () => native.create(message);
   static int Function() prepare(NativePlayers native, int id) =>
       () => native.prepare(id);
+  static String? Function() describe(NativePlayers native, int id) =>
+      () => native.describe(id);
   static int Function() play(NativePlayers native, int id) =>
       () => native.play(id);
   static int Function() pause(NativePlayers native, int id) =>

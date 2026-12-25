@@ -38,6 +38,7 @@ FLUTTER_PLUGIN_EXPORT int ffi_play(int64_t player_id);
 FLUTTER_PLUGIN_EXPORT int ffi_pause(int64_t player_id);
 FLUTTER_PLUGIN_EXPORT int ffi_seek_to(int64_t player_id, int64_t position_ms);
 FLUTTER_PLUGIN_EXPORT int64_t ffi_get_position(int64_t player_id);
+FLUTTER_PLUGIN_EXPORT const char* ffi_describe(int64_t player_id);
 FLUTTER_PLUGIN_EXPORT const char* ffi_get_duration(int64_t player_id);
 FLUTTER_PLUGIN_EXPORT int ffi_set_volume(int64_t player_id, double volume);
 FLUTTER_PLUGIN_EXPORT int ffi_set_playback_speed(int64_t player_id,
