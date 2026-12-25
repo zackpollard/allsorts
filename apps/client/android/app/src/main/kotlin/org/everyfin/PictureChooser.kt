@@ -18,8 +18,8 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import kotlin.concurrent.thread
 
-/** Names what was chosen among all that other apps hand to a page. */
-private const val CHOICE = 2
+/** Names the first way to choose among all that a page asks of other apps. The others have the numbers after it. */
+private const val FIRST_WAY = 2
 
 /** The largest camera of a phone makes files of a third of that. */
 private const val MOST_BYTES = 96 shl 20
@@ -38,6 +38,8 @@ class PictureChooser(private val app: Context, private val front: Front, messeng
     /** Who waits for the picture. */
     private var asker: MethodChannel.Result? = null
 
+    private val ways = Ways(FIRST_WAY)
+
     init {
         MethodChannel(messenger, "client/chooser").setMethodCallHandler(this)
     }
@@ -54,14 +56,14 @@ class PictureChooser(private val app: Context, private val front: Front, messeng
         asker?.success(null)
         asker = result
         val page = front.page
-        if (page == null || waysToChoose().none { page.asks(it) }) {
+        if (page == null || !ways.open(waysToChoose()) { way, request -> page.asks(way, request) }) {
             asker = null
             result.error("chooser", "Nothing here shows pictures to choose from", null)
         }
     }
 
-    private fun Activity.asks(way: Intent) = try {
-        startActivityForResult(way, CHOICE)
+    private fun Activity.asks(way: Intent, request: Int) = try {
+        startActivityForResult(way, request)
         true
     } catch (_: ActivityNotFoundException) {
         false
@@ -71,7 +73,7 @@ class PictureChooser(private val app: Context, private val front: Front, messeng
 
     /** Whoever leaves without a picture has none to hand over. */
     fun onResult(request: Int, data: Intent?) {
-        if (request != CHOICE) {
+        if (!ways.isAnswer(request)) {
             return
         }
 
@@ -116,6 +118,22 @@ fun waysToChoose() = listOf(
     Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"),
     Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),
 )
+
+/**
+ * Asks for the same thing in one way after another. Android refuses a way that it does not have twice: at once, and a moment later
+ * as if somebody had opened it and gone back. So each has a number of its own, from [first] on.
+ */
+class Ways(private val first: Int) {
+    private var opened: Int? = null
+
+    /** Whether one of them opens. */
+    fun <T> open(ways: List<T>, asks: (way: T, request: Int) -> Boolean): Boolean {
+        opened = ways.indices.firstOrNull { asks(ways[it], first + it) }?.let { first + it }
+        return opened != null
+    }
+
+    fun isAnswer(request: Int) = request == opened
+}
 
 /** All of it, or null when that is more than [most] bytes. */
 fun InputStream.readUpTo(most: Int): ByteArray? {

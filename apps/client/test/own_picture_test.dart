@@ -207,6 +207,23 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a picture that comes before the app is in front again is there once it is', (tester) async {
+    final chosen = Completer<Uint8List?>();
+    chooser.later = chosen.future;
+    final ctx = await open(tester);
+    await ctx.tapRow('Add a picture of yourself');
+
+    hideApp(tester);
+    await tester.pump(const Duration(seconds: 8));
+    chosen.complete(_photo);
+    await tester.idle();
+    showApp(tester);
+    await wait(ctx);
+
+    expect(find.byType(OwnPictureScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('leaving without a picture opens nothing', (tester) async {
     chooser.file = null;
     final ctx = await open(tester);
