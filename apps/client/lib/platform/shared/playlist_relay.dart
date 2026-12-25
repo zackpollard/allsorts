@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:core/core.dart';
 
@@ -11,13 +12,14 @@ typedef _Answer = Future<void> Function(HttpResponse response);
 /// Offers our own lists to the player on an address only this device can reach.
 class LoopbackRelay implements PlaylistRelay {
   static final _type = ContentType('application', 'vnd.apple.mpegurl');
+  static final _random = Random.secure();
+  static const _nameBytes = 16;
 
   final _client = HttpClient()
     ..connectionTimeout = playlistLimit
     ..userAgent = videoAgent;
   Future<HttpServer>? _server;
   Map<String, _Answer> _offered = const {};
-  int _offers = 0;
 
   @override
   Future<String> read(Uri uri, {Duration limit = playlistLimit}) => _ask(() => _get(uri), limit: limit);
@@ -101,11 +103,15 @@ class LoopbackRelay implements PlaylistRelay {
       throw const PlayerException('This device offers no address of its own');
     }
 
-    // A new name each time: players keep what they have read under an old one.
-    final name = '/${++_offers}';
+    final name = '/${_newName()}';
     _offered = {for (final MapEntry(:key, :value) in make(name).entries) '$name$key': value};
     return Uri.http('${server.address.address}:${server.port}', '$name.m3u8');
   }
+
+  /// The lists hold the token of whoever is signed in, and every app on this device may ask here, so nobody can guess it. It
+  /// is a new one each time, because players keep what they have read under an old one.
+  static String _newName() =>
+      [for (var byte = 0; byte < _nameBytes; byte++) _random.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
 
   Future<HttpServer> _serve() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

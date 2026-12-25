@@ -235,6 +235,15 @@ void main() {
       expect((await get(old)).statusCode, HttpStatus.notFound);
     });
 
+    test('offers a list under a name that no other app can guess', () async {
+      final names = {
+        for (var offer = 0; offer < 100; offer++) (await LoopbackRelay().offer(() async => 'with a token')).path,
+      };
+
+      expect(names, hasLength(100));
+      expect(names, everyElement(matches(r'^/[0-9a-f]{32}\.m3u8$')));
+    });
+
     test('offers a video in several qualities, and the list of each once the player wants it', () async {
       final sut = LoopbackRelay();
       final known = {3000000: 'pieces of 3'};
