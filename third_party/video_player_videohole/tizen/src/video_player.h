@@ -60,6 +60,7 @@ class VideoPlayer {
   virtual bool SetPlaybackSpeed(double speed) = 0;
   virtual bool SeekTo(int64_t position, SeekCompletedCallback callback) = 0;
   virtual int64_t GetPosition() = 0;
+  std::string Describe();
   virtual std::pair<int64_t, int64_t> GetDuration() = 0;
   virtual bool IsReady() = 0;
   virtual flutter::EncodableList GetTrackInfo(std::string track_type) = 0;
@@ -72,7 +73,7 @@ class VideoPlayer {
  protected:
   virtual void GetVideoSize(int32_t *width, int32_t *height) = 0;
   void *GetWindowHandle();
-  void SendInitialized();
+  void SendPrepared();
   void SendBufferingStart();
   void SendBufferingUpdate(int32_t value);
   void SendBufferingEnd();

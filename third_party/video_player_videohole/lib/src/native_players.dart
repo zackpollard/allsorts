@@ -25,6 +25,7 @@ class NativePlayers {
 
   int create(CreateMessage message) => _api.create(message);
   int prepare(int id) => _api.prepare(id);
+  String? describe(int id) => _api.describe(id);
   int play(int id) => _api.play(id);
   int pause(int id) => _api.pause(id);
   int seekTo(int id, int milliseconds) => _api.seekTo(id, milliseconds);

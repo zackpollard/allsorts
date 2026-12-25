@@ -327,6 +327,14 @@ int64_t ffi_get_position(int64_t player_id) {
   return player->GetPosition();
 }
 
+const char* ffi_describe(int64_t player_id) {
+  auto player = video_player_videohole_tizen::GetPlayer(player_id);
+  if (!player) {
+    return nullptr;
+  }
+  return strdup(player->Describe().c_str());
+}
+
 const char* ffi_get_duration(int64_t player_id) {
   auto player = video_player_videohole_tizen::GetPlayer(player_id);
   if (!player) {

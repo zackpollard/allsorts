@@ -307,25 +307,28 @@ void VideoPlayer::PushEvent(flutter::EncodableValue encodable_value) {
   ScheduleSendPendingEvents();
 }
 
-void VideoPlayer::SendInitialized() {
+// Whoever hears this asks for the rest with Describe(). A question to a player
+// takes as long as the TV is busy, and this may be the thread that draws.
+void VideoPlayer::SendPrepared() {
   if (!is_initialized_) {
-    int32_t width = 0, height = 0;
-    GetVideoSize(&width, &height);
     is_initialized_ = true;
-    auto duration = GetDuration();
-    flutter::EncodableList duration_range{
-        flutter::EncodableValue(duration.first),
-        flutter::EncodableValue(duration.second)};
     flutter::EncodableMap result = {
-        {flutter::EncodableValue("event"),
-         flutter::EncodableValue("initialized")},
-        {flutter::EncodableValue("duration"),
-         flutter::EncodableValue(duration_range)},
-        {flutter::EncodableValue("width"), flutter::EncodableValue(width)},
-        {flutter::EncodableValue("height"), flutter::EncodableValue(height)},
+        {flutter::EncodableValue("event"), flutter::EncodableValue("prepared")},
     };
     PushEvent(flutter::EncodableValue(result));
   }
+}
+
+std::string VideoPlayer::Describe() {
+  int32_t width = 0, height = 0;
+  GetVideoSize(&width, &height);
+  auto duration = GetDuration();
+  json facts = json::object();
+  facts["event"] = "initialized";
+  facts["duration"] = json::array({duration.first, duration.second});
+  facts["width"] = width;
+  facts["height"] = height;
+  return facts.dump();
 }
 
 void VideoPlayer::SendBufferingStart() {
