@@ -29,6 +29,18 @@ class RemoteDeviceNotice {
   final String name;
 }
 
+/// What came of choosing a device.
+class DeviceChoice {
+  const DeviceChoice.made() : isMade = true, news = null;
+
+  const DeviceChoice.missed([this.news]) : isMade = false;
+
+  final bool isMade;
+
+  /// Why not, where a Chromecast is the reason. Null when something else was chosen meanwhile, or the person said no.
+  final CastNews? news;
+}
+
 /// Playing on another device. Once one is chosen, everything someone plays here goes there.
 class RemoteDevices {
   RemoteDevices({
@@ -187,12 +199,12 @@ class RemoteDevices {
   }
 
   /// Plays there from now on, starting with what plays here. That only ends when something else is to begin there
-  /// [instead]. Returns whether that worked.
-  Future<bool> choose(SessionInfoDto device, {BaseItemDto? instead}) async {
+  /// [instead].
+  Future<DeviceChoice> choose(SessionInfoDto device, {BaseItemDto? instead}) async {
     final choice = ++_choices;
     await _syncPlay.leave();
     if (choice != _choices) {
-      return false;
+      return const DeviceChoice.missed();
     }
 
     _drop(isChosen: true);
@@ -211,37 +223,38 @@ class RemoteDevices {
   );
 
   /// The same for a Chromecast that was found at home. It takes some seconds, and [casting] tells about them and about
-  /// whatever goes wrong, then and later. [mayTrust] asks the person whether to play there although the device cannot show
-  /// that it is real.
-  Future<bool> cast(CastNeighbour device, {required Future<bool> Function() mayTrust, BaseItemDto? instead}) async {
+  /// whatever goes wrong with it, then and later. [mayTrust] asks the person whether to play there although the device
+  /// cannot show that it is real.
+  Future<DeviceChoice> cast(
+    CastNeighbour device, {
+    required Future<bool> Function() mayTrust,
+    BaseItemDto? instead,
+  }) async {
     final casts = _casts!;
     if (casting.value case CastNews(trouble: null, device: final other) when other.id == device.id) {
-      return true;
+      return const DeviceChoice.made();
     }
 
     if (instead == null ? _findObstacle(device) : device.findObstacle(instead) case final CastTrouble trouble) {
       // Nothing changes for that, also not with a device that is in use.
-      final last = casting.value;
-      casting.value = CastNews(device, trouble: trouble);
-      casting.value = current.value == null && last?.step == null ? casting.value : last;
-      return false;
+      return DeviceChoice.missed(CastNews(device, trouble: trouble));
     }
 
     final choice = ++_choices;
     await _syncPlay.leave();
     if (choice != _choices) {
-      return false;
+      return const DeviceChoice.missed();
     }
 
     _drop(isChosen: true);
     final link = await casts.open(device, mayTrust: mayTrust);
-    if (link == null) {
-      return false;
+    if (choice != _choices) {
+      link?.close();
+      return const DeviceChoice.missed();
     }
 
-    if (choice != _choices) {
-      link.close();
-      return false;
+    if (link == null) {
+      return DeviceChoice.missed(casting.value);
     }
 
     return _playOn(_control(link, link.session, _onCastProblem), choice, isMoving: instead == null);
@@ -297,18 +310,18 @@ class RemoteDevices {
   }
 
   /// Hands over what plays here if that [isMoving], as long as [choice] is still the last one, and everything from then on.
-  Future<bool> _playOn(RemotePlayer remote, int choice, {required bool isMoving}) async {
+  Future<DeviceChoice> _playOn(RemotePlayer remote, int choice, {required bool isMoving}) async {
     final isHandedOver = isMoving && !_player.isIdle;
     if (isHandedOver ? !await _handOver(remote, choice) : !await _clear(choice)) {
       remote.close();
-      return false;
+      return DeviceChoice.missed(choice == _choices ? casting.value : null);
     }
 
     _follow(remote);
     if (isHandedOver) {
       _started.add(null);
     }
-    return true;
+    return const DeviceChoice.made();
   }
 
   /// Returns whether what plays here goes on there now, and [choice] is still the last one.

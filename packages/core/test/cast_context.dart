@@ -319,6 +319,9 @@ class CastContext {
 
   CastNews? get last => sut.casting.value;
 
+  /// Why the last choice came to nothing.
+  CastNews? missed;
+
   PretendedJellyfinPage makePage({
     Duration? wakes = const Duration(milliseconds: 15),
     int deaf = 0,
@@ -404,9 +407,16 @@ class CastContext {
     };
   }
 
-  /// Chooses a device and waits until that is done.
+  /// Chooses a device, and says whether that worked.
+  Future<bool> choose([CastNeighbour device = den, BaseItemDto? instead]) async {
+    final DeviceChoice(:isMade, :news) = await sut.cast(device, mayTrust: ask, instead: instead);
+    missed = news;
+    return isMade;
+  }
+
+  /// The same, and waits until it is done.
   Future<bool> cast([CastNeighbour device = den]) async {
-    final done = sut.cast(device, mayTrust: ask);
+    final done = choose(device);
     await time.pass(const Duration(seconds: 5));
     return done;
   }

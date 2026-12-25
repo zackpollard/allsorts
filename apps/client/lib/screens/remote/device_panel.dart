@@ -74,41 +74,39 @@ Future<void> playOnDevice(BuildContext context, BaseItemDto item) async {
 Future<bool> _choose(BuildContext context, {BaseItemDto? instead}) async {
   final Session(:devices) = SessionScope.of(context);
   final toasts = ServicesScope.of(context).toasts;
-  Future<bool>? choice;
-  var isDone = false;
+  // Somebody may try one after the other. One that cannot take it changes nothing for one that is still on its way.
+  final open = <Future<DeviceChoice>>{};
+  Future<DeviceChoice>? last;
   await Navigator.of(context).push(
     OverRoute<void>(
       (_) => _DevicePanel(
         devices: devices,
         instead: instead,
-        onChoose: (work) => choice = work.whenComplete(() => isDone = true),
+        onChoose: (choice) {
+          last = choice;
+          open.add(choice);
+          choice.whenComplete(() => open.remove(choice)).ignore();
+        },
       ),
       from: context,
     ),
   );
-  final chosen = choice;
-  if (chosen == null) {
+  final isOpen = open.isNotEmpty;
+  final choice = open.lastOrNull ?? last;
+  if (choice == null) {
     return false;
   }
 
-  if (isDone) {
-    return chosen;
-  }
-
   // Nobody waits in front of the list for a Chromecast that takes a while. It goes on without them.
-  void tell(String? text) =>
-      text == null ? null : toasts.show(Toast(text, icon: AppIcons.cast, subject: deviceSubject));
-  if (devices.casting.value case CastNews(:final device, step: != null)) {
+  void tell(String text) => toasts.show(Toast(text, icon: AppIcons.cast, subject: deviceSubject));
+  if (devices.casting.value case CastNews(:final device, step: != null) when isOpen) {
     tell(t('cast_connecting', {'name': device.name}));
   }
-  final isChosen = await chosen;
-  if (!isChosen) {
-    tell(switch (devices.casting.value) {
-      final CastNews news => describeCast(news),
-      null => null,
-    });
+  final DeviceChoice(:isMade, :news) = await choice;
+  if (news?.trouble != null && isOpen) {
+    tell(describeCast(news!)!);
   }
-  return isChosen;
+  return isMade;
 }
 
 /// Everything that what plays here can go to. While somebody looks at it, and only then, Chromecasts are looked for as
@@ -121,7 +119,7 @@ class _DevicePanel extends StatefulWidget {
 
   /// Hears of each choice as soon as it is made, and completes it with what came of it. It closes by itself once one has
   /// worked.
-  final void Function(Future<bool> choice) onChoose;
+  final void Function(Future<DeviceChoice> choice) onChoose;
 
   @override
   State<_DevicePanel> createState() => _DevicePanelState();
@@ -206,9 +204,9 @@ class _DevicePanelState extends State<_DevicePanel> {
     switch (device) {
       case null:
         release(isChosen: true);
-        widget.onChoose(Future.value(true));
+        widget.onChoose(Future.value(const DeviceChoice.made()));
       case _ when current.value?.session.value.id == id:
-        widget.onChoose(Future.value(true));
+        widget.onChoose(Future.value(const DeviceChoice.made()));
       case OtherApp(:final session):
         widget.onChoose(choose(session, instead: widget.instead));
       case OtherCast(:final device):
@@ -234,7 +232,8 @@ class _DevicePanelState extends State<_DevicePanel> {
       mayTrust: () => _askTrust(device, mounted ? context : navigator.context),
     );
     widget.onChoose(choice);
-    if (await choice) {
+    final DeviceChoice(:isMade, :news) = await choice;
+    if (isMade) {
       return route.leave();
     }
 
@@ -242,7 +241,7 @@ class _DevicePanelState extends State<_DevicePanel> {
     if (mounted && _awaited == device.id) {
       setState(() {
         _awaited = null;
-        _trouble = widget.devices.casting.value;
+        _trouble = news;
       });
     }
   }

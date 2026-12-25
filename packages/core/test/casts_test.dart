@@ -33,7 +33,7 @@ void main() {
     check('takes along what plays here, and plays here until the page is told', (ctx) async {
       await ctx.player.play(BaseItemDto(newFilm('e1')));
       await ctx.time.settle();
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second);
       expect(ctx.player.isIdle, isFalse);
 
@@ -47,20 +47,20 @@ void main() {
     });
 
     check('changes nothing when it is chosen already, or on its way', (ctx) async {
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second);
-      expect(await ctx.sut.cast(den, mayTrust: ctx.ask), isTrue);
+      expect(await ctx.choose(), isTrue);
       await ctx.time.pass(second * 3);
       expect(await done, isTrue);
 
-      expect(await ctx.sut.cast(den, mayTrust: ctx.ask), isTrue);
+      expect(await ctx.choose(), isTrue);
 
       expect(ctx.deviceWords().where((word) => word == 'LAUNCH'), hasLength(1));
       expect(ctx.news, ['connecting', 'starting', 'ready']);
     });
 
     check('ends the last one first, and only then lets the next one in', (ctx) async {
-      final first = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final first = ctx.choose();
       await ctx.time.pass(second);
 
       expect(await ctx.cast(kitchen), isTrue);
@@ -80,7 +80,7 @@ void main() {
       unawaited(ctx.remote.stop());
       await ctx.time.pass(second);
 
-      final done = ctx.sut.cast(kitchen, mayTrust: ctx.ask);
+      final done = ctx.choose(kitchen);
       await ctx.time.pass(second * 12);
       expect(await done, isTrue);
 
@@ -90,7 +90,7 @@ void main() {
     });
 
     check('is over when they go back to this device meanwhile', (ctx) async {
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second);
 
       ctx.sut.release();
@@ -117,7 +117,7 @@ void main() {
 
       expect(await ctx.cast(), isFalse);
 
-      expect(ctx.news.last, 'live!');
+      expect(ctx.missed!.trouble, CastTrouble.live);
       expect(ctx.deviceWords(), isEmpty);
       expect(ctx.player.isIdle, isFalse);
     });
@@ -130,7 +130,8 @@ void main() {
 
       expect(await ctx.cast(speaker), isFalse);
 
-      expect(ctx.news.last, 'noPicture!');
+      expect((ctx.missed!.device.id, ctx.missed!.trouble), ('kitchen', CastTrouble.noPicture));
+      expect(ctx.news, isEmpty);
       expect(ctx.deviceWords('kitchen'), isEmpty);
       expect(ctx.player.isIdle, isFalse);
     });
@@ -175,7 +176,7 @@ void main() {
         ctx.finding = finding;
         final answer = Completer<bool>();
         ctx.answer = answer;
-        final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+        final done = ctx.choose();
         await ctx.time.pass(minute);
 
         expect(ctx.questions, 1);
@@ -207,7 +208,7 @@ void main() {
       ctx
         ..finding = ProofFinding.unknown
         ..answer = Completer<bool>();
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second);
 
       ctx.device.cutLines();
@@ -220,7 +221,7 @@ void main() {
 
   group('says why nothing came of it', () {
     Future<void> expectTrouble(CastContext ctx, CastTrouble trouble) async {
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second * 30);
 
       expect(await done, isFalse);
@@ -529,7 +530,7 @@ void main() {
       await ctx.time.pass(second);
       await ctx.play(['a'], wait: second);
 
-      final done = ctx.sut.cast(kitchen, mayTrust: ctx.ask);
+      final done = ctx.choose(kitchen);
       await ctx.time.pass(second * 12);
       expect(await done, isTrue);
       await ctx.play(['b']);
@@ -597,7 +598,7 @@ void main() {
       await ctx.player.play(BaseItemDto(newFilm('e1')));
       await ctx.time.settle();
       ctx.newPage = () => ctx.makePage(wakes: second * 3);
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(const Duration(milliseconds: 2500));
       expect(ctx.last!.step, CastStep.starting);
       expect(ctx.sut.current.value, isNull);
@@ -614,7 +615,7 @@ void main() {
     for (final millis in [100, 500, 1500]) {
       check('before a proof that takes $millis ms leaves no sign-in', (ctx) async {
         ctx.device.proofTime = Duration(milliseconds: millis);
-        final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+        final done = ctx.choose();
         await ctx.time.pass(const Duration(milliseconds: 50));
 
         ctx.sut.release();
@@ -629,7 +630,7 @@ void main() {
 
     check('before a page that takes long ends that when it comes', (ctx) async {
       ctx.device.delay = second * 8;
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second * 2);
 
       ctx.sut.release();
@@ -645,12 +646,12 @@ void main() {
 
     check('before a page that takes long does not end it for whoever chooses the same again', (ctx) async {
       ctx.device.delay = second * 8;
-      unawaited(ctx.sut.cast(den, mayTrust: ctx.ask));
+      unawaited(ctx.choose());
       await ctx.time.pass(second);
       ctx.sut.release();
       await ctx.time.pass(second);
 
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second * 20);
 
       expect(await done, isTrue);
@@ -1193,7 +1194,7 @@ void main() {
     });
 
     check('begins with one that was chosen while nobody sees the app', (ctx) async {
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second);
       unawaited(ctx.sut.rest());
       await ctx.time.pass(second * 5);
@@ -1308,7 +1309,7 @@ void main() {
     });
 
     check('gives up one that is on its way', (ctx) async {
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      final done = ctx.choose();
       await ctx.time.pass(second);
 
       ctx.isOn.value = false;
@@ -1339,7 +1340,7 @@ void main() {
     check('ends what plays here only once the device is ready', (ctx) async {
       await ctx.player.play(BaseItemDto(newFilm('e1')));
       await ctx.time.settle();
-      final done = ctx.sut.cast(den, mayTrust: ctx.ask, instead: BaseItemDto(newFilm('b')));
+      final done = ctx.choose(den, BaseItemDto(newFilm('b')));
       await ctx.time.pass(second);
       expect(ctx.player.isIdle, isFalse);
       await ctx.time.pass(second * 4);
@@ -1355,7 +1356,7 @@ void main() {
       await ctx.time.settle();
       ctx.device.isAway = true;
 
-      expect(await ctx.sut.cast(den, mayTrust: ctx.ask, instead: BaseItemDto(newFilm('b'))), isFalse);
+      expect(await ctx.choose(den, BaseItemDto(newFilm('b'))), isFalse);
 
       expect(ctx.player.isIdle, isFalse);
       expect(ctx.news.last, 'unanswered!');
@@ -1366,9 +1367,10 @@ void main() {
       await ctx.play(['a']);
       ctx.news.clear();
 
-      expect(await ctx.sut.cast(speaker, mayTrust: ctx.ask, instead: BaseItemDto(newFilm('b'))), isFalse);
+      expect(await ctx.choose(speaker, BaseItemDto(newFilm('b'))), isFalse);
 
-      expect(ctx.news, ['noPicture!', 'ready']);
+      expect(ctx.missed!.trouble, CastTrouble.noPicture);
+      expect(ctx.news, isEmpty);
       expect(ctx.remote.item!.id, 'a');
       expect(ctx.last!.device.id, 'den');
     });

@@ -270,7 +270,7 @@ void main() {
         act(ctx);
         close.complete();
 
-        expect(await choosing, isFalse);
+        expect((await choosing).isMade, isFalse);
         expect(ctx.sut.current.value, isNull);
         expect(ctx.player.director, isNull);
       });

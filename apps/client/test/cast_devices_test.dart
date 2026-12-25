@@ -25,6 +25,8 @@ const _edges = EdgeInsets.only(top: 47, bottom: 34);
 const _titleOfList = 'Play on another device';
 const _sameNetwork = 'Chromecasts have to be on the same network as this phone.';
 
+const _attic = (id: 'attic', name: 'Attic', model: 'Chromecast', address: '192.168.1.9', port: 8009, hasPicture: true);
+
 void main() {
   Future<CastContext> newContext(
     WidgetTester tester, {
@@ -56,6 +58,16 @@ void main() {
   /// Leaves the list open, with whatever is found by then.
   Future<void> openList(CastContext ctx, {List<CastNeighbour> found = const [den]}) async {
     unawaited(openDevices(ctx.tester.element(find.byType(Navigator).first)));
+    await ctx.settle();
+    ctx.search.show(found);
+    await ctx.settle();
+    expect(find.text(_titleOfList), findsOneWidget);
+  }
+
+  /// The same from the menu of a film.
+  Future<void> openListFor(CastContext ctx, int film, {List<CastNeighbour> found = const [den]}) async {
+    final page = ctx.tester.state<NavigatorState>(find.byType(Navigator).first).context;
+    unawaited(playOnDevice(page, BaseItemDto(newFilm(film))));
     await ctx.settle();
     ctx.search.show(found);
     await ctx.settle();
@@ -307,6 +319,48 @@ void main() {
       expect(ctx.session.player.isIdle, isFalse);
       await ctx.finish();
     });
+
+    testWidgets('that did not answer once leaves the next one its words', (tester) async {
+      final ctx = await newContext(tester);
+      ctx.device.isAway = true;
+      await openList(ctx, found: const [den, _attic]);
+      await tap(ctx, row('Den'));
+      expect(find.text("Den doesn't answer"), findsOneWidget);
+
+      ctx.device
+        ..isAway = false
+        ..isStuck = true;
+      await tap(ctx, row('Attic'), wait: const Duration(milliseconds: 300));
+      await ctx.back();
+      expect(find.text('Connecting to Attic'), findsOneWidget);
+
+      await ctx.settle(const Duration(seconds: 12));
+      expect(find.text("Attic doesn't answer"), findsOneWidget);
+      ctx.device.isStuck = false;
+      await ctx.finish();
+    });
+
+    for (final isCast in [true, false]) {
+      testWidgets('says that a speaker has no screen while ${isCast ? 'another one' : 'a TV'} is in use', (
+        tester,
+      ) async {
+        final ctx = await newContext(
+          tester,
+          answers: {
+            'GET /Sessions': [newDevice()],
+          },
+        );
+        isCast ? await ctx.cast() : await ctx.session.devices.choose(SessionInfoDto(newDevice()));
+        await openListFor(ctx, 1, found: const [den, kitchen]);
+
+        await tap(ctx, row('Kitchen'));
+
+        expect(find.text('Kitchen has no screen. It plays music and audiobooks'), findsOneWidget);
+        expect(ctx.session.devices.current.value!.name, isCast ? 'Den' : 'Bedroom');
+        expect(ctx.lines, isCast ? ['den'] : isEmpty);
+        await ctx.finish();
+      });
+    }
 
     testWidgets('this phone leaves what plays there alone', (tester) async {
       final ctx = await newContext(tester);
@@ -569,11 +623,14 @@ void main() {
   });
 
   group('beside the sofa, on a phone that shows what plays', () {
+    Future<CastContext> newShown(WidgetTester tester, {Map<String, Object?> answers = const {}}) => newContext(
+      tester,
+      answers: answers,
+      begin: (platform) => platform.mediaControls = FakeControls()..showsOthers = true,
+    );
+
     Future<CastContext> playShown(WidgetTester tester) async {
-      final ctx = await newContext(
-        tester,
-        begin: (platform) => platform.mediaControls = FakeControls()..showsOthers = true,
-      );
+      final ctx = await newShown(tester);
       await ctx.cast();
       await ctx.play(newFilm(1), from: const Duration(minutes: 5));
       await ctx.settle(connected);
