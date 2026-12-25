@@ -232,6 +232,21 @@ void main() {
       expect((ctx.page.stream!.audio, ctx.page.stream!.subtitle), (2, -1));
     });
 
+    check('chosen right after a jump begin where that went', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.page.jumpTime = second * 10;
+
+      unawaited(ctx.remote.seekTo(minute * 20));
+      await ctx.time.pass(second * 5);
+      expect(ctx.remote.position, minute * 20);
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.pass(second * 4);
+
+      expect(ctx.lastOptions['startPositionTicks'], (minute * 20).inTicks);
+      expect(ctx.page.place, greaterThanOrEqualTo(20 * 60));
+    });
+
     check('chosen right after each other count both', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
@@ -371,6 +386,18 @@ void main() {
       await ctx.time.pass(second * 10);
       expect(ctx.remote.position, greaterThan(minute * 20 + second * 9));
       expect(ctx.told, ['PlayNow', 'Pause', 'Seek', 'Unpause']);
+    });
+
+    check('show where it is when a jump goes nowhere', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.page.deaf = 1;
+
+      unawaited(ctx.remote.seekTo(minute * 20));
+      await ctx.time.pass(second * 10);
+
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.remote.position, lessThan(second * 20));
     });
 
     check('jump before the film is there', (ctx) async {

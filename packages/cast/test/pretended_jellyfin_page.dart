@@ -168,6 +168,9 @@ class PretendedJellyfinPage extends PretendedPlayer {
   /// Films end right after they began.
   bool stopsAtOnce;
 
+  /// How long a jump stands still where it goes to.
+  Duration jumpTime = _pause;
+
   /// All that it was asked, in its own words.
   final asked = <Json>[];
 
@@ -287,7 +290,7 @@ class PretendedJellyfinPage extends PretendedPlayer {
         final to = (options['position']! as num).toDouble();
         _tell('playbackprogress');
         change('BUFFERING', place: to);
-        _after(_pause, () => change('PLAYING'));
+        _after(jumpTime, () => state == 'BUFFERING' ? change('PLAYING') : null);
       case 'Pause' when isOn:
         change('PAUSED');
         _tell('playstatechange');

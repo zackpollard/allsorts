@@ -38,6 +38,9 @@ class _Film {
 
   /// Whether it got anywhere.
   bool hasMoved = false;
+
+  /// Where somebody wants it to be, until it has got there or has gone on without that for a while.
+  ({Duration place, Duration until})? jump;
 }
 
 /// To Jellyfin's page on a Chromecast, with no server in between.
@@ -212,11 +215,13 @@ class CastLink implements RemoteLink {
       ? TrackChoice(sourceId: _playing.sourceId, audioIndex: _playing.audioIndex, subtitleIndex: _playing.subtitleIndex)
       : film.tracks;
 
-  Duration _placeOf(_Film film) => switch (_playing.place) {
-    final Duration place when film.isTaken && _playing.phase == CastPhase.playing => place + _steady() - _placedAt,
-    final Duration place when film.isTaken => place,
-    _ => film.from,
-  };
+  Duration _placeOf(_Film film) =>
+      film.jump?.place ??
+      switch (_playing.place) {
+        final Duration place when film.isTaken && _playing.phase == CastPhase.playing => place + _steady() - _placedAt,
+        final Duration place when film.isTaken => place,
+        _ => film.from,
+      };
 
   /// The page says several times a second where it is, which nobody needs.
   void _tell() {
@@ -290,9 +295,14 @@ class CastLink implements RemoteLink {
 
     if (_isMoving) {
       _isUnheard ? _ask(CastCommand.identify).ignore() : null;
+      final place = _playing.place ?? film.from;
+      if (film.jump case (place: final wanted, :final until)
+          when _steady() >= until || (place - wanted).abs() < remoteSeekTolerance) {
+        film.jump = null;
+      }
       film
         ..since = null
-        ..hasMoved = film.hasMoved || ((_playing.place ?? film.from) - film.from).abs() >= castMoved;
+        ..hasMoved = film.hasMoved || (place - film.from).abs() >= castMoved;
       _onStep(CastStep.ready);
     } else {
       film.since ??= _steady();
@@ -630,14 +640,20 @@ class CastLink implements RemoteLink {
     await _ask(command);
   }
 
-  /// The page wants whole seconds.
   @override
   Future<void> seekTo(Duration position) => _try(() async {
-    if (_film case final _Film film) {
-      await (film.isTaken
-          ? _ask(CastCommand.seek, {'position': position.inSeconds})
-          : _begin(_items, film.index, from: position, tracks: film.tracks));
+    final film = _film;
+    if (film == null) {
+      return;
     }
+
+    if (!film.isTaken) {
+      return _begin(_items, film.index, from: position, tracks: film.tracks);
+    }
+
+    film.jump = (place: position, until: _steady() + remoteAnswerLimit);
+    // The page wants whole seconds.
+    await _ask(CastCommand.seek, {'position': position.inSeconds});
   });
 
   @override
