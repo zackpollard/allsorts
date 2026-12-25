@@ -63,11 +63,7 @@ class _DayGridState extends State<DayGrid> {
   /// Pictures below those in sight are asked for in good time.
   static const _ready = 600.0;
 
-  late final _scroll = HighlightScroll(
-    (_) => _topOf(_lineOf(_index)) - _tile,
-    extentOf: () => _tile,
-    onHand: Hands.follow(context, _stayInSight),
-  );
+  late final _scroll = HighlightScroll(_findPlace, extentOf: () => _tile, onHand: Hands.follow(context, _stayInSight));
   late PhotoDays _days = _newDays();
   late void Function() _stop;
   int _columns = _fewest;
@@ -84,6 +80,7 @@ class _DayGridState extends State<DayGrid> {
   /// The picture that the mouse brought the highlight to.
   int? _pointed;
   bool _hasFocus = false;
+  bool _isInFingers = false;
 
   int get _index => _seen ?? widget.index;
 
@@ -100,6 +97,7 @@ class _DayGridState extends State<DayGrid> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _isInFingers = Hands.areFingers(context);
     _scroll.lower = WithinEdges.lowerOf(context);
     final edges = WithinEdges.of(context);
     final room = MediaQuery.sizeOf(context).width - edges.start - edges.end - _gap;
@@ -180,10 +178,19 @@ class _DayGridState extends State<DayGrid> {
 
   double _topOf(int line) => _headHeight + _tops[min(line, _tops.length - 1)];
 
-  bool _isInSight(int line) =>
-      _scroll.hasClients &&
-      _topOf(line) >= _scroll.offset &&
-      _topOf(line + 1) <= _scroll.offset + _scroll.position.viewportDimension - _scroll.lower;
+  bool _isInSight(int line) => _scroll.hasClients && _fits(line, _scroll.position.viewportDimension - _scroll.lower);
+
+  bool _fits(int line, double height) => _topOf(line) >= _scroll.offset && _topOf(line + 1) <= _scroll.offset + height;
+
+  /// The bars of the system come and go with a photo, and that moves nothing that a finger has put there.
+  double _findPlace(double height) {
+    final line = _lineOf(_index);
+    if (_scroll.hasClients && _scroll.position.hasPixels && _isInFingers && _fits(line, height)) {
+      return _scroll.offset;
+    }
+
+    return _topOf(line + 1) <= height ? 0 : _topOf(line) - _tile;
+  }
 
   void _stayInSight() {
     if (_lines.isEmpty || _isInSight(_lineOf(_index))) {

@@ -163,6 +163,28 @@ void main() {
       await ctx.finish();
     });
 
+    for (final (name, pull) in [('at their start', 0.0), ('halfway through', 333.0)]) {
+      testWidgets('stay $name when the bars of the phone go for a photo and come back', (tester) async {
+        final ctx = await openAlbum(tester);
+        if (pull > 0) {
+          await ctx.fingers.pull(const Offset(195, 700), Offset(195, 700 - pull));
+          await ctx.settlePictures();
+        }
+        double offset() => tester.state<ScrollableState>(find.byType(Scrollable).last).position.pixels;
+        final before = offset();
+        expect(before, pull == 0 ? 0 : greaterThan(200));
+
+        ctx.services.hands!.useFinger();
+        await ctx.settle();
+        for (final bars in [EdgeInsets.zero, _edges]) {
+          setDevice(tester, edges: bars);
+          await ctx.settle();
+          expect(offset(), before);
+        }
+        await ctx.finish();
+      });
+    }
+
     testWidgets('take keys as well, which go on from what is in sight', (tester) async {
       final ctx = await openAlbum(tester);
       await ctx.fingers.throwAcross(const Offset(195, 700), const Offset(195, 200));
