@@ -16,20 +16,20 @@ void main() {
   late PretendComputer computer;
   setUp(() => computer = PretendComputer());
 
-  group('lockFolder', () {
-    /// Another program, because a lock does not keep out the one that has it.
-    Future<Process> lockElsewhere() async {
-      final other = await Process.start('python3', [
-        '-c',
-        'import fcntl, sys; file = open(sys.argv[1], "w"); fcntl.lockf(file, fcntl.LOCK_EX); print("held", flush=True); input()',
-        '${computer.home.path}/lock',
-      ]);
-      await other.stdout.transform(utf8.decoder).first;
-      return other;
-    }
+  /// Another program, because a lock does not keep out the one that has it.
+  Future<Process> lockElsewhere(String folder) async {
+    final other = await Process.start('python3', [
+      '-c',
+      'import fcntl, sys; file = open(sys.argv[1], "w"); fcntl.lockf(file, fcntl.LOCK_EX); print("held", flush=True); input()',
+      '$folder/lock',
+    ]);
+    await other.stdout.transform(utf8.decoder).first;
+    return other;
+  }
 
+  group('lockFolder', () {
     test('refuses a folder that another copy uses, and takes it once that is gone', () async {
-      final other = await lockElsewhere();
+      final other = await lockElsewhere(computer.home.path);
       await expectLater(lockFolder(computer.home, patience: Duration.zero), throwsStateError);
 
       other.kill();
@@ -45,7 +45,7 @@ void main() {
     }, skip: Platform.isWindows);
 
     test('waits for a copy that is just closing', () async {
-      final other = await lockElsewhere();
+      final other = await lockElsewhere(computer.home.path);
       Timer(const Duration(milliseconds: 200), other.kill);
 
       await expectLater(lockFolder(computer.home), completes);
@@ -111,6 +111,20 @@ void main() {
         'rwx------',
         'rwx------',
       ]);
+    }, skip: Platform.isWindows);
+
+    test('goes on with what a copy that is just closing wrote last', () async {
+      final file = File('${computer.home.path}/data/app/settings.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"delay": "old"}');
+      final other = await lockElsewhere(file.parent.path);
+
+      final opening = sut.openFolders();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      file.writeAsStringSync('{"delay": "new"}');
+      other.kill();
+
+      expect((await opening).store.read('delay'), 'new');
     }, skip: Platform.isWindows);
 
     test('keeps settings that it cannot read beside the new ones, and says so', () async {

@@ -45,9 +45,10 @@ class Computer implements OtherApps {
     }
 
     final folders = (await channel.invokeMapMethod<String, String>('folders'))!;
-    final data = Directory(folders['data']!);
-    final store = await FileStore.open(data, protect: protect, writing: writing, onUnreadable: setAside);
+    final data = await Directory(folders['data']!).create(recursive: true);
+    // Before anything is read, because a copy that is just closing may still write.
     await lockFolder(data);
+    final store = await FileStore.open(data, protect: protect, writing: writing, onUnreadable: setAside);
     // The pictures tell what someone looks at.
     final cache = await Directory(folders['cache']!).create(recursive: true);
     protect(cache);
