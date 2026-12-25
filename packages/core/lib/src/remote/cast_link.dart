@@ -44,8 +44,8 @@ class _Film {
 ///
 /// The page is told what to play and does the rest with the server itself, so it plays on without us.
 class CastLink implements RemoteLink {
-  /// [isReported] asks the server whether it knows that a title does not play there any more. [onLeft] hears that nobody
-  /// speaks with the device any more, and whether it is done with: nothing plays there that was sent from here.
+  /// [isReported] asks the server whether it knows that a title does not play there any more. [onLeft] hears that the
+  /// device is let go of, and whether it is done with: nothing plays there that was sent from here.
   CastLink({
     required CastNeighbour device,
     required CastStage Function({
@@ -742,7 +742,8 @@ class CastLink implements RemoteLink {
     _onTold = null;
     _onProblem = null;
     if (_isLost || _film?.toldAt != null) {
-      return _part(isDone: false);
+      stage.leave();
+      return _onLeft(isDone: false);
     }
 
     _film = null;
@@ -751,26 +752,25 @@ class CastLink implements RemoteLink {
       await _stopped.timeout(answerLimit);
     } on Exception catch (error) {
       _logger.debug('Could not stop what plays on the Chromecast: $error');
-      return _part(isDone: false);
+      stage.leave();
+      return _onLeft(isDone: false);
     }
 
     await _awaitReport();
-    if (!_isTheirs) {
-      await stage.clear();
-    }
-    await _part(isDone: true);
-  }
-
-  Future<void> _part({required bool isDone}) {
-    stage.leave();
-    return _onLeft(isDone: isDone);
+    // A device that hangs does not keep its sign-in.
+    await [_onLeft(isDone: true), _isTheirs ? Future.sync(stage.leave) : stage.clear()].wait;
   }
 
   /// The page tells the server where a film stopped after it has told us, and has to be let in for that.
   Future<void> _awaitReport() async {
     final played = _played;
     final end = _steady() + castReportLimit;
-    while (played != null && _steady() < end && !await _isReported(played)) {
+    while (played != null && _steady() < end) {
+      final isReported = await _isReported(played).timeout(end - _steady(), onTimeout: () => true);
+      if (isReported) {
+        return;
+      }
+
       await Future<void>.delayed(castReportInterval);
     }
   }

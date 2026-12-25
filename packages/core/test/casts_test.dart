@@ -550,6 +550,28 @@ void main() {
       expect(ctx.ended, isEmpty);
     });
 
+    check('ends the sign-in also when the device hangs', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.device.isStuck = true;
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(castStopLimit + castReportLimit + second);
+
+      expect(ctx.ended, ['cast-token-1']);
+    });
+
+    check('frees the device also when the server hangs', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.server.answers['GET /Sessions'] = Completer<Object?>();
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(castReportLimit + second);
+
+      expect(ctx.device.page, isNull);
+    });
+
     check('asks nobody anything when they never used one', (ctx) async {
       await signOut(ctx);
 
