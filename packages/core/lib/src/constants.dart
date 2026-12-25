@@ -902,6 +902,13 @@ const fetchBlockBytes = 1024 * 1024;
 const fetchSilenceLimit = Duration(seconds: 30);
 const fetchAnswerLimit = Duration(minutes: 3);
 
+/// How much of a file a system loads at once. So much is lost when somebody has it wait or the server moves, and it has to
+/// be on the device twice for a moment.
+const systemLoadBytes = 64 * 1024 * 1024;
+
+/// How many of these a system is given ahead, for as long as the app sleeps. It gets slow with thousands.
+const systemLoadLimit = 100;
+
 /// How often to look whether the server has made more of a video whose length it does not know. A new piece takes it a
 /// tenth of that.
 const growingListPause = Duration(seconds: 1);

@@ -26,24 +26,28 @@ Duration fetchPause(int tries) {
 /// a restart, unless the server has another file by then. One whose size nobody knows begins again, unless it comes in
 /// pieces.
 class PlainFetcher implements Fetcher {
-  /// [isLineCostly] is for devices that also have a mobile network.
+  /// [isLineCostly] is for devices that also have a mobile network. [countAhead] says how many bytes of a file are on the
+  /// device already, after what is in [folder].
   PlainFetcher({
     required DownloadFolder folder,
     required FileSource source,
     required Logger logger,
     required DateTime Function() now,
     bool Function()? isLineCostly,
+    int Function(String name, {required int from})? countAhead,
   }) : _folder = folder,
        _source = source,
        _logger = logger,
        _now = now,
-       _isLineCostly = isLineCostly ?? (() => false);
+       _isLineCostly = isLineCostly ?? (() => false),
+       _countAhead = countAhead ?? ((_, {required from}) => 0);
 
   final DownloadFolder _folder;
   final FileSource _source;
   final Logger _logger;
   final DateTime Function() _now;
   final bool Function() _isLineCostly;
+  final int Function(String name, {required int from}) _countAhead;
   final _reports = StreamController<FetchReport>.broadcast(sync: true);
   late final _ends = ConversionEnds(folder: _folder, source: _source, logger: _logger, now: _now, pause: fetchPause);
 
@@ -411,7 +415,7 @@ class PlainFetcher implements Fetcher {
 
   Future<void> _checkWay(_File file) async {
     _checkLine(file);
-    await _checkRoom((file.total ?? 0) - file.received);
+    await _checkRoom((file.total ?? 0) - file.received - _countAhead(file.order.name, from: file.received));
   }
 
   Future<void> _begin(_File file) async {

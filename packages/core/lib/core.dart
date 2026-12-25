@@ -40,6 +40,7 @@ export 'src/downloads/here_client.dart';
 export 'src/downloads/here_groups.dart';
 export 'src/downloads/person_downloads.dart';
 export 'src/downloads/plain_fetcher.dart';
+export 'src/downloads/system_fetcher.dart';
 export 'src/downloads/title_files.dart';
 export 'src/language/language.dart';
 export 'src/language/language_codes.dart';

@@ -371,6 +371,92 @@ abstract interface class Fetcher {
   Future<void> retry({Set<String>? names});
 }
 
+/// A file, or a part of one, that a system is to load by itself.
+class SystemLoad {
+  const SystemLoad({
+    required this.id,
+    required this.uri,
+    required this.authorization,
+    required this.lane,
+    required this.mayCost,
+    this.part,
+  });
+
+  /// Can be the name of a file.
+  final String id;
+  final Uri uri;
+  final String authorization;
+  final FetchLane lane;
+  final bool mayCost;
+
+  /// From the first byte up to the one after the last. Null for all there is.
+  final ({int start, int end})? part;
+
+  /// Everything about it that is another once the server has moved or somebody has signed in anew.
+  String get facts => '$mayCost $authorization $uri';
+}
+
+enum LoadPhase {
+  /// Under way, or waiting for a network. A system does not say which.
+  running,
+
+  /// The server has said all it had to say. That may have been no.
+  over,
+
+  /// The system has given up.
+  lost,
+}
+
+/// How it stands with a [SystemLoad].
+class LoadReport {
+  const LoadReport({
+    required this.id,
+    this.phase = LoadPhase.running,
+    this.facts,
+    this.received = 0,
+    this.statusCode,
+    this.total,
+  });
+
+  final String id;
+  final LoadPhase phase;
+
+  /// The [SystemLoad.facts] it was begun with. Only what is recalled has them, while it is under way.
+  final String? facts;
+
+  /// Without what a server sends along with a refusal.
+  final int received;
+
+  /// What the server answered. Null until it does.
+  final int? statusCode;
+
+  /// Length of the whole file, where the server says it.
+  final int? total;
+
+  bool get isUnderWay => phase == LoadPhase.running;
+
+  bool get isWhole => phase == LoadPhase.over && (statusCode == 200 || statusCode == 206);
+}
+
+/// Has a system load files, which goes on with it while the app sleeps and after it was ended. What has come stays until
+/// it is dropped.
+abstract interface class SystemLoader {
+  /// How it stands with one, whenever that changes. A few times a second at most for each.
+  Stream<LoadReport> get reports;
+
+  /// Everything that was begun and not dropped, also by an app that was ended meanwhile.
+  Future<List<LoadReport>> recall();
+
+  /// Another one with the same ID has to be dropped first.
+  Future<void> begin(SystemLoad load);
+
+  /// Stops it, and throws away what there is of it.
+  Future<void> drop(String id);
+
+  /// What has come of one that is over, from [start] on. Throws [ServerUnreachable] when that is gone.
+  Stream<List<int>> read(String id, {required int start});
+}
+
 /// The beginning of what a server answers when it is asked for a file.
 class FileAnswer {
   const FileAnswer({required this.statusCode, this.start = 0, this.total, this.bytes = const Stream.empty()});
