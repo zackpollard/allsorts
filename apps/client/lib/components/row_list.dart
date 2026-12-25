@@ -349,15 +349,19 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
 
 /// Keeps rows from getting too wide to be read across, at the start of the room there is.
 class RowWidth extends StatelessWidget {
-  const RowWidth({super.key, this.padding = 0, required this.child});
+  const RowWidth({super.key, this.padding = 0, this.isFitted = false, required this.child});
 
   /// Beside the rows, as part of the [child].
   final double padding;
+
+  /// Whether it is no higher than the rows.
+  final bool isFitted;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.topStart,
+    heightFactor: isFitted ? 1 : null,
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: Sizes.widestRow + padding),
       child: child,

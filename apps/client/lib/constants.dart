@@ -79,6 +79,9 @@ const arrivalDelay = Duration(milliseconds: 200);
 const wheelNotch = 50.0;
 const noticeDuration = Duration(seconds: 4);
 
+/// How long something that a finger took away can be brought back.
+const undoDuration = Duration(seconds: 7);
+
 /// How long the zoom level or the volume shows after a change with the keyboard or the mouse.
 const signDuration = Duration(seconds: 2);
 

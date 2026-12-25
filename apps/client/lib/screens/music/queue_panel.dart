@@ -2,9 +2,18 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:core/core.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/button_row.dart';
+import '../../components/edges.dart';
+import '../../components/observe.dart';
+import '../../components/option_menu.dart';
+import '../../components/pressable.dart';
+import '../../components/row_pull.dart';
+import '../../components/row_taking.dart';
+import '../../constants.dart';
+import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -13,6 +22,64 @@ import '../../theme.dart';
 import '../item_menu.dart';
 import 'music_menu.dart';
 import 'song_list.dart';
+
+/// The queue as a sheet, or at the side of a page that is wide enough for that. It goes away with the last song.
+Future<void> showQueue(BuildContext context) {
+  final player = SessionScope.of(context).player;
+  return showPanel<void>(
+    context,
+    title: null,
+    builder: (context) => QueuePanel(
+      player: player,
+      onSelect: (entry) => unawaited(player.goTo(entry)),
+      titleStyle: TextStyles.title,
+      isPassing: true,
+    ),
+    foot: (_) => const _QueueFoot(),
+  );
+}
+
+/// What can be done with all of it.
+class _QueueFoot extends StatelessWidget {
+  const _QueueFoot();
+
+  @override
+  Widget build(BuildContext context) {
+    final PlayQueue queue = SessionScope.of(context).player.queue;
+    return Observe(
+      queue.state,
+      builder: (context, state) => ButtonRow(
+        kind: RowKind.tiles,
+        actions: [
+          if (state.current?.item.isSong ?? false) ...[
+            RowAction(
+              label: t('shuffle'),
+              icon: AppIcons.shuffle,
+              isOn: state.isShuffled,
+              onSelect: queue.toggleShuffle,
+            ),
+            RowAction(
+              id: 'repeat',
+              label: describeRepeat(state.repeat).label,
+              word: t('repeat'),
+              icon: describeRepeat(state.repeat).icon,
+              isOn: state.repeat != RepeatMode.repeatNone,
+              onSelect: () => queue.setRepeat(state.repeat.after),
+            ),
+          ],
+          for (final action in wholeQueueActions(context)) action.toButton(),
+        ],
+      ),
+    );
+  }
+}
+
+/// How the queue goes on at its end, in words and as a sign.
+({String label, IconData icon}) describeRepeat(RepeatMode repeat) => switch (repeat) {
+  RepeatMode.repeatAll => (label: t('repeat_all'), icon: AppIcons.repeat),
+  RepeatMode.repeatOne => (label: t('repeat_song'), icon: AppIcons.repeatOne),
+  _ => (label: t('repeat_off'), icon: AppIcons.repeat),
+};
 
 /// What plays now and next, for music as well as for videos. Everything in it can be started, moved and taken out.
 class QueuePanel extends StatefulWidget {
@@ -23,6 +90,7 @@ class QueuePanel extends StatefulWidget {
     this.focusNode,
     this.onLeave,
     this.titleStyle,
+    this.isPassing = false,
   });
 
   final QueuePlayer player;
@@ -34,6 +102,9 @@ class QueuePanel extends StatefulWidget {
   /// Called when the remote wants to go back to the buttons, where there are some beside it.
   final VoidCallback? onLeave;
   final TextStyle? titleStyle;
+
+  /// Whether it lies over the page, and closes once nothing plays.
+  final bool isPassing;
 
   @override
   State<QueuePanel> createState() => _QueuePanelState();
@@ -50,6 +121,13 @@ class _QueuePanelState extends State<QueuePanel> {
   late PagedList<BaseItemDto> _songs = _newSongs();
   late List<QueueEntry> _entries = _queue.state.value.entries;
 
+  /// The entry under a finger, which has its place in the queue only once that lets go.
+  String? _pulledId;
+
+  /// What was taken out by a finger just now, and what brings it back.
+  ({String name, VoidCallback? undo})? _taken;
+  Timer? _undoing;
+
   /// The entry being carried to another place, and where it came from.
   String? _movingId;
   int _movedFrom = 0;
@@ -57,17 +135,21 @@ class _QueuePanelState extends State<QueuePanel> {
   /// Whether the remote is in here, also while a menu is open over it.
   bool get _isInUse => _focusNode.enclosingScope?.focusedChild == _focusNode;
 
-  int get _movingIndex => _entries.indexWhere((entry) => entry.id == _movingId);
+  int get _movingIndex => _indexOf(_movingId);
+
+  int _indexOf(String? id) => _entries.indexWhere((entry) => entry.id == id);
 
   @override
   void initState() {
     super.initState();
     _stop = _queue.state.listen(_onQueue);
+    _highlight.addListener(_onHighlight);
   }
 
   @override
   void dispose() {
     _stop();
+    _undoing?.cancel();
     _highlight.dispose();
     if (widget.focusNode == null) {
       _focusNode.dispose();
@@ -75,20 +157,95 @@ class _QueuePanelState extends State<QueuePanel> {
     super.dispose();
   }
 
-  PagedList<BaseItemDto> _newSongs() => PagedList.of([for (final entry in _queue.state.value.entries) entry.item]);
+  PagedList<BaseItemDto> _newSongs() => PagedList.of([for (final entry in _entries) entry.item]);
 
   /// The highlight stays on its song, and follows the music while the remote is elsewhere.
   void _onQueue(QueueState queue) {
+    if (widget.isPassing && queue.current == null) {
+      return _close();
+    }
+
     final held = _entries.elementAtOrNull(_highlight.value)?.id;
     setState(() {
-      if (_entries != queue.entries) {
-        _entries = queue.entries;
+      if (_pulledId != null || _entries != queue.entries) {
+        _entries = _pulledId == null ? queue.entries : _withPulled(queue.entries);
         _songs = _newSongs();
       }
       _movingId = _movingIndex < 0 ? null : _movingId;
     });
-    final index = _isInUse ? _entries.indexWhere((entry) => entry.id == held) : queue.index;
+    final index = _isInUse || _pulledId != null ? _indexOf(held) : queue.index;
     _highlight.value = index < 0 ? min(_highlight.value, max(0, _entries.length - 1)) : index;
+  }
+
+  /// Another menu may lie over it.
+  void _close() {
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive) {
+      Navigator.of(context)
+        ..popUntil((other) => other == route)
+        ..pop();
+    }
+  }
+
+  bool _onLift(int index) {
+    if (_movingId != null) {
+      return false;
+    }
+
+    _pulledId = _entries[index].id;
+    return true;
+  }
+
+  /// The others make room for the one under the finger.
+  void _onHighlight() {
+    final from = _pulledId == null ? -1 : _indexOf(_pulledId);
+    if (from >= 0 && from != _highlight.value) {
+      setState(() {
+        _entries = _withPulled(_entries);
+        _songs = _newSongs();
+      });
+    }
+  }
+
+  /// The entries with the pulled one at the highlight. It may have left the queue.
+  List<QueueEntry> _withPulled(List<QueueEntry> entries) {
+    final from = entries.indexWhere((entry) => entry.id == _pulledId);
+    final moved = [...entries];
+    if (from >= 0) {
+      final pulled = moved.removeAt(from);
+      moved.insert(min(_highlight.value, moved.length), pulled);
+    }
+    return moved;
+  }
+
+  void _drop() {
+    final id = _pulledId!;
+    final to = _highlight.value;
+    _pulledId = null;
+    if (_queue.state.value.entries.elementAtOrNull(to)?.id != id) {
+      _queue.move(id, to);
+    }
+  }
+
+  void _dropNowhere() {
+    _pulledId = null;
+    if (mounted) {
+      _onQueue(_queue.state.value);
+    }
+  }
+
+  void _take(int index) {
+    final entry = _entries[index];
+    final undo = _queue.takeOut(entry.id);
+    _undoing?.cancel();
+    _undoing = Timer(undoDuration, () => setState(() => _taken = null));
+    setState(() => _taken = (name: entry.item.name ?? '', undo: undo));
+  }
+
+  void _undo() {
+    _undoing?.cancel();
+    _taken?.undo?.call();
+    setState(() => _taken = null);
   }
 
   void _pickUp(QueueEntry entry) => setState(() {
@@ -176,13 +333,49 @@ class _QueuePanelState extends State<QueuePanel> {
     _queue.move(entry.id, from < current ? current : current + 1);
   }
 
+  /// Where this is, or how to move something. A sheet says how much there is.
+  String _describe(QueueState queue) {
+    if (_movingId != null) {
+      return t('move_help');
+    }
+
+    if (!widget.isPassing) {
+      return t('queue_position', {'number': queue.index + 1, 'count': _entries.length});
+    }
+
+    final length = _entries.fold(Duration.zero, (sum, entry) => sum + (entry.item.runtime ?? Duration.zero));
+    return [
+      plural(_entries.every((entry) => entry.item.isSong) ? 'song_count' : 'items', _entries.length),
+      if (length > Duration.zero) formatRuntime(length),
+    ].join(', ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final queue = _queue.state.value;
+    final list = SongList(
+      songs: _songs,
+      highlight: _highlight,
+      playingIndex: _indexOf(queue.current?.id),
+      movingIndex: _movingId == null ? null : _movingIndex,
+      focusNode: _focusNode,
+      isAutofocused: widget.focusNode == null,
+      isFitted: widget.isPassing,
+      onPress: _onPress,
+      onSelect: (index) => widget.onSelect(_entries[index]),
+      onHold: (index) => unawaited(_openMenu(index)),
+      pull: _entries.length < 2 ? null : RowPull(onLift: _onLift, onDrop: _drop, onCancel: _dropNowhere),
+      taking: RowTaking(
+        idOf: (index) => _entries[index].id == queue.current?.id ? null : _entries[index].id,
+        onTake: _take,
+      ),
+      padding: const EdgeInsets.only(bottom: 20),
+    );
     return PopScope(
       canPop: _movingId == null,
       onPopInvokedWithResult: (didPop, _) => didPop ? null : _putBack(),
       child: Column(
+        mainAxisSize: widget.isPassing ? MainAxisSize.min : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
@@ -192,34 +385,71 @@ class _QueuePanelState extends State<QueuePanel> {
               children: [
                 Text(t('queue'), style: widget.titleStyle ?? TextStyles.heading),
                 Expanded(
-                  child: Text(
-                    _movingId == null
-                        ? t('queue_position', {'number': queue.index + 1, 'count': _entries.length})
-                        : t('move_help'),
-                    style: TextStyles.small,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(_describe(queue), style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: SongList(
-              songs: _songs,
-              highlight: _highlight,
-              playingIndex: queue.index,
-              movingIndex: _movingId == null ? null : _movingIndex,
-              focusNode: _focusNode,
-              isAutofocused: widget.focusNode == null,
-              onPress: _onPress,
-              onSelect: (index) => widget.onSelect(_entries[index]),
-              onHold: (index) => unawaited(_openMenu(index)),
-              padding: const EdgeInsets.only(bottom: 20),
+          Flexible(
+            fit: widget.isPassing ? FlexFit.loose : FlexFit.tight,
+            child: Stack(
+              children: [
+                list,
+                if (_taken case (:final name, :final undo))
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8 + WithinEdges.lowerOf(context),
+                    child: _Taken(name: name, onUndo: undo == null ? null : _undo),
+                  ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Says what a finger has taken out of the queue, with a word to undo it.
+class _Taken extends StatelessWidget {
+  const _Taken({required this.name, required this.onUndo});
+
+  final String name;
+
+  /// Null where someone else decides what is in the queue.
+  final VoidCallback? onUndo;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: fingerRoom),
+      padding: const EdgeInsetsDirectional.only(start: 16),
+      decoration: BoxDecoration(color: Palette.surfaceRaised, borderRadius: BorderRadius.circular(Sizes.radius)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              t('taken_out', {'name': name}),
+              style: TextStyles.small.copyWith(color: Palette.text),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (onUndo case final VoidCallback onUndo)
+            Pressable(
+              onPress: onUndo,
+              child: Semantics(
+                button: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  child: Text(t('undo'), style: TextStyles.label.copyWith(color: Palette.accent)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }

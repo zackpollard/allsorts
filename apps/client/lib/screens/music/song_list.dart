@@ -17,6 +17,9 @@ import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/row_list.dart';
+import '../../components/row_pull.dart';
+import '../../components/row_taking.dart';
+import '../../components/row_tools.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../format.dart';
@@ -48,9 +51,12 @@ class SongList extends StatefulWidget {
     this.emptyMessage,
     this.emptyAction,
     this.padding,
+    this.pull,
+    this.taking,
+    this.isFitted = false,
   });
 
-  static double rowHeightOf(BuildContext context) => 58 * RoomText.growthOf(context);
+  static double rowHeightOf(BuildContext context) => (Room.of(context).isNarrow ? 60 : 58) * RoomText.growthOf(context);
 
   final PagedList<BaseItemDto> songs;
   final ValueChanged<int> onSelect;
@@ -87,11 +93,20 @@ class SongList extends StatefulWidget {
   /// Around the rows. The margins of the page, unless told otherwise.
   final EdgeInsetsGeometry? padding;
 
+  /// Where there are fingers, rows have a grip with it. Where the row goes is told by [highlight].
+  final RowPull? pull;
+
+  /// Where there are fingers, they pull rows out with it.
+  final RowTaking? taking;
+
+  /// Whether it is no higher than its songs.
+  final bool isFitted;
+
   @override
   State<SongList> createState() => _SongListState();
 }
 
-class _SongListState extends State<SongList> {
+class _SongListState extends State<SongList> with SingleTickerProviderStateMixin {
   /// Rows around the highlight that have to be there soon.
   static const _near = 20;
 
@@ -126,6 +141,23 @@ class _SongListState extends State<SongList> {
   /// The song that the mouse brought the highlight to. The list stays where it is for that.
   int? _pointed;
 
+  /// Whether there are fingers, which have a button and a grip on each row.
+  bool _isTouched = false;
+  PulledRow? _pulledRow;
+
+  PulledRow get _pulled => _pulledRow ??= PulledRow(
+    vsync: this,
+    lift: _lift,
+    boxOf: () =>
+        (box: context.findRenderObject()! as RenderBox, height: _scroll.position.viewportDimension - _scroll.lower),
+    topOf: (index) => _padding.top + index * _rowHeight - _scroll.offset,
+    onChange: () => setState(() {}),
+    onMove: _pullTo,
+    scrollBy: (distance) => _scroll.jumpTo((_scroll.offset + distance).clamp(0, _scroll.position.maxScrollExtent)),
+  );
+
+  bool get _isPulling => _pulledRow?.top != null;
+
   ValueNotifier<int> get _highlight => widget.highlight ?? _ownHighlight;
 
   int get _index => _highlight.value;
@@ -145,6 +177,7 @@ class _SongListState extends State<SongList> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _isTouched = Hands.canTouch(context);
     _measure();
   }
 
@@ -199,6 +232,7 @@ class _SongListState extends State<SongList> {
 
   @override
   void dispose() {
+    _pulledRow?.dispose();
     _passing?.cancel();
     _arrival?.cancel();
     _stop();
@@ -208,6 +242,25 @@ class _SongListState extends State<SongList> {
     _hasFocus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  RowPull? _lift(int index) {
+    if (!widget.pull!.onLift(index)) {
+      return null;
+    }
+
+    _point(index);
+    return widget.pull;
+  }
+
+  /// Whichever row the pulled one lies on most gives way to it.
+  void _pullTo(double top) =>
+      _point(((top + _scroll.offset - _padding.top) / _rowHeight).round().clamp(0, max(0, _count - 1)));
+
+  /// The highlight goes there, and the list stays where it is.
+  void _point(int index) {
+    _pointed = index;
+    _highlight.value = index;
   }
 
   /// What select does while there are no songs.
@@ -322,8 +375,7 @@ class _SongListState extends State<SongList> {
   /// Headings make no odds here: there are few, and it is about getting close.
   void _stayInSight() {
     final row = _scroll.lineInSight(_index, extent: _rowHeight, before: _padding.top);
-    _pointed = min(row, max(0, _count - 1));
-    _highlight.value = _pointed!;
+    _point(min(row, max(0, _count - 1)));
   }
 
   double _extentOf(int index) => _rowHeight + (widget.headings.containsKey(index) ? _headingHeight : 0);
@@ -335,7 +387,9 @@ class _SongListState extends State<SongList> {
     onPress: _onPress,
     onHold: _count == 0 ? null : () => widget.onHold(_index),
     onFocusChange: _onFocusChange,
-    child: _count == 0 ? _message() : RowWidth(padding: _padding.horizontal, child: _list()),
+    child: _count == 0
+        ? _message()
+        : RowWidth(padding: _padding.horizontal, isFitted: widget.isFitted, child: _withPulled(_list())),
   );
 
   Widget _message() {
@@ -362,25 +416,14 @@ class _SongListState extends State<SongList> {
     itemExtent: widget.headings.isEmpty ? _rowHeight : null,
     itemExtentBuilder: widget.headings.isEmpty ? null : (index, _) => _extentOf(index),
     addAutomaticKeepAlives: false,
+    shrinkWrap: widget.isFitted,
     itemCount: _count,
     itemBuilder: (context, index) {
-      final song = widget.songs[index];
-      final row = _Lit(
-        index: index,
-        highlight: _highlight,
-        hasFocus: _hasFocus,
-        builder: ({required isFocused}) => SongRow(
-          song: song,
-          number: widget.isNumbered ? song?.indexNumber ?? index + 1 : null,
-          hasArtist: widget.hasArtists,
-          hasAlbum: widget.hasAlbums,
-          isFocused: isFocused,
-          isMoving: index == widget.movingIndex,
-          isPlaying: widget.playingIndex == null
-              ? song != null && song.id == _music.song.value?.id
-              : index == widget.playingIndex,
-        ),
-      );
+      if (_isPulling && index == _index) {
+        return const SizedBox();
+      }
+
+      final row = _buildRow(index);
       final tappable = Pressable(
         onHighlight: ({required isPointed}) {
           _pointed = isPointed ? index : null;
@@ -388,7 +431,10 @@ class _SongListState extends State<SongList> {
         },
         onPress: () => widget.onSelect(index),
         onHold: () => widget.onHold(index),
-        child: row,
+        child: switch (widget.taking) {
+          final RowTaking taking when _isTouched => TakenRow(taking: taking, index: index, child: row),
+          _ => row,
+        },
       );
       final heading = widget.headings[index];
       return heading == null
@@ -407,6 +453,59 @@ class _SongListState extends State<SongList> {
             );
     },
   );
+
+  /// The row under the finger lies on the others.
+  Widget _withPulled(Widget list) => widget.pull == null
+      ? list
+      : Stack(
+          children: [
+            list,
+            if (_isPulling)
+              ListenableBuilder(
+                listenable: _pulled,
+                builder: (_, row) => Positioned(
+                  top: _pulled.top ?? 0,
+                  left: _padding.left,
+                  right: _padding.right,
+                  height: _rowHeight,
+                  child: row!,
+                ),
+                child: IgnorePointer(child: _buildRow(_index)),
+              ),
+          ],
+        );
+
+  Widget _buildRow(int index) {
+    final song = widget.songs[index];
+    final row = _Lit(
+      index: index,
+      highlight: _highlight,
+      hasFocus: _hasFocus,
+      builder: ({required isFocused}) => SongRow(
+        song: song,
+        number: widget.isNumbered ? song?.indexNumber ?? index + 1 : null,
+        hasArtist: widget.hasArtists,
+        hasAlbum: widget.hasAlbums,
+        hasTools: _isTouched,
+        // Two things under a finger leave a small page no room for it.
+        hasLength: !(_isTouched && widget.pull != null && Room.of(context).isTight),
+        isFocused: isFocused,
+        isMoving: index == widget.movingIndex,
+        isLifted: _isPulling && index == _index,
+        isPlaying: widget.playingIndex == null
+            ? song != null && song.id == _music.song.value?.id
+            : index == widget.playingIndex,
+      ),
+    );
+    return _isTouched
+        ? RowTools(
+            extent: _rowHeight,
+            onMore: () => widget.onHold(index),
+            grip: widget.pull == null ? null : RowGrip(row: _pulled, index: index),
+            child: row,
+          )
+        : row;
+  }
 }
 
 /// Builds again only when the highlight comes to this row or leaves it.
@@ -467,6 +566,9 @@ class SongRow extends StatelessWidget {
     required this.isFocused,
     required this.isPlaying,
     this.isMoving = false,
+    this.isLifted = false,
+    this.hasTools = false,
+    this.hasLength = true,
     this.number,
     this.hasArtist = true,
     this.hasAlbum = false,
@@ -475,12 +577,20 @@ class SongRow extends StatelessWidget {
   static const inset = 16.0;
   static const _cover = Size.square(42);
   static const _still = Size(75, 42);
+  static const _tightNumber = 28.0;
 
   /// Null while it is still loading.
   final BaseItemDto? song;
   final bool isFocused;
   final bool isPlaying;
   final bool isMoving;
+
+  /// Whether a finger pulls it to another place.
+  final bool isLifted;
+
+  /// Whether fingers have a button after it.
+  final bool hasTools;
+  final bool hasLength;
 
   /// Null shows the cover.
   final int? number;
@@ -494,43 +604,51 @@ class SongRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final song = this.song;
+    final room = Room.of(context);
     final color = isFocused ? Palette.onFocus : (isPlaying ? Palette.accent : Palette.text);
     final faint = TextStyles.small.copyWith(color: isFocused ? Palette.surfaceRaised : Palette.textMuted);
+    // On a small page numbers take no more room than they need.
+    final isTight = room.isTight && number != null;
     return Semantics(
       button: true,
       selected: isPlaying,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 2),
-        padding: const EdgeInsets.symmetric(horizontal: inset),
+        padding: EdgeInsetsDirectional.only(start: inset, end: hasTools ? 2 : inset),
         decoration: BoxDecoration(
-          color: isFocused ? Palette.focus : Palette.clear,
+          color: switch (this) {
+            SongRow(isFocused: true) => Palette.focus,
+            SongRow(isLifted: true) => Palette.surfaceRaised,
+            _ => Palette.clear,
+          },
           borderRadius: BorderRadius.circular(Sizes.radius),
         ),
         child: song == null
             ? const _LoadingRow()
             : Row(
                 children: [
-                  SizedBox(width: _picture.width, child: _start(song, faint)),
-                  const SizedBox(width: 16),
+                  SizedBox(width: isTight ? _tightNumber : _picture.width, child: _start(song, faint)),
+                  SizedBox(width: isTight ? 12 : 16),
                   Expanded(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _line(song.name ?? '', TextStyles.label.copyWith(color: color)),
-                        if (_describe(song) case final String detail) _line(detail, faint),
+                        if (_describe(song, hasAlbum: hasAlbum && !room.isAmple) case final String detail)
+                          _line(detail, faint),
                       ],
                     ),
                   ),
-                  if (hasAlbum)
+                  if (hasAlbum && room.isAmple)
                     Container(
                       width: 330,
                       padding: const EdgeInsetsDirectional.only(start: 24),
                       child: _line(song.album ?? '', faint),
                     ),
-                  if (isMoving || !_isVideo)
+                  if (isMoving || !_isVideo && (song.isFavorite || !room.isTight))
                     SizedBox(
-                      width: 44,
+                      width: room.isTight ? 30 : 44,
                       child: isMoving || song.isFavorite
                           ? Icon(
                               isMoving ? AppIcons.move : AppIcons.favorite,
@@ -539,9 +657,9 @@ class SongRow extends StatelessWidget {
                             )
                           : null,
                     ),
-                  if (!_isVideo)
+                  if (!_isVideo && hasLength)
                     SizedBox(
-                      width: 60,
+                      width: room.isTight ? null : 60,
                       child: Text(
                         song.runtime == null ? '' : formatClock(song.runtime!),
                         textAlign: TextAlign.end,
@@ -554,11 +672,14 @@ class SongRow extends StatelessWidget {
     );
   }
 
-  /// Who made a song, and for an episode which one it is.
-  String? _describe(BaseItemDto song) => switch (song.type) {
+  /// Who made a song, and for an episode which one it is. It [hasAlbum] as well where that has no column of its own.
+  String? _describe(BaseItemDto song, {required bool hasAlbum}) => switch (song.type) {
     BaseItemKind.episode => [?song.episodeCode, ?song.seriesName].join(' · '),
     _ when _isVideo => captionAnywhere(song).detail,
-    _ => hasArtist && song.artistLine.isNotEmpty ? song.artistLine : null,
+    _ => switch ([if (hasArtist) song.artistLine, if (hasAlbum) ?song.album].where((part) => part.isNotEmpty)) {
+      final parts when parts.isNotEmpty => parts.join(' · '),
+      _ => null,
+    },
   };
 
   Widget _line(String text, TextStyle style) => Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);

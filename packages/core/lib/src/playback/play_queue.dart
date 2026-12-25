@@ -50,6 +50,8 @@ class QueueState {
   final RepeatMode repeat;
   final PlaybackOrder order;
 
+  bool get isShuffled => order == PlaybackOrder.shuffle;
+
   QueueEntry? get current => entries.elementAtOrNull(index);
 
   /// What plays after this one ends, which with repeat may be the same again.
@@ -286,6 +288,8 @@ class PlayQueue {
 
     _set(repeat: repeat);
   }
+
+  void toggleShuffle() => setOrder(state.value.isShuffled ? PlaybackOrder.defaultValue : PlaybackOrder.shuffle);
 
   /// When shuffled the one playing comes first, then the rest in a new order.
   void setOrder(PlaybackOrder order) {
