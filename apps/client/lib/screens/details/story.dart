@@ -32,20 +32,25 @@ class Story extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = this.text ?? '';
-    return SingleStop(
-      focusNode: focusNode,
-      onSelect: onSelect,
-      builder: (_, {required isFocused}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: inset, vertical: _space),
-        decoration: BoxDecoration(
-          color: isFocused ? Palette.surfaceRaised : Palette.clear,
-          borderRadius: BorderRadius.circular(Sizes.radius),
-        ),
-        child: Text(
-          text.isEmpty ? t('about_more') : text,
-          style: text.isEmpty ? TextStyles.body.copyWith(color: Palette.textMuted) : TextStyles.body,
-          maxLines: lineCount,
-          overflow: TextOverflow.ellipsis,
+    // Pressing what is around it does not open it.
+    return Semantics(
+      container: true,
+      button: true,
+      child: SingleStop(
+        focusNode: focusNode,
+        onSelect: onSelect,
+        builder: (_, {required isFocused}) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: inset, vertical: _space),
+          decoration: BoxDecoration(
+            color: isFocused ? Palette.surfaceRaised : Palette.clear,
+            borderRadius: BorderRadius.circular(Sizes.radius),
+          ),
+          child: Text(
+            text.isEmpty ? t('about_more') : text,
+            style: text.isEmpty ? TextStyles.body.copyWith(color: Palette.textMuted) : TextStyles.body,
+            maxLines: lineCount,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
     );

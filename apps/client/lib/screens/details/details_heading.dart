@@ -10,6 +10,7 @@ import '../../components/markable.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/server_picture.dart';
+import '../../components/spoken_heading.dart';
 import '../../components/whole_words.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -82,7 +83,8 @@ class _DetailsHeadingState extends State<DetailsHeading> {
   }
 
   @override
-  Widget build(BuildContext context) => Room.of(context).isAmple ? _buildWhole() : _buildFlowing();
+  Widget build(BuildContext context) =>
+      SpokenHeading(child: Room.of(context).isAmple ? _buildWhole() : _buildFlowing());
 
   /// As high as [DetailsHeading.heightOf].
   Widget _buildWhole() {

@@ -12,6 +12,7 @@ import 'item_card.dart';
 import 'picture_card.dart';
 import 'room.dart';
 import 'room_text.dart';
+import 'spoken_heading.dart';
 
 /// Where a row offers the whole list it is the start of.
 enum ShowAll { first, last }
@@ -304,15 +305,17 @@ class ShelfTitle extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: heightOf(context),
     padding: Room.marginsOf(context),
-    child: Text.rich(
-      TextSpan(
-        text: title,
-        children: [if (note case final String note) TextSpan(text: '   $note', style: TextStyles.small)],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyles.heading.copyWith(
-        color: isActive || Hands.areFingers(context) ? Palette.text : Palette.textMuted,
+    child: SpokenHeading(
+      child: Text.rich(
+        TextSpan(
+          text: title,
+          children: [if (note case final String note) TextSpan(text: '   $note', style: TextStyles.small)],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyles.heading.copyWith(
+          color: isActive || Hands.areFingers(context) ? Palette.text : Palette.textMuted,
+        ),
       ),
     ),
   );

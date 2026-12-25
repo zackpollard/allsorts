@@ -315,6 +315,38 @@ void main() {
     }
   });
 
+  for (final (kind, headings) in [
+    ('a film', ['The Extraordinarily Long', 'Cast and crew', 'More like this']),
+    ('a series', ['Harbour Lights']),
+    ('a season', ['Season 1']),
+    ('a playlist', ['Sunday']),
+    ('a person', ['Ada Moorcroft-Lindgren']),
+  ]) {
+    testWidgets('leads a screen reader from heading to heading on the page of $kind', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final ctx = await _open(tester, _kinds[kind]!, size: const Size(390, 2400));
+
+      for (final heading in headings) {
+        expect(tester.getSemantics(find.textContaining(heading).last), isSemantics(isHeader: true), reason: heading);
+      }
+      semantics.dispose();
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('says first what it is about, and then its story, which opens', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ctx = await _open(tester, {..._half, 'Overview': 'Once upon a time.'});
+
+    final heading = tester.getSemantics(find.text('Film 1').last);
+    final story = tester.getSemantics(find.text('Once upon a time.'));
+    expect(heading.label, allOf(startsWith('Film 1'), contains('2001'), isNot(contains('Once'))));
+    expect(heading, isNot(isSemantics(hasTapAction: true)));
+    expect(story, isSemantics(label: 'Once upon a time.', isButton: true, hasTapAction: true));
+    semantics.dispose();
+    await ctx.finish();
+  });
+
   testWidgets('leaves out when it ends, and takes no fact apart, on a page that is narrow', (tester) async {
     final ctx = await _open(tester, _kinds['a film']!);
 

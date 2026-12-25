@@ -10,6 +10,7 @@ import 'button_row.dart';
 import 'option_menu.dart';
 import 'room.dart';
 import 'row_list.dart';
+import 'spoken_heading.dart';
 import 'theme_media.dart';
 import 'tv_canvas.dart';
 import 'whole_words.dart';
@@ -151,7 +152,7 @@ class _SplitPageState extends State<SplitPage> {
                 children: [
                   _buildPicture(max(_leastShare, 1 - TvCanvas.missingHeight(context) / 2 / widget.pictureSize.height)),
                   const SizedBox(height: 16),
-                  ..._buildWords(
+                  _buildWords(
                     Text(widget.title, style: TextStyles.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                   ),
                 ],
@@ -227,7 +228,7 @@ class _SplitPageState extends State<SplitPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ..._buildWords(WholeWords(widget.title, style: TextStyles.title, maxLines: 3)),
+                          _buildWords(WholeWords(widget.title, style: TextStyles.title, maxLines: 3)),
                           if (!room.isNarrow && actions != null) ...[const SizedBox(height: 18), actions],
                         ],
                       ),
@@ -248,13 +249,18 @@ class _SplitPageState extends State<SplitPage> {
     child: SizedBox.fromSize(size: widget.pictureSize * share, child: widget.picture),
   );
 
-  List<Widget> _buildWords(Widget title) => [
-    if (widget.kicker case final String kicker)
-      Text(kicker, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-    title,
-    if (widget.facts.isNotEmpty) ...[
-      const SizedBox(height: 6),
-      Text(widget.facts, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
-    ],
-  ];
+  Widget _buildWords(Widget title) => SpokenHeading(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.kicker case final String kicker)
+          Text(kicker, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title,
+        if (widget.facts.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(widget.facts, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+        ],
+      ],
+    ),
+  );
 }

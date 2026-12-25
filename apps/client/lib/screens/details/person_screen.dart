@@ -14,6 +14,7 @@ import '../../components/reading_page.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/section_column.dart';
+import '../../components/spoken_heading.dart';
 import '../../components/whole_words.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -174,7 +175,7 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final life = _describeLife(person, ServicesScope.of(context).now());
-    return Room.of(context).isAmple ? _buildWhole(context, life) : _buildFlowing(context, life);
+    return SpokenHeading(child: Room.of(context).isAmple ? _buildWhole(context, life) : _buildFlowing(context, life));
   }
 
   Widget _photo(BuildContext context) {
