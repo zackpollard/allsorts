@@ -576,6 +576,9 @@ const tryRest = Duration(minutes: 1);
 const tooMuchRest = Duration(minutes: 5);
 const mostDoublings = 3;
 
+/// Where a quality needs no more than this of what the line carries by now, it is another line than the one that was too slow.
+const plentySpeed = 0.25;
+
 /// How long the server still has a video ready in the quality that was left, while the player gets the rest of its last
 /// piece.
 const leftQualityRest = Duration(seconds: 10);

@@ -333,10 +333,25 @@ void main() {
       expect(ctx.wait(1000, incoming: [20]), (next: 8, after: tooMuchRest.inSeconds * 2));
     });
 
+    test('rests no longer than one below it on a line that has become much faster, but only the first time', () {
+      final ctx = fall();
+
+      expect(ctx.wait(200, incoming: [30]), (next: 8, after: fallRest.inSeconds));
+
+      ctx.current = 8;
+      // A jump.
+      ctx.look(null, null);
+      ctx.current = ctx.wait(60, incoming: [5], buffered: 10, change: -0.3).next!;
+      ctx.current = ctx.wait(200, incoming: [40]).next!;
+
+      expect(ctx.current, 6);
+      expect(ctx.wait(200, incoming: [40]).next, isNull);
+    });
+
     test('rests as well when somebody else saw that it was too much', () {
       final ctx = TestContext()..sut.noteFall(from: 4 * _mbit);
 
-      expect(ctx.wait(200, incoming: [20]).next, isNull);
+      expect(ctx.wait(200, incoming: [15]).next, isNull);
     });
   });
 

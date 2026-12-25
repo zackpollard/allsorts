@@ -1373,7 +1373,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
   - It gets less before the picture stops, as soon as what waits to be shown would be used up within 25 seconds. If the first seconds show already that the line is too slow, that takes about five seconds.
   - It gets more once there was room for a while, but only as much as the line has shown to carry, and never more than 8 Mbit/s on mobile data, which is 3.6 GB an hour. For music that is 1.5 Mbit/s, so a CD comes as it is.
   - A gap or a tunnel says nothing about the line, so the quality stays.
-  - It does not go to and fro: a quality that was too much rests for 5 minutes, then for 10, 20 and 40.
+  - It does not go to and fro: a quality that was too much rests for 5 minutes, then for 10, 20 and 40. The first time that is over as soon as the line carries four times as much, as for someone who comes out of a cellar.
   - Nobody sees it change on Android: what has come in already plays on, and the rest comes with the other quality. Where the player has to be opened again for it, as on a TV, a computer, an iPhone or an iPad, everything is ready beforehand, so the picture is gone for two or three seconds. That has to be worth it: it gets less only when ten seconds are left, and better every five minutes at most, on a line with plenty of room.
   - A song gets less only when it would stop otherwise. The next one gets better again, because a gap in a song is heard.
 - That does not concern someone who chose to have the original file, someone for whom the server converts nothing, channels, and what is still being recorded. For films on a Chromecast it only says what they begin with.

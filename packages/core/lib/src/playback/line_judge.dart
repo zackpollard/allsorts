@@ -83,6 +83,10 @@ class LineJudge {
       isMost: false,
       at: known.last.at,
     );
+    // Only the first time: a line that goes to and fro has plenty now and then.
+    if (_tooMuch case (:final bitrate, until: _) when _falls == 1 && bitrate <= shown * plentySpeed) {
+      _tooMuch = null;
+    }
     final waited = _now().difference(_changedAt);
     if (waited < (isSeen ? seenClimbRest : _rest)) {
       return null;
