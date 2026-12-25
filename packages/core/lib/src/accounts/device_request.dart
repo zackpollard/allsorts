@@ -58,7 +58,10 @@ class DeviceRequest {
   static DeviceRequest? tryParse(String text) {
     final read = Uri.tryParse(text);
     final isOverDoorstep = read?.host == _doorstep.host && read?.path == _doorstep.path;
-    final parts = isOverDoorstep ? read!.fragment.split('?') : text.split('$_serverPage?');
+    final parts = isOverDoorstep
+        // The signs around an IPv6 address are written as numbers there.
+        ? read!.fragment.replaceFirst('%5B', '[').replaceFirst('%5D', ']').split('?')
+        : text.split('$_serverPage?');
     final server = Uri.tryParse(parts.first);
     final facts = parts.length == 2 ? _readFacts(parts.last) : const <String, String>{};
     final code = facts['code'] ?? '';

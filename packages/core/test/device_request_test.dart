@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:core/core.dart';
 import 'package:test/test.dart';
 
@@ -68,6 +71,21 @@ void main() {
         expect(read.codes, ['482913', '111222', '333444']);
         expect(read.serverMark, '1a2b3c4d');
         expect(read.device, 'Zoë & Söhne #1 100% ☕');
+      });
+    }
+
+    // tool/site_test.mjs has our page read the same ones.
+    final written = jsonDecode(File('../../tool/doorstep_codes.json').readAsStringSync()) as List<Object?>;
+    for (final {'server': server as String, 'code': code as String} in written.cast<Map<String, Object?>>()) {
+      test('reads the code over our page for $server', () {
+        final shown = _newRequest(
+          codes: ['482913', '490832', '498751'],
+          device: 'Living room TV',
+          server: Uri.parse(server),
+        );
+
+        expect('${shown.getAddress(overDoorstep: true)}', code);
+        expect(DeviceRequest.tryParse(code)?.server, Uri.parse(server));
       });
     }
 

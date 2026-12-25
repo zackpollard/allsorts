@@ -1,0 +1,17 @@
+[
+  {
+    "server": "http://192.168.178.20:8096",
+    "code": "https://everyfin.org/in#http://192.168.178.20:8096?code=482913&more=490832498751&at=1a2b3c4d&on=Living+room+TV",
+    "leadsTo": "http://192.168.178.20:8096/web/#/quickconnect?code=482913"
+  },
+  {
+    "server": "https://example.org/films",
+    "code": "https://everyfin.org/in#https://example.org/films?code=482913&more=490832498751&at=1a2b3c4d&on=Living+room+TV",
+    "leadsTo": "https://example.org/films/web/#/quickconnect?code=482913"
+  },
+  {
+    "server": "http://[fd00::12]:8096",
+    "code": "https://everyfin.org/in#http://%5Bfd00::12%5D:8096?code=482913&more=490832498751&at=1a2b3c4d&on=Living+room+TV",
+    "leadsTo": "http://[fd00::12]:8096/web/#/quickconnect?code=482913"
+  }
+]

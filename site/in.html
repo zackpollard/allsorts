@@ -33,9 +33,10 @@
   <p>Enter the six digits that stand beside the code: in Jellyfin, choose your profile and then Quick Connect.</p>
 </noscript>
 <script>
-  // Some cameras hand on an address with its signs written as numbers.
+  // Some cameras hand on an address with its signs written as numbers. Those around an IPv6 address always are.
   function read(text) {
-    return /^(https?:\/\/[^\/?#@\\\s]+(?:\/[^?#@\\\s]*)?)\?(?:.*&)?code=(\d{6})(?:&|$)/i.exec(text);
+    const plain = text.replace(/%5B/i, '[').replace(/%5D/i, ']');
+    return /^(https?:\/\/[^\/?#@\\\s]+(?:\/[^?#@\\\s]*)?)\?(?:.*&)?code=(\d{6})(?:&|$)/i.exec(plain);
   }
 
   function find(text) {
@@ -46,13 +47,24 @@
     }
   }
 
-  const found = find(location.hash.slice(1));
-  if (found) {
-    // Back does not lead here again.
-    location.replace(found[1].replace(/\/+$/, '') + '/web/#/quickconnect?code=' + found[2]);
-  } else {
-    document.getElementById('help').hidden = false;
+  // Says whether that worked.
+  function goOn() {
+    const found = find(location.hash.slice(1));
+    if (!found) {
+      return false;
+    }
+
+    try {
+      // Back does not lead here again.
+      location.replace(found[1].replace(/\/+$/, '') + '/web/#/quickconnect?code=' + found[2]);
+      return true;
+    } catch (_) {
+      // The browser knows better what is an address.
+      return false;
+    }
   }
+
+  document.getElementById('help').hidden = goOn();
 </script>
 </body>
 </html>
