@@ -596,6 +596,22 @@ void main() {
       expect(ctx.page.texts, isEmpty);
     });
 
+    check('leaves no text on after a title that ended by itself', (ctx) async {
+      await ctx.cast();
+      await ctx.play(
+        ['a', 'b'],
+        from: minute * 40 - second * 5,
+        tracks: const TrackChoice(sourceId: 'a', subtitleIndex: 3),
+      );
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.page.texts, [3]);
+
+      await ctx.time.pass(second * 10);
+
+      expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+      expect(ctx.page.texts, isEmpty);
+    });
+
     for (final (what, wanted) in [('off', null), ('pictures', 4)]) {
       check('shows no text to whoever chose $what and left before the film came', (ctx) async {
         ctx.newPage = () => ctx.makePage(takes: (_) => second * 5);
@@ -796,6 +812,19 @@ void main() {
         expect(ctx.conversions, isNot(contains('run-1')));
       });
     }
+
+    check('goes on from a film that still loads without waiting for it', (ctx) async {
+      await ctx.cast();
+      ctx.page.takes = (_) => second * 20;
+      await ctx.play(['a', 'b', 'c'], wait: second * 3);
+      expect((ctx.page.itemId, ctx.page.isLoading), ('a', true));
+
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second * 6);
+
+      expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+      expect(ctx.remote.queue.value.index, 1);
+    });
 
     check('jumps with everything sent once more', (ctx) async {
       await ctx.cast();
