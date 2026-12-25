@@ -228,7 +228,9 @@ class Video(
                 .setTsExtractorFlags(flags)
                 .setTsExtractorTimestampSearchBytes(CLOCK_SEARCH_BYTES)
                 .setSubtitleParserFactory(SubtitleParser.Factory.UNSUPPORTED)
-            return ProgressiveMediaSource.Factory(http, files).createMediaSource(MediaItem.fromUri(wish.uri))
+            return ProgressiveMediaSource.Factory(http, files)
+                .setLoadErrorHandlingPolicy(if (wish.isGrowing) OneWay() else DefaultLoadErrorHandlingPolicy())
+                .createMediaSource(MediaItem.fromUri(wish.uri))
         }
 
         // How long to wait for a list that has stopped growing is up to the app, so it is asked for again without end.
