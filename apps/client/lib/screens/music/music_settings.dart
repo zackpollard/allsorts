@@ -30,10 +30,10 @@ void openMusicSettings(BuildContext context) {
       // Anything but the best is converted by the server, which not everyone may ask of it.
       if (canConvert)
         SettingRow.choice(
-          ServicesScope.of(context).preferences.maxMusicBitrate,
+          ServicesScope.of(context).preferences.musicQuality,
           label: t('music_quality'),
           icon: AppIcons.quality,
-          choices: const [null, ...musicQualitySteps],
+          choices: [Quality.best, ...musicQualitySteps.map(Quality.upTo)],
           describe: describeQuality,
         ),
       SettingRow.flag(session.preferences.isShowingLyrics, label: t('lyrics_shown'), icon: AppIcons.lyrics),

@@ -236,7 +236,7 @@ void main() {
         ('it was too long ago', (ctx) => ctx.now = ctx.now.add(earlyAnswerLifetime), _asksForFilm),
         (
           'someone chose another quality',
-          (ctx) => ctx.device.maxBitrate.value = 4000000,
+          (ctx) => ctx.device.quality.value = const Quality.upTo(4000000),
           ['POST /Items/e1/PlaybackInfo'],
         ),
         (

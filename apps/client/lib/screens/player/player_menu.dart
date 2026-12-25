@@ -276,7 +276,7 @@ class PlayerMenu {
         if (versions.length > 1) option(_chooseVersion, t('version'), AppIcons.movie, state.source?.name),
         if (_policy?.enableVideoPlaybackTranscoding != false &&
             listQualities(chosen: state.maxBitrate, fileBitrate: state.source?.bitrate).isNotEmpty)
-          option(_chooseQuality, t('quality'), AppIcons.quality, describeQuality(state.maxBitrate)),
+          option(_chooseQuality, t('quality'), AppIcons.quality, describeQuality(state.quality)),
         if (canChooseSpeed(context)) option(chooseSpeed, t('speed'), AppIcons.speed, describeSpeed(state.speed)),
         if (_findCapabilities().pictureShapes.length > 1)
           option(
@@ -379,9 +379,9 @@ class PlayerMenu {
   }
 
   Future<void> _chooseQuality(BuildContext context) async {
-    final choice = await chooseQuality(context, _state.maxBitrate, fileBitrate: _state.source?.bitrate);
+    final choice = await chooseQuality(context, _state.quality, fileBitrate: _state.source?.bitrate);
     if (choice != null) {
-      await _player.setQuality(choice.value);
+      await _player.setQuality(choice);
     }
   }
 

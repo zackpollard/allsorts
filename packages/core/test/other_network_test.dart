@@ -226,7 +226,7 @@ void main() {
 
   group('a song', () {
     test('plays to its end as it is, and the next one has the quality of the new line', () async {
-      final ctx = TestContext(type: 'Audio')..device.maxMusicBitrateCostly.value = 128000;
+      final ctx = TestContext(type: 'Audio')..device.musicQualityCostly.value = const Quality.upTo(128000);
       await ctx.playSongs();
 
       await ctx.goTo(_mobile);
@@ -241,14 +241,17 @@ void main() {
       final ctx = TestContext(type: 'Audio');
       await ctx.playSongs();
 
-      ctx.device.maxMusicBitrateCostly.value = 128000;
+      ctx.device.musicQualityCostly.value = const Quality.upTo(128000);
       await pumpEventQueue();
       expect(ctx.player.sessions, hasLength(1));
       await ctx.goTo(_mobile);
-      await ctx.sut.setQuality(192000);
+      await ctx.sut.setQuality(const Quality.upTo(192000));
       await pumpEventQueue();
 
-      expect((ctx.device.maxMusicBitrate.value, ctx.device.maxMusicBitrateCostly.value), (null, 192000));
+      expect(
+        (ctx.device.musicQuality.value, ctx.device.musicQualityCostly.value),
+        (Quality.best, const Quality.upTo(192000)),
+      );
       expect(ctx.sut.playback.state.value.maxBitrate, 192000);
       expect(ctx.player.sessions, hasLength(2));
     });

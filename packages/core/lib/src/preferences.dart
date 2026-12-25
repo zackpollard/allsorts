@@ -15,6 +15,7 @@ import 'live_tv/programme_query.dart';
 import 'music/loudness.dart';
 import 'observable.dart';
 import 'playback/player.dart';
+import 'playback/quality.dart';
 import 'playback/still_watching.dart';
 import 'playback/track_memory.dart';
 import 'ports.dart';
@@ -30,8 +31,9 @@ class Setting<T> extends Observable<T> {
     }
   }
 
-  /// How it is written that someone wants no limit where there is one to begin with.
-  static const _unlimited = 'none';
+  /// How a [Quality] is written that is not a number.
+  static const _best = 'none';
+  static const _automatic = 'automatic';
 
   static Setting<bool> flag(KeyValueStore store, String key, {required bool initial}) =>
       Setting._(store, key, initial, (stored) => stored == 'on', (value) => value ? 'on' : 'off');
@@ -45,12 +47,22 @@ class Setting<T> extends Observable<T> {
   static Setting<int> number(KeyValueStore store, String key, {required int initial}) =>
       Setting._(store, key, initial, (stored) => int.tryParse(stored) ?? initial, (value) => '$value');
 
-  static Setting<int?> limit(KeyValueStore store, String key, {int? initial}) => Setting._(
+  static Setting<int?> limit(KeyValueStore store, String key) =>
+      Setting._(store, key, null, int.tryParse, (value) => '$value');
+
+  static Setting<Quality> quality(KeyValueStore store, String key, {required Quality initial}) => Setting._(
     store,
     key,
     initial,
-    (stored) => stored == _unlimited ? null : int.tryParse(stored) ?? initial,
-    (value) => value == null ? _unlimited : '$value',
+    (stored) => switch (stored) {
+      _best => Quality.best,
+      _automatic => Quality.automatic,
+      _ => switch (int.tryParse(stored)) {
+        final int most => Quality.upTo(most),
+        null => initial,
+      },
+    },
+    (value) => value.isAutomatic ? _automatic : '${value.most ?? _best}',
   );
 
   static Setting<E> choice<E extends Enum>(KeyValueStore store, String key, List<E> values, {required E initial}) =>
@@ -97,9 +109,9 @@ enum DrawnInSubtitles { pictures, styled, all }
 /// Choices that belong to this device, whoever is using it.
 class DevicePreferences {
   DevicePreferences(KeyValueStore store, {DeviceUse use = DeviceUse.shared})
-    : maxBitrate = Setting.limit(store, 'max_bitrate'),
-      maxBitrateAway = Setting.limit(store, 'max_bitrate_away'),
-      maxBitrateCostly = Setting.limit(store, 'max_bitrate_costly', initial: costlyBitrate),
+    : quality = Setting.quality(store, 'max_bitrate', initial: Quality.best),
+      qualityAway = Setting.quality(store, 'max_bitrate_away', initial: Quality.automatic),
+      qualityCostly = Setting.quality(store, 'max_bitrate_costly', initial: const Quality.upTo(costlyBitrate)),
       pictureShape = Setting.choice(store, 'picture_shape', PictureShape.values, initial: PictureShape.fit),
       isScreenFollowing = Setting.flag(store, 'screen_follows_film', initial: true),
       maxAudioChannels = Setting.limit(store, 'max_audio_channels'),
@@ -114,8 +126,8 @@ class DevicePreferences {
         DrawnInSubtitles.values,
         initial: DrawnInSubtitles.pictures,
       ),
-      maxMusicBitrate = Setting.limit(store, 'max_music_bitrate'),
-      maxMusicBitrateCostly = Setting.limit(store, 'max_music_bitrate_costly'),
+      musicQuality = Setting.quality(store, 'max_music_bitrate', initial: Quality.best),
+      musicQualityCostly = Setting.quality(store, 'max_music_bitrate_costly', initial: Quality.best),
       hasLevelPulls = Setting.flag(store, 'level_pulls', initial: true),
       isGoingSmall = Setting.flag(store, 'small_window', initial: true),
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
@@ -128,14 +140,14 @@ class DevicePreferences {
       screensaverBrightness = Setting.number(store, 'screensaver_brightness', initial: 100),
       isScreensaverForAllAges = Setting.flag(store, 'screensaver_all_ages', initial: true);
 
-  /// Null plays the best the device can.
-  final Setting<int?> maxBitrate;
+  /// Of videos, at home.
+  final Setting<Quality> quality;
 
-  /// The same outside the server's own network. Null plays what the connection can carry.
-  final Setting<int?> maxBitrateAway;
+  /// The same outside the server's own network.
+  final Setting<Quality> qualityAway;
 
-  /// The same where every byte costs something, see [NetworkKind.costly]. Null plays the best there too.
-  final Setting<int?> maxBitrateCostly;
+  /// The same where every byte costs something, see [NetworkKind.costly].
+  final Setting<Quality> qualityCostly;
 
   /// Whether a finger that goes up or down on a video makes it brighter or louder.
   final Setting<bool> hasLevelPulls;
@@ -144,10 +156,10 @@ class DevicePreferences {
   final Setting<bool> isGoingSmall;
 
   /// For music, wherever this device is.
-  final Setting<int?> maxMusicBitrate;
+  final Setting<Quality> musicQuality;
 
-  /// Even less of it where every byte costs something. Null for no less.
-  final Setting<int?> maxMusicBitrateCostly;
+  /// Where every byte costs something, no more than this of it.
+  final Setting<Quality> musicQualityCostly;
   final Setting<PictureShape> pictureShape;
 
   /// Whether the screen shows as many pictures a second as the film has, where it can. See

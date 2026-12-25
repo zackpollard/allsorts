@@ -43,17 +43,30 @@ void main() {
       expect(Setting.choice(store, 'fruit', _Fruit.values, initial: _Fruit.pear).value, _Fruit.pear);
     });
 
-    test('can be without a limit where there is one to begin with', () {
-      final store = MemoryStore();
-      Setting<int?> read() => Setting.limit(store, 'limit', initial: 3000000);
-      expect(read().value, 3000000);
+    for (final (quality, stored) in [
+      (Quality.best, 'none'),
+      (Quality.automatic, 'automatic'),
+      (const Quality.upTo(8000000), '8000000'),
+    ]) {
+      test('keeps the quality $quality, also where it is another to begin with', () {
+        final store = MemoryStore();
+        Setting<Quality> read(Quality initial) => Setting.quality(store, 'quality', initial: initial);
+        const other = Quality.upTo(3000000);
+        expect(read(other).value, other);
 
-      read().value = null;
-      expect(read().value, isNull);
-      read().value = 3000000;
+        read(other).value = quality;
+        expect(store.values, {'quality': stored});
+        expect(read(other).value, quality);
+        read(other).value = other;
 
-      expect(read().value, 3000000);
-      expect(store.values, isEmpty);
+        expect(store.values, isEmpty);
+      });
+    }
+
+    test('takes a quality nobody can read for none at all', () {
+      final store = MemoryStore({'quality': 'nonsense'});
+
+      expect(Setting.quality(store, 'quality', initial: Quality.automatic).value, Quality.automatic);
     });
 
     test('stores nothing for the initial value, so that a better default can follow later', () {

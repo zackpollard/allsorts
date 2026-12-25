@@ -115,7 +115,7 @@ void main() {
           ..screenCare = FakeScreenCare()
           ..smallWindow = FakeSmallWindow(),
       );
-      final DevicePreferences(:maxBitrate, :maxBitrateCostly, :isGoingSmall, :hasLevelPulls) = ctx.services.preferences;
+      final DevicePreferences(:quality, :qualityCostly, :isGoingSmall, :hasLevelPulls) = ctx.services.preferences;
       expect(isGoingSmall.value, isTrue);
       expect(hasLevelPulls.value, isTrue);
 
@@ -124,8 +124,8 @@ void main() {
       await ctx.choose(_smallWindow);
       await ctx.choose(_levels);
 
-      expect(maxBitrateCostly.value, isNull);
-      expect(maxBitrate.value, isNull);
+      expect(qualityCostly.value, Quality.best);
+      expect(quality.value, Quality.best);
       expect(isGoingSmall.value, isFalse);
       expect(hasLevelPulls.value, isFalse);
       await ctx.finish();

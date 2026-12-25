@@ -1392,10 +1392,10 @@ void main() {
       ctx.server.answers['GET /System/Endpoint'] = {'IsInNetwork': false};
       await ctx.sut.play(BaseItemDto(newItem('e1')));
 
-      await ctx.sut.setQuality(4000000);
+      await ctx.sut.setQuality(const Quality.upTo(4000000));
       await pumpEventQueue();
 
-      expect((ctx.device.maxBitrate.value, ctx.device.maxBitrateAway.value), (null, 4000000));
+      expect((ctx.device.quality.value, ctx.device.qualityAway.value), (Quality.best, const Quality.upTo(4000000)));
       expect(ctx.sut.playback.state.value.maxBitrate, 4000000);
       expect(ctx.player.sessions, hasLength(2));
     });

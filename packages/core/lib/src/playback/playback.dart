@@ -20,6 +20,7 @@ import 'pgs_reader.dart';
 import 'pgs_subtitles.dart';
 import 'planner.dart';
 import 'player.dart';
+import 'quality.dart';
 import 'refused_files.dart';
 import 'reporter.dart';
 import 'shown_ranges.dart';
@@ -108,6 +109,7 @@ class PlaybackState {
 
   /// The limit someone chose, or null for the best the device can play.
   final int? maxBitrate;
+  Quality get quality => maxBitrate == null ? Quality.best : Quality.upTo(maxBitrate!);
   final PlayMethod? method;
 
   /// What plays from this device instead of [source] itself.

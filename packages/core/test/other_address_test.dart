@@ -166,8 +166,8 @@ void main() {
       'GET /System/Endpoint': (ApiRequest request) => {'IsInNetwork': request.uri.host == 'home'},
     });
     final device = DevicePreferences(MemoryStore())
-      ..maxBitrate.value = 80000000
-      ..maxBitrateAway.value = 4000000;
+      ..quality.value = const Quality.upTo(80000000)
+      ..qualityAway.value = const Quality.upTo(4000000);
     final sut = Connection(
       client: server.client(route: addresses),
       device: device,

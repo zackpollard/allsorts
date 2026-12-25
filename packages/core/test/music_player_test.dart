@@ -539,7 +539,7 @@ void main() {
 
   for (final (what, change) in <(String, Future<void> Function(_Context ctx))>[
     ('was paused by someone', (ctx) => ctx.player.pause()),
-    ('was opened again', (ctx) => ctx.player.setQuality(128000)),
+    ('was opened again', (ctx) => ctx.player.setQuality(const Quality.upTo(128000))),
   ]) {
     test('stays off when it $what before the device gives the sound back', () async {
       final ctx = _Context(songs: 1);

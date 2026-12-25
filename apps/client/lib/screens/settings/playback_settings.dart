@@ -31,10 +31,9 @@ class PlaybackSettings extends StatelessWidget {
         title: t('playback'),
         rows: [
           if (canConvert) ...[
-            _qualityRow(device.maxBitrate, label: t('quality_home'), best: t('best_quality')),
-            _qualityRow(device.maxBitrateAway, label: t('quality_away'), best: t('quality_automatic')),
-            if (platform.network != null)
-              _qualityRow(device.maxBitrateCostly, label: t('quality_costly'), best: t('best_quality')),
+            _qualityRow(device.quality, label: t('quality_home')),
+            _qualityRow(device.qualityAway, label: t('quality_away')),
+            if (platform.network != null) _qualityRow(device.qualityCostly, label: t('quality_costly')),
             SettingRow(label: t('converting'), icon: AppIcons.settings, onSelect: _openConverting),
           ],
           if (profile.canChange) SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
@@ -98,12 +97,12 @@ class PlaybackSettings extends StatelessWidget {
     );
   }
 
-  SettingRow _qualityRow(Setting<int?> setting, {required String label, required String best}) => SettingRow.choice(
+  SettingRow _qualityRow(Setting<Quality> setting, {required String label}) => SettingRow.choice(
     setting,
     label: label,
     icon: AppIcons.quality,
-    choices: [null, ...qualitySteps],
-    describe: (step) => step == null ? best : describeQuality(step),
+    choices: [setting.initial.most == null ? setting.initial : Quality.best, ...qualitySteps.map(Quality.upTo)],
+    describe: describeQuality,
   );
 
   SettingRow _skipRow(Observable<String> setting, {required String label}) => SettingRow.choice(
@@ -188,20 +187,25 @@ class PlaybackSettings extends StatelessWidget {
   }
 }
 
-/// Offers only what is less than the file itself has. Returns null when dismissed, and a null value
-/// for the best quality.
-Future<({int? value})?> chooseQuality(BuildContext context, int? current, {int? fileBitrate}) async {
+/// Offers only what is less than the file itself has. Returns null when dismissed.
+Future<Quality?> chooseQuality(BuildContext context, Quality current, {int? fileBitrate}) async {
   final choice = await showOptions(
     context,
     title: t('quality'),
-    selected: (value: current),
+    selected: current,
     options: [
-      for (final step in [null, ...listQualities(chosen: current, fileBitrate: fileBitrate)])
-        Option(value: (value: step), label: describeQuality(step)),
+      for (final quality in [
+        Quality.best,
+        ...listQualities(chosen: current.most, fileBitrate: fileBitrate).map(Quality.upTo),
+      ])
+        Option(value: quality, label: describeQuality(quality)),
     ],
   );
   return choice?.value;
 }
 
-String describeQuality(int? maxBitrate) =>
-    maxBitrate == null ? t('best_quality') : t('quality_up_to', {'rate': formatBitrate(maxBitrate)});
+String describeQuality(Quality quality) => switch (quality.most) {
+  _ when quality.isAutomatic => t('quality_automatic'),
+  final int most => t('quality_up_to', {'rate': formatBitrate(most)}),
+  null => t('best_quality'),
+};

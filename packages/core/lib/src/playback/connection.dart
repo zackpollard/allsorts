@@ -7,6 +7,7 @@ import '../constants.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import '../realtime/server_events.dart';
+import 'quality.dart';
 
 /// The most bits per second a video may take: what someone chose, or else what the line can carry.
 typedef BitrateLimit = ({int? chosen, int? measured});
@@ -98,18 +99,18 @@ class Connection {
   }
 
   /// The choice that counts here.
-  Future<Setting<int?>> getQuality() async =>
-      _isCostly ? _device.maxBitrateCostly : _qualityOf(isHome: await isAtHome());
+  Future<Setting<Quality>> getQuality() async =>
+      _isCostly ? _device.qualityCostly : _qualityOf(isHome: await isAtHome());
 
-  Setting<int?> _qualityOf({required bool isHome}) => isHome ? _device.maxBitrate : _device.maxBitrateAway;
+  Setting<Quality> _qualityOf({required bool isHome}) => isHome ? _device.quality : _device.qualityAway;
 
   /// The same for music, which has one for everywhere, and maybe a lower one where every byte costs something.
-  Setting<int?> get musicQuality => _isCostly ? _device.maxMusicBitrateCostly : _device.maxMusicBitrate;
+  Setting<Quality> get musicQuality => _isCostly ? _device.musicQualityCostly : _device.musicQuality;
 
   /// The most that was chosen for music here. Null when nobody did.
   int? get musicLimit => [
-    ?_device.maxMusicBitrate.value,
-    if (_isCostly) ?_device.maxMusicBitrateCostly.value,
+    ?_device.musicQuality.value.most,
+    if (_isCostly) ?_device.musicQualityCostly.value.most,
   ].fold<int?>(null, (least, limit) => min(least ?? limit, limit));
 
   Future<BitrateLimit> getLimit({bool isMusic = false}) async {
@@ -121,18 +122,18 @@ class Connection {
     final isHome = !_isCostly && await isAtHome();
     // Someone may have left the house meanwhile.
     if (_isCostly) {
-      return (chosen: isMusic ? null : _device.maxBitrateCostly.value, measured: null);
+      return (chosen: isMusic ? null : _device.qualityCostly.value.most, measured: null);
     }
 
-    final chosen = isMusic ? null : _qualityOf(isHome: isHome).value;
-    return (chosen: chosen, measured: chosen != null || isHome ? null : await _measure());
+    final quality = isMusic ? Quality.automatic : _qualityOf(isHome: isHome).value;
+    return (chosen: quality.most, measured: quality.isAutomatic && !isHome ? await _measure() : null);
   }
 
   /// The same without a test of the line, which would show too little while something else is loading. Null when it takes
   /// one, and when the server cannot be reached.
   Future<BitrateLimit?> getKnownLimit() async {
     final isHome = _isCostly ? null : await _findHome();
-    final isKnown = _isCostly || (isHome != null && (isHome || _isMeasured || _device.maxBitrateAway.value != null));
+    final isKnown = _isCostly || (isHome != null && (isHome || _isMeasured || !_device.qualityAway.value.isAutomatic));
     return isKnown ? getLimit() : null;
   }
 

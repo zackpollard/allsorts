@@ -37,6 +37,8 @@ class TestContext {
   };
 }
 
+Quality _limit(int? most) => most == null ? Quality.best : Quality.upTo(most);
+
 void main() {
   test('offers only qualities that change something', () {
     expect(listQualities(), qualitySteps);
@@ -47,7 +49,7 @@ void main() {
 
   test('measures nothing at home', () async {
     final ctx = TestContext(isAtHome: true);
-    ctx.device.maxBitrateAway.value = 4000000;
+    ctx.device.qualityAway.value = const Quality.upTo(4000000);
 
     expect(await ctx.sut.getLimit(), (chosen: null, measured: null));
     expect(ctx.speedTests, isEmpty);
@@ -56,8 +58,8 @@ void main() {
   test('uses the choice made for elsewhere', () async {
     final ctx = TestContext(isAtHome: false);
     ctx.device
-      ..maxBitrate.value = 80000000
-      ..maxBitrateAway.value = 4000000;
+      ..quality.value = const Quality.upTo(80000000)
+      ..qualityAway.value = const Quality.upTo(4000000);
 
     expect(await ctx.sut.getLimit(), (chosen: 4000000, measured: null));
     expect(ctx.speedTests, isEmpty);
@@ -95,7 +97,7 @@ void main() {
     expect(await ctx.sut.getKnownLimit(), limit);
     ctx.now = ctx.now.add(speedTestLifetime);
     expect(await ctx.sut.getKnownLimit(), isNull);
-    ctx.device.maxBitrateAway.value = 4000000;
+    ctx.device.qualityAway.value = const Quality.upTo(4000000);
     expect(await ctx.sut.getKnownLimit(), (chosen: 4000000, measured: null));
   });
 
@@ -129,8 +131,8 @@ void main() {
     test('a video begins with a careful quality, and nothing is asked or tried out', () async {
       final ctx = TestContext(isAtHome: false)..network.way.value = _mobile;
       ctx.device
-        ..maxBitrate.value = 80000000
-        ..maxBitrateAway.value = 20000000;
+        ..quality.value = const Quality.upTo(80000000)
+        ..qualityAway.value = const Quality.upTo(20000000);
 
       expect(await ctx.sut.getLimit(), (chosen: costlyBitrate, measured: null));
       expect(await ctx.sut.getKnownLimit(), (chosen: costlyBitrate, measured: null));
@@ -141,10 +143,10 @@ void main() {
       test('the choice of ${chosen ?? 'no limit'} counts, and changes no other', () async {
         final ctx = TestContext(isAtHome: false)..network.way.value = _mobile;
 
-        (await ctx.sut.getQuality()).value = chosen;
+        (await ctx.sut.getQuality()).value = _limit(chosen);
 
         expect(await ctx.sut.getLimit(), (chosen: chosen, measured: null));
-        expect((ctx.device.maxBitrate.value, ctx.device.maxBitrateAway.value), (null, null));
+        expect((ctx.device.quality.value, ctx.device.qualityAway.value), (Quality.best, Quality.automatic));
         expect(ctx.server.requests, isEmpty);
       });
     }
@@ -158,15 +160,15 @@ void main() {
     ]) {
       test('music has ${limit ?? 'no limit'} with $everywhere everywhere and $costly there', () async {
         final ctx = TestContext(isAtHome: true)
-          ..device.maxMusicBitrate.value = everywhere
-          ..device.maxMusicBitrateCostly.value = costly;
+          ..device.musicQuality.value = _limit(everywhere)
+          ..device.musicQualityCostly.value = _limit(costly);
 
-        expect((ctx.sut.musicLimit, ctx.sut.musicQuality), (limitAtHome, ctx.device.maxMusicBitrate));
+        expect((ctx.sut.musicLimit, ctx.sut.musicQuality), (limitAtHome, ctx.device.musicQuality));
         ctx.network.way.value = _mobile;
 
         expect(ctx.sut.musicLimit, limit);
         expect(await ctx.sut.getLimit(isMusic: true), (chosen: limit, measured: null));
-        expect(ctx.sut.musicQuality, ctx.device.maxMusicBitrateCostly);
+        expect(ctx.sut.musicQuality, ctx.device.musicQualityCostly);
       });
     }
   });

@@ -24,6 +24,7 @@ import 'play_queue.dart';
 import 'playback.dart';
 import 'playback_director.dart';
 import 'player.dart';
+import 'quality.dart';
 import 'sleep_timer.dart';
 import 'still_watching.dart';
 import 'track_memory.dart';
@@ -107,8 +108,8 @@ class QueuePlayer {
     playback.state.listen((_) => _noteOutage());
     state.listen((_) => _noteOutage());
     _stopListening = [
-      device.maxMusicBitrate.listen((_) => _onMusicQuality()),
-      device.maxMusicBitrateCostly.listen((_) => _onMusicQuality()),
+      device.musicQuality.listen((_) => _onMusicQuality()),
+      device.musicQualityCostly.listen((_) => _onMusicQuality()),
       connection.listen(() => unawaited(_onLine())),
     ];
   }
@@ -649,15 +650,17 @@ class QueuePlayer {
           );
   }
 
-  /// Holds from now on, wherever this device is now. Null plays the best that gets through.
-  Future<void> setQuality(int? maxBitrate) async {
+  /// Holds from now on, wherever this device is now. Null goes back to how it was before anyone chose.
+  Future<void> setQuality(Quality? quality) async {
     if (_isHeard) {
-      _connection.musicQuality.value = maxBitrate;
+      final setting = _connection.musicQuality;
+      setting.value = quality ?? setting.initial;
       return;
     }
 
     final attempt = _attempt;
-    (await _connection.getQuality()).value = maxBitrate;
+    final setting = await _connection.getQuality();
+    setting.value = quality ?? setting.initial;
     final limit = await _connection.getLimit();
     if (attempt == _attempt && !isIdle) {
       await playback.setMaxBitrate(limit.chosen, measuredBitrate: limit.measured);

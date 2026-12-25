@@ -334,13 +334,13 @@ void main() {
   test('music has a quality of its own', () async {
     final ctx = MusicContext();
     ctx.preferences
-      ..maxBitrate.value = 8000000
-      ..maxMusicBitrate.value = 320000;
+      ..quality.value = const Quality.upTo(8000000)
+      ..musicQuality.value = const Quality.upTo(320000);
 
     await ctx.player.playAll(ctx.songs);
 
     expect(ctx.player.playback.state.value.maxBitrate, 320000);
-    ctx.preferences.maxMusicBitrate.value = 128000;
+    ctx.preferences.musicQuality.value = const Quality.upTo(128000);
     await pumpEventQueue();
 
     expect(ctx.player.playback.state.value.maxBitrate, 128000);
@@ -350,10 +350,13 @@ void main() {
     final ctx = MusicContext();
     await ctx.player.playAll(ctx.songs);
 
-    await ctx.player.setQuality(320000);
+    await ctx.player.setQuality(const Quality.upTo(320000));
     await pumpEventQueue();
 
-    expect((ctx.preferences.maxBitrate.value, ctx.preferences.maxMusicBitrate.value), (null, 320000));
+    expect(
+      (ctx.preferences.quality.value, ctx.preferences.musicQuality.value),
+      (Quality.best, const Quality.upTo(320000)),
+    );
     expect(ctx.player.playback.state.value.maxBitrate, 320000);
   });
 
@@ -365,7 +368,7 @@ void main() {
           'Id': 'u1',
           'Policy': UserPolicy.of(enableAudioPlaybackTranscoding: false).json,
         }
-        ..preferences.maxMusicBitrate.value = 192000;
+        ..preferences.musicQuality.value = const Quality.upTo(192000);
       await ctx.profile.load();
     });
 
@@ -383,7 +386,7 @@ void main() {
     test('is not disturbed when the choice changes', () async {
       await ctx.player.playAll(ctx.songs);
 
-      ctx.preferences.maxMusicBitrate.value = 128000;
+      ctx.preferences.musicQuality.value = const Quality.upTo(128000);
       await pumpEventQueue();
 
       expect(asked(), [qualitySteps.first]);
@@ -667,12 +670,12 @@ void main() {
 
   test('a player nobody needs any more does not listen to the settings of the device', () async {
     final ctx = MusicContext();
-    final before = ctx.preferences.maxMusicBitrate.listenerCount;
+    final before = ctx.preferences.musicQuality.listenerCount;
 
     await ctx.player.playAll(ctx.songs);
     await ctx.player.close();
 
-    expect(ctx.preferences.maxMusicBitrate.listenerCount, before);
+    expect(ctx.preferences.musicQuality.listenerCount, before);
   });
 
   test('keepCurrent leaves only the song playing, also after shuffling ends', () async {

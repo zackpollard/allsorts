@@ -9,6 +9,7 @@ import '../library/library.dart';
 import '../music/media_entry.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
+import '../playback/quality.dart';
 import '../playback/queue_player.dart';
 import '../playback/viewing_settings.dart';
 import '../ports.dart';
@@ -363,7 +364,7 @@ class RemoteCommands {
 
   Future<void> _setQuality(int? bitrate) async {
     if (_isOpen) {
-      await _player.setQuality(bitrate == null || bitrate <= 0 ? null : bitrate);
+      await _player.setQuality(bitrate == null || bitrate <= 0 ? null : Quality.upTo(bitrate));
     }
   }
 

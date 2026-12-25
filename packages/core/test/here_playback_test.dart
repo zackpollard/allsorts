@@ -235,7 +235,7 @@ void main() {
       ('what it makes of a file that does not play', const TrackChoice(), true),
     ]) {
       test('has the quality that someone chose: $name', () async {
-        sut.preferences.maxBitrate.value = 4000000;
+        sut.preferences.quality.value = const Quality.upTo(4000000);
         if (isBroken) {
           sut.device.failures.add('broken');
         }
@@ -257,7 +257,7 @@ void main() {
 
     test('has the quality that is chosen while the film plays from here', () async {
       await sut.play('film');
-      await ctx.run(() => sut.player.setQuality(4000000));
+      await ctx.run(() => sut.player.setQuality(const Quality.upTo(4000000)));
       expect(sut.uri, fileUri);
       await ctx.run(sut.player.playback.drawInSubtitles);
       expect(limits, [4000000]);
