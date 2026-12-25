@@ -30,14 +30,17 @@ import 'unnoted.dart';
 
 /// What is about whoever is watching, and everyone else here within reach. Across the room it is a menu.
 Future<void> openPersonMenu(BuildContext context) async {
+  // What is on a page can change while this is open, such as when the server does not answer. What holds all pages stays
+  // for as long as this person does.
+  final pages = Navigator.of(context).context;
   if (!ServicesScope.of(context).platform.isNear) {
-    return choosePerson(context, more: [..._together(context), ?_unnoted(context)]);
+    return choosePerson(pages, more: [..._together(pages), ?_unnoted(pages)]);
   }
 
   final next = await Navigator.of(
     context,
-  ).push(OverRoute<VoidCallback>((_) => _PersonSheet(page: context), from: context));
-  if (context.mounted) {
+  ).push(OverRoute<VoidCallback>((_) => _PersonSheet(pages: pages), from: context));
+  if (pages.mounted) {
     next?.call();
   }
 }
@@ -75,10 +78,10 @@ Option<VoidCallback>? _unnoted(BuildContext context) {
 
 /// Returns what comes next, once it is out of the way.
 class _PersonSheet extends StatefulWidget {
-  const _PersonSheet({required this.page});
+  const _PersonSheet({required this.pages});
 
-  /// Where it was opened, for what comes after it.
-  final BuildContext page;
+  /// Where what comes after it opens.
+  final BuildContext pages;
 
   @override
   State<_PersonSheet> createState() => _PersonSheetState();
@@ -103,7 +106,7 @@ class _PersonSheetState extends State<_PersonSheet> {
   void _leaveFor(VoidCallback next) => Navigator.of(context).pop(next);
 
   void _openSettings() => unawaited(
-    Navigator.of(widget.page).push(
+    Navigator.of(widget.pages).push(
       screenRoute<void>(
         PlaceScreen(
           title: t('settings'),
@@ -114,10 +117,10 @@ class _PersonSheetState extends State<_PersonSheet> {
   );
 
   void _select(Account? account) => switch (account) {
-    null => _leaveFor(() => addPerson(widget.page)),
+    null => _leaveFor(() => addPerson(widget.pages)),
     // They are here already.
     Account(:final id) when id == _session.account.id => Navigator.of(context).pop(),
-    Account(isSignedOut: true) => _leaveFor(() => unawaited(switchTo(widget.page, account))),
+    Account(isSignedOut: true) => _leaveFor(() => unawaited(switchTo(widget.pages, account))),
     _ => unawaited(switchTo(context, account)),
   };
 
@@ -169,16 +172,16 @@ class _PersonSheetState extends State<_PersonSheet> {
             isAutofocused: !_hasOthers,
             onSelect: (option) => _leaveFor(option.value),
             options: [
-              ..._together(widget.page).reversed,
+              ..._together(widget.pages).reversed,
               Option(
-                value: () => unawaited(openDeviceApproval(widget.page)),
+                value: () => unawaited(openDeviceApproval(widget.pages)),
                 label: t('sign_in_tv'),
                 detail: t('sign_in_tv_detail'),
                 icon: AppIcons.devices,
               ),
-              ?_unnoted(widget.page),
+              ?_unnoted(widget.pages),
               if (people.length == 1)
-                Option(value: () => addPerson(widget.page), label: t('add_person'), icon: AppIcons.add),
+                Option(value: () => addPerson(widget.pages), label: t('add_person'), icon: AppIcons.add),
             ],
           ),
         ),
@@ -212,7 +215,7 @@ class _PersonSheetState extends State<_PersonSheet> {
               focusNode: manage,
               isQuiet: true,
               actions: [
-                RowAction(label: t('manage'), onSelect: () => _leaveFor(() => unawaited(managePeople(widget.page)))),
+                RowAction(label: t('manage'), onSelect: () => _leaveFor(() => unawaited(managePeople(widget.pages)))),
               ],
             ),
           ],

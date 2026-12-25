@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/avatar.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/option_menu.dart';
@@ -101,6 +103,32 @@ void main() {
 
       expect(find.byType(ConnectScreen), findsOneWidget);
       await ctx.finish();
+    });
+
+    testWidgets('still does what is chosen when the server turns out to be away while it is open', (tester) async {
+      final ctx = await open(tester, others: [_amy]);
+      final kept = {...ctx.platform.store.values};
+      await ctx.finish();
+      for (final (choose, page) in [
+        ((TestContext ctx) => tap(ctx, face('Add')), ConnectScreen),
+        ((ctx) => tap(ctx, find.descendant(of: sheet, matching: find.byIcon(AppIcons.settings))), SettingsView),
+        ((ctx) => tap(ctx, onSheet('Manage')), PeopleScreen),
+      ]) {
+        final views = Completer<Object?>();
+        final away = TestContext(tester, {'GET /UserViews': (ApiRequest _) => views.future});
+        away.platform.store.values.addAll(kept);
+        await away.start(isSignedIn: false, phone: _phone);
+        await openSheet(away);
+
+        views.completeError(const ServerUnreachable(''));
+        await away.settle();
+        expect(find.byType(PlacesBar), findsNothing);
+        await choose(away);
+
+        expect(sheet, findsNothing);
+        expect(find.byType(page), findsOneWidget);
+        await away.finish();
+      }
     });
 
     testWidgets('has everyone at its foot, whoever has a PIN with a lock, and is whole on every screen', (
