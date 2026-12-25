@@ -227,6 +227,7 @@ class _ItemListViewState extends State<ItemListView> {
     groups: _query.filterGroups,
     choices: _query.choices,
     options: _options,
+    count: _library.choiceCount(_query, known: _items.total),
     onChanged: _filter,
   );
 

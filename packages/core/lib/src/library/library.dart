@@ -15,6 +15,7 @@ import 'paged_list.dart';
 class Library {
   Library({required JellyfinClient client, required Logger logger})
     : _client = client,
+      _logger = logger,
       _source = ItemSource(client),
       browse = Browse(client: client, logger: logger);
 
@@ -35,6 +36,7 @@ class Library {
   };
 
   final JellyfinClient _client;
+  final Logger _logger;
   final ItemSource _source;
   final Browse browse;
   String? _lastSurprise;
@@ -96,6 +98,13 @@ class Library {
   Future<int> findLetter(ItemQuery query, String letter) => _source.findLetter(query, letter);
 
   FilterOptions filterOptions(ItemQuery query) => FilterOptions(client: _client, query: query);
+
+  /// [known] is how many there are now.
+  ChoiceCount choiceCount(ItemQuery query, {int? known}) => ChoiceCount(
+    known: known,
+    logger: _logger,
+    count: (choices) => _source.count(query.copyWith(choices: choices)),
+  );
 
   /// Everything about one item, including its media versions.
   Future<BaseItemDto> getItem(String id) => _client.library.getItem(itemId: id);

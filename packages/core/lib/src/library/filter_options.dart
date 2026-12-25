@@ -1,6 +1,8 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../observable.dart';
 import '../once.dart';
+import '../ports.dart';
 import 'item_filters.dart';
 import 'item_query.dart';
 
@@ -70,4 +72,33 @@ class FilterOptions {
     enableUserData: false,
     enableTotalRecordCount: false,
   );
+}
+
+/// How many of a list someone would see with choices that they are still making.
+class ChoiceCount {
+  ChoiceCount({int? known, required Logger logger, required Future<int> Function(FilterChoices choices) count})
+    : total = Observable(known),
+      _logger = logger,
+      _count = count;
+
+  final Logger _logger;
+  final Future<int> Function(FilterChoices choices) _count;
+
+  /// Null while nobody knows.
+  final Observable<int?> total;
+  int _attempt = 0;
+
+  /// Only the answer to the last question counts, however late the others come.
+  Future<void> ask(FilterChoices choices) async {
+    final attempt = ++_attempt;
+    total.value = null;
+    try {
+      final count = await _count(choices);
+      if (attempt == _attempt) {
+        total.value = count;
+      }
+    } on Exception catch (error) {
+      _logger.debug('A list was not counted: $error');
+    }
+  }
 }
