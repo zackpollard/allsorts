@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/link_section.dart';
 import '../../components/load_view.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
@@ -59,7 +60,7 @@ class SeasonRows extends StatefulWidget {
 class _SeasonRowsState extends State<SeasonRows> {
   /// So many hold the place of those that are on their way.
   static const _expected = 4;
-  static const _lineHeight = 48.0;
+  static const _emptyHeight = 48.0;
   static const _failureHeight = 230.0;
 
   /// Before what comes after them.
@@ -109,15 +110,15 @@ class _SeasonRowsState extends State<SeasonRows> {
 
   List<Section> _rowsOf(List<BaseItemDto> episodes) {
     if (episodes.isEmpty) {
-      return [_line('episodes-none', t('library_empty'), onSelect: null)];
+      return [_buildEmpty()];
     }
 
     final (:first, :end) = _findFold(episodes);
     return [
-      if (first > 0) _line('episodes-before', plural('earlier_episodes', first), onSelect: () => _unfold(_withEarlier)),
+      if (first > 0) _link('episodes-before', plural('earlier_episodes', first), onSelect: () => _unfold(_withEarlier)),
       for (var index = first; index < end; index++) _episode(index, episodes[index]),
       if (end < episodes.length)
-        _line('episodes-after', plural('more_episodes', episodes.length - end), onSelect: () => _unfold(_withLater)),
+        _link('episodes-after', plural('more_episodes', episodes.length - end), onSelect: () => _unfold(_withLater)),
       Section(
         id: 'episodes-end',
         height: _end,
@@ -184,33 +185,19 @@ class _SeasonRowsState extends State<SeasonRows> {
   );
 
   /// Stands for those that are not shown.
-  Section _line(String id, String text, {required VoidCallback? onSelect}) => Section(
-    id: id,
-    height: _lineHeight * RoomText.growthOf(context),
-    isRow: true,
-    canFocus: onSelect != null,
-    builder: (node, {required isAutofocused}) => onSelect == null
-        ? Padding(
-            padding: Room.marginsOf(context),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(text, style: TextStyles.small),
-            ),
-          )
-        : SingleStop(
-            focusNode: node,
-            onSelect: onSelect,
-            builder: (context, {required isFocused}) => Container(
-              padding: Room.marginsOf(context),
-              alignment: AlignmentDirectional.centerStart,
-              color: isFocused ? Palette.focus : Palette.clear,
-              child: Text(
-                text,
-                style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.accent),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
+  Section _link(String id, String text, {required VoidCallback onSelect}) =>
+      linkSection(context, id: id, text: text, onSelect: onSelect);
+
+  Section _buildEmpty() => Section(
+    id: 'episodes-none',
+    height: _emptyHeight * RoomText.growthOf(context),
+    canFocus: false,
+    builder: (_, {required isAutofocused}) => Padding(
+      padding: Room.marginsOf(context),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(t('library_empty'), style: TextStyles.small),
+      ),
+    ),
   );
 }
