@@ -65,6 +65,8 @@ class BroadButton extends StatelessWidget {
     this.isOn = false,
     this.isCentered = true,
     this.isIconOnly = false,
+    this.isQuiet = false,
+    this.hasLineForDetail = false,
   });
 
   /// Between two of them.
@@ -88,17 +90,29 @@ class BroadButton extends StatelessWidget {
   /// Whether it is no wider than its icon needs. The name is still read aloud.
   final bool isIconOnly;
 
+  /// Whether it has no ground until the highlight is on it.
+  final bool isQuiet;
+
+  /// See [ButtonName.hasLineForDetail].
+  final bool hasLineForDetail;
+
   /// Whether all [labels] fit into so many [lines] on buttons without an icon that are so [wide].
   static bool canHold(Iterable<String> labels, {required double wide, int lines = 1, required BuildContext around}) =>
       _canHold(labels, TextStyles.label, wide: wide - _padding.horizontal, lines: lines, around: around);
 
   @override
   Widget build(BuildContext context) {
-    final color = isFocused ? Palette.onFocus : (isOn ? Palette.accent : Palette.text);
+    final color = switch (this) {
+      BroadButton(isFocused: true) => Palette.onFocus,
+      BroadButton(isOn: true) => Palette.accent,
+      BroadButton(isQuiet: true) => Palette.textMuted,
+      _ => Palette.text,
+    };
     return _Ground(
       label: [label, ?detail].join(', '),
       isFocused: isFocused,
       isOn: isOn,
+      isBare: isQuiet,
       height: height,
       width: isIconOnly ? height : 0,
       padding: _padding,
@@ -112,6 +126,7 @@ class BroadButton extends StatelessWidget {
               child: ButtonName(
                 label,
                 detail: detail,
+                hasLineForDetail: hasLineForDetail,
                 color: color,
                 isFocused: isFocused,
                 textAlign: isCentered ? TextAlign.center : TextAlign.start,
@@ -130,6 +145,7 @@ class ButtonName extends StatelessWidget {
     this.label, {
     super.key,
     this.detail,
+    this.hasLineForDetail = false,
     required this.color,
     required this.isFocused,
     this.textAlign = TextAlign.start,
@@ -142,6 +158,9 @@ class ButtonName extends StatelessWidget {
 
   /// Such as how much is left of a film.
   final String? detail;
+
+  /// Whether that is below the [label] also where one line has room for both.
+  final bool hasLineForDetail;
   final Color color;
   final bool isFocused;
   final TextAlign textAlign;
@@ -159,11 +178,15 @@ class ButtonName extends StatelessWidget {
 
     return Text.rich(
       TextSpan(
-        text: '$label$_gap',
+        text: '$label${hasLineForDetail ? '\n' : _gap}',
         children: [
           TextSpan(
             text: detail.replaceAll(' ', _solidSpace),
-            style: TextStyle(color: isFocused ? Palette.surfaceRaised : Palette.textMuted),
+            style: TextStyle(
+              color: isFocused ? Palette.surfaceRaised : Palette.textMuted,
+              fontSize: hasLineForDetail ? TextStyles.small.fontSize : null,
+              fontWeight: hasLineForDetail ? TextStyles.small.fontWeight : null,
+            ),
           ),
         ],
       ),
@@ -207,6 +230,7 @@ class _Ground extends StatelessWidget {
     required this.label,
     required this.isFocused,
     required this.isOn,
+    this.isBare = false,
     required this.height,
     this.width = 0,
     required this.padding,
@@ -216,6 +240,7 @@ class _Ground extends StatelessWidget {
   final String label;
   final bool isFocused;
   final bool isOn;
+  final bool isBare;
 
   /// At least. Large texts need more.
   final double height;
@@ -233,7 +258,7 @@ class _Ground extends StatelessWidget {
       constraints: BoxConstraints(minHeight: height, minWidth: width),
       padding: padding,
       decoration: BoxDecoration(
-        color: isFocused ? Palette.focus : Palette.surfaceRaised,
+        color: isFocused ? Palette.focus : (isBare ? Palette.clear : Palette.surfaceRaised),
         borderRadius: BorderRadius.circular(Sizes.radius),
       ),
       child: child,

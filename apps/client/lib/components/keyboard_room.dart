@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui' show clampDouble;
 
 import 'package:flutter/widgets.dart';
@@ -52,8 +53,9 @@ class _KeyboardRoomState extends State<KeyboardRoom> {
 
   double _findShift() {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final text = keyboard > 0 ? DeskText.inUse?.context.findRenderObject() as RenderBox? : null;
-    if (text == null) {
+    final field = keyboard > 0 ? DeskText.inUse?.context : null;
+    final text = field?.findRenderObject() as RenderBox?;
+    if (text == null || field?.findAncestorWidgetOfExactType<AboveKeyboard>() != null) {
       return 0;
     }
 
@@ -67,4 +69,32 @@ class _KeyboardRoomState extends State<KeyboardRoom> {
     offset: Offset(0, -_shift),
     child: KeyedSubtree(key: _pages, child: widget.child),
   );
+}
+
+/// Ends a page above the keyboard of the system, for one that scrolls: then nothing on it is out of reach while someone
+/// types. Inside, that is the whole screen. Such a page stays where it is, see [KeyboardRoom].
+class AboveKeyboard extends StatelessWidget {
+  const AboveKeyboard({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final keyboard = media.viewInsets.bottom;
+    // The keyboard covers what the system has down there.
+    final edges = media.viewPadding.copyWith(bottom: max(0, media.viewPadding.bottom - keyboard));
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: MediaQuery(
+        data: media.copyWith(
+          size: Size(media.size.width, max(0, media.size.height - keyboard)),
+          padding: edges,
+          viewPadding: edges,
+          viewInsets: EdgeInsets.zero,
+        ),
+        child: child,
+      ),
+    );
+  }
 }

@@ -833,7 +833,7 @@ void main() {
   });
 
   testWidgets('with more room every row is one line, and only below a video they are tiles', (tester) async {
-    for (final kind in RowKind.values) {
+    for (final kind in RowKind.values.where((kind) => kind != RowKind.steps)) {
       await show(
         tester,
         RoomScope(
@@ -850,6 +850,33 @@ void main() {
       expect(find.byType(ButtonTile), kind == RowKind.tiles ? findsNWidgets(3) : findsNothing);
       expect(find.byType(BroadButton), findsNothing);
       expect(tester.getCenter(find.text('Play')).dy, tester.getCenter(find.text('More')).dy);
+    }
+  });
+
+  testWidgets('steps are below each other also with more room, with what they are about in a second line', (
+    tester,
+  ) async {
+    for (final step in RoomStep.values) {
+      await show(
+        tester,
+        RoomScope(
+          room: Room(step: step),
+          child: ButtonRow(
+            kind: RowKind.steps,
+            actions: [
+              RowAction(label: 'Home', detail: 'http://10.0.0.2:8096', onSelect: () {}),
+              RowAction(label: 'Other', isQuiet: true, onSelect: () {}),
+            ],
+          ),
+        ),
+      );
+
+      final home = tester.getRect(find.text('Home\nhttp://10.0.0.2:8096', findRichText: true));
+      expect(tester.getRect(find.text('Other')).top, greaterThan(home.bottom));
+      expect(
+        [for (final button in tester.widgetList<BroadButton>(find.byType(BroadButton))) button.isQuiet],
+        [false, true],
+      );
     }
   });
 }

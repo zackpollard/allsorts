@@ -30,6 +30,7 @@ class RowAction {
     this.count = 0,
     this.isOn = false,
     this.isMain = false,
+    this.isQuiet = false,
     this.isIconOnly = false,
     this.beside,
     this.summons,
@@ -59,6 +60,9 @@ class RowAction {
 
   /// Whether it is the one thing that most people want on this page. See [RowKind.actions].
   final bool isMain;
+
+  /// Whether few people want it, so that it has no ground of its own. Only among [RowKind.steps].
+  final bool isQuiet;
 
   /// Shows just the icon, where buttons are in one line. The label is still read aloud.
   final bool isIconOnly;
@@ -102,6 +106,10 @@ enum RowKind {
   /// Answers to a question, the most likely one first. All are in sight, also where they do not fit into one line. Only
   /// across the room the remote brings along what does not.
   choices,
+
+  /// What leads on from a page that asks for one thing, as buttons below each other on every page. Those with a detail
+  /// are things to choose, and have it in a second line.
+  steps,
 }
 
 /// Buttons side by side, as one stop for the remote.
@@ -395,7 +403,7 @@ class _ButtonRowState extends State<ButtonRow> {
   bool get _hasLines => switch (widget.kind) {
     RowKind.tools => false,
     RowKind.actions || RowKind.start => Room.of(context).isNarrow,
-    RowKind.tiles => true,
+    RowKind.tiles || RowKind.steps => true,
     RowKind.choices => Room.of(context).isNarrow || Hands.of(context) != null,
   };
 
@@ -420,7 +428,8 @@ class _ButtonRowState extends State<ButtonRow> {
   /// Several lines of them, where one is too short.
   Widget _buildLines() => LayoutBuilder(
     builder: (context, room) {
-      if (widget.kind != RowKind.tiles && !Room.of(context).isNarrow && _findExcess(room.maxWidth) <= 0) {
+      final canBeOne = widget.kind != RowKind.tiles && widget.kind != RowKind.steps && !Room.of(context).isNarrow;
+      if (canBeOne && _findExcess(room.maxWidth) <= 0) {
         return _buildLine();
       }
 
@@ -428,6 +437,7 @@ class _ButtonRowState extends State<ButtonRow> {
         RowKind.actions => _placeActions(room.maxWidth),
         RowKind.start => _Places([_all]),
         RowKind.tiles => _placeTiles(room.maxWidth),
+        RowKind.steps => _Places(_divide(widget.actions.length, perLine: 1)),
         _ => _placeChoices(room.maxWidth),
       };
       return Column(
@@ -528,6 +538,7 @@ class _ButtonRowState extends State<ButtonRow> {
     final isFocused = _hasFocus ? places.standIn(_index) == index : isMain;
     final label = isMore ? t('more') : (widget.kind == RowKind.choices ? action._words : action._fewWords);
     final icon = isMore ? const Icon(AppIcons.more) : action._sign;
+    final isStep = widget.kind == RowKind.steps;
     return Pressable(
       key: _keys[index],
       onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
@@ -540,8 +551,11 @@ class _ButtonRowState extends State<ButtonRow> {
               detail: isMore ? null : action.detail,
               isFocused: isFocused,
               isOn: !isMore && action.isOn,
-              isCentered: isMain || widget.kind == RowKind.choices || _isSmall(index),
+              isCentered:
+                  isMain || widget.kind == RowKind.choices || _isSmall(index) || (isStep && action.detail == null),
               isIconOnly: _isSmall(index),
+              isQuiet: isStep && action.isQuiet,
+              hasLineForDetail: isStep,
             ),
     );
   }
