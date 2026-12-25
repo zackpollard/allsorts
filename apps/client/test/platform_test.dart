@@ -323,6 +323,51 @@ void main() {
         expect(await utf8.decodeStream(await get(sut.address)), '123456');
       });
 
+      test('is not waited for by a player that closes, but goes on for the next one', () async {
+        final rest = Completer<void>();
+        answer = (response) async {
+          response
+            ..bufferOutput = false
+            ..contentLength = 6
+            ..write('123');
+          await response.flush();
+          await rest.future;
+          response.write('456');
+          await response.close();
+        };
+        final relay = LoopbackRelay();
+        final sut = await relay.fetch(piece);
+        final reading = utf8.decodeStream(await get(sut.address));
+
+        relay.hangUp();
+
+        await expectLater(reading.timeout(const Duration(seconds: 5)), throwsA(isA<HttpException>()));
+        expect((await get(sut.address)).statusCode, HttpStatus.notFound);
+        rest.complete();
+        await sut.whole;
+        await relay.offer(() async => 'the list of the next one');
+        expect(await utf8.decodeStream(await get(sut.address)), '123456');
+        expect(asked, 1);
+      });
+
+      test('that the server has not begun with is not waited for either', () async {
+        final begin = Completer<void>();
+        answer = (response) async {
+          await begin.future;
+          await send(response);
+        };
+        final relay = LoopbackRelay();
+        final sut = await relay.fetch(piece);
+        final asking = get(sut.address);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        relay.hangUp();
+
+        expect((await asking.timeout(const Duration(seconds: 5))).statusCode, HttpStatus.badGateway);
+        begin.complete();
+        await sut.whole;
+      });
+
       test('that the server does not have is not there', () async {
         answer = (response) async {
           response.statusCode = HttpStatus.notFound;
@@ -346,6 +391,19 @@ void main() {
       expect(await utf8.decodeStream(await get(uri)), 'read 1');
       expect(await utf8.decodeStream(await get(uri)), 'read 2');
       expect((await get(old)).statusCode, HttpStatus.notFound);
+    });
+
+    test('lets go of a player that closes while it waits for a list', () async {
+      final sut = LoopbackRelay();
+      final uri = await sut.offer(() => Completer<String>().future);
+      final asking = get(uri);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      sut.hangUp();
+
+      expect((await asking.timeout(const Duration(seconds: 5))).statusCode, HttpStatus.notFound);
+      expect((await get(uri).timeout(const Duration(seconds: 5))).statusCode, HttpStatus.notFound);
+      expect(await utf8.decodeStream(await get(await sut.offer(() async => 'the next'))), 'the next');
     });
 
     test('offers a list under a name that no other app can guess', () async {
