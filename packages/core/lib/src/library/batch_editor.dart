@@ -61,15 +61,20 @@ class BatchEditor {
   final Playlists _playlists;
   final Collections _collections;
 
-  /// The same titles with what this person may do with each, which no list says.
-  Future<List<BaseItemDto>> findRights(List<BaseItemDto> titles) async => [
-    for (final ids in _portions(titles))
-      ...(await _client.library.getItems(
-        ids: ids,
-        fields: const [ItemFields.canDelete, ItemFields.canDownload],
-        enableTotalRecordCount: false,
-      )).items,
-  ];
+  /// The same titles with what this person may do with each, which no list says. Those that are gone are left out.
+  Future<List<BaseItemDto>> findRights(List<BaseItemDto> titles) async {
+    final known = {
+      // An address has room for so many.
+      for (final ids in portionsOf([for (final title in titles) title.id!], idsPerRequest))
+        for (final title in (await _client.library.getItems(
+          ids: ids,
+          fields: const [ItemFields.canDelete, ItemFields.canDownload],
+          enableTotalRecordCount: false,
+        )).items)
+          title.id: title,
+    };
+    return [for (final title in titles) ?known[title.id]];
+  }
 
   Future<BatchResult> setPlayed(List<BaseItemDto> titles, {required bool isPlayed, required BatchWork work}) {
     final before = <BaseItemDto>[];
@@ -236,8 +241,4 @@ class BatchEditor {
   }
 
   Future<List<String>> _listEntries(String id) async => (await _client.playlist.getPlaylist(playlistId: id)).itemIds;
-
-  /// An address has room for so many.
-  static Iterable<List<String>> _portions(List<BaseItemDto> titles) =>
-      portionsOf([for (final title in titles) title.id!], idsPerRequest);
 }

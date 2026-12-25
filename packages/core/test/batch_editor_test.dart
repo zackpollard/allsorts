@@ -252,6 +252,19 @@ void main() {
     expect(server.requests.first.uri.queryParametersAll['fields'], ['CanDelete', 'CanDownload']);
   });
 
+  test('findRights keeps the order they were chosen in, and leaves out what is gone', () async {
+    final (sut, _, _) = newSut({
+      'GET /Items': newPage([
+        {'Id': 'a'},
+        {'Id': 'b'},
+      ]),
+    });
+
+    final known = await sut.findRights([newFilm('b'), newFilm('gone'), newFilm('a')]);
+
+    expect(known.map((title) => title.id), ['b', 'a']);
+  });
+
   group('addToPlaylist', () {
     Map<String, Object?> newPlaylist(List<String> before, List<String> after) => {
       'GET /Playlists/p': Sequence([
