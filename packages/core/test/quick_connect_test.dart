@@ -214,13 +214,23 @@ void main() {
     expect(ctx.late.single.userName, 'Ben');
   });
 
-  test('looks for them for a while and not for ever', () async {
+  test('adds them for as long as the server keeps the numbers and lets that phone use them', () async {
+    final ctx = _Context(atPause: {1: (ctx) => ctx.approve('amy', 0), 100: (ctx) => ctx.approve('ben', 1)});
+
+    await ctx.sut.run();
+    await pumpEventQueue(times: 2000);
+
+    expect(ctx.pauses.take(100).skip(1), everyElement(lateGuestInterval));
+    expect(ctx.late.single.userName, 'Ben');
+  });
+
+  test('looks for them no longer than that', () async {
     final ctx = _Context(atPause: {1: (ctx) => ctx.approve('amy', 0)});
 
     await ctx.sut.run();
-    await pumpEventQueue();
+    await pumpEventQueue(times: 2000);
 
-    expect(ctx.pauses.where((pause) => pause == lateGuestInterval), hasLength(12));
+    expect(ctx.pauses.where((pause) => pause == lateGuestInterval), hasLength(120));
   });
 
   for (final (index, person) in ['amy', 'ben'].indexed) {

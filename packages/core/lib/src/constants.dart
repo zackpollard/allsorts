@@ -48,8 +48,9 @@ const moreGuestsLimit = Duration(seconds: 6);
 /// How long it shows who was let in when there are several.
 const welcomeDelay = Duration(seconds: 2);
 
-/// How long it goes on looking for people that a second phone lets in at the same time, and how often.
-const lateGuestLimit = Duration(minutes: 1);
+/// How long it goes on looking for people that a second phone lets in, and how often. The server keeps the numbers for so
+/// long, and tells that phone until then that they are in.
+const lateGuestLimit = Duration(minutes: 10);
 const lateGuestInterval = Duration(seconds: 5);
 
 /// The server hangs up after a minute without a sign of life.
