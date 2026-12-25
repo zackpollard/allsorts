@@ -16,6 +16,7 @@ import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import '../shared/mpv/player_licences.dart';
+import '../shared/window_icon.dart';
 import 'account_seal.dart';
 import 'closed_files.dart';
 import 'late_player.dart';
@@ -27,6 +28,7 @@ import 'windows_discovery.dart';
 class WindowsPlatform extends ComputerPlatform {
   WindowsPlatform._({
     required super.computer,
+    required super.iconChoice,
     required super.files,
     required super.http,
     required VideoLayer layer,
@@ -60,6 +62,7 @@ class WindowsPlatform extends ComputerPlatform {
     Timer(_patience, player.load);
     return WindowsPlatform._(
       computer: computer,
+      iconChoice: WindowIcon(files.store, logger, isPassing: false),
       files: files,
       http: http,
       layer: layer,

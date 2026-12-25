@@ -65,6 +65,11 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${APPLICATION_ID}.desktop"
   DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/applications" COMPONENT Runtime)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../../docs/icon.svg"
   DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/icons/hicolor/scalable/apps" RENAME "${APPLICATION_ID}.svg" COMPONENT Runtime)
+# The others that someone can choose for the window.
+foreach(colour seaGreen moonlight coralReef jellyfinBlue bright)
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/icons/${colour}.svg"
+    DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/icons/hicolor/scalable/apps" RENAME "${APPLICATION_ID}-${colour}.svg" COMPONENT Runtime)
+endforeach()
 
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)

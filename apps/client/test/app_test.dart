@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/app_icon.dart';
 import 'package:client/components/clock.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/qr_view.dart';
@@ -767,6 +768,7 @@ void main() {
       for (final zone in timeZones.keys) 'zone_$zone',
       for (final page in ['profile', 'home', 'playback', 'subtitles', 'screensaver']) ...[page, '${page}_detail'],
       ...['speed', 'server_address', 'address_add'],
+      for (final icon in AppIcon.values) 'app_icon_${keyOf(icon)}',
       for (final sort in ItemSort.values) 'sort_${keyOf(sort)}',
       for (final group in FilterGroup.values) 'filter_${keyOf(group)}',
       for (final choice in FilterChoice.values) 'filter_is_${keyOf(choice)}',

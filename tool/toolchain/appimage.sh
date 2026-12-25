@@ -19,8 +19,9 @@ cp "$here/appimage_licences.txt" "$app/usr/share/licences/$name.txt"
 entry=$(basename "$app"/usr/share/applications/*.desktop)
 { cat "$app/usr/share/applications/$entry"; echo "X-AppImage-Version=$version"; } >"$app/$entry"
 desktop-file-validate "$app/$entry"
-cp "$app"/usr/share/icons/hicolor/scalable/apps/*.svg "$app/"
-cp "$app"/*.svg "$app/.DirIcon"
+icon=${entry%.desktop}.svg
+cp "$app/usr/share/icons/hicolor/scalable/apps/$icon" "$app/"
+cp "$app/$icon" "$app/.DirIcon"
 
 # The same app always makes the same file, whoever builds it and when.
 chmod -R u=rwX,go=rX "$app"

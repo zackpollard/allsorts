@@ -42,7 +42,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
     val hand = if (isInHand) Hand(app, front, picture, messenger) else null
 
     init {
-        Device(app, front, isComingBack).answerOn(messenger)
+        Device(app, front, AppIcons(app, front), isComingBack).answerOn(messenger)
         if (!isInHand) {
             // Not every box at a TV says that it is one, and those that do not have their theme from a tablet.
             front.want("room") { it.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }

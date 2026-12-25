@@ -986,6 +986,26 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** choose Settings > Display > Typeface > "Easier to read": the settings change at once and the highlight stays. Go through the home screen, a page of a title, the guide, a song with lyrics, a book and a video with subtitles, also at the highest level. Change to another person and back.
 
+### ENV-8: the icon of the app
+
+- The icon is three fins in the water, one inside the other, at sunset. No launcher cuts off a fin, whether it makes the icon round, square or something between. Where a system paints all icons in one colour, the fins and the waves stay apart.
+- Settings > Display > App icon has it in six sets of colours: Sunset, Sea green, Moonlight, Coral reef, Jellyfin blue and Bright. They are large there, all in sight at once, each with its name, and the present one is marked. One press or touch is all it takes, and the page stays as it is. A screen reader says the name, and which one it is.
+- The choice belongs to the device and not to a person. It is still there after a new start and after a new version. An icon that the device refuses is not marked, and the app says so.
+- What has the icon that was chosen:
+
+| Device | Where |
+| --- | --- |
+| Android phones and tablets | On the home screen, among all apps and, except on Android 7, in the list of open ones, within a few seconds. An icon that somebody has put on the home screen stays where it is. The app stays open, and music goes on. Where Android speaks of the app itself, as in its settings, it is the one that the app came with |
+| Android TV, Google TV, Fire TV | On the start page, as the icon and as the wide picture, both with the name. Some start pages show it only after the TV was off, and the page says so |
+| iPhone, iPad | Everywhere that iOS shows the app. iOS says so itself, and wants an "OK" for that |
+| Mac | In the Dock and with Cmd+Tab, while the app is open. Everywhere else it stays the one that it came with, and so does the app itself for as long as it is closed |
+| Windows | On the window, on the taskbar and in the Start menu, for good. An app that was pinned to the taskbar keeps the icon it had then, until somebody pins it again. The page says so. The program itself keeps the one that it came with |
+| Linux, on X11 | On the window and wherever the desktop shows that, while the app is open |
+| Linux, on Wayland | Nowhere. The desktop takes the icon from what is installed, so the settings have no such page |
+| Samsung TV | Nowhere, for the same reason |
+
+**Check:** put the app on the home screen, choose Settings > Display > App icon and another one: the app stays open on that page, and the home screen has the new one. Start it from there. Do it again while music plays: nothing is heard of it. Install the same version once more: the icon is still the chosen one, and "opens again after an update" (VER-2) still holds. On a phone switch on icons in one colour: three fins can be told apart. On Windows look at the window, the taskbar and the Start menu, start the app anew and look again. On a Mac quit the app: the Dock has the first one again, and `codesign --verify` finds nothing wrong. Go through the six with a remote, a mouse, a finger and a screen reader.
+
 ## Several devices
 
 ### DEV-1: being controlled from a phone

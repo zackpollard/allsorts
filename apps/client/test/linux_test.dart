@@ -77,6 +77,18 @@ void main() {
     expect(sut.castSearch, isA<LanCastSearch>());
   });
 
+  for (final hasIcon in [true, false]) {
+    test(
+      '${hasIcon ? 'lets' : 'does not let'} someone choose an icon where a window can${hasIcon ? '' : 'not'} have one',
+      () async {
+        PretendComputer(answers: {'hasIcon': hasIcon});
+        final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+
+        expect(sut.iconChoice?.isPassing, hasIcon ? isTrue : isNull);
+      },
+    );
+  }
+
   test('closes its window to end the app', () async {
     final computer = PretendComputer();
     final sut = await LinuxPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);

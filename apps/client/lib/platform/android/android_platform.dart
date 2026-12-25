@@ -13,6 +13,7 @@ import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
+import '../shared/system_icon.dart';
 import '../shared/video_hole.dart';
 import 'android_capabilities.dart';
 import 'android_car.dart';
@@ -25,7 +26,7 @@ import 'android_small_window.dart';
 
 class AndroidPlatform implements ClientPlatform {
   AndroidPlatform._(
-    Logger logger, {
+    this._logger, {
     required this.store,
     required AndroidFacts facts,
     required AndroidAbilities abilities,
@@ -37,7 +38,7 @@ class AndroidPlatform implements ClientPlatform {
        _hand = hand,
        _car = car,
        _http = http,
-       _videos = AndroidPlayer(logger);
+       _videos = AndroidPlayer(_logger);
 
   /// What only the package for Android holds, by its name, and the file with its licence. That lies beside the code for
   /// Android, so that no other device gets it.
@@ -68,6 +69,7 @@ class AndroidPlatform implements ClientPlatform {
   /// graphics chip needs a third more than this, because Flutter keeps smaller copies of each picture to draw it small.
   static int choosePictureMemory(int memory) => (memory ~/ 24).clamp(40 << 20, 128 << 20);
 
+  final Logger _logger;
   final AndroidFacts _facts;
   final AndroidAbilities _abilities;
 
@@ -144,6 +146,9 @@ class AndroidPlatform implements ClientPlatform {
 
   @override
   AppMenus? get menus => null;
+
+  @override
+  late final IconChoice iconChoice = SystemIcon(_logger, find: _device.findIcon, show: _device.showIcon);
 
   @override
   int get pictureMemory => choosePictureMemory(_facts.memory);

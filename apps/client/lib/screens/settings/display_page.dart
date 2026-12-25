@@ -6,8 +6,10 @@ import '../../components/zoom_host.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../home_shell.dart';
+import 'icon_page.dart';
 import 'settings_page.dart';
 
 /// Half past six in the evening shows the difference between the two clocks best.
@@ -52,6 +54,7 @@ List<SettingRow> displayRows(BuildContext context) {
       choices: Typeface.values,
       describe: (typeface) => t('typeface_${typeface.name}'),
     ),
+    if (services.platform.iconChoice case final IconChoice choice) iconRow(choice),
     SettingRow.choice(
       reading.clock,
       label: t('clock_format'),

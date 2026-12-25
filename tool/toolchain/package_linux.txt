@@ -37,6 +37,11 @@ usr/lib/stand-ins/libpulse.so.0
 usr/lib/stand-ins/libva-drm.so.2
 usr/lib/stand-ins/libva.so.2
 usr/share/applications/org.everyfin.desktop
+usr/share/icons/hicolor/scalable/apps/org.everyfin-bright.svg
+usr/share/icons/hicolor/scalable/apps/org.everyfin-coralReef.svg
+usr/share/icons/hicolor/scalable/apps/org.everyfin-jellyfinBlue.svg
+usr/share/icons/hicolor/scalable/apps/org.everyfin-moonlight.svg
+usr/share/icons/hicolor/scalable/apps/org.everyfin-seaGreen.svg
 usr/share/icons/hicolor/scalable/apps/org.everyfin.svg
 usr/share/licences/appimage-runtime.txt
 usr/share/licences/dav1d.txt

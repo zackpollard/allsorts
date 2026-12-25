@@ -8,6 +8,7 @@
 
 #include <string>
 
+#include "icon.h"
 #include "next_copy.h"
 
 namespace {
@@ -66,6 +67,11 @@ void Device::Answer(const flutter::MethodCall<flutter::EncodableValue>& call, st
   if (call.method_name() == "keepScreenOn") {
     return screen_.Keep(std::get<bool>(*call.arguments())) ? result->Success()
                                                            : result->Error("failed", "The system does not do it");
+  }
+
+  if (call.method_name() == "showIcon") {
+    show_icon(GetAncestor(view_, GA_ROOT), std::get<std::string>(*call.arguments()));
+    return result->Success();
   }
 
   if (call.method_name() == "close") {

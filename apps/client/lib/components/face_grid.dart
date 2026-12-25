@@ -1,14 +1,20 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../constants.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import 'face.dart';
 import 'pressable.dart';
 import 'room.dart';
 
-/// People as large faces, in as many lines as that takes. For the keys it is one stop.
+/// How large the pictures are, how wide each is together with its name, and how many of them stand beside each other.
+typedef FaceForm = ({double size, double width, int perLine});
+
+/// People as large faces, or anything else with a picture and a name, in as many lines as that takes. For the keys it is
+/// one stop.
 class FaceGrid extends StatefulWidget {
   const FaceGrid({
     super.key,
@@ -16,9 +22,16 @@ class FaceGrid extends StatefulWidget {
     required this.builder,
     required this.onSelect,
     this.onHold,
+    this.form,
     this.initialIndex = 0,
     this.isAutofocused = false,
   });
+
+  /// Between two of them, and between two lines.
+  static const gap = 20.0;
+
+  /// The most that each of them can have in a line of that [width].
+  static double widthIn(double width, {required int perLine}) => (width + gap) / perLine - gap;
 
   final int count;
 
@@ -26,6 +39,9 @@ class FaceGrid extends StatefulWidget {
   final Widget Function(int index, {required double size, required bool isFocused}) builder;
   final ValueChanged<int> onSelect;
   final ValueChanged<int>? onHold;
+
+  /// Null where their number decides.
+  final FaceForm? form;
 
   /// Where the highlight starts.
   final int initialIndex;
@@ -36,8 +52,6 @@ class FaceGrid extends StatefulWidget {
 }
 
 class _FaceGridState extends State<FaceGrid> {
-  static const _gap = 20.0;
-
   /// Wider than a face, for the name below it.
   static const _spare = 28.0;
 
@@ -45,14 +59,20 @@ class _FaceGridState extends State<FaceGrid> {
   static const _few = 4;
 
   late int _index = widget.initialIndex;
+  late List<GlobalKey> _faces = _newFaces();
   int _perLine = 1;
   bool _hasFocus = false;
 
   @override
   void didUpdateWidget(FaceGrid old) {
     super.didUpdateWidget(old);
+    if (widget.count != old.count) {
+      _faces = _newFaces();
+    }
     _index = _index.clamp(0, max(0, widget.count - 1));
   }
+
+  List<GlobalKey> _newFaces() => [for (var index = 0; index < widget.count; index++) GlobalKey()];
 
   int? _neighbour(RemoteKey key) => switch (key) {
     RemoteKey.left when _index % _perLine > 0 => _index - 1,
@@ -64,7 +84,7 @@ class _FaceGridState extends State<FaceGrid> {
 
   bool _onPress(RemotePress press) {
     if (_neighbour(press.key) case final int next) {
-      _highlight(next);
+      _goTo(next);
       return true;
     }
 
@@ -81,22 +101,39 @@ class _FaceGridState extends State<FaceGrid> {
   bool _onTab(TabPress press) {
     final next = press.from(_index, count: widget.count);
     if (next != null) {
-      _highlight(next);
+      _goTo(next);
     }
     return next != null;
   }
 
   void _highlight(int index) => setState(() => _index = index);
 
+  /// A small page may have some of them out of sight.
+  void _goTo(int index) {
+    _highlight(index);
+    final face = _faces[index].currentContext!;
+    if (Scrollable.maybeOf(face) == null) {
+      return;
+    }
+
+    for (final edge in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      unawaited(Scrollable.ensureVisible(face, duration: scrollDuration, alignmentPolicy: edge));
+    }
+  }
+
   /// Few people are easier to hit, and four of them make a square rather than three and one.
-  static ({double size, int perLine}) _measure(double width, {required int count, required bool isLow}) {
+  static FaceForm _measure(double width, {required int count, required bool isLow}) {
     final size = switch (count) {
       _ when isLow => 88.0,
       <= _few => 120.0,
       _ => 96.0,
     };
-    final most = max(1, (width + _gap) ~/ (size + _gap));
-    return (size: size, perLine: most == 3 && count == _few ? 2 : min(most, max(1, count)));
+    final most = max(1, (width + FaceGrid.gap) ~/ (size + FaceGrid.gap));
+    final perLine = most == 3 && count == _few ? 2 : min(most, max(1, count));
+    return (size: size, width: min(size + _spare, FaceGrid.widthIn(width, perLine: perLine)), perLine: perLine);
   }
 
   @override
@@ -108,21 +145,22 @@ class _FaceGridState extends State<FaceGrid> {
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: LayoutBuilder(
       builder: (context, room) {
-        final (:size, :perLine) = _measure(room.maxWidth, count: widget.count, isLow: Room.of(context).isLow);
+        final (:size, :width, :perLine) =
+            widget.form ?? _measure(room.maxWidth, count: widget.count, isLow: Room.of(context).isLow);
         _perLine = perLine;
-        final width = min(size + _spare, (room.maxWidth - _gap * (perLine - 1)) / perLine);
         return Column(
           mainAxisSize: MainAxisSize.min,
-          spacing: _gap,
+          spacing: FaceGrid.gap,
           children: [
             for (var first = 0; first < widget.count; first += perLine)
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: _gap,
+                spacing: FaceGrid.gap,
                 children: [
                   for (var index = first; index < min(first + perLine, widget.count); index++)
                     SizedBox(
+                      key: _faces[index],
                       width: width,
                       child: _face(index, size: size),
                     ),

@@ -136,6 +136,10 @@ class TizenPlatform implements ClientPlatform {
   @override
   AppMenus? get menus => null;
 
+  /// A TV shows what the package came with, and the app shows its icon nowhere itself.
+  @override
+  IconChoice? get iconChoice => null;
+
   /// Posters take little, and a TV has little to spare.
   @override
   int get pictureMemory => 80 << 20;

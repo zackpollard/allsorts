@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../../app_icon.dart';
 import '../shared/computer.dart';
 
 /// What an iPhone or iPad says about itself.
@@ -34,8 +35,20 @@ class IosFacts {
 class IosDevice extends Computer {
   const IosDevice(super.logger);
 
+  static const _iconPrefix = 'AppIcon-';
+
   Future<IosFacts> describe() async =>
       IosFacts.of((await Computer.channel.invokeMapMethod<String, Object?>('describe'))!);
+
+  /// The one that the app came with has no name there.
+  Future<AppIcon> findIcon() async => switch (await Computer.channel.invokeMethod<String>('icon')) {
+    final String name => AppIcon.values.byName(name.substring(_iconPrefix.length)),
+    null => AppIcon.values.first,
+  };
+
+  /// iOS says itself that the icon is another one now.
+  Future<void> showIcon(AppIcon icon) =>
+      Computer.channel.invokeMethod('showIcon', icon == AppIcon.values.first ? null : '$_iconPrefix${icon.name}');
 
   /// Whether iOS keeps this app from a [neighbour] at home, because its owner has said no.
   Future<bool> isKeptFrom(InternetAddress neighbour) async =>

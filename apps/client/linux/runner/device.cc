@@ -1,5 +1,7 @@
 #include "device.h"
 
+#include <gdk/gdkx.h>
+
 #include <cstring>
 
 namespace {
@@ -15,6 +17,12 @@ FlMethodResponse* success(FlValue* value = nullptr) {
 
 FlMethodResponse* failure(const gchar* reason) {
   return FL_METHOD_RESPONSE(fl_method_error_response_new("failed", reason, nullptr));
+}
+
+// The one that the app came with has no name of its own.
+void show_icon(GtkWindow* window, const gchar* name) {
+  g_autofree gchar* own = g_strconcat(APPLICATION_ID, "-", name, nullptr);
+  gtk_window_set_icon_name(window, gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), own) ? own : APPLICATION_ID);
 }
 
 }  // namespace
@@ -49,6 +57,16 @@ FlMethodResponse* Device::Answer(const gchar* method, FlValue* value) {
 
   if (strcmp(method, "keepScreenOn") == 0) {
     return screen_.Keep(fl_value_get_bool(value)) ? success() : failure("Nobody here to ask for it");
+  }
+
+  if (strcmp(method, "hasIcon") == 0) {
+    // On Wayland GTK 3 has no way to say it, and what is installed decides.
+    return success(fl_value_new_bool(GDK_IS_X11_DISPLAY(gdk_display_get_default())));
+  }
+
+  if (strcmp(method, "showIcon") == 0) {
+    show_icon(window_, fl_value_get_string(value));
+    return success();
   }
 
   if (strcmp(method, "close") == 0) {

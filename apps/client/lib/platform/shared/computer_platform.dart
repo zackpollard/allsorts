@@ -19,10 +19,14 @@ import 'window_full_screen.dart';
 /// What is the same on every computer.
 abstract class ComputerPlatform implements ClientPlatform {
   /// [http] fetches the pictures.
-  ComputerPlatform({required this.computer, required KeptFiles files, required HttpClient http})
-    : store = files.store,
-      _cache = files.cache,
-      _http = http {
+  ComputerPlatform({
+    required this.computer,
+    required this.iconChoice,
+    required KeptFiles files,
+    required HttpClient http,
+  }) : store = files.store,
+       _cache = files.cache,
+       _http = http {
     fullScreen = WindowFullScreen(hasWindow: hasWindow);
   }
 
@@ -86,6 +90,9 @@ abstract class ComputerPlatform implements ClientPlatform {
 
   @override
   AppMenus? get menus => null;
+
+  @override
+  final IconChoice? iconChoice;
 
   @override
   final SleepWatch sleep = ComputerSleep();

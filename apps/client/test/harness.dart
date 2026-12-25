@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:client/app.dart';
+import 'package:client/app_icon.dart';
 import 'package:client/components/button_row.dart';
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/desk_text.dart';
@@ -414,6 +415,27 @@ class FakeMenus implements AppMenus {
   void offer(Set<MenuChoice> choices) => offered = choices;
 }
 
+class FakeIconChoice implements IconChoice {
+  FakeIconChoice({this.isPassing = false});
+
+  /// Whether the device refuses.
+  bool isBroken = false;
+
+  @override
+  final bool isPassing;
+
+  @override
+  final Observable<AppIcon?> icon = Observable(null);
+
+  @override
+  Future<bool> choose(AppIcon icon) async {
+    if (!isBroken) {
+      this.icon.value = icon;
+    }
+    return !isBroken;
+  }
+}
+
 class FakeSleep implements SleepWatch {
   late Future<void> Function() fallAsleep;
   late void Function() wakeUp;
@@ -544,6 +566,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeMenus? menus;
+
+  @override
+  FakeIconChoice? iconChoice;
 
   @override
   int get pictureMemory => 80 << 20;

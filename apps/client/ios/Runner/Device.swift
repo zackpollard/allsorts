@@ -31,8 +31,18 @@ final class Device {
       open(UIApplication.openSettingsURLString, result)
     case ("isKeptFrom", let neighbour as String):
       HomeAccess.isDenied(to: neighbour) { result($0) }
+    case ("icon", _):
+      result(UIApplication.shared.alternateIconName)
+    case ("showIcon", let name as String?):
+      showIcon(name, result)
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func showIcon(_ name: String?, _ result: @escaping FlutterResult) {
+    UIApplication.shared.setAlternateIconName(name) { [self] error in
+      DispatchQueue.main.async { result(error.map { self.failure($0.localizedDescription) }) }
     }
   }
 

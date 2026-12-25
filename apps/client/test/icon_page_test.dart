@@ -1,0 +1,165 @@
+import 'package:client/app_icon.dart';
+import 'package:client/components/app_sign.dart';
+import 'package:client/components/focus_frame.dart';
+import 'package:client/icons.dart';
+import 'package:client/screens/settings/icon_page.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'fingers.dart';
+import 'harness.dart';
+
+const _names = ['Sunset', 'Sea green', 'Moonlight', 'Coral reef', 'Jellyfin blue', 'Bright'];
+
+final _signs = find.descendant(of: find.byType(IconPage), matching: find.byType(AppSign));
+
+AppSign _findHighlighted() =>
+    _signs.evaluate().singleWhere((sign) => sign.findAncestorWidgetOfExactType<FocusFrame>()!.isFocused).widget
+        as AppSign;
+
+/// The one with a tick, by its name.
+String _present(WidgetTester tester) {
+  final face = find.ancestor(of: find.byIcon(AppIcons.check), matching: find.byType(Column)).first;
+  return tester.widget<Text>(find.descendant(of: face, matching: find.byType(Text))).data!;
+}
+
+Future<TestContext> _open(
+  WidgetTester tester, {
+  AppIcon? icon = AppIcon.sunset,
+  bool isPassing = false,
+  Size? window,
+  Size? phone,
+  EdgeInsets edges = EdgeInsets.zero,
+  double textScale = 1,
+}) async {
+  final ctx = TestContext(tester, {});
+  ctx.platform.iconChoice = FakeIconChoice(isPassing: isPassing)..icon.value = icon;
+  await ctx.start(window: window, phone: phone, edges: edges, textScale: textScale);
+  await ctx.openSettings('Display');
+  await ctx.choose('App icon');
+  return ctx;
+}
+
+void main() {
+  testWidgets('one press changes the icon, and the page stays', (tester) async {
+    final ctx = await _open(tester, icon: AppIcon.moonlight);
+    expect([for (final name in _names) find.text(name).evaluate().length], everyElement(1));
+    expect((_present(tester), _findHighlighted().icon), ('Moonlight', AppIcon.moonlight));
+
+    await ctx.press([down, left, select]);
+
+    expect(ctx.platform.iconChoice!.icon.value, AppIcon.jellyfinBlue);
+    expect((_present(tester), _findHighlighted().icon), ('Jellyfin blue', AppIcon.jellyfinBlue));
+    await ctx.back();
+    expect(find.text('Jellyfin blue'), findsOneWidget, reason: 'the row says which one it is');
+    expect(ctx.isHighlighted('App icon'), isTrue);
+    await ctx.finish();
+  });
+
+  testWidgets('an icon that the device refuses is not marked', (tester) async {
+    final ctx = await _open(tester);
+    ctx.platform.iconChoice!.isBroken = true;
+
+    await ctx.press([right, select]);
+
+    expect(_present(tester), 'Sunset');
+    expect(find.text('The icon could not be changed'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('nothing is marked before the device has said which one it is', (tester) async {
+    final ctx = await _open(tester, icon: null);
+    expect(find.byIcon(AppIcons.check), findsNothing);
+
+    ctx.platform.iconChoice!.icon.value = AppIcon.bright;
+    await ctx.settle();
+
+    expect(_present(tester), 'Bright');
+    await ctx.finish();
+  });
+
+  testWidgets('a device whose icon stays as it is has no row for it', (tester) async {
+    final ctx = TestContext(tester, {});
+    await ctx.start();
+
+    await ctx.openSettings('Display');
+
+    expect(find.text('Typeface'), findsOneWidget);
+    expect(find.text('App icon'), findsNothing);
+    await ctx.finish();
+  });
+
+  for (final (isPassing, said) in [
+    (false, find.textContaining('home screen')),
+    (true, find.textContaining('while it is open')),
+  ]) {
+    testWidgets('says how far it goes where it ${isPassing ? 'ends with the app' : 'stays'}', (tester) async {
+      final ctx = await _open(tester, isPassing: isPassing);
+
+      expect(said, findsOneWidget);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('a finger chooses one', (tester) async {
+    final ctx = await _open(tester, phone: const Size(390, 844));
+
+    await Fingers(tester).tap(tester.getCenter(_signs.at(3)));
+    await ctx.settle();
+
+    expect(_present(tester), 'Coral reef');
+    await ctx.finish();
+  });
+
+  testWidgets('a screen reader hears the names, and which one it is', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ctx = await _open(tester, icon: AppIcon.seaGreen);
+
+    for (final name in _names) {
+      expect(
+        tester.getSemantics(find.text(name)),
+        isSemantics(label: name, isButton: true, isSelected: name == 'Sea green', isInMutuallyExclusiveGroup: true),
+      );
+    }
+    semantics.dispose();
+    await ctx.finish();
+  });
+
+  for (final (place, window, phone, textScale) in [
+    ('a TV', null, null, 1.0),
+    ('a window', const Size(1100, 700), null, 1.0),
+    ('a phone', null, const Size(390, 844), 1.0),
+    ('a phone on its side', null, const Size(844, 390), 1.0),
+    ('a phone with large texts', null, const Size(390, 844), 1.6),
+  ]) {
+    testWidgets('all of them are in sight on $place', (tester) async {
+      const edges = EdgeInsets.only(top: 24, bottom: 48);
+      final ctx = await _open(tester, window: window, phone: phone, edges: edges, textScale: textScale);
+      final page = (phone == null ? EdgeInsets.zero : edges).deflateRect(tester.getRect(find.byType(IconPage)));
+
+      for (final name in _names) {
+        final text = tester.getRect(find.text(name));
+        expect(page.intersect(text), text, reason: name);
+        final words = tester.renderObject<RenderParagraph>(find.text(name));
+        expect(words.size.width, greaterThanOrEqualTo(words.getMinIntrinsicWidth(double.infinity)), reason: name);
+        expect(words.didExceedMaxLines, isFalse, reason: name);
+      }
+      expect(tester.getSize(_signs.first).width, greaterThanOrEqualTo(56));
+      await ctx.shoot('icons on $place');
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('the keys reach every one in a window that is too low for all', (tester) async {
+    final ctx = await _open(tester, window: const Size(320, 320));
+
+    await ctx.press([down, down, down, right, right]);
+    await ctx.shoot('icons in the smallest window');
+
+    final page = tester.getRect(find.byType(IconPage));
+    final rect = tester.getRect(find.byWidget(_findHighlighted()));
+    expect(page.contains(rect.topLeft) && page.contains(rect.bottomRight), isTrue, reason: '$rect in $page');
+    await ctx.finish();
+  });
+}

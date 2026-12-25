@@ -23,7 +23,13 @@ void main() {
 
   test('the program around the app answers all that a computer is asked', () {
     final asked = {
-      for (final file in ['shared/computer', 'shared/computer_platform', 'shared/input_methods', 'macos/mac_computer'])
+      for (final file in [
+        'shared/computer',
+        'shared/computer_platform',
+        'shared/input_methods',
+        'shared/window_icon',
+        'macos/mac_computer',
+      ])
         for (final match in RegExp(
           r"channel\.invoke\w+(?:<.+>)?\('(\w+)'",
         ).allMatches(File('lib/platform/$file.dart').readAsStringSync()))

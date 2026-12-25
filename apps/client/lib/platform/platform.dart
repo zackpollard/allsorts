@@ -5,6 +5,8 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../app_icon.dart';
+
 /// Pictures from servers. Those that are kept stay on this device as long as there is room.
 abstract interface class PictureStore {
   /// From here, or else from the server, wherever that is by now. One that is not the server's own [isOutside] and comes
@@ -167,6 +169,18 @@ abstract interface class MediaTreeHost {
 /// What people can use the app with, besides a remote.
 typedef AtHand = ({bool touch, bool pointer, bool keyboard});
 
+/// The icon that the device shows for the app.
+abstract interface class IconChoice {
+  /// Null until the device has said which one it is.
+  Observable<AppIcon?> get icon;
+
+  /// Whether it is another one only while the app is open.
+  bool get isPassing;
+
+  /// Returns whether the device did it.
+  Future<bool> choose(AppIcon icon);
+}
+
 /// Everything a platform does its own way. Shared code never asks which platform
 /// it is on; it reads what is supplied here.
 abstract interface class ClientPlatform {
@@ -229,6 +243,9 @@ abstract interface class ClientPlatform {
 
   /// Null where the app has none outside of its window.
   AppMenus? get menus;
+
+  /// Null where the icon stays the one that the app was installed with.
+  IconChoice? get iconChoice;
 
   /// How many bytes of memory pictures may take.
   int get pictureMemory;

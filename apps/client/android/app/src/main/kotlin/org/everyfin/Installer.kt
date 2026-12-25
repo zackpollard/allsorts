@@ -183,7 +183,8 @@ class InstallReceiver : BroadcastReceiver() {
     private fun reopen(context: Context) {
         val age = System.currentTimeMillis() - findNewVersion(context).lastModified()
         if (age in 0..AWAITED_MS) {
-            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            // By the door that is on the home screen, or the system would take it for another page than the one from there.
+            context.packageManager.getLaunchIntentForPackage(context.packageName)?.let(context::startActivity)
         }
     }
 

@@ -1,6 +1,8 @@
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 
+import '../../app_icon.dart';
+
 /// What a device says about itself.
 class AndroidFacts {
   AndroidFacts.of(Map<String, Object?> description)
@@ -66,6 +68,10 @@ class AndroidDevice {
       AndroidFacts.of((await _channel.invokeMapMethod<String, Object?>('describe'))!);
 
   Future<void> keepScreenOn({required bool isOn}) => _channel.invokeMethod<void>('keepScreenOn', isOn);
+
+  Future<AppIcon> findIcon() async => AppIcon.values.byName((await _channel.invokeMethod<String>('icon'))!);
+
+  Future<void> showIcon(AppIcon icon) => _channel.invokeMethod('showIcon', icon.name);
 
   /// The YouTube app knows its own pages only.
   Future<bool> openInYouTube(Uri page) async => (await _channel.invokeMethod<bool>('openInYouTube', '$page'))!;

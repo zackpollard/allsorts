@@ -39,6 +39,9 @@ final class Device {
     case ("allowInputMethods", let isOn as Bool):
       window.allowsInputMethods = isOn
       return nil
+    case ("showIcon", let name as String):
+      showIcon(name)
+      return nil
     case ("close", _):
       // As with Cmd+Q, once this has its answer.
       NSApp.perform(#selector(NSApplication.terminate), with: nil, afterDelay: 0)
@@ -51,6 +54,12 @@ final class Device {
   private func findFolder(_ kind: FileManager.SearchPathDirectory) -> String {
     FileManager.default.urls(for: kind, in: .userDomainMask)[0]
       .appendingPathComponent(Bundle.main.bundleIdentifier!).path
+  }
+
+  /// The Dock goes back to the icon in the bundle when the app ends. That one is part of what is signed, so it stays. It has
+  /// no file here, and nil brings it back.
+  private func showIcon(_ name: String) {
+    NSApp.applicationIconImage = Bundle.main.url(forResource: name, withExtension: "svg").flatMap(NSImage.init(contentsOf:))
   }
 
   private func keepScreenOn(_ isOn: Bool) {

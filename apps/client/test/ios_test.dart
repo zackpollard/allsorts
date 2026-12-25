@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:client/app_icon.dart';
 import 'package:client/platform/ios/ios_capabilities.dart';
 import 'package:client/platform/ios/ios_platform.dart';
 import 'package:client/platform/platform.dart';
@@ -52,6 +53,7 @@ void main() {
     late List<MethodCall> calls;
     late Map<String, Object?> facts;
     late Map<String, Object?> around;
+    String? icon;
 
     setUp(() {
       home = Directory.systemTemp.createTempSync('ios');
@@ -68,7 +70,11 @@ void main() {
       messenger
         ..setMockMethodCallHandler(Computer.channel, (call) async {
           calls.add(call);
-          return call.method == 'describe' ? facts : null;
+          return switch (call.method) {
+            'describe' => facts,
+            'icon' => icon,
+            _ => null,
+          };
         })
         ..setMockMethodCallHandler(_surroundings, (_) async => around)
         ..setMockMethodCallHandler(
@@ -134,6 +140,19 @@ void main() {
         ('open', 'https://example.org/'),
       ]);
     });
+
+    for (final (name, own) in [(null, AppIcon.sunset), ('AppIcon-coralReef', AppIcon.coralReef)]) {
+      test('has iOS keep the icon, by the name ${name ?? 'of none'} for ${own.name}', () async {
+        icon = name;
+        final sut = (await load()).iconChoice;
+        await pumpEventQueue();
+        expect(sut.icon.value, own);
+
+        expect(await sut.choose(own), isTrue);
+
+        expect((calls.last.method, calls.last.arguments), ('showIcon', name));
+      });
+    }
 
     test('does not close itself, as no app for iOS does', () async {
       await (await load()).exit();

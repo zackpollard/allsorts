@@ -13,6 +13,7 @@ import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_capabilities.dart';
 import '../shared/mpv/mpv_player.dart';
 import '../shared/mpv/player_licences.dart';
+import '../shared/window_icon.dart';
 import 'linux_discovery.dart';
 import 'mpv_library.dart';
 import 'sound_outputs.dart';
@@ -23,6 +24,7 @@ class LinuxPlatform extends ComputerPlatform {
     required super.computer,
     required super.files,
     required super.http,
+    required super.iconChoice,
     required Mpv? mpv,
     required VideoTexture texture,
     required Logger logger,
@@ -42,9 +44,13 @@ class LinuxPlatform extends ComputerPlatform {
     final program = File(Platform.resolvedExecutable).parent.path;
     LicenseRegistry.addLicense(() => readPlayerLicences(Directory('$program/share/licences')));
     final computer = Computer(logger);
+    // Wayland leaves the icon of a window to what is installed.
+    final hasIcon = Computer.channel.invokeMethod<bool>('hasIcon');
+    final files = await computer.openFolders();
     return LinuxPlatform._(
       computer: computer,
-      files: await computer.openFolders(),
+      iconChoice: await hasIcon == true ? WindowIcon(files.store, logger) : null,
+      files: files,
       http: http,
       mpv: await opening,
       texture: VideoTexture(),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/app_icon.dart';
 import 'package:client/i18n.dart';
 import 'package:client/platform/android/android_platform.dart';
 import 'package:core/core.dart';
@@ -37,6 +38,7 @@ void main() {
       calls.add(call);
       return switch (call.method) {
         'describe' => description,
+        'icon' => description['icon'],
         'openInYouTube' => call.arguments == 'https://www.youtube.com/watch?v=known',
         _ => null,
       };
@@ -127,6 +129,24 @@ void main() {
     expect(sut.isNear, isFalse);
     expect(sut.use, DeviceUse.shared);
     expect(sut.atHand.value, (touch: false, pointer: false, keyboard: false));
+  });
+
+  test('asks the system which icon it shows, and has it show another one', () async {
+    description['icon'] = 'moonlight';
+    final sut = (await load()).iconChoice;
+    await pumpEventQueue();
+    expect((sut.icon.value, sut.isPassing), (AppIcon.moonlight, false));
+
+    expect(await sut.choose(AppIcon.seaGreen), isTrue);
+
+    expect((calls.last.method, calls.last.arguments), ('showIcon', 'seaGreen'));
+  });
+
+  test('asks for no icon while it starts', () async {
+    await load();
+    await pumpEventQueue();
+
+    expect(calls.map((call) => call.method), isNot(contains('icon')));
   });
 
   test('asks for the sound of the device before it plays', () async {

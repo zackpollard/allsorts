@@ -17,6 +17,7 @@ import '../shared/mpv/mpv_player.dart';
 import '../shared/mpv/player_licences.dart';
 import '../shared/system_cast_search.dart';
 import '../shared/video_hole.dart';
+import '../shared/window_icon.dart';
 import 'mac_computer.dart';
 import 'mac_menus.dart';
 import 'mpv_library.dart';
@@ -26,6 +27,7 @@ class MacPlatform extends ComputerPlatform {
   MacPlatform._({
     required this.deviceName,
     required MacComputer computer,
+    required super.iconChoice,
     required super.files,
     required super.http,
     required Mpv? mpv,
@@ -57,6 +59,7 @@ class MacPlatform extends ComputerPlatform {
     return MacPlatform._(
       deviceName: deviceName,
       computer: computer,
+      iconChoice: WindowIcon(files.store, logger),
       files: files,
       http: http,
       mpv: mpv,

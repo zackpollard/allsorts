@@ -19,6 +19,9 @@ class LowerEdge extends StatefulWidget {
   /// Such as a [PlacesBar].
   final Widget? places;
 
+  /// How high above the places, or the buttons of the system, the page begins to go out.
+  static const fade = 46.0;
+
   /// Such as a [PlayingStrip].
   final Widget? strip;
   final Widget child;
@@ -31,9 +34,6 @@ class _LowerEdgeState extends State<LowerEdge> {
   static const _widestStrip = 720.0;
   static const _lowStripWidth = 340.0;
   static const _placesHeight = 64.0;
-
-  /// How high above the places the page begins to go out.
-  static const _fade = 46.0;
 
   /// The three buttons that Android can have there are higher than this, in its own units, and nothing dims what is behind
   /// them. A line to swipe on is lower, and a page may be seen there.
@@ -190,8 +190,8 @@ class _LowerEdgeState extends State<LowerEdge> {
               left: 0,
               right: 0,
               bottom: 0,
-              height: edges.bottom + _barHeight + _fade,
-              child: const EdgeFade.below(length: _fade),
+              height: edges.bottom + _barHeight + LowerEdge.fade,
+              child: const EdgeFade.below(length: LowerEdge.fade),
             ),
           if (widget.strip case final Widget strip)
             PositionedDirectional(

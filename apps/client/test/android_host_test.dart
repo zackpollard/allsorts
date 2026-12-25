@@ -109,11 +109,32 @@ void main() {
     expect(named, findAll('"([^"]+)"', opened));
   });
 
-  test('is in the start menu of a TV and of anything else, and needs neither a touchscreen nor Wi-Fi', () {
-    expect(findAll('<category android:name="([^"]+)"', manifest), [
-      'android.intent.category.LAUNCHER',
-      'android.intent.category.LEANBACK_LAUNCHER',
-    ]);
+  test('is in the start menu of a TV and of anything else, with one door for each icon and the first one open', () {
+    final doors = {
+      for (final door in RegExp('<activity-alias(.*?)</activity-alias>', dotAll: true).allMatches(manifest))
+        findAll('android:name="[.]icon[.]([^"]+)"', door[1]!).single: door[1]!,
+    };
+
+    expect(doors.keys, AppIcon.values.map((icon) => icon.name));
+    for (final icon in AppIcon.values) {
+      final door = doors[icon.name]!;
+      expect(door, contains('android:targetActivity=".MainActivity"'));
+      expect(door, contains('android:enabled="${icon == AppIcon.values.first}"'));
+      expect(door, contains('android:icon="@drawable/icon_${keyOf(icon)}"'));
+      expect(door, contains('android:banner="@drawable/banner_${keyOf(icon)}"'));
+      expect(findAll('<category android:name="([^"]+)"', door), [
+        'android.intent.category.LAUNCHER',
+        'android.intent.category.LEANBACK_LAUNCHER',
+      ]);
+    }
+    expect(
+      manifest.split('<activity-alias').first,
+      isNot(contains('category.LAUNCHER')),
+      reason: 'nobody could close it',
+    );
+  });
+
+  test('needs neither a touchscreen nor Wi-Fi', () {
     expect(findAll('(<uses-feature[^>]*>)', manifest), everyElement(contains('android:required="false"')));
     expect(findAll('<uses-feature[^>]* android:name="([^"]+)"', manifest), [
       'android.software.leanback',

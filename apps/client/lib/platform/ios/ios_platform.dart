@@ -14,6 +14,7 @@ import '../shared/host_controls.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/surroundings.dart';
+import '../shared/system_icon.dart';
 import '../shared/system_cast_search.dart';
 import '../shared/video_hole.dart';
 import 'ios_capabilities.dart';
@@ -128,6 +129,9 @@ class IosPlatform implements ClientPlatform {
 
   @override
   AppMenus? get menus => null;
+
+  @override
+  late final IconChoice iconChoice = SystemIcon(_device.logger, find: _device.findIcon, show: _device.showIcon);
 
   @override
   int get pictureMemory => choosePictureMemory(_facts.memory);
