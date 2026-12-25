@@ -247,18 +247,32 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('stays what it is while the keys go through the rows', (tester) async {
-      final ctx = await open(tester, phone: null, window: const Size(480, 700));
+    testWidgets('has gone up out of sight as soon as the keys are in the rows, and is what it was after them', (
+      tester,
+    ) async {
+      final ctx = await open(
+        tester,
+        phone: null,
+        window: const Size(480, 700),
+        answers: {
+          'GET /UserViews': newPage([
+            for (var i = 0; i < 5; i++)
+              {'Id': 'films$i', 'Name': 'Films $i', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+          ]),
+        },
+      );
       expect(inHead(find.text('Film 1')), findsOneWidget);
 
-      await ctx.press([down, right, right]);
+      await ctx.press([down]);
+      expect(head, findsNothing);
+      await ctx.press([right, right]);
 
       expect(
         tester.widgetList<ItemCard>(find.byType(ItemCard)).singleWhere((card) => card.isFocused).item.name,
         'Film 3',
       );
       await ctx.press([up]);
-      expect(inHead(find.text('Film 1')), findsOneWidget);
+      expect(inHead(find.text('Film 1')).hitTestable(), findsOneWidget);
       await ctx.press([select]);
       expect(find.byType(PlayerScreen), findsOneWidget);
       await ctx.finish();
