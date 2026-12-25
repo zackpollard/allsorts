@@ -8,6 +8,9 @@ class FakeTime {
 
   DateTime now() => _start.add(_elapsed);
 
+  /// How many timers go on for ever unless somebody ends them.
+  int get repeating => _timers.where((timer) => timer.isActive && timer._every != null).length;
+
   Future<T> run<T>(Future<T> Function() body) => runZoned(
     body,
     zoneSpecification: ZoneSpecification(

@@ -67,6 +67,7 @@ class _Shelf implements PretendedJellyfin {
   @override
   Future<Json> getItem(String id) async {
     _checkHere();
+    await _ctx._answer();
     return newFilm(id);
   }
 
@@ -84,6 +85,7 @@ class _Shelf implements PretendedJellyfin {
     }
 
     _checkHere();
+    await _ctx._answer();
     _ctx.bitrates.add(bitrate);
     final isMeant = source != null;
     return (
@@ -161,7 +163,7 @@ class CastContext {
               ..proof = hex(_proof)
               ..delay = const Duration(seconds: 2),
     };
-    restart();
+    _start();
   }
 
   final FakeTime time;
@@ -189,6 +191,9 @@ class CastContext {
   final places = <String, Duration>{};
   int refusedReports = 0;
   Duration reportTime = Duration.zero;
+
+  /// How long the server takes for each other question of the page.
+  Duration answerTime = Duration.zero;
   final bitrates = <int?>[];
 
   /// The device does not get to the server. With [isStreamless] it only gets no film.
@@ -205,6 +210,8 @@ class CastContext {
 
   late PretendedJellyfinPage page;
   PretendedJellyfinPage Function() newPage = () => throw UnimplementedError();
+
+  Future<void> _answer() async => answerTime > Duration.zero ? await Future<void>.delayed(answerTime) : null;
 
   FakeServer get server => playing.server;
 
@@ -239,6 +246,11 @@ class CastContext {
 
   /// The app begins anew, with what it has kept. Nothing on the devices changes.
   void restart({String address = 'http://server', String? token = 't1'}) {
+    line.drop();
+    _start(address: address, token: token);
+  }
+
+  void _start({String address = 'http://server', String? token = 't1'}) {
     final client = server.client(token: token, address: address);
     final account = newAccount().copyWith(token: () => token);
     final events = line.events(client);
@@ -345,5 +357,9 @@ void check(String description, Future<void> Function(CastContext ctx) body) => t
       ...ctx.playing.logger.errors,
     ], everyElement(isNot(matches(r'token|192\.168|//server'))));
     expect(ctx.devices.values.map((device) => device.lines), everyElement(0));
+    for (final device in ctx.devices.values) {
+      device.leavePage();
+    }
+    expect(time.repeating, 0);
   });
 });

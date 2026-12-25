@@ -81,6 +81,7 @@ class PretendedDevice {
 
   /// What it answers when it is asked for its proof. Nothing when this is null.
   Uint8List? proof;
+  Duration proofTime = Duration.zero;
 
   /// Hears everything and does nothing.
   bool isStuck = false;
@@ -283,7 +284,10 @@ class _Sender {
     switch (message.namespace) {
       case proofNamespace:
         if (_device.proof case final Uint8List proof) {
-          _add(CastMessage.bytes(source: castDevice, target: name!, namespace: proofNamespace, bytes: proof).write());
+          void show() => _add(
+            CastMessage.bytes(source: castDevice, target: name!, namespace: proofNamespace, bytes: proof).write(),
+          );
+          _device.proofTime > Duration.zero ? Timer(_device.proofTime, show) : show();
         }
       case deviceNamespace:
         _do(words);
