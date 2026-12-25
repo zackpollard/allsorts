@@ -52,7 +52,9 @@ class CarWatch(private val app: Context, messenger: BinaryMessenger, private val
     private fun connect() {
         Car.createCar(app, null, Car.CAR_WAIT_TIMEOUT_DO_NOT_WAIT) { car, isReady ->
             this.car = car
-            restrictions = if (isReady) car.getCarManager(CarUxRestrictionsManager::class.java) else null
+            // Asked for by its class it is there from Android 14 on only.
+            restrictions =
+                if (isReady) car.getCarManager(Car.CAR_UX_RESTRICTION_SERVICE) as? CarUxRestrictionsManager else null
             restrictions?.registerListener(::hear)
             look()
         }
