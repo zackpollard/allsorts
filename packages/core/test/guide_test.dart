@@ -91,6 +91,35 @@ void main() {
       expect(ctx.guide.lookAt('c1', noon).now.programme, isNull);
     });
 
+    test('asks for everything again when it is renewed, also for what has just failed', () async {
+      final ctx = LiveTvContext(
+        answers: {
+          'POST /LiveTv/Programs': Sequence([
+            {
+              'Items': [film],
+            },
+            const ServerUnreachable('down'),
+            {'Items': <Object>[]},
+          ]),
+        },
+      );
+      await ctx.guide.load(['c1'], from: noon, to: noon);
+      await ctx.guide.load(['c2'], from: noon, to: noon);
+
+      await ctx.guide.renew();
+      expect(ctx.guide.lookAt('c1', noon).now.programme!.id, 'film');
+      await ctx.guide.load(['c1', 'c2'], from: noon, to: noon);
+
+      expect(ctx.bodies('/LiveTv/Programs').last['ChannelIds'], ['c1', 'c2']);
+      expect(ctx.guide.lookAt('c1', noon).now.programme, isNull);
+    });
+
+    test('says why the channels do not come when it is renewed', () async {
+      final ctx = LiveTvContext(answers: {'GET /LiveTv/Channels': 500});
+
+      await expectLater(ctx.guide.renew(), throwsA(isA<RequestRejected>()));
+    });
+
     test('asks again for an answer that was already old when it came', () async {
       final answer = Completer<Object?>();
       final ctx = LiveTvContext(

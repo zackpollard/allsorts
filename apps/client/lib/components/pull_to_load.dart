@@ -16,14 +16,23 @@ import 'edges.dart';
 /// whole pages: a panel closes when someone pulls it down. When one of these is in another, the list belongs to the
 /// closest one around it.
 class PullToLoad extends StatelessWidget {
-  const PullToLoad({super.key, required this.onLoad, required this.child});
+  const PullToLoad({super.key, required this.onLoad, this.goToStart, required this.child});
 
   /// What it throws is said in passing.
   final Future<void> Function() onLoad;
+
+  /// Leads back to where it begins, for what is no list. Returns false when it is there already.
+  final bool Function()? goToStart;
   final Widget child;
 
-  /// Loads what is on the page [around] again, as if someone had pulled its list down.
-  static void loadIn(BuildContext around) => _findIn(around)?.load();
+  /// Loads what is on the page [around] again, as if someone had pulled its list down. What is no list and was moved goes
+  /// to its start instead.
+  static void loadIn(BuildContext around) {
+    final found = _findIn(around);
+    if (!(found?.widget.goToStart?.call() ?? false)) {
+      found?.load();
+    }
+  }
 
   /// The first one, and of several around each other the closest one to the list.
   static _PullState? _findIn(BuildContext around) {
@@ -39,15 +48,16 @@ class PullToLoad extends StatelessWidget {
   Widget build(BuildContext context) {
     final hands = Hands.of(context);
     final isOnPage = hands != null && (ModalRoute.of(context)?.opaque ?? true);
-    return isOnPage ? _Pull(hands: hands, onLoad: onLoad, child: child) : child;
+    return isOnPage ? _Pull(hands: hands, onLoad: onLoad, goToStart: goToStart, child: child) : child;
   }
 }
 
 class _Pull extends StatefulWidget {
-  const _Pull({required this.hands, required this.onLoad, required this.child});
+  const _Pull({required this.hands, required this.onLoad, required this.goToStart, required this.child});
 
   final Hands hands;
   final Future<void> Function() onLoad;
+  final bool Function()? goToStart;
   final Widget child;
 
   @override

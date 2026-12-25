@@ -40,7 +40,7 @@ class _HomeViewState extends State<HomeView> {
   void initState() {
     super.initState();
     _home.renew();
-    // What is on now moves on while nobody touches anything.
+    // What is on now moves on while nobody touches anything. Under another page too, so that it is right after that.
     _clock = Timer.periodic(programmeTick, (_) => KeptPage.whenShown(context, _home.renew));
   }
 

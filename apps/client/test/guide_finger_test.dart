@@ -10,6 +10,7 @@ import 'package:client/screens/live_tv/programme_band.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
 import 'guide_place.dart';
@@ -55,6 +56,43 @@ void main() {
     expect(number.center.dx, closeTo(logo.center.dx, 1));
     // A mouse has its arrows.
     expect(find.byType(GuideArrow), findsNWidgets(2));
+    await ctx.finish();
+  });
+
+  testWidgets('pressing its place in the bar again leads to now and the first channel, and then loads it anew', (
+    tester,
+  ) async {
+    final server = LiveTvServer(tester, channels: 40);
+    final ctx = await _open(server);
+    final guide = GuideOnScreen(tester);
+    final start = guide.view;
+    final place = find.descendant(of: find.byType(PlacesBar), matching: find.text('Live TV'));
+    Future<List<String>> pressAgain() async {
+      ctx.server.requests.clear();
+      await ctx.fingers.tap(tester.getCenter(place));
+      await ctx.settle();
+      return [for (final request in ctx.server.requests) '${request.method} ${request.uri.path}'];
+    }
+
+    final middle = guide.place.center;
+    await ctx.fingers.pull(middle, middle - const Offset(0, 260));
+    await ctx.fingers.pull(middle, middle - const Offset(260, 0));
+    await ctx.settle();
+    expect(guide.view.row, greaterThan(start.row));
+    expect(guide.view.time, greaterThan(start.time));
+
+    expect(await pressAgain(), isNot(contains('GET /LiveTv/Channels')));
+    expect(guide.view, (row: 0, time: start.time));
+
+    ctx.server.answers['GET /LiveTv/Channels'] = newPage([newChannel(7)]);
+    expect(await pressAgain(), containsAll(['GET /LiveTv/Channels', 'POST $guidePath']));
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text('1'), findsNothing);
+
+    ctx.server.answers['GET /LiveTv/Channels'] = const ServerUnreachable('');
+    await pressAgain();
+    expect(find.text('7'), findsOneWidget);
+    expect(find.text("Can't reach your server"), findsOneWidget);
     await ctx.finish();
   });
 

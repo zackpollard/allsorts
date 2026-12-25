@@ -15,6 +15,7 @@ import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
 import '../../components/observe.dart';
 import '../../components/option_menu.dart';
+import '../../components/pull_to_load.dart';
 import '../../components/room.dart';
 import '../../components/spinner.dart';
 import '../../components/tabbed_view.dart';
@@ -382,6 +383,14 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     _pointUnder(place);
   }
 
+  bool _goToStart() {
+    final isThere = _cursor.top == 0 && !_cursor.place.value.start.isAfter(_cursor.earliest);
+    if (!isThere) {
+      _cursor.moveView(top: 0, start: _cursor.earliest);
+    }
+    return !isThere;
+  }
+
   void _goBy(Duration time) => _cursor.moveView(start: _cursor.place.value.start.add(time));
 
   void _onPull(Offset by) {
@@ -690,7 +699,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
                     setState(() => _hasFocus = hasFocus);
                     _mark.value = _findMark();
                   },
-                  child: _content(),
+                  child: PullToLoad(onLoad: _guide.renew, goToStart: _goToStart, child: _content()),
                 ),
               ),
             ],

@@ -83,6 +83,14 @@ class Guide {
     }
   }
 
+  /// Asks for everything again, as far as it is looked at. What is here stays in view until then. Waits for the channels,
+  /// and throws when they do not come.
+  Future<void> renew() {
+    _failedAt.clear();
+    _expire();
+    return channels.value.renew();
+  }
+
   /// Everything that was loaded still shows, but is asked for again.
   void _expire() {
     _version++;
