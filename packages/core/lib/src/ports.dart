@@ -247,6 +247,7 @@ class FetchOrder {
 
   /// The header that goes with the question.
   final String authorization;
+    this.isPaused = false,
   final FetchLane lane;
 
   /// How many bytes the server says it has. A file of another size is another file.
@@ -266,11 +267,14 @@ class FetchOrder {
   /// does not know how large it is.
   final FileOriginal? original;
 
+  /// Whether somebody has it wait. What there is of it stays.
+  final bool isPaused;
+
   /// Whether a part of it is good for something after a break.
   bool get canGoOn => size != null || isInPieces;
 
-  (String, Uri, String, FetchLane, int?, bool, bool, int?, FileOriginal?) get _facts =>
-      (name, uri, authorization, lane, size, mayCost, isInPieces, about, original);
+  (String, Uri, String, FetchLane, int?, bool, bool, bool, int?, FileOriginal?) get _facts =>
+      (name, uri, authorization, lane, size, mayCost, isPaused, isInPieces, about, original);
 
   @override
   bool operator ==(Object other) => other is FetchOrder && other._facts == _facts;

@@ -207,11 +207,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       ].fold(0, (sum, size) => sum + size),
       phase: switch (reports.length) {
         final count when count == here => FetchPhase.done,
+        _ when wish.isPaused => FetchPhase.waiting,
         _ when count(FetchPhase.running) > 0 => FetchPhase.running,
         _ when count(FetchPhase.waiting) > 0 => FetchPhase.waiting,
         _ => FetchPhase.failed,
       },
-      problem: reports.map((report) => report.problem).nonNulls.firstOrNull,
+      problem: wish.isPaused ? null : reports.map((report) => report.problem).nonNulls.firstOrNull,
     );
   }
 
@@ -382,6 +383,10 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       return null;
     }
   }
+
+  /// Has what is missing of [wish] wait, or go on from where it was.
+  Future<void> pause(DownloadWish wish, {required bool isPaused}) =>
+      _downloads.change(_account.id, wish.key, (wish) => wish.copyWith(isPaused: isPaused));
 
   /// Whether [wish] may go over networks where every byte costs something.
   Future<void> allowCost(DownloadWish wish, {required bool isAllowed}) =>

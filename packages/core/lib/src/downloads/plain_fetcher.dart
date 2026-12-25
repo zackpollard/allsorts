@@ -125,6 +125,7 @@ class PlainFetcher implements Fetcher {
     final FetchOrder(:name, :lane, :isInPieces) = file.order;
     // The name may still be in use for an order that was replaced.
     return file.isReady &&
+        !file.order.isPaused &&
         !_busy.containsKey(name) &&
         _busy.values.where((other) => other.order.lane == lane).length < lane.atOnce &&
         // Others may be watching something that the same server converts.

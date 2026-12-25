@@ -36,6 +36,7 @@ void main() {
     String? path,
     FetchLane lane = FetchLane.videos,
     bool mayCost = false,
+    bool isPaused = false,
     String authorization = 'me',
   }) => FetchOrder(
     name: name,
@@ -44,6 +45,7 @@ void main() {
     lane: lane,
     size: size,
     mayCost: mayCost,
+    isPaused: isPaused,
   );
 
   Future<void> want(PlainFetcher sut, List<FetchOrder> orders) => timers.run(() async {
@@ -470,6 +472,31 @@ void main() {
       source.files['/film'] = Uint8List(1000);
       await want(sut, [order('film')]);
       expect(folder.files, {'film': Uint8List(1000)});
+    });
+
+    test('that somebody has wait stop where they are, let others by and go on from there', () async {
+      source
+        ..files['/other'] = bytesOf(1000)
+        ..hold = () => source.asked.contains('0 /other') ? null : Completer<void>().future;
+      final sut = newFetcher();
+      await want(sut, [order('film'), order('other')]);
+      expect(source.asked, ['0 /film']);
+
+      folder.files['film.1000.part'] = bytesOf(1000).sublist(0, 400);
+      await want(sut, [order('film', isPaused: true), order('other')]);
+      expect(source.asked, ['0 /film', '0 /other']);
+      expect(folder.files.keys, unorderedEquals(['film.1000.part', 'other']));
+      expect(
+        (await look(sut))['film'],
+        isA<FetchReport>().having((report) => report.phase, 'phase', FetchPhase.waiting),
+      );
+      await timers.run(sut.retry);
+      await pumpEventQueue();
+      expect(source.asked, hasLength(2));
+
+      await want(sut, [order('film')]);
+      expect(source.asked.last, '400 /film');
+      expect(folder.files['film'], bytesOf(1000));
     });
 
     test('wait for what is thrown away when they are wanted again', () async {

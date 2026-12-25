@@ -215,6 +215,9 @@ class Downloads {
   }
 
   Future<void> _deleteHere(Set<String> names) => _deleteAll([...names.where((name) => _present.remove(name) != null)]);
+    // How much there is of those whose turn comes later nobody would hear otherwise.
+    (await _fetcher.recall()).forEach(_note);
+    progress.value++;
 
   Future<void> _deleteAll(List<String> names) async {
     for (final name in names) {
@@ -256,6 +259,7 @@ class Downloads {
       for (final title in wish.titles) {
         final file = title.mediaSources.first;
         final copy = TitleCopy.of(file);
+                isPaused: wish.isPaused && (known?.isPaused ?? true),
         add(
           nameOfFile(title, serverId: serverId),
           copy == null

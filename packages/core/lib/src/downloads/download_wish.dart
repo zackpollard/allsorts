@@ -14,6 +14,7 @@ class DownloadWish {
     this.parents = const [],
     this.refused = const {},
     this.mayCost = false,
+    this.isPaused = false,
   });
 
   factory DownloadWish.fromJson(Map<String, Object?> json) => DownloadWish(
@@ -27,6 +28,7 @@ class DownloadWish {
     parents: _readItems(json['parents']),
     refused: {...(json['refused']! as List<Object?>).cast()},
     mayCost: json['mayCost']! as bool,
+    isPaused: json['isPaused'] as bool? ?? false,
   );
 
   final DownloadKind kind;
@@ -47,21 +49,30 @@ class DownloadWish {
   /// Whether it may be fetched where every byte costs something.
   final bool mayCost;
 
+  /// Whether what is still missing waits until this person has it go on.
+  final bool isPaused;
+
   BaseItemDto get item => holder ?? titles.first;
 
   /// The same thing is wanted once.
   String get key => '${kind.name}-${item.id}';
 
-  DownloadWish copyWith({List<BaseItemDto>? titles, List<BaseItemDto>? parents, Set<String>? refused, bool? mayCost}) =>
-      DownloadWish(
-        kind: kind,
-        titles: titles ?? this.titles,
-        addedAt: addedAt,
-        holder: holder,
-        parents: parents ?? this.parents,
-        refused: refused ?? this.refused,
-        mayCost: mayCost ?? this.mayCost,
-      );
+  DownloadWish copyWith({
+    List<BaseItemDto>? titles,
+    List<BaseItemDto>? parents,
+    Set<String>? refused,
+    bool? mayCost,
+    bool? isPaused,
+  }) => DownloadWish(
+    kind: kind,
+    titles: titles ?? this.titles,
+    addedAt: addedAt,
+    holder: holder,
+    parents: parents ?? this.parents,
+    refused: refused ?? this.refused,
+    mayCost: mayCost ?? this.mayCost,
+    isPaused: isPaused ?? this.isPaused,
+  );
 
   Map<String, Object?> toJson() => {
     'kind': kind.name,
@@ -71,6 +82,7 @@ class DownloadWish {
     'parents': [for (final parent in parents) parent.json],
     'refused': [...refused],
     'mayCost': mayCost,
+    'isPaused': isPaused,
   };
 }
 

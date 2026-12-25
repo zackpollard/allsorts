@@ -447,6 +447,39 @@ void main() {
     });
   });
 
+  test('a film waits where it is when someone has it wait, also after a restart, and then goes on', () async {
+    home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000);
+    home.source.cutAfter = 400;
+    await ctx.take('film');
+    final sut = ctx.of();
+    await ctx.run(() => sut.pause(wishOf('film'), isPaused: true));
+    home.source.cutAfter = null;
+    await ctx.restart();
+    final (:phase, :problem, :received, count: _, here: _, total: _) = ctx.of().sumUp(wishOf('film'));
+    expect((phase, problem, received), (FetchPhase.waiting, null, 400));
+    expect(ctx.files, isEmpty);
+
+    await ctx.run(() => ctx.of().pause(wishOf('film'), isPaused: false));
+    expect(ctx.files, {'srv-film.mkv'});
+    expect(ctx.of().sumUp(wishOf('film')).phase, FetchPhase.done);
+  });
+
+  test('a film that one of two people has wait comes for the other', () async {
+    home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000);
+    await begin(people: ['ann', 'ben']);
+    home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000);
+    final orders = <List<FetchOrder>>[];
+    ctx
+      ..fetcher = _Recorder(orders)
+      ..downloads = ctx.newDownloads();
+    await ctx.open();
+    await ctx.take('film');
+    await ctx.run(() => ctx.of().pause(wishOf('film'), isPaused: true));
+    expect(orders.last.map((order) => order.isPaused), everyElement(isTrue));
+    await ctx.take('film', by: 'ben');
+    expect(orders.last.map((order) => order.isPaused), everyElement(isFalse));
+  });
+
   group('taking away', () {
     setUp(() async {
       home.addSeries(episodes: 3);
