@@ -77,6 +77,9 @@ class Outside private constructor(private val app: Context) {
     var hasFilm = false
         private set
 
+    /** How often somebody has asked for something to begin. */
+    private var wishes = 0
+
     /** The program has begun, whoever wanted that. */
     fun take(program: Program, messenger: BinaryMessenger) {
         this.program = program
@@ -160,7 +163,7 @@ class Outside private constructor(private val app: Context) {
 
     /** Nothing plays, or not even the program runs. Dart knows what somebody heard last. */
     private fun goOn(): Unit = beginWith {
-        systemPlayer?.invokeMethod("goOn", null, onAnswer { isOn -> if (isOn != true && player.playing == null) show(null) })
+        systemPlayer?.invokeMethod("goOn", null, onAnswer { isOn -> if (isOn != true) show(player.playing) })
     }
 
     /** Somebody chose this in a car, or asked for it with their voice. */
@@ -184,9 +187,12 @@ class Outside private constructor(private val app: Context) {
         )
     }
 
+    /** Android keeps a phone awake for a key alone, not until Dart has begun and the server has said what there is to play. */
     private fun beginWith(wish: () -> Unit) {
+        val number = ++wishes
+        locks.isOn = true
         whenReady { inFront(wish) }
-        main.postDelayed({ if (player.playing == null && !player.isAsked) show(null) }, START_LIMIT_MS)
+        main.postDelayed({ if (number == wishes) show(player.playing) }, START_LIMIT_MS)
     }
 
     /** The program begins for this if need be. */
