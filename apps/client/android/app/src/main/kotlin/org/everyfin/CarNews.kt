@@ -3,6 +3,7 @@ package org.everyfin
 /** What is known of the car on whose screen the app is. Dart has the same words in `CarState`, and says what they mean. */
 enum class CarState {
     AWAY,
+    GONE,
     UNKNOWN,
     PARKED,
     DRIVING,
@@ -12,8 +13,11 @@ enum class CarState {
 
     val word = name.lowercase()
 
+    /** Whether the app is on the screen of a car. */
+    val isInCar get() = this != AWAY && this != GONE
+
     /** Whether anybody may see a picture that moves. As long as nobody knows, there is none. */
-    val maySee get() = this == AWAY || this == PARKED
+    val maySee get() = !isInCar || this == PARKED
 }
 
 /** Who finds that out. */

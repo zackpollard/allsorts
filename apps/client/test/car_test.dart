@@ -330,7 +330,7 @@ void main() {
       hideApp(tester);
       await ctx.settle();
 
-      ctx.platform.car!.state.value = CarState.away;
+      ctx.platform.car!.state.value = CarState.gone;
       await ctx.settle();
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.paused, false));
 
@@ -338,6 +338,50 @@ void main() {
       await ctx.settle();
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.paused, true));
       expect(_video, findsOneWidget);
+      await ctx.finish();
+    });
+
+    for (final before in [CarState.moving, CarState.parked]) {
+      testWidgets('pauses when a car that was ${before.name} is gone and Android shows the app on the phone', (
+        tester,
+      ) async {
+        final ctx = await watch(tester);
+        ctx.platform.car!.state.value = before;
+        await ctx.settle();
+
+        ctx.platform.car!.state.value = CarState.gone;
+        await ctx.settle();
+        expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.paused, true));
+
+        await ctx.session.goOn();
+        await ctx.settle();
+        expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('goes on with the film on the phone when somebody opens it there', (tester) async {
+      final ctx = await watch(tester, CarState.moving);
+
+      ctx.platform.car!.state.value = CarState.away;
+      await ctx.settle();
+
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+      await ctx.finish();
+    });
+
+    testWidgets('leaves music to the car when that is gone', (tester) async {
+      final ctx = _newContext(tester);
+      await ctx.startInCar(CarState.moving);
+      await ctx.play(newSong(1));
+      ctx.platform.car!.state.value = CarState.unknown;
+      hideApp(tester);
+      await ctx.settle();
+
+      ctx.platform.car!.state.value = CarState.gone;
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.playing);
       await ctx.finish();
     });
 
@@ -353,7 +397,7 @@ void main() {
       await ctx.finish();
     });
 
-    for (final (car, hasButton) in [(CarState.away, true), (CarState.parked, false)]) {
+    for (final (car, hasButton) in [(CarState.away, true), (CarState.gone, true), (CarState.parked, false)]) {
       testWidgets('has ${hasButton ? 'a' : 'no'} small window while it is ${car.name}', (tester) async {
         final ctx = _newContext(tester);
         ctx.platform.car = FakeCar(car);

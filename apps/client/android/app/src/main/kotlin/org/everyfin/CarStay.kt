@@ -6,36 +6,72 @@ package org.everyfin
  *
  * A car that waits at a light is as still as a parked one. So the picture only comes by itself where the phone has not moved since the
  * app came there, and nothing has covered it. After that somebody has to [ask] for it.
+ *
+ * Android Auto can also end the screen while the car is there. Then the sound goes on, and a page that lands on the phone by that
+ * shows no picture either before somebody asks. Only when Android Auto says that there is no car any more, that is over.
  */
 class CarStay {
-    private var isThere = false
-    private var isSeen = false
+    /** Whether the page is on another screen than that of the phone, or was when that ended. */
+    private var isElsewhere = false
+
+    /** Whether that screen is no more. */
+    private var isGone = false
+
+    /** What Android Auto says. Any other screen counts as that of a car until it has said that it has none. */
+    private var isConnected: Boolean? = null
+    private var wasInCar = false
     private var isStill = false
 
     /** Whether nothing speaks against a parked car, or somebody has said that it is one. */
     private var isTrusted = false
 
-    /** Whether it matters how the phone lies. */
-    val isWatched get() = isThere && isSeen
+    var isSeen = false
+        private set
 
     val state
         get() = when {
-            !isThere -> CarState.AWAY
+            !isElsewhere -> CarState.AWAY
+            isConnected == false -> if (wasInCar) CarState.GONE else CarState.AWAY
             !isSeen -> CarState.UNKNOWN
+            isGone -> CarState.STILL
             !isStill -> CarState.MOVING
             !isTrusted -> CarState.STILL
             else -> CarState.PARKED
         }
 
-    /** The page is on the screen of a car from now on. */
-    fun arrive() {
-        isThere = true
+    /** Whether it matters how the phone lies. */
+    val isWatched get() = state.isInCar && isSeen && !isGone
+
+    /** Whether it matters what Android Auto says, and what becomes of the screen. */
+    val isOpen get() = isElsewhere && !(isGone && isConnected == false)
+
+    /** The page is on another screen than before, and on that of the phone if it [isHome]. */
+    fun arrive(isHome: Boolean) {
+        val wasInCar = state.isInCar
+        if (isHome && isGone && wasInCar) {
+            return
+        }
+
+        isElsewhere = !isHome
+        isGone = false
+        isConnected = null
+        this.wasInCar = false
         isStill = false
-        isTrusted = true
+        isTrusted = !wasInCar
     }
 
-    fun leave() {
-        isThere = false
+    /** The screen that the page is on has ended. Android may only say so once the page is on the phone. */
+    fun lose() {
+        isGone = true
+        wasInCar = wasInCar || isConnected != false
+    }
+
+    fun hear(isConnected: Boolean) {
+        if (isConnected) {
+            wasInCar = true
+            isTrusted = isTrusted && this.isConnected != false
+        }
+        this.isConnected = isConnected
     }
 
     /** Nobody knows where the car goes while the page is covered. */
@@ -55,8 +91,11 @@ class CarStay {
         }
     }
 
-    /** Somebody who sees the page wants the picture. */
+    /** Somebody who sees the page wants the picture. On the phone that ends all of this. */
     fun ask() {
-        isTrusted = isTrusted || state == CarState.STILL
+        if (state == CarState.STILL) {
+            isElsewhere = !isGone
+            isTrusted = true
+        }
     }
 }

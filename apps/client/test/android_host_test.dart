@@ -99,7 +99,7 @@ void main() {
   });
 
   test('may ask Android Auto whether there is a car', () {
-    final asked = RegExp('CONNECTION = "([^"]+)"').firstMatch(read('kotlin/org/everyfin/CarScreen.kt'))![1]!;
+    final asked = RegExp('CONNECTION = "([^"]+)"').firstMatch(read('kotlin/org/everyfin/CarConnection.kt'))![1]!;
 
     expect(manifest, contains('<provider android:authorities="$asked"/>'));
   });

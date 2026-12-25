@@ -30,6 +30,9 @@ enum CarState {
   /// The app is on the phone itself.
   away,
 
+  /// The car that had the app is gone. The app is on the phone again, or has no page any more.
+  gone,
+
   /// The car does not say, or a phone cannot tell because the car shows something else.
   unknown,
   parked,
@@ -38,12 +41,13 @@ enum CarState {
   /// The phone has moved, or did not lie still for long enough yet.
   moving,
 
-  /// The phone lies still, but has moved before, or the car has shown something else meanwhile. It can be parked or wait at a
-  /// light, so there is no picture until somebody asks for it, see [Car.ask].
+  /// The phone lies still, but has moved before, or the car has shown something else meanwhile. Or the car has taken its screen
+  /// away and the app is on the phone by that. It can be parked or wait at a light, so there is no picture until somebody asks
+  /// for it, see [Car.ask].
   still;
 
   /// Whether the app is on the screen of a car.
-  bool get isInCar => this != away;
+  bool get isInCar => this != away && this != gone;
 }
 
 /// The car on whose screen the app is, or may be brought to.
