@@ -40,17 +40,21 @@ class VideoSubtitles extends StatelessWidget {
           builder: (context) =>
               PgsView(cue: playback.subtitlePictures.value, source: source, shape: shape.value, insets: insets),
         ),
-        ObserveAll(
-          [playback.styledSubtitles, playback.position, playback.subtitleOffset, shape],
-          builder: (context) => switch (playback.styledSubtitles.value) {
+        Observe(
+          playback.styledSubtitles,
+          builder: (context, subtitles) => switch (subtitles) {
             null => const SizedBox.shrink(),
-            final StyledSubtitles subtitles => StyledView(
-              subtitles: subtitles,
-              clock: playback.clock,
-              offset: playback.subtitleOffset.value,
-              source: source,
-              shape: shape.value,
-              insets: insets,
+            // Each new position is a frame for the device to draw over the video, so only these subtitles follow it.
+            final StyledSubtitles subtitles => ObserveAll(
+              [playback.position, playback.subtitleOffset, shape],
+              builder: (context) => StyledView(
+                subtitles: subtitles,
+                clock: playback.clock,
+                offset: playback.subtitleOffset.value,
+                source: source,
+                shape: shape.value,
+                insets: insets,
+              ),
             ),
           },
         ),

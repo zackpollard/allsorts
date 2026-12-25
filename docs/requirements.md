@@ -25,6 +25,7 @@ It has to feel excellent: as quick as it can be made without anything that could
 - A mark, such as watched or favourite, shows as soon as the server has taken it, without loading the page again first. A refusal leaves the button as it was and says so.
 - What a page asks for goes out together, and each part stands as soon as it is known. The slowest answer, such as similar titles, holds nothing else up, and a part that arrives later does not move what stands already.
 - What is loaded again behind the screen and says the same as before leaves the screen alone: nothing is drawn again for it.
+- While a film plays and nothing lies over its picture, the client draws nothing. Each page it draws there is one more for the device to put over the film.
 - After a video, only the rows that show it and those about what someone is watching are loaded again. A song that is over makes nothing load again.
 - Holding an arrow runs through rows, lists and the guide evenly, also the first time and while pictures load. The picture of a card that has been seen is there at once the next time.
 - A card keeps its shape from the first moment on: it is a plain surface until its picture is there. A newer picture of the same title takes the place of the older one without a gap, and the picture of one title never stands over the name of another.
