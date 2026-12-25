@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -271,11 +272,15 @@ class _SearchViewState extends State<SearchView> {
     ),
   );
 
-  /// A small page has nothing above the field.
-  double get _top {
-    final room = Room.of(context);
-    return room.isTight ? Room.lineTop : widget.top ?? room.topBar;
-  }
+  /// A small page has nothing above the field. The arrow of a narrow one is in line with it.
+  double get _top => switch (Room.of(context)) {
+    Room(isNarrow: true) when _arrow > 0 => max(0, Room.lineTop + (_arrow - DeskField.heightIn(context)) / 2),
+    Room(isTight: true) => Room.lineTop,
+    final room => widget.top ?? room.topBar,
+  };
+
+  /// What the arrow takes beside the field, on a page of its own.
+  double get _arrow => ModalRoute.canPopOf(context)! ? BackArrow.sizeIn(context) : 0;
 
   /// The one that someone can look in, besides everywhere.
   BaseItemDto? get _library =>
@@ -313,29 +318,25 @@ class _SearchViewState extends State<SearchView> {
     ),
   );
 
-  /// On a page of its own it stands beside the arrow.
-  Widget _narrowField() {
-    final arrow = ModalRoute.canPopOf(context)! ? BackArrow.sizeIn(context) : 0.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: Room.marginsOf(context).add(EdgeInsetsDirectional.only(start: arrow)),
-          child: Row(
-            children: [
-              Expanded(child: _field()),
-              const CornerSpace.beside(),
-            ],
-          ),
+  Widget _narrowField() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: Room.marginsOf(context).add(EdgeInsetsDirectional.only(start: _arrow)),
+        child: Row(
+          children: [
+            Expanded(child: _field()),
+            const CornerSpace.beside(),
+          ],
         ),
-        if (_library case final BaseItemDto library)
-          Padding(
-            padding: Room.marginsOf(context, inset: 20).add(const EdgeInsets.only(top: 6)),
-            child: _placeChoice(library),
-          ),
-      ],
-    );
-  }
+      ),
+      if (_library case final BaseItemDto library)
+        Padding(
+          padding: Room.marginsOf(context, inset: 20).add(const EdgeInsets.only(top: 6)),
+          child: _placeChoice(library),
+        ),
+    ],
+  );
 
   Widget _field() => DeskField(
     controller: _text,

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/desk_field.dart';
 import 'package:client/components/desk_text.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/way_back.dart';
 import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/search_view.dart';
@@ -263,6 +264,7 @@ void main() {
       final field = ctx.placeOf(find.byType(DeskField).last);
       expect(field.top, lessThan(_edges.top + 10));
       expect(field.left, greaterThan(48));
+      expect(field.center.dy, ctx.placeOf(find.byType(BackArrow)).center.dy);
       await type(ctx, 'a');
 
       expect(searches(ctx).map((search) => search.queryParameters['parentId']).toSet(), {'series'});
