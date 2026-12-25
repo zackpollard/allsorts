@@ -181,7 +181,7 @@ abstract interface class DownloadFolder {
   /// How many bytes one file has, or null when there is none.
   Future<int?> getSize(String name);
 
-  /// How many bytes there is still room for on this device.
+  /// How many bytes there is still room for where files are put. Throws [PlaceGone].
   Future<int> getRoom();
 
   /// The bytes from [start] up to [end], or up to the end of the file when that comes first.
@@ -191,7 +191,8 @@ abstract interface class DownloadFolder {
   /// Throws [NoRoomLeft].
   Future<void> write(String name, Uint8List bytes);
 
-  /// Puts [bytes] at the end of a file, which is made when there is none. Throws [NoRoomLeft].
+  /// Puts [bytes] at the end of a file, which is made when there is none. Throws [NoRoomLeft], [PlaceGone] and
+  /// [TooLargeForPlace].
   Future<void> append(String name, Uint8List bytes);
 
   /// Takes away what a file has beyond [size].
@@ -209,6 +210,16 @@ abstract interface class DownloadFolder {
 
 class NoRoomLeft implements Exception {
   const NoRoomLeft();
+}
+
+/// Files are to go to a card that is not in the device.
+class PlaceGone implements Exception {
+  const PlaceGone();
+}
+
+/// Many a small card takes no file of 4 GB or more.
+class TooLargeForPlace implements Exception {
+  const TooLargeForPlace();
 }
 
 /// What is fetched at the same time: one large file, or a few small ones.
@@ -236,6 +247,7 @@ class FetchOrder {
     required this.lane,
     this.size,
     this.mayCost = false,
+    this.isPaused = false,
     this.isInPieces = false,
     this.about,
     this.original,
@@ -247,7 +259,6 @@ class FetchOrder {
 
   /// The header that goes with the question.
   final String authorization;
-    this.isPaused = false,
   final FetchLane lane;
 
   /// How many bytes the server says it has. A file of another size is another file.
@@ -255,6 +266,9 @@ class FetchOrder {
 
   /// Whether it may be fetched where every byte costs something, as on a mobile network.
   final bool mayCost;
+
+  /// Whether somebody has it wait. What there is of it stays.
+  final bool isPaused;
 
   /// Whether [uri] leads to a stream that the server makes of a video, as a player would get it. What comes of that is
   /// put together to one file. See [PieceList] and [PieceFile].
@@ -266,9 +280,6 @@ class FetchOrder {
   /// What the stream is made of. With another size its pieces are no longer those of the same video. Null when the server
   /// does not know how large it is.
   final FileOriginal? original;
-
-  /// Whether somebody has it wait. What there is of it stays.
-  final bool isPaused;
 
   /// Whether a part of it is good for something after a break.
   bool get canGoOn => size != null || isInPieces;
@@ -285,7 +296,7 @@ class FetchOrder {
 
 enum FetchPhase { waiting, running, done, failed }
 
-/// Why a file is not on its way. The first four may pass, and then it goes on by itself.
+/// Why a file is not on its way. All up to [serverAway] may pass, and then it goes on by itself.
 enum FetchProblem {
   noNetwork,
 
@@ -294,7 +305,13 @@ enum FetchProblem {
 
   /// Not without going below [roomToKeep].
   noRoom,
+
+  /// See [PlaceGone].
+  placeGone,
   serverAway,
+
+  /// See [TooLargeForPlace].
+  tooLarge,
 
   /// The server does not let this person have it, or does not know them any more.
   notAllowed,

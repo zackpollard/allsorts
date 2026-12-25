@@ -349,6 +349,28 @@ void main() {
     });
   });
 
+  group('a card', () {
+    test('that is not there is waited for', () async {
+      folder.isGone = true;
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      expect((reports.last.phase, reports.last.problem), (FetchPhase.waiting, FetchProblem.placeGone));
+      expect(source.asked, isEmpty);
+
+      folder.isGone = false;
+      await timers.run(sut.retry);
+      await pumpEventQueue();
+      expect(folder.files, {'film': bytesOf(1000)});
+    });
+
+    test('that takes no file as large is not asked again', () async {
+      folder.appendFailure = const TooLargeForPlace();
+      await want(newFetcher(), [order('film')]);
+      expect((reports.last.phase, reports.last.problem), (FetchPhase.failed, FetchProblem.tooLarge));
+      expect(timers.delays, isEmpty);
+    });
+  });
+
   group('several files', () {
     test('come one after another when they are videos, in the order they are wanted in', () async {
       source.files.addAll({for (final name in 'abc'.split('')) '/$name': bytesOf(1000)});
@@ -452,28 +474,6 @@ void main() {
       expect(folder.files, {'film': bytesOf(1000)});
     });
 
-    test('wait for the one with the same name that is being stopped', () async {
-      final held = Completer<void>();
-      source.hold = () => held.future;
-      final sut = newFetcher();
-      await want(sut, [order('film')]);
-      source.files['/film'] = bytesOf(1200);
-      source.hold = null;
-      await want(sut, [order('film', size: 1200)]);
-      held.complete();
-      await pumpEventQueue();
-      expect(folder.files, {'film': bytesOf(1200)});
-    });
-
-    test('are fetched again when they were thrown away since', () async {
-      final sut = newFetcher();
-      await want(sut, [order('film')]);
-      await folder.delete('film');
-      source.files['/film'] = Uint8List(1000);
-      await want(sut, [order('film')]);
-      expect(folder.files, {'film': Uint8List(1000)});
-    });
-
     test('that somebody has wait stop where they are, let others by and go on from there', () async {
       source
         ..files['/other'] = bytesOf(1000)
@@ -497,6 +497,28 @@ void main() {
       await want(sut, [order('film')]);
       expect(source.asked.last, '400 /film');
       expect(folder.files['film'], bytesOf(1000));
+    });
+
+    test('wait for the one with the same name that is being stopped', () async {
+      final held = Completer<void>();
+      source.hold = () => held.future;
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      source.files['/film'] = bytesOf(1200);
+      source.hold = null;
+      await want(sut, [order('film', size: 1200)]);
+      held.complete();
+      await pumpEventQueue();
+      expect(folder.files, {'film': bytesOf(1200)});
+    });
+
+    test('are fetched again when they were thrown away since', () async {
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      await folder.delete('film');
+      source.files['/film'] = Uint8List(1000);
+      await want(sut, [order('film')]);
+      expect(folder.files, {'film': Uint8List(1000)});
     });
 
     test('wait for what is thrown away when they are wanted again', () async {

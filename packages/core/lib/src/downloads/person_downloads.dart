@@ -407,6 +407,18 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// Those that were watched to the end, which someone may want to have the room of.
   List<BaseItemDto> get watched => [...titles.where((title) => title.isPlayed)];
 
+  /// Those of them that were watched since they were taken along. Someone who takes along what they know wants to see it
+  /// once more.
+  List<BaseItemDto> get watchedSince {
+    final since = <String, DateTime>{};
+    for (final wish in wishes) {
+      for (final title in wish.titles) {
+        since.update(title.id!, (at) => at.isAfter(wish.addedAt) ? at : wish.addedAt, ifAbsent: () => wish.addedAt);
+      }
+    }
+    return [...watched.where((title) => title.userData?.lastPlayedDate?.isAfter(since[title.id]!) ?? false)];
+  }
+
   /// Takes these away, whoever chose them: by themselves, or with a season.
   Future<void> removeTitles(Set<String> ids) async {
     List<BaseItemDto> leave(DownloadWish wish) => [...wish.titles.where((title) => !ids.contains(title.id))];

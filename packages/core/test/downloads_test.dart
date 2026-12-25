@@ -480,6 +480,23 @@ void main() {
     expect(orders.last.map((order) => order.isPaused), everyElement(isFalse));
   });
 
+  test('what was on a card is missing without it, and back with it', () async {
+    home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+    await ctx.take('film');
+    final file = ctx.folder.files.remove('srv-film.mkv')!;
+    ctx.folder.isGone = true;
+    await ctx.run(ctx.downloads.recount);
+    expect(ctx.of().titles, isEmpty);
+    expect(ctx.of().sumUp(wishOf('film')).problem, FetchProblem.placeGone);
+
+    ctx.folder
+      ..isGone = false
+      ..files['srv-film.mkv'] = file;
+    await ctx.run(ctx.downloads.recount);
+    expect(ctx.of().titles.single.id, 'film');
+    expect(home.source.asked.where((question) => question.contains('Download')), hasLength(1));
+  });
+
   group('taking away', () {
     setUp(() async {
       home.addSeries(episodes: 3);
@@ -539,6 +556,16 @@ void main() {
       expect([for (final title in ctx.of().watched) title.id], ['s1e2', 's1e3']);
       await ctx.run(() => ctx.of().removeTitles({for (final title in ctx.of().watched) title.id!}));
       expect(ctx.files, {'srv-s1e1.mkv'});
+    });
+
+    test('those watched since they are here are known apart from what was known before', () async {
+      final before = ctx.now().subtract(const Duration(days: 9)).toIso8601String();
+      home.mark('s1e1', {'Played': true, 'LastPlayedDate': before});
+      await ctx.time.pass(const Duration(hours: 1));
+      home.mark('s1e2', {'Played': true, 'LastPlayedDate': ctx.now().toIso8601String()});
+      await ctx.run(ctx.of().refresh);
+      expect([for (final title in ctx.of().watched) title.id], ['s1e1', 's1e2']);
+      expect([for (final title in ctx.of().watchedSince) title.id], ['s1e2']);
     });
 
     test('a film that is on its way stops it', () async {

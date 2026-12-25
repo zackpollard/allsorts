@@ -144,6 +144,10 @@ class PlainFetcher implements Fetcher {
       _rest(file, trouble.problem);
     } on NoRoomLeft {
       _rest(file, FetchProblem.noRoom);
+    } on PlaceGone {
+      _rest(file, FetchProblem.placeGone);
+    } on TooLargeForPlace {
+      _rest(file, FetchProblem.tooLarge);
     } on ServerUnreachable catch (error) {
       _logger.debug('A file stopped at ${file.received}: $error');
       _rest(file, FetchProblem.serverAway);

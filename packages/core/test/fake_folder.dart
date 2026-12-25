@@ -11,7 +11,13 @@ class MemoryFolder implements DownloadFolder {
   /// What there is room for on this device, with everything that is in the folder.
   int space = 100 * roomToKeep;
   Exception? failure;
+
+  /// Whether files go to a card that is not there.
+  bool isGone = false;
   bool failReads = false;
+
+  /// For what goes behind what is there already.
+  Exception? appendFailure;
 
   /// What a file waits for before it gets another name or goes.
   Future<void>? Function(String what)? hold;
@@ -42,7 +48,7 @@ class MemoryFolder implements DownloadFolder {
   }
 
   @override
-  Future<int> getRoom() async => space - _used;
+  Future<int> getRoom() async => isGone ? throw const PlaceGone() : space - _used;
 
   @override
   Future<Uint8List> read(String name, int start, int end) async {
@@ -64,6 +70,10 @@ class MemoryFolder implements DownloadFolder {
   @override
   Future<void> append(String name, Uint8List bytes) async {
     _note('append $name');
+    if (appendFailure case final Exception failure) {
+      throw failure;
+    }
+
     if (_used + bytes.length > space) {
       throw const NoRoomLeft();
     }

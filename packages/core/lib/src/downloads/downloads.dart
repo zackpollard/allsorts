@@ -120,7 +120,7 @@ class Downloads {
     now: _now,
   );
 
-  /// How much may still be put here.
+  /// How much may still be put here. Throws [PlaceGone].
   Future<int> getRoom() async => await _folder.getRoom() - roomToKeep;
 
   List<DownloadWish> wishesOf(String accountId) => List.unmodifiable(_wishes[accountId] ?? const []);
@@ -183,6 +183,18 @@ class Downloads {
     await _settle();
   });
 
+  /// Looks again at what there is, after a card was put into the device or taken out. What was on that comes back with it,
+  /// or is fetched once more if files go elsewhere by now.
+  Future<void> recount() => _add(() async {
+    final present = await _folder.list();
+    _present
+      ..clear()
+      ..addAll(present);
+    _reports.removeWhere((name, report) => report.phase == FetchPhase.done && !present.containsKey(name));
+    await _settle();
+    await _fetcher.retry();
+  });
+
   /// Throws away what nobody here wants, and has everything else fetched.
   Future<void> settle() => _add(_settle);
 
@@ -203,6 +215,9 @@ class Downloads {
     await _fetcher.want([...orders.entries.where((entry) => !isHere(entry.key)).map((entry) => entry.value).nonNulls]);
     // Some may have become whole before they were stopped.
     await _deleteAll(_forgetOthers(named));
+    // How much there is of those whose turn comes later nobody would hear otherwise.
+    (await _fetcher.recall()).forEach(_note);
+    progress.value++;
   }
 
   /// Which files are here that are not [named]. From then on they are not. Those that are not whole are the business of
@@ -215,9 +230,6 @@ class Downloads {
   }
 
   Future<void> _deleteHere(Set<String> names) => _deleteAll([...names.where((name) => _present.remove(name) != null)]);
-    // How much there is of those whose turn comes later nobody would hear otherwise.
-    (await _fetcher.recall()).forEach(_note);
-    progress.value++;
 
   Future<void> _deleteAll(List<String> names) async {
     for (final name in names) {
@@ -247,6 +259,7 @@ class Downloads {
                 lane: lane,
                 size: known?.size ?? size,
                 mayCost: wish.mayCost || (known?.mayCost ?? false),
+                isPaused: wish.isPaused && (known?.isPaused ?? true),
                 isInPieces: copy != null,
                 about: known?.about ?? copy?.size,
                 original: known?.original ?? original,
@@ -259,7 +272,6 @@ class Downloads {
       for (final title in wish.titles) {
         final file = title.mediaSources.first;
         final copy = TitleCopy.of(file);
-                isPaused: wish.isPaused && (known?.isPaused ?? true),
         add(
           nameOfFile(title, serverId: serverId),
           copy == null
