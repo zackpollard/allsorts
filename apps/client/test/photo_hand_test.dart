@@ -14,7 +14,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
 import 'harness.dart';
-import 'photos_test.dart' show PhotoServer;
+import 'photos_test.dart' show PhotoServer, highlighted, keepDown;
 
 const _phone = Size(390, 844);
 const _edges = EdgeInsets.only(top: 47, bottom: 34);
@@ -93,6 +93,17 @@ void main() {
     await ctx.settlePictures();
   }
 
+  Future<void> throwFar(TestContext ctx) async {
+    for (var i = 0; i < 40; i++) {
+      await ctx.fingers.throwAcross(const Offset(195, 700), const Offset(195, 200));
+      await ctx.settlePictures();
+    }
+  }
+
+  List<String?> namesInSight(WidgetTester tester) => [
+    for (final tile in find.byType(PhotoTile).hitTestable().evaluate()) (tile.widget as PhotoTile).item?.name,
+  ];
+
   group('photos in the hand', () {
     testWidgets('are three beside each other, below their days, from one edge to the other', (tester) async {
       final ctx = await openAlbum(tester);
@@ -129,10 +140,7 @@ void main() {
     testWidgets('come as far as someone scrolls, day after day', (tester) async {
       final ctx = await openAlbum(tester);
 
-      for (var i = 0; i < 40; i++) {
-        await ctx.fingers.throwAcross(const Offset(195, 700), const Offset(195, 200));
-        await ctx.settlePictures();
-      }
+      await throwFar(ctx);
 
       final names = [for (final tile in tester.widgetList<PhotoTile>(find.byType(PhotoTile))) tile.item?.name];
       expect(names, contains('Photo 200'));
@@ -185,6 +193,57 @@ void main() {
       });
     }
 
+    testWidgets('stay where someone is who marks one far down and goes back', (tester) async {
+      final ctx = await openAlbum(tester, extra: {'POST /UserFavoriteItems/p196': <String, Object?>{}});
+      await throwFar(ctx);
+      await lookAt(ctx, 'Photo 196');
+      final before = ctx.server.to('/Items').length;
+
+      await tap(ctx, _middle);
+      await tap(ctx, tester.getCenter(find.bySemanticsLabel(t('favorite'))));
+      await tap(ctx, _middle);
+      await ctx.back();
+      await ctx.settlePictures();
+
+      expect(ctx.server.to('/UserFavoriteItems/p196'), hasLength(1));
+      expect(viewer, findsNothing);
+      expect(find.bySemanticsLabel('Photo 196').hitTestable(), findsOneWidget);
+      expect(find.byType(PhotoTile), findsWidgets);
+      expect(ctx.server.to('/Items').length - before, lessThan(4), reason: 'only what is in sight is asked for anew');
+      await ctx.finish();
+    });
+
+    testWidgets('stay where a finger has left them when the library changes', (tester) async {
+      final ctx = await openAlbum(tester);
+      await throwFar(ctx);
+      final before = namesInSight(tester);
+      expect(before, contains('Photo 200'));
+
+      ctx.session.library.markChanged();
+      await ctx.settlePictures();
+
+      expect(namesInSight(tester), before);
+      await ctx.finish();
+    });
+
+    testWidgets('that came or went meanwhile are below their own days', (tester) async {
+      final server = _Album();
+      final ctx = await openAlbum(tester, server: server);
+      await throwFar(ctx);
+
+      server.photos = 150;
+      ctx.session.library.markChanged();
+      await ctx.settlePictures();
+      expect(namesInSight(tester), contains('Photo 150'));
+      expect(namesInSight(tester), isNot(contains(null)));
+
+      server.photos = 0;
+      ctx.session.library.markChanged();
+      await ctx.settlePictures();
+      expect(find.text(t('library_empty')), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('take keys as well, which go on from what is in sight', (tester) async {
       final ctx = await openAlbum(tester);
       await ctx.fingers.throwAcross(const Offset(195, 700), const Offset(195, 200));
@@ -218,6 +277,30 @@ void main() {
         await ctx.finish();
       });
     }
+  });
+
+  testWidgets('photos that were asked for anew are there in a window that becomes narrow', (tester) async {
+    final ctx = TestContext(tester, _Album().answers)..servePictures();
+    await ctx.start(window: const Size(1280, 800));
+    await ctx.openPlace('Photos');
+    ctx.session.photos.preferences.order.value = PhotoOrder.newest;
+    await ctx.settle();
+    await ctx.press([down]);
+    await keepDown(ctx, down, repeats: 40);
+    await ctx.settle();
+    final name = highlighted(tester);
+    expect(name, isNot('Photo 1'));
+    ctx.session.library.markChanged();
+    await ctx.settle();
+
+    tester.view.physicalSize = const Size(480, 800) * tester.view.devicePixelRatio;
+    await ctx.settlePictures();
+
+    await ctx.settle();
+    expect(find.byType(DayGrid), findsOneWidget);
+    expect(highlighted(tester), name);
+    expect(find.bySemanticsLabel(name!).hitTestable(), findsOneWidget);
+    await ctx.finish();
   });
 
   group('a photo under fingers', () {

@@ -47,10 +47,10 @@ class DayGrid extends StatefulWidget {
   final Widget head;
 
   @override
-  State<DayGrid> createState() => _DayGridState();
+  State<DayGrid> createState() => DayGridState();
 }
 
-class _DayGridState extends State<DayGrid> {
+class DayGridState extends State<DayGrid> {
   static const _gap = 3.0;
   static const _fewest = 3;
   static const _most = 8;
@@ -84,7 +84,16 @@ class _DayGridState extends State<DayGrid> {
 
   int get _index => _seen ?? widget.index;
 
-  PhotoDays _newDays() => PhotoDays(widget.items, hasDays: widget.hasDays, ahead: pageSize);
+  /// The first and the last picture that somebody sees.
+  (int, int) get sight {
+    final pictures = _scroll.hasClients
+        ? _lines.indexed.where((line) => _isPartlyInSight(line.$1)).map((line) => line.$2).whereType<PictureLine>()
+        : const <PictureLine>[];
+    return pictures.isEmpty ? (_index, _index) : (pictures.first.start, pictures.last.start + pictures.last.count - 1);
+  }
+
+  PhotoDays _newDays({PhotoDays? before}) =>
+      PhotoDays(widget.items, hasDays: widget.hasDays, ahead: pageSize, before: before);
 
   void Function() _listen() => widget.items.revision.listen((_) => _days.read() ? setState(_putInLines) : null);
 
@@ -92,6 +101,7 @@ class _DayGridState extends State<DayGrid> {
   void initState() {
     super.initState();
     _stop = _listen();
+    _goOnReaching();
   }
 
   @override
@@ -111,9 +121,10 @@ class _DayGridState extends State<DayGrid> {
     super.didUpdateWidget(old);
     if (old.items != widget.items || old.hasDays != widget.hasDays) {
       _stop();
-      _days = _newDays();
+      _days = _newDays(before: old.hasDays == widget.hasDays ? _days : null);
       _stop = _listen();
       _putInLines();
+      _goOnReaching();
     }
     if (old.index != widget.index && widget.index != _pointed) {
       _seen = null;
@@ -135,6 +146,9 @@ class _DayGridState extends State<DayGrid> {
     _tops = [0, for (final line in _lines) top += line is DayLine ? dayHeight : _tile + _gap];
   }
 
+  /// The list may be a new one, or only have what is around the highlight.
+  void _goOnReaching() => widget.index >= _days.known ? unawaited(_reach(widget.index)) : null;
+
   /// Someone has gone through many pictures one by one, and what lies between has to be known first.
   Future<void> _reach(int index) async {
     final items = widget.items;
@@ -142,10 +156,10 @@ class _DayGridState extends State<DayGrid> {
       return _show(index);
     }
 
-    while (_days.known <= index && items == widget.items && mounted) {
+    while (_days.known <= index) {
       final before = _days.known;
       await items.ensure(before);
-      if (_days.known == before) {
+      if (!mounted || items != widget.items || _days.known == before) {
         return;
       }
     }
@@ -179,6 +193,10 @@ class _DayGridState extends State<DayGrid> {
   double _topOf(int line) => _headHeight + _tops[min(line, _tops.length - 1)];
 
   bool _isInSight(int line) => _scroll.hasClients && _fits(line, _scroll.position.viewportDimension - _scroll.lower);
+
+  bool _isPartlyInSight(int line) =>
+      _topOf(line + 1) > _scroll.offset &&
+      _topOf(line) < _scroll.offset + _scroll.position.viewportDimension - _scroll.lower;
 
   bool _fits(int line, double height) => _topOf(line) >= _scroll.offset && _topOf(line + 1) <= _scroll.offset + height;
 

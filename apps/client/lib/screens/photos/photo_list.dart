@@ -65,6 +65,7 @@ class _PhotoListState extends State<PhotoList> {
   late final Photos _photos = _session.photos;
   final _ownGridNode = FocusNode();
   final _headerNode = FocusNode();
+  final _days = GlobalKey<DayGridState>();
   late final List<void Function()> _stops;
   void Function()? _stopItems;
 
@@ -116,7 +117,8 @@ class _PhotoListState extends State<PhotoList> {
     final attempt = ++_attempt;
     _again?.cancel();
     final items = _session.library.list(_query);
-    await items.ensure(_index);
+    final (first, last) = _days.currentState?.sight ?? (_index, _index);
+    await [items.ensure(first), items.ensure(last)].wait;
     if (attempt != _attempt) {
       return;
     }
@@ -280,6 +282,7 @@ class _PhotoListState extends State<PhotoList> {
     return PullToLoad(
       onLoad: _renew,
       child: DayGrid(
+        key: _days,
         items: items,
         hasDays: _isByTime,
         index: _index,
