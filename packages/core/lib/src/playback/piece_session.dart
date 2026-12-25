@@ -1,3 +1,4 @@
+import '../constants.dart';
 import 'anew_session.dart';
 import 'growing_list.dart';
 import 'player.dart';
@@ -19,4 +20,11 @@ class PieceSession extends AnewSession {
     final start = list.pieceAt(place)?.start ?? Duration.zero;
     return (session: await open(await offer(start)), start: start);
   }
+
+  /// The pieces themselves say where in the video they belong, and a player may go by that once it reads them.
+  @override
+  Duration findOrigin({required Duration before, required Duration now, required Duration start}) => [
+    before,
+    start,
+  ].where((origin) => origin <= now + clockSlack).fold(Duration.zero, (last, origin) => origin > last ? origin : last);
 }

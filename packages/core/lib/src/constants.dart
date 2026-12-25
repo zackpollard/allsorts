@@ -170,6 +170,9 @@ const landedAfter = Duration(seconds: 1);
 const lateLimit = Duration(seconds: 2);
 const furtherBack = Duration(seconds: 5);
 
+/// How far the clock of a player may be before the moment at which it says that a piece begins.
+const clockSlack = Duration(milliseconds: 500);
+
 /// How long a jump waits for the server to say where the pieces of a stream begin.
 const pieceListLimit = Duration(seconds: 3);
 

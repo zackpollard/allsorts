@@ -502,13 +502,14 @@ class _Session implements PlayerSession {
   Future<void> pause() async => isPlaying = false;
 
   @override
-  Future<Duration> getPosition() async => Duration(milliseconds: ((_begins + position) * 1000).round());
+  Future<Duration> getPosition() async =>
+      Duration(milliseconds: ((position + (_hasMoved && _begins > 0 ? bench.findClock(_begins) : 0)) * 1000).round());
 
-  /// Where in the film its list begins, for a player that says so once it plays.
-  int get _begins {
-    final first = bench.isClockOfFilm && _hasMoved ? _pieces?.firstOrNull : null;
-    return first == null ? 0 : _Relay.numberOf(first.uri) * _pieceLength;
-  }
+  /// Where in the film its list begins.
+  double get _begins => switch (_pieces?.firstOrNull) {
+    null => 0,
+    final first => _Relay.numberOf(first.uri) * _pieceLength.toDouble(),
+  };
 
   @override
   Future<Arrival> getArrival() async => bench.player.room == null
@@ -577,6 +578,9 @@ class _Player implements VideoPlayer {
 
 Future<void> _sleep(double seconds) => Future.delayed(Duration(milliseconds: (seconds * 1000).round()));
 
+/// As a player does it that knows only its list.
+double countFromList(double second) => 0;
+
 /// Two films or songs on their way over a line whose speed changes as told, in the time of a test: the line, a server that
 /// converts, a player that loads ahead like the one of Android, and all that this app does in between.
 class LineBench {
@@ -590,7 +594,7 @@ class LineBench {
     this.canConvert = true,
     this.isSong = false,
     this.isSoundAlone = false,
-    this.isClockOfFilm = false,
+    this.findClock = countFromList,
     this.length = 1200,
     double? work,
   }) : work = work ?? player.work,
@@ -612,8 +616,8 @@ class LineBench {
   /// Whether nobody sees the picture.
   final bool isSoundAlone;
 
-  /// Whether the player counts in the time of the film where it is given only the end of that, but not before it plays.
-  final bool isClockOfFilm;
+  /// What the player says once it plays, at the beginning of a list that begins at a place in the film.
+  final double Function(double second) findClock;
 
   /// How much of its limit what the server converts has at a place. An encoder only keeps below that.
   double Function(double second) findShare = (_) => 1;

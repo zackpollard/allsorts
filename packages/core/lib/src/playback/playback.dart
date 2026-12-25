@@ -932,9 +932,10 @@ class Playback {
   Duration get _played => _now().difference(_seenAt!) * pace;
 
   /// Whether a jump back ended at the next place where a picture can start, instead of the one before. In some videos
-  /// those are ten seconds apart, and going back by ten again and again would lead nowhere.
+  /// those are ten seconds apart, and going back by ten again and again would lead nowhere. Whoever gets a list for each jump
+  /// begins where that does.
   bool _isLate(Duration current) {
-    final backTo = _backTo;
+    final backTo = _session is PieceSession ? null : _backTo;
     final isNew = _jump != null && _jump!.to > Duration.zero;
     return backTo != null && isNew && !state.value.isGrowing && current > backTo + _played + lateLimit;
   }
