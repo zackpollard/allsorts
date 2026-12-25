@@ -117,8 +117,6 @@ class _ToastView extends StatefulWidget {
 }
 
 class _ToastViewState extends State<_ToastView> {
-  static const _width = 440.0;
-
   late final Timer _end;
 
   @override
@@ -134,38 +132,51 @@ class _ToastViewState extends State<_ToastView> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final toast = widget.toast;
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: _width),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        decoration: BoxDecoration(color: Palette.surfaceRaised, borderRadius: BorderRadius.circular(Sizes.radius)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 14,
-          children: [
-            if (toast.icon case final IconData icon) Icon(icon, size: 24, color: Palette.accent),
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (toast.title case final String title)
-                    Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  Text(
-                    toast.text,
-                    style: toast.title == null ? TextStyles.label : TextStyles.small,
-                    maxLines: 5,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+  Widget build(BuildContext context) => switch (widget.toast) {
+    Toast(:final text, :final title, :final icon) => Notice(text, title: title, icon: icon),
+  };
+}
+
+/// A short message in front of a page, for as long as it is there.
+class Notice extends StatelessWidget {
+  const Notice(this.text, {super.key, this.title, this.icon});
+
+  static const _width = 440.0;
+
+  final String text;
+  final String? title;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      constraints: const BoxConstraints(maxWidth: _width),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(color: Palette.surfaceRaised, borderRadius: BorderRadius.circular(Sizes.radius)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 14,
+        children: [
+          if (icon case final IconData icon) Icon(icon, size: 24, color: Palette.accent),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title case final String title)
+                  Text(title, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(
+                  text,
+                  style: title == null ? TextStyles.label : TextStyles.small,
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
