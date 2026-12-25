@@ -259,11 +259,15 @@ class Outside private constructor(private val app: Context) {
         isPutAway = false
     }
 
-    /** Somebody has put the app away. Music that plays goes on, and all else is over. */
+    /**
+     * Somebody has put the app away. Music that plays goes on, and all else is over. Dart is told so at once, because a car can keep
+     * the program: a title that both do not forget together would never be told again.
+     */
     fun putAway() {
         isPutAway = true
         if (player.playing?.goesOn != true) {
             show(null)
+            systemPlayer?.invokeMethod("rest", null)
         }
     }
 
