@@ -2,12 +2,16 @@ import 'package:client/components/channel_logo.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/places_bar.dart';
 import 'package:client/i18n.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/live_tv/guide_mouse.dart';
 import 'package:client/screens/live_tv/guide_painter.dart';
+import 'package:client/screens/live_tv/live_shelves.dart';
+import 'package:client/screens/live_tv/programme_band.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fingers.dart';
 import 'guide_place.dart';
 import 'harness.dart';
 import 'live_tv_server.dart';
@@ -51,6 +55,53 @@ void main() {
     expect(number.center.dx, closeTo(logo.center.dx, 1));
     // A mouse has its arrows.
     expect(find.byType(GuideArrow), findsNWidgets(2));
+    await ctx.finish();
+  });
+
+  testWidgets('a small guide says the day above its channels once it begins on another one', (tester) async {
+    // Half past four on a Saturday.
+    final now = tester.binding.clock.now();
+    final ahead = DateTime(now.year, now.month, now.day + DateTime.saturday - now.weekday, 16, 30).difference(now);
+    final ctx = await _open(LiveTvServer(tester, ahead: ahead));
+    for (final (day, word) in [(1, 'Tomorrow'), (2, 'Monday')]) {
+      await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.date)));
+      await ctx.settle();
+      final days = tester.widget<OptionList<DateTime>>(find.byType(OptionList<DateTime>)).options;
+      final chosen = days[days.indexWhere((option) => option.label == t('tomorrow')) + day - 1];
+      await ctx.fingers.tap(tester.getCenter(find.text(chosen.label)));
+      await ctx.settle();
+
+      final corner = GuideOnScreen(tester).place.topLeft;
+      final said = tester.getRect(find.text(word));
+      expect((said.right <= corner.dx, said.bottom <= corner.dy), (true, true));
+    }
+    await ctx.finish();
+  });
+
+  testWidgets('a guide that lies on its side has five channels, with the tabs and its tools in one line', (
+    tester,
+  ) async {
+    final ctx = await _open(LiveTvServer(tester), phone: _lying);
+    final tabs = find.text(t('channels'));
+
+    expect(tester.getCenter(find.byIcon(AppIcons.number)).dy, tester.getCenter(tabs).dy);
+    expect(GuideOnScreen(tester).place.height / GuideMetrics.rowHeight, greaterThan(5));
+    expectTargets(tester);
+    await ctx.fingers.tap(tester.getCenter(find.text(t('programmes'))));
+    await ctx.settle();
+    // What has no tools has the tabs in a line of their own, and they go back from there.
+    expect(find.byType(LiveShelves), findsOneWidget);
+    await ctx.fingers.tap(tester.getCenter(find.text(t('guide'))));
+    await ctx.settle();
+    expect(GuideOnScreen.finder, findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a tablet has the channels where a TV says what the highlight is on', (tester) async {
+    final ctx = await _open(LiveTvServer(tester), phone: const Size(1180, 820));
+
+    expect(find.byType(ProgrammeBand), findsNothing);
+    expect(find.text(t('today')), findsOneWidget);
     await ctx.finish();
   });
 

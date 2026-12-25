@@ -641,10 +641,13 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     ),
   );
 
-  /// What the highlight is on, beside the buttons. With less room than a TV has, the guide needs that for itself.
+  /// Whether what the highlight is on stands above the guide. With less room than a TV has, the guide needs that for
+  /// itself. So it does on a tablet, because fingers have no highlight.
+  bool get _hasBand => Room.of(context).isAmple && !_platform.atHand.value.touch;
+
   Widget _head() {
     final buttons = ObservePart(_mark, pick: (mark) => mark.start, builder: (_, start) => _buttons(start));
-    if (!Room.of(context).isAmple) {
+    if (!_hasBand) {
       return ToolLine(child: buttons);
     }
 
@@ -787,16 +790,44 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     ),
   );
 
+  /// The same in one word, for the button above has no room for any once the guide begins elsewhere than now. The hours say
+  /// it themselves at midnight.
+  Widget _shortDay() => ObservePart(
+    _mark,
+    pick: (mark) {
+      final start = mark.start.toLocal();
+      return switch (daysBetween(_liveTv.now(), start)) {
+        _ when start.hour == 0 && start.minute == 0 => '',
+        0 => '',
+        1 => t('tomorrow'),
+        _ => t('weekday_${start.weekday}'),
+      };
+    },
+    builder: (_, day) => FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        day,
+        style: TextStyles.small.copyWith(fontWeight: FontWeight.w700, color: Palette.text),
+      ),
+    ),
+  );
+
   /// Fingers pull the guide, and have no use for arrows.
   Widget _hours({required bool hasArrows}) => Row(
     children: [
       Container(
         width: _form.channelWidth,
-        padding: const EdgeInsets.only(left: _ChannelCell.inset),
+        padding: EdgeInsets.only(left: _form.isStacked ? 0 : _ChannelCell.inset),
         child: Row(
           children: [
             // Where the buttons are right above, one of them says it.
-            Expanded(child: Room.of(context).isAmple ? _day() : const SizedBox()),
+            Expanded(
+              child: _hasBand
+                  ? _day()
+                  : _form.isStacked
+                  ? _shortDay()
+                  : const SizedBox(),
+            ),
             if (hasArrows) _arrow(isLater: false),
           ],
         ),
