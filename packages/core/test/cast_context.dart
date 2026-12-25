@@ -149,7 +149,12 @@ class CastContext {
     devices = {
       for (final neighbour in [den, kitchen])
         neighbour.id:
-            PretendedDevice(pages: {jellyfinCastPage: () => page = newPage(), 'other': () => PretendedGooglePage()})
+            PretendedDevice(
+                pages: {
+                  for (final id in [jellyfinCastPage, 'theirs']) id: () => page = newPage(),
+                  'other': () => PretendedGooglePage(),
+                },
+              )
               ..proof = hex(_proof)
               ..delay = const Duration(seconds: 2),
     };
@@ -189,6 +194,9 @@ class CastContext {
   Object answer = true;
   int? bitrate;
 
+  /// The page that the server wants to be there, if it names one.
+  String? wantedPage;
+
   late PretendedJellyfinPage page;
   PretendedJellyfinPage Function() newPage = () => throw UnimplementedError();
 
@@ -222,9 +230,9 @@ class CastContext {
   );
 
   /// The app begins anew, with what it has kept. Nothing on the devices changes.
-  void restart({String address = 'http://server', String token = 't1'}) {
+  void restart({String address = 'http://server', String? token = 't1'}) {
     final client = server.client(token: token, address: address);
-    final account = newAccount(token: token);
+    final account = newAccount().copyWith(token: () => token);
     final events = line.events(client);
     final library = Library(client: client, logger: playing.logger);
     Duration steady() => time.now().difference(DateTime.utc(2026));
@@ -237,7 +245,7 @@ class CastContext {
       open: (device) async => devices[device.id]!.connect(),
       check: (_) => finding,
       findBitrate: () async => bitrate,
-      findPage: () => null,
+      findPage: () => wantedPage,
       steady: steady,
       logger: playing.logger,
     );

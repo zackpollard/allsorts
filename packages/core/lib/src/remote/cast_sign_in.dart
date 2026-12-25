@@ -8,23 +8,30 @@ import '../ports.dart';
 ///
 /// There is never more than one for a person on this device: the server ends the last one when it makes the next.
 class CastSignIn {
-  /// [client] is signed in as [account].
+  /// [client] is signed in as [account]. Whatever comes to [onToken] has no place in a log.
   CastSignIn({
     required JellyfinClient client,
     required Account account,
     required KeyValueStore store,
     required Logger logger,
+    void Function(String token)? onToken,
   }) : _client = client,
        _deviceId = '${client.identity.deviceId}-cast-${account.userId}',
        _key = _keyOf(account),
        _own = store.read(_keyOf(account)),
        _store = store,
-       _logger = logger;
+       _onToken = onToken,
+       _logger = logger {
+    if (_own case final token?) {
+      _onToken?.call(token);
+    }
+  }
 
   final JellyfinClient _client;
   final String _deviceId;
   final String _key;
   final KeyValueStore _store;
+  final void Function(String token)? _onToken;
   final Logger _logger;
 
   /// Known from the start, because the server still has to hear of it when the store has forgotten the person.
@@ -38,15 +45,16 @@ class CastSignIn {
   /// Below the name of the person, so it goes when they do.
   static String _keyOf(Account account) => '${account.id}/cast';
 
-  /// For what plays there already, which a new one would end.
-  String get token => _own ?? _client.token!;
+  /// For what plays there already, which a new one would end. Null when the server has signed the person out, and the
+  /// device had none of its own.
+  String? get token => _own ?? _client.token;
 
   /// Makes a new one, and is that of the person where the server makes none: Quick Connect is off, or they may not have
   /// another device. Whoever runs the server sees the device as [name].
   Future<String> renew({required String name}) => _inTurn(() async {
     final created = await _create(name);
     await (created == null ? _end() : _keep(created));
-    return token;
+    return token!;
   });
 
   /// Nothing plays there for them any more, or they sign out.
@@ -121,6 +129,9 @@ class CastSignIn {
   }
 
   Future<void> _keep(String? token) {
+    if (token != null) {
+      _onToken?.call(token);
+    }
     _own = token;
     _askAgain = null;
     return _store.write(_key, token);

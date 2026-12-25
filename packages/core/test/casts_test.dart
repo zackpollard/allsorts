@@ -376,6 +376,25 @@ void main() {
       expect(ctx.tokens, contains('cast-token-1'));
     });
 
+    check('knows which page it was and what the limit was, before the server has said so again', (ctx) async {
+      ctx
+        ..wantedPage = 'theirs'
+        ..bitrate = 5000000;
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx
+        ..sut.stop()
+        ..wantedPage = null
+        ..bitrate = null
+        ..restart();
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.page.asked.last['maxBitrate'], 5000000);
+    });
+
     check('goes on the same way when the device is chosen again', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
@@ -514,6 +533,21 @@ void main() {
       await signOut(ctx);
 
       expect(ctx.ended, ['cast-token-1']);
+    });
+
+    check('leaves the page alone when the server has signed them out and no sign-in of its own is left', (ctx) async {
+      ctx.server.answers['POST /QuickConnect/Initiate'] = const RequestRejected(401, '/QuickConnect/Initiate');
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx
+        ..sut.stop()
+        ..restart(token: null);
+      final words = [...ctx.told];
+
+      await ctx.casts.signOut();
+
+      expect(ctx.told, words);
+      expect(ctx.ended, isEmpty);
     });
 
     check('asks nobody anything when they never used one', (ctx) async {

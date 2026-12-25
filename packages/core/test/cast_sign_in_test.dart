@@ -40,7 +40,11 @@ class _Context {
     account: account,
     store: store,
     logger: logger,
+    onToken: secrets.add,
   );
+
+  /// What it says may not be in a log.
+  final secrets = <String>[];
 
   Object? _take(ApiRequest request) => {
     'AccessToken': (request.body! as Map<String, Object?>)['Secret'].toString().replaceFirst('secret', 'cast-token'),
@@ -131,6 +135,14 @@ void main() {
 
       expect(ctx.sut.token, 't1');
       expect(ctx.server.requests, isEmpty);
+    });
+
+    test('is a secret, also the one from before the start', () async {
+      final ctx = newContext(own: 'old-token');
+      await ctx.sut.renew(name: 'Den');
+      await ctx.sut.end();
+
+      expect(ctx.secrets, ['old-token', 'cast-token-1']);
     });
 
     test('is still the last one after a restart', () => expect(newContext(own: 'old-token').sut.token, 'old-token'));

@@ -16,12 +16,17 @@ import 'cast_sign_in.dart';
 import 'cast_stage.dart';
 import 'remote_link.dart';
 
+/// The way from this device to Chromecasts. Whoever opens a line gets one of its own.
+typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device) open});
+
 /// What was sent to a Chromecast, to go on with it from here after the app was gone.
 class _Kept {
-  const _Kept(this.device, {required this.items, required this.isTrusted});
+  const _Kept(this.device, {required this.items, required this.page, required this.bitrate, required this.isTrusted});
 
   final CastNeighbour device;
   final List<String> items;
+  final String page;
+  final int bitrate;
 
   /// Whether the person wants it there although the device could not show that it is real.
   final bool isTrusted;
@@ -42,6 +47,8 @@ class _Kept {
         hasPicture: json['hasPicture']! as bool,
       ),
       items: (json['items']! as List).cast(),
+      page: json['page']! as String,
+      bitrate: json['bitrate']! as int,
       isTrusted: json['isTrusted']! as bool,
     );
   }
@@ -54,19 +61,29 @@ class _Kept {
     'port': device.port,
     'hasPicture': device.hasPicture,
     'items': items,
+    'page': page,
+    'bitrate': bitrate,
     'isTrusted': isTrusted,
   });
 }
 
 /// One time that a device is used.
 class _Cast {
-  _Cast(this.device, {this.mayTrust, this.isTrusted = false}) : isShown = mayTrust != null;
+  _Cast(this.device, {required this.page, this.mayTrust}) : isShown = mayTrust != null;
+
+  _Cast.again(_Kept kept)
+    : device = kept.device,
+      page = kept.page,
+      bitrate = kept.bitrate,
+      isTrusted = kept.isTrusted,
+      isShown = false;
 
   final CastNeighbour device;
+  final String page;
 
   /// Asks the person, once and not out of the blue when a line comes back. Null when nobody is there to answer.
   Future<bool> Function()? mayTrust;
-  bool isTrusted;
+  bool isTrusted = false;
   bool isDeclined = false;
 
   /// Whether anybody waits for it, and wants to know how it goes.
@@ -74,7 +91,9 @@ class _Cast {
 
   /// As the device gets to it.
   Uri? server;
-  int bitrate = castBitrate;
+
+  /// The most that it may get, in bits per second.
+  int? bitrate;
 }
 
 /// The Chromecast that somebody plays on from here. There is one at a time.
@@ -140,7 +159,7 @@ class Casts {
   /// why.
   Future<CastLink?> open(CastNeighbour device, {required Future<bool> Function() mayTrust}) async {
     final askedAt = _steady();
-    final cast = _Cast(device, mayTrust: mayTrust);
+    final cast = _Cast(device, page: _findPage() ?? jellyfinCastPage, mayTrust: mayTrust);
     news.value = CastNews(device, step: CastStep.connecting);
     final link = await _enter(cast);
     if (link == null) {
@@ -171,11 +190,11 @@ class Casts {
   /// device does not answer. Nobody has asked for it, so there is no news of that.
   Future<CastLink?> rejoin() async {
     final kept = _Kept.read(_store.read(_key));
-    if (kept == null) {
+    if (kept == null || _signIn.token == null) {
       return null;
     }
 
-    final cast = _Cast(kept.device, isTrusted: kept.isTrusted);
+    final cast = _Cast.again(kept);
     final link = await _enter(cast);
     if (link == null) {
       return null;
@@ -232,7 +251,7 @@ class Casts {
       openStage: ({required onSaid, required onChanged}) => CastStage(
         open: () => _open(cast.device),
         vouch: (device) => _vouch(device, cast),
-        page: _findPage() ?? jellyfinCastPage,
+        page: cast.page,
         onSaid: onSaid,
         onChanged: onChanged,
         logger: _logger,
@@ -267,13 +286,13 @@ class Casts {
   /// Makes the line, and finds out how the device gets to the server. Returns whether it does at all.
   Future<bool> _reach(CastLink link, _Cast cast) async {
     final server = _address.find(_client.baseUrl, serverId: _account.serverId, device: cast.device.address)..ignore();
-    final bitrate = _findBitrate()..ignore();
+    final bitrate = (cast.bitrate == null ? _findBitrate() : Future.value(cast.bitrate))..ignore();
     await link.stage.open();
     final found = await server;
     cast
       ..server = found ?? _client.baseUrl
       ..bitrate = await bitrate ?? castBitrate;
-    link.sender = _speakFor(cast, _signIn.token);
+    link.sender = _speakFor(cast, _signIn.token!);
     return found != null;
   }
 
@@ -283,7 +302,7 @@ class Casts {
     userId: _account.userId,
     token: token,
     device: cast.device.name,
-    bitrate: cast.bitrate,
+    bitrate: cast.bitrate!,
   );
 
   /// Goes on with what was sent there before. Returns whether that is still on.
@@ -368,7 +387,13 @@ class Casts {
 
   Future<void> _keep(_Cast cast, List<BaseItemDto> items) => _store.write(
     _key,
-    _Kept(cast.device, items: [for (final item in items) item.id!], isTrusted: cast.isTrusted).write(),
+    _Kept(
+      cast.device,
+      items: [for (final item in items) item.id!],
+      page: cast.page,
+      bitrate: cast.bitrate!,
+      isTrusted: cast.isTrusted,
+    ).write(),
   );
 
   Future<void> _forget() async {
