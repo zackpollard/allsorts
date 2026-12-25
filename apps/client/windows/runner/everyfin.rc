@@ -5,8 +5,13 @@
 
 LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
-// Made from docs/icon.svg by tool/make_windows_icon.py.
-IDI_EVERYFIN ICON "everyfin.ico"
+// Made by tool/make_icons.py.
+IDI_SUNSET ICON "icons/sunset.ico"
+IDI_SEA_GREEN ICON "icons/seaGreen.ico"
+IDI_MOONLIGHT ICON "icons/moonlight.ico"
+IDI_CORAL_REEF ICON "icons/coralReef.ico"
+IDI_JELLYFIN_BLUE ICON "icons/jellyfinBlue.ico"
+IDI_BRIGHT ICON "icons/bright.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION APPLICATION_VERSION_NUMBERS

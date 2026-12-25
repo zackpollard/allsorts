@@ -1,3 +1,5 @@
+<img src="docs/icon.svg" alt="" width="96">
+
 # Everyfin
 
 A native Jellyfin client: one app for every platform, starting with Samsung TVs from 2021.

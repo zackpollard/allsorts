@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:client/app_icon.dart';
+import 'package:client/format.dart';
 import 'package:client/platform/android/android_platform.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
@@ -83,11 +85,12 @@ void main() {
   });
 
   test('has its name in the icon on a TV of any version, and not on a phone', () {
-    bool isNamed(String icon) => read('res/$icon.xml').contains('@string/name_drawn');
+    for (final icon in AppIcon.values) {
+      bool isNamed(String folder) => read('res/$folder/icon_${keyOf(icon)}.xml').contains('@string/name_drawn');
 
-    expect(['drawable-television/icon', 'drawable-television/icon_front'].map(isNamed), everyElement(isTrue));
-    expect(['drawable/icon', 'drawable/icon_front'].map(isNamed), everyElement(isFalse));
-    expect(read('res/drawable-television-v26/icon.xml'), contains('@drawable/icon_front'));
+      expect(['drawable-television', 'drawable-television-v26'].map(isNamed), everyElement(isTrue));
+      expect(['drawable', 'drawable-v26'].map(isNamed), everyElement(isFalse));
+    }
   });
 
   test('has Alexa pause a film before she speaks', () {

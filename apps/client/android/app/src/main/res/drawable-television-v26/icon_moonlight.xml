@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tool/make_icons.py. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <background>
+        <aapt:attr name="android:drawable">
+            <vector android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
+                <group android:translateX="128" android:translateY="128">
+                    <path android:pathData="M-128 -128H640V640H-128Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="512" android:startColor="#18213a" android:endColor="#0a0d14"/>
+                        </aapt:attr>
+                    </path>
+                </group>
+            </vector>
+        </aapt:attr>
+    </background>
+    <foreground>
+        <aapt:attr name="android:drawable">
+            <vector android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
+                <group android:translateX="128" android:translateY="128">
+                    <group android:translateX="41" android:translateY="-15" android:scaleX="0.84" android:scaleY="0.84">
+                        <path android:fillColor="#3f6fb0" android:pathData="@string/large_fin_drawn"/>
+                        <path android:fillColor="#8fbdec" android:pathData="@string/middle_fin_drawn"/>
+                        <path android:fillColor="#f4f8ff" android:pathData="@string/small_fin_drawn"/>
+                        <path android:fillColor="#1a3157" android:pathData="@string/front_wave_drawn"/>
+                        <path android:fillColor="#11213d" android:pathData="@string/deep_wave_drawn"/>
+                    </group>
+                    <group android:translateX="61.6" android:translateY="391" android:scaleX="2.08" android:scaleY="2.08">
+                        <path android:fillColor="#ffffff" android:pathData="@string/name_drawn"/>
+                    </group>
+                </group>
+            </vector>
+        </aapt:attr>
+    </foreground>
+</adaptive-icon>

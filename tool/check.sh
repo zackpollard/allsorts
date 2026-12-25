@@ -65,6 +65,8 @@ run test-cast bash -c "cd '$root/packages/cast' && '$dart' test"
 run test-impeller bash -c "cd '$root/apps/client' && '$flutter_tizen' test --no-pub --enable-impeller --dart-define=TEST_CACHE=impeller test/styled_view_test.dart"
 run test-players "$root/tool/test_players.sh"
 run test-swift "$root/tool/test_swift.sh"
+run icons python3 "$root/tool/make_icons.py" --check
+run test-icons python3 "$root/tool/make_icons_test.py"
 run test-release python3 "$root/tool/describe_release_test.py"
 run test-tour python3 "$root/tool/device/tour_test.py"
 run test-measure-android python3 "$root/tool/device/measure_android_test.py"

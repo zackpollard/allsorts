@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tool/make_icons.py. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <background>
+        <aapt:attr name="android:drawable">
+            <vector android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
+                <group android:translateX="128" android:translateY="128">
+                    <path android:pathData="M-128 -128H640V640H-128Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="512" android:startColor="#0f3b46" android:endColor="#0a1f2a"/>
+                        </aapt:attr>
+                    </path>
+                </group>
+            </vector>
+        </aapt:attr>
+    </background>
+    <foreground>
+        <aapt:attr name="android:drawable">
+            <vector android:width="108dp" android:height="108dp" android:viewportWidth="768" android:viewportHeight="768">
+                <group android:translateX="128" android:translateY="128">
+                    <path android:fillColor="#f2695c" android:pathData="@string/large_fin_drawn"/>
+                    <path android:fillColor="#ffa36b" android:pathData="@string/middle_fin_drawn"/>
+                    <path android:fillColor="#ffe2b0" android:pathData="@string/small_fin_drawn"/>
+                    <path android:fillColor="#127a80" android:pathData="@string/front_wave_drawn"/>
+                    <path android:fillColor="#0c555e" android:pathData="@string/deep_wave_drawn"/>
+                </group>
+            </vector>
+        </aapt:attr>
+    </foreground>
+    <monochrome android:drawable="@drawable/icon_one_colour"/>
+</adaptive-icon>

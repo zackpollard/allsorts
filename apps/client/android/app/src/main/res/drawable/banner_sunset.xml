@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tool/make_icons.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:pathData="M0 0H320V180H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="180" android:startColor="#6a2f78" android:endColor="#ffa15f"/>
+        </aapt:attr>
+    </path>
+    <group android:translateX="-14" android:translateY="5" android:scaleX="0.36" android:scaleY="0.36">
+        <path android:fillColor="#421858" android:pathData="@string/large_fin_drawn"/>
+        <path android:fillColor="#d8486b" android:pathData="@string/middle_fin_drawn"/>
+        <path android:fillColor="#ffe0a0" android:pathData="@string/small_fin_drawn"/>
+        <path android:fillColor="#2c1648" android:pathData="@string/front_wave_drawn"/>
+        <path android:fillColor="#1c0f35" android:pathData="@string/deep_wave_drawn"/>
+    </group>
+    <group android:translateX="150" android:translateY="96" android:scaleX="0.76" android:scaleY="0.76">
+        <path android:fillColor="#ffffff" android:pathData="@string/name_drawn"/>
+    </group>
+</vector>
