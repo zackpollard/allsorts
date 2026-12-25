@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
+import 'guide_place.dart';
 import 'harness.dart';
 import 'live_tv_server.dart';
 
@@ -45,6 +46,22 @@ void main() {
       await ctx.settle();
       expect(tester.widget<TabbedView>(find.byType(TabbedView)).tabs.first.id, LiveTvTab.guide.id);
       expect(find.byType(ScheduleView), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('a guide that is turned with the phone stays at its hour', (tester) async {
+      final ctx = await LiveTvServer(tester).open(phone: const Size(390, 844), tab: LiveTvTab.guide);
+      final place = GuideOnScreen(tester).place.center;
+      await ctx.fingers.pull(place, place - const Offset(180, 0));
+      await ctx.settle();
+      final time = GuideOnScreen(tester).view.time;
+      expect(time, greaterThan(ctx.session.liveTv.now().millisecondsSinceEpoch));
+
+      for (final screen in const [Size(844, 390), Size(390, 844)]) {
+        tester.view.physicalSize = screen * tester.view.devicePixelRatio;
+        await ctx.settle();
+        expect(GuideOnScreen(tester).view.time, time);
+      }
       await ctx.finish();
     });
 

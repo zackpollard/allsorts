@@ -16,6 +16,7 @@ import '../../components/observe.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../components/spinner.dart';
+import '../../components/tabbed_view.dart';
 import '../../constants.dart';
 import '../../dev/timing.dart';
 import '../../format.dart';
@@ -644,7 +645,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   Widget _head() {
     final buttons = ObservePart(_mark, pick: (mark) => mark.start, builder: (_, start) => _buttons(start));
     if (!Room.of(context).isAmple) {
-      return Padding(padding: Room.sidesOf(context), child: buttons);
+      return ToolLine(child: buttons);
     }
 
     return SizedBox(

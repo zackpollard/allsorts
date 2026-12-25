@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/button_row.dart';
 import '../../components/observe.dart';
 import '../../components/room.dart';
+import '../../components/tabbed_view.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -76,13 +77,12 @@ class _ChannelsViewState extends State<ChannelsView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: Room.marginsOf(context),
+          ToolLine(
             child: Observe(
               _guide.filter,
               builder: (context, filter) => ButtonRow(
                 focusNode: _bar,
-                trailing: hasSettings ? 1 : 0,
+                trailing: hasSettings && !ToolLine.isShared(context) ? 1 : 0,
                 actions: [
                   RowAction(
                     label: describeChannelFilter(filter),
@@ -90,7 +90,12 @@ class _ChannelsViewState extends State<ChannelsView> {
                     isOn: filter != ChannelFilter.all,
                     onSelect: () => unawaited(_choose()),
                   ),
-                  RowAction(label: t('channel_number'), icon: AppIcons.number, onSelect: () => unawaited(_dial())),
+                  RowAction(
+                    label: t('channel_number'),
+                    word: t('number'),
+                    icon: AppIcons.number,
+                    onSelect: () => unawaited(_dial()),
+                  ),
                   if (hasSettings)
                     RowAction(
                       label: t('guide_settings'),

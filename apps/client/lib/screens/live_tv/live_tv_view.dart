@@ -64,7 +64,12 @@ class LiveTvView extends StatelessWidget {
     initialId: SessionScope.of(context).liveTv.settings.landing.value?.id,
     tabs: [
       for (final tab in liveTvTabsIn(Room.of(context)))
-        ViewTab(id: tab.id, label: tab.label, builder: (node) => _build(tab, node)),
+        ViewTab(
+          id: tab.id,
+          label: tab.label,
+          hasTools: tab == LiveTvTab.guide || tab == LiveTvTab.channels,
+          builder: (node) => _build(tab, node),
+        ),
     ],
   );
 

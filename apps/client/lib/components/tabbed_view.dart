@@ -11,7 +11,7 @@ import 'room.dart';
 import 'way_back.dart';
 
 class ViewTab {
-  const ViewTab({required this.id, required this.label, required this.builder, this.count = 0});
+  const ViewTab({required this.id, required this.label, required this.builder, this.count = 0, this.hasTools = false});
 
   /// What a setting remembers the tab by.
   final String id;
@@ -19,6 +19,9 @@ class ViewTab {
 
   /// See [RowAction.count].
   final int count;
+
+  /// Whether the view begins with a [ToolLine], which has room for the tabs where a page is low.
+  final bool hasTools;
 
   /// Builds the content. Its first stop for the remote takes [node].
   final Widget Function(FocusNode node) builder;
@@ -50,6 +53,9 @@ class TabbedView extends StatefulWidget {
 
 class _TabbedViewState extends State<TabbedView> {
   final _row = FocusNode();
+
+  /// Some views have the tabs in their own line.
+  final _rowKey = GlobalKey();
   final _ownContent = FocusNode();
   late int _index = _indexOf(widget.initialId);
   late int _highlighted = _index;
@@ -124,7 +130,7 @@ class _TabbedViewState extends State<TabbedView> {
   }
 
   bool _onContentPress(RemotePress press) {
-    if (press.key != RemoteKey.up) {
+    if (press.key != RemoteKey.up || _row.hasFocus) {
       return false;
     }
 
@@ -132,33 +138,106 @@ class _TabbedViewState extends State<TabbedView> {
     return true;
   }
 
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      SizedBox(height: Room.of(context).topBar),
-      Padding(
-        padding: Room.marginsOf(context, inset: 20),
-        child: ButtonRow(
-          focusNode: _row,
-          isQuiet: true,
-          onHighlight: _onHighlight,
-          onPress: _onRowPress,
-          actions: [
-            for (final (index, tab) in widget.tabs.indexed)
-              RowAction(label: tab.label, count: tab.count, isOn: index == _index, onSelect: () => _open(index)),
-          ],
-        ),
-      ),
-      const SizedBox(height: 14),
-      Expanded(
-        child: RemoteArea(
-          canFocus: false,
-          onPress: _onContentPress,
-          child: KeyedSubtree(key: ValueKey(widget.tabs[_index].id), child: widget.tabs[_index].builder(_content)),
-        ),
-      ),
+  Widget _buildRow() => ButtonRow(
+    key: _rowKey,
+    focusNode: _row,
+    isQuiet: true,
+    onHighlight: _onHighlight,
+    onPress: _onRowPress,
+    actions: [
+      for (final (index, tab) in widget.tabs.indexed)
+        RowAction(label: tab.label, count: tab.count, isOn: index == _index, onSelect: () => _open(index)),
     ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final room = Room.of(context);
+    final tab = widget.tabs[_index];
+    final isShared = room.isLow && tab.hasTools;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(height: room.topBar),
+        if (!isShared) ...[
+          Padding(
+            padding: Room.marginsOf(context, inset: _inset),
+            child: _buildRow(),
+          ),
+          const SizedBox(height: 14),
+        ],
+        Expanded(
+          child: RemoteArea(
+            canFocus: false,
+            onPress: _onContentPress,
+            child: _SharedLine(
+              tabs: isShared ? _buildRow() : null,
+              direction: Directionality.of(context),
+              child: KeyedSubtree(key: ValueKey(tab.id), child: tab.builder(_content)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// How much further than its words a tab goes, on either side.
+const _inset = 20.0;
+
+/// Brings the tabs above a view into the line of its tools. It is there without them too, so that a view stays as it is
+/// when a phone is turned.
+class _SharedLine extends InheritedWidget {
+  const _SharedLine({required this.tabs, required this.direction, required super.child});
+
+  final Widget? tabs;
+
+  /// The view can have another one, such as a guide.
+  final TextDirection direction;
+
+  static _SharedLine? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType();
+
+  @override
+  bool updateShouldNotify(_SharedLine old) => old.tabs != tabs || old.direction != direction;
+}
+
+/// The tools of a view, above everything in it. On a page that is low they are at the end of the line with the tabs, or
+/// hardly anything would be left for what they are for.
+class ToolLine extends StatelessWidget {
+  const ToolLine({super.key, required this.child});
+
+  /// The tabs scroll. The tools do not, and their words give way.
+  static const _mostOfLine = 0.6;
+
+  /// A [ButtonRow].
+  final Widget child;
+
+  /// Whether the tabs are in there too.
+  static bool isShared(BuildContext context) => _SharedLine.of(context)?.tabs != null;
+
+  @override
+  Widget build(BuildContext context) => switch (_SharedLine.of(context)) {
+    null || _SharedLine(tabs: null) => Padding(padding: Room.marginsOf(context), child: child),
+    _SharedLine(:final tabs?, :final direction) => Directionality(
+      textDirection: direction,
+      child: Builder(builder: (context) => _buildShared(context, tabs)),
+    ),
+  };
+
+  Widget _buildShared(BuildContext context, Widget tabs) => Padding(
+    padding: Room.marginsOf(context).copyWith(start: Room.marginsOf(context, inset: _inset).start),
+    child: LayoutBuilder(
+      builder: (context, room) => Row(
+        spacing: 14,
+        children: [
+          Expanded(child: tabs),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: room.maxWidth * _mostOfLine),
+            child: child,
+          ),
+        ],
+      ),
+    ),
   );
 }
 
