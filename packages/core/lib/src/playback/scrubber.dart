@@ -79,16 +79,24 @@ class Scrubber {
   /// For a book, whose files are parts of it like its chapters: past the last chapter, and before the first, it goes on to
   /// what comes after and before this in the queue.
   void moveToPart(int direction) {
-    final from = target.value ?? _player.playback.position.value;
-    final chapters = _player.chapters.value;
-    final isWithin =
-        chapters.length > 1 &&
-        (direction > 0 ? chapters.last.start > from : from - chapters.first.start > restartLimit);
-    if (isWithin) {
+    if (_hasChapterTowards(direction)) {
       return moveToChapter(direction);
     }
 
     unawaited(direction > 0 ? _player.next() : _player.previous());
+  }
+
+  /// Whether [moveToPart] leads anywhere but to the start of all there is.
+  bool get hasParts => _player.chapters.value.length > 1 || _player.queue.state.value.entries.length > 1;
+
+  /// Whether [moveToPart] can still go on.
+  bool get hasPartAfter => _hasChapterTowards(1) || _player.queue.state.value.after != null;
+
+  bool _hasChapterTowards(int direction) {
+    final from = target.value ?? _player.playback.position.value;
+    final chapters = _player.chapters.value;
+    return chapters.length > 1 &&
+        (direction > 0 ? chapters.last.start > from : from - chapters.first.start > restartLimit);
   }
 
   /// Where someone gets to who points at [wanted]. That is always a place there is, and exactly where a chapter or a

@@ -221,6 +221,60 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('goes back and on by its chapters, and never to its start by mistake', (tester) async {
+      final ctx = await listen(
+        tester,
+        phone: _tablet,
+        songs: 1,
+        answers: {
+          'GET /Items/s1': newBook(chapters: const ['One', 'Two', 'Three']),
+        },
+      );
+      Future<void> goFrom(Duration place, String key) async {
+        await ctx.session.player.seekTo(place);
+        await ctx.settle();
+        await tap(ctx, button(key));
+        await ctx.settle(const Duration(seconds: 1));
+      }
+
+      await goFrom(const Duration(minutes: 75), 'previous');
+      expect(ctx.playing.log.last, 'seek 3600');
+      await goFrom(const Duration(minutes: 40), 'previous');
+      expect(ctx.playing.log.last, 'seek 1800');
+      await goFrom(const Duration(minutes: 40), 'next');
+      expect(ctx.playing.log.last, 'seek 3600');
+
+      expect(tester.getSemantics(button('next')), isSemantics(isEnabled: false));
+      await ctx.session.player.seekTo(const Duration(minutes: 5));
+      await ctx.settle();
+      expect(tester.getSemantics(button('next')), isSemantics(isEnabled: true));
+      await ctx.finish();
+    });
+
+    testWidgets('shows at once where a tap leads', (tester) async {
+      final ctx = await listen(tester, phone: _phone, songs: 1, answers: {'GET /Items/s1': newBook()});
+
+      await ctx.fingers.tap(tester.getCenter(button('next')));
+      await tester.pump();
+
+      expect(tester.widget<StripProgress>(find.byType(StripProgress)).share, closeTo(0.25, 0.01));
+      await ctx.settle(const Duration(seconds: 1));
+      await ctx.finish();
+    });
+
+    testWidgets('of one part has no way back but its page', (tester) async {
+      final ctx = await listen(
+        tester,
+        phone: _tablet,
+        songs: 1,
+        answers: {'GET /Items/s1': newBook(chapters: const [])},
+      );
+
+      expect(button('pause'), findsOneWidget);
+      expect(button('previous'), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('without chapters says who wrote it', (tester) async {
       final ctx = await listen(
         tester,

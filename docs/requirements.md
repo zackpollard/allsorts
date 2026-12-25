@@ -1430,7 +1430,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-7: what plays, at the lower edge
 
 - While music plays, a strip at the lower edge has its picture, its name, who plays it, and how far it is. It is there where a finger is in use and in every narrow window, on every page but a video, a photo, a book and the page of the music itself. Everywhere else the sign in the corner stays (MUS-1), and so it does when a mouse alone is used on a wide page.
-- It has pause and the next song, and from a tablet on the song before as well. A tap beside the buttons opens the page of the music, and so does pulling the strip up.
+- It has pause and the next song, and from a tablet on the song before as well. For a book those are its chapters and files (PHN-23). A tap beside the buttons opens the page of the music, and so does pulling the strip up.
 - While songs are on their way it says so, and when one cannot be played it says why.
 - Pages go on under it and end above it, so nothing at the end of a list stays covered. On a phone on its side it is short and stands at the end of the edge.
 - A message of the app stands above it on a phone, and above the keyboard while one types. On a tablet messages stay in the corner at the top.
@@ -1607,11 +1607,11 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - On a phone on its side the cover has one half and all the rest the other. A tablet on its side has the page of a TV, with pause in white under a finger.
 - It comes up from below, and pulling it down leaves it. The arrow at the top left points down for that.
 - Lyrics take the place of the cover, which stands small above them. A tap on a line goes there in the song, and they wait while someone reads on (MUS-3). When a song has none, its button says "No lyrics" and stays where it is, so that no other button moves with the next song.
-- An audiobook has buttons that go back and on by the seconds chosen in the settings, and, where it has chapters or several files, those to the one before and after. The name of the chapter stands above the cover. Chapters and speed are quick things. None of the large buttons goes to the start of the whole book by mistake.
+- An audiobook has buttons that go back and on by the seconds chosen in the settings, and, where it has chapters or several files, those to the one before and after. The name of the chapter stands above the cover. Chapters and speed are quick things. None of the large buttons goes to the start of the whole book by mistake, also on a tablet on its side and in the strip: there the one before and the one after are chapters and files too, and a book of one part has neither. With a remote or a mouse on a wide page they stay as they are for songs.
 - The strip at the lower edge (PHN-7) says for a book which chapter it is and how much is left of it. It goes with the end of the queue, when the music goes on with another device, and when someone else takes over.
 - When a song cannot be played, the reason stands where its album was.
 
-**Check:** play an album on a phone with little room, such as 360 by 640, and use every button. Do it with the largest texts, with a song with lyrics and one without, and with the phone on its side. Go to a line of the lyrics, scroll ahead, and wait. Pull the page down, open it from the strip. Listen to a book with chapters: go back 30 seconds and one chapter, and look at the strip. Send the music to another device and take it back.
+**Check:** play an album on a phone with little room, such as 360 by 640, and use every button. Do it with the largest texts, with a song with lyrics and one without, and with the phone on its side. Go to a line of the lyrics, scroll ahead, and wait. Pull the page down, open it from the strip. Listen to a book with chapters: go back 30 seconds and one chapter, and look at the strip. On a tablet, go back one chapter in the strip and on the page of the book, held both ways. Send the music to another device and take it back.
 
 ### PHN-24: the queue under a finger
 

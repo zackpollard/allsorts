@@ -97,7 +97,7 @@ void _expectAllInSight(WidgetTester tester, {required Size phone, required EdgeI
 Future<TestContext> _listen(
   WidgetTester tester, {
   int songs = 3,
-  Size phone = _phone,
+  Size? phone = _phone,
   EdgeInsets edges = _edges,
   double textScale = 1,
   Map<String, Object?> answers = const {},
@@ -699,12 +699,50 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('of one part has no way to the parts beside it', (tester) async {
-      final ctx = await _listen(tester, songs: 1, answers: {'GET /Items/s1': _newBook(chapters: 0)});
+    for (final (name, phone, place) in const [
+      ('to the start of its chapter for a finger', Size(1180, 820), 120),
+      ('to its start on a TV', null, 0),
+    ]) {
+      testWidgets('on a wide page goes back $name', (tester) async {
+        final ctx = await _listen(tester, songs: 1, phone: phone, answers: {'GET /Items/s1': _newBook()});
+        await ctx.playUntil(const Duration(seconds: 150));
 
-      expect(find.bySemanticsLabel(t('next')), findsNothing);
-      expect(find.byType(SkipSign), findsNWidgets(2));
+        phone == null ? await ctx.press([left, select]) : await _tap(ctx, _button('previous'));
+        await ctx.settle(const Duration(seconds: 1));
+
+        expect(ctx.playing.log.last, 'seek $place');
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('on a wide page goes on for a finger up to its last chapter', (tester) async {
+      final ctx = await _listen(tester, songs: 1, phone: const Size(1180, 820), answers: {'GET /Items/s1': _newBook()});
+      Matcher hasNext(bool isEnabled) => isSemantics(isEnabled: isEnabled);
+
+      expect(tester.getSemantics(_button('next')), hasNext(true));
+      await _tap(ctx, _button('next'));
+      await _tap(ctx, _button('next'));
+      expect(tester.getSemantics(_button('next')), hasNext(false));
+      await ctx.settle(const Duration(seconds: 1));
+
+      expect(ctx.playing.log.last, 'seek 120');
+      await ctx.session.player.seekTo(const Duration(seconds: 10));
+      await ctx.settle();
+      expect(tester.getSemantics(_button('next')), hasNext(true));
       await ctx.finish();
+    });
+
+    testWidgets('of one part has no way to the parts beside it', (tester) async {
+      for (final (phone, skips) in const [(_phone, 2), (Size(1180, 820), 0)]) {
+        final ctx = await _listen(tester, songs: 1, phone: phone, answers: {'GET /Items/s1': _newBook(chapters: 0)});
+
+        expect(find.bySemanticsLabel(t('pause')), findsWidgets);
+        expect(find.bySemanticsLabel(t('previous')), findsNothing);
+        expect(find.bySemanticsLabel(t('next')), findsNothing);
+        expect(find.byType(SkipSign), findsNWidgets(skips));
+        await ctx.finish();
+        await tester.pumpWidget(const SizedBox());
+      }
     });
   });
 }

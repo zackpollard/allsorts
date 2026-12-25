@@ -60,20 +60,28 @@ class WithMusicStrip extends StatelessWidget {
 }
 
 /// The song that plays, or that is on its way.
-class MusicStrip extends StatelessWidget {
+class MusicStrip extends StatefulWidget {
   const MusicStrip({super.key});
 
   @override
+  State<MusicStrip> createState() => _MusicStripState();
+}
+
+class _MusicStripState extends State<MusicStrip> {
+  late final Session _session = SessionScope.of(context);
+  late final _scrubber = Scrubber(player: _session.player, profile: _session.profile);
+
+  @override
   Widget build(BuildContext context) {
-    final Session(:music, :player) = SessionScope.of(context);
+    final Session(:music, :player) = _session;
     return ObserveAll(
       [music.song, music.isFetching, player.state, player.playback.state, player.queue.state],
       builder: (context) => switch (music.song.value) {
         final BaseItemDto song when song.isSong => _buildSong(context, song, text: song.playedLine),
         final BaseItemDto book => ObserveWhat(
-          [player.playback.position, player.chapters],
-          read: () => _describeBook(player, book),
-          builder: (context, text) => _buildSong(context, book, text: text),
+          [player.playback.position, player.chapters, _scrubber.target],
+          read: () => (text: _describeBook(player, book), hasPartAfter: _scrubber.hasPartAfter),
+          builder: (context, now) => _buildSong(context, book, text: now.text),
         ),
         null => PlayingStrip(
           picture: const Center(child: Spinner(size: 24)),
@@ -94,24 +102,22 @@ class MusicStrip extends StatelessWidget {
   }
 
   Widget _buildSong(BuildContext context, BaseItemDto song, {required String text}) {
-    final session = SessionScope.of(context);
-    final Session(:music, :player) = session;
-    final room = Room.of(context);
+    final Session(:music, :player) = _session;
     final isPaused = player.playback.state.value.phase == PlaybackPhase.paused || music.hasFailed;
     return PlayingStrip(
       picture: music.isFetching.value
           ? const Center(child: Spinner(size: 24))
           : Cover(item: song, size: PlayingStrip.pictureSize),
       title: song.name ?? '',
-      text: music.hasFailed ? describeMusicFailure(session) : text,
-      progress: _Progress(player: player),
+      text: music.hasFailed ? describeMusicFailure(_session) : text,
+      progress: _Progress(player: player, scrubber: _scrubber),
       onOpen: () => SessionHost.showMusic(context),
       actions: [
-        if (!room.isTight)
+        if (!Room.of(context).isTight && (song.isSong || _scrubber.hasParts))
           StripAction(
             label: t(song.isSong ? 'previous_song' : 'previous'),
             icon: AppIcons.previous,
-            onSelect: () => unawaited(player.previous()),
+            onSelect: song.isSong ? () => unawaited(player.previous()) : () => _scrubber.moveToPart(-1),
           ),
         StripAction(
           label: t(isPaused ? 'play' : 'pause'),
@@ -121,7 +127,11 @@ class MusicStrip extends StatelessWidget {
         StripAction(
           label: t(song.isSong ? 'next_song' : 'next'),
           icon: AppIcons.next,
-          onSelect: player.queue.state.value.after == null ? null : () => unawaited(player.next()),
+          onSelect: switch (song.isSong) {
+            true when player.queue.state.value.after != null => () => unawaited(player.next()),
+            false when _scrubber.hasPartAfter => () => _scrubber.moveToPart(1),
+            _ => null,
+          },
         ),
       ],
     );
@@ -130,16 +140,19 @@ class MusicStrip extends StatelessWidget {
 
 /// Moves twice a second, and nothing else is drawn again for it.
 class _Progress extends StatelessWidget {
-  const _Progress({required this.player});
+  const _Progress({required this.player, required this.scrubber});
 
   final QueuePlayer player;
+  final Scrubber scrubber;
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: ObserveAll(
-      [player.playback.position, player.playback.state],
+      [player.playback.position, player.playback.state, scrubber.target],
       builder: (_) => StripProgress(
-        TimelineSpan(end: player.playback.state.value.duration).shareOf(player.playback.position.value),
+        TimelineSpan(
+          end: player.playback.state.value.duration,
+        ).shareOf(scrubber.target.value ?? player.playback.position.value),
       ),
     ),
   );

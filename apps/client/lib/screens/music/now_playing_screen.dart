@@ -218,9 +218,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     if (_player.canWatch) TransportButton(label: t('watch'), icon: AppIcons.movie, onSelect: _player.watch),
     TransportButton(label: t('queue'), icon: AppIcons.queue, isOn: _hasQueue, onSelect: _toggleQueue),
     if (_isSong) _shuffleButton,
-    _previousButton,
-    _pauseButton,
-    _nextButton,
+    ..._middleButtons,
     if (_isSong) _repeatButton,
     if (!_isSong && canChooseSpeed(context))
       TransportButton(
@@ -238,23 +236,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     TransportButton(label: t('more'), icon: AppIcons.more, onSelect: () => unawaited(_showMore())),
   ];
 
-  /// Those that a thumb needs all the time. In a book that is getting back to what one has missed, and never the start of
-  /// all of it by mistake.
-  List<TransportButton> _thumbButtons() {
-    if (_isSong) {
-      return [_shuffleButton, _previousButton, _pauseButton, _nextButton, _repeatButton];
-    }
+  /// Those that a thumb needs all the time. In a book that is getting back to what one has missed.
+  List<TransportButton> _thumbButtons() => _isSong
+      ? [_shuffleButton, ..._middleButtons, _repeatButton]
+      : [_skipButton(-1), ..._middleButtons, _skipButton(1)];
 
-    final hasParts = _hasChapters || _queue.state.value.entries.length > 1;
-    return [
-      _skipButton(-1),
-      if (hasParts)
-        TransportButton(label: t('previous'), icon: AppIcons.previous, onSelect: () => _scrubber.moveToPart(-1)),
-      _pauseButton,
-      if (hasParts) TransportButton(label: t('next'), icon: AppIcons.next, onSelect: () => _scrubber.moveToPart(1)),
-      _skipButton(1),
-    ];
-  }
+  /// Whether the buttons beside pause lead to the chapters and files of a book. A finger would hit the way to the start of
+  /// all of it by mistake.
+  bool get _isByParts =>
+      !_isSong && (_form != PlayingForm.beside || ServicesScope.of(context).platform.atHand.value.touch);
+
+  List<TransportButton> get _middleButtons =>
+      !_isByParts || _scrubber.hasParts ? [_previousButton, _pauseButton, _nextButton] : [_pauseButton];
 
   /// Everything else, below them.
   List<RowAction> _tiles({required bool isIconOnly}) => [
@@ -326,7 +319,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   TransportButton get _previousButton => TransportButton(
     label: t(_isSong ? 'previous_song' : 'previous'),
     icon: AppIcons.previous,
-    onSelect: () => unawaited(_player.previous()),
+    onSelect: _isByParts ? () => _scrubber.moveToPart(-1) : () => unawaited(_player.previous()),
   );
 
   TransportButton get _pauseButton {
@@ -343,8 +336,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   TransportButton get _nextButton => TransportButton(
     label: t(_isSong ? 'next_song' : 'next'),
     icon: AppIcons.next,
-    isFaint: _queue.state.value.after == null,
-    onSelect: () => unawaited(_player.next()),
+    isFaint: _isByParts ? !_scrubber.hasPartAfter : _queue.state.value.after == null,
+    onSelect: _isByParts ? () => _scrubber.moveToPart(1) : () => unawaited(_player.next()),
   );
 
   TransportButton get _repeatButton {
@@ -445,6 +438,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     onSelect: () => unawaited(_music.togglePause()),
   );
 
+  Widget _buildButtons(List<TransportButton> Function() buttons, {bool isSpread = false}) => ObserveWhat(
+    [_player.playback.position, _scrubber.target],
+    read: () => _isByParts && _scrubber.hasPartAfter,
+    builder: (_, _) => TransportRow(focusNode: _buttonsNode, buttons: buttons(), isSpread: isSpread),
+  );
+
   Widget _buildForThumb() {
     final state = _describeState();
     return ThumbPage(
@@ -458,7 +457,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       problem: state.isProblem ? state.text : null,
       lyrics: _side == _Side.lyrics ? _buildLyrics() : null,
       timeline: _buildTimeline(),
-      buttons: TransportRow(focusNode: _buttonsNode, buttons: _thumbButtons(), isSpread: true),
+      buttons: _buildButtons(_thumbButtons, isSpread: true),
       tiles: _tiles,
       tilesNode: _tilesNode,
       tools: [
@@ -486,7 +485,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           const SizedBox(height: 14),
           Padding(
             padding: EdgeInsets.only(right: _volumeRoom),
-            child: TransportRow(focusNode: _buttonsNode, buttons: _buttons()),
+            child: _buildButtons(_buttons),
           ),
         ],
       ),

@@ -116,6 +116,75 @@ void main() {
     expect(seconds(), isNull);
   });
 
+  group('through the parts of a book', () {
+    // It is at 10:00 of the second file of three.
+    setUp(() async {
+      await ctx.sut.playAll([
+        for (final id in ['e1', 'e2', 'e3']) BaseItemDto(newItem(id)),
+      ], start: 1);
+      await pumpEventQueue();
+      ctx.sut.playback.position.value = const Duration(minutes: 10);
+    });
+
+    void divide(List<int> minutes) => ctx.sut.chapters.value = [
+      for (final minute in minutes)
+        Chapter(
+          name: '$minute',
+          start: Duration(minutes: minute),
+        ),
+    ];
+
+    String? playing() => ctx.sut.queue.state.value.current?.item.id;
+
+    test('goes by its chapters as long as there is one', () {
+      divide([0, 5, 12]);
+      expect(sut.hasParts, isTrue);
+
+      timers.run(() => sut.moveToPart(1));
+      expect((seconds(), playing()), (12 * 60, 'e2'));
+      timers.run(() => sut.moveToPart(-1));
+      expect((seconds(), playing()), (5 * 60, 'e2'));
+    });
+
+    test('goes on to the next file after the last chapter', () async {
+      divide([0, 5]);
+      expect(sut.hasPartAfter, isTrue);
+
+      sut.moveToPart(1);
+      await pumpEventQueue();
+
+      expect(playing(), 'e3');
+    });
+
+    test('goes on to the file before from the first chapter', () async {
+      divide([0, 5]);
+      ctx.sut.playback.position.value = const Duration(seconds: 2);
+
+      sut.moveToPart(-1);
+      await pumpEventQueue();
+
+      expect(playing(), 'e1');
+    });
+
+    test('has none after the last chapter of the last file', () async {
+      await ctx.sut.next();
+      await pumpEventQueue();
+      divide([0, 5]);
+
+      ctx.sut.playback.position.value = const Duration(minutes: 1);
+      expect(sut.hasPartAfter, isTrue);
+      ctx.sut.playback.position.value = const Duration(minutes: 6);
+      expect(sut.hasPartAfter, isFalse);
+    });
+
+    test('has none in one file without chapters', () async {
+      await ctx.sut.playAll([BaseItemDto(newItem('e1'))]);
+      await pumpEventQueue();
+
+      expect((sut.hasParts, sut.hasPartAfter), (false, false));
+    });
+  });
+
   test('goes at once when told to, and only once', () async {
     timers.run(() => sut.move(1));
     sut.confirm();
