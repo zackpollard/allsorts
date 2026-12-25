@@ -157,7 +157,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
     super.didChangeDependencies();
     final screen = MediaQuery.sizeOf(context);
     _zoom = _zoom?.turned(screenWidth: screen.width, screenHeight: screen.height);
-    if (_isInHand && _loader.fit(_measureScreen()) && _reel != null) {
+    // A video of a slideshow plays, or has just ended, and to arrive there would start it again.
+    final isPlaying = _isRunning && _isShownVideo;
+    if (_isInHand && _loader.fit(_measureScreen()) && _reel != null && !isPlaying) {
       unawaited(_arrive());
     }
   }

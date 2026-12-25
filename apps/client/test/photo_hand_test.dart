@@ -14,7 +14,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
 import 'harness.dart';
-import 'photos_test.dart' show PhotoServer, highlighted, keepDown;
+import 'photos_test.dart' show PhotoServer, endVideo, highlighted, keepDown;
 
 const _phone = Size(390, 844);
 const _edges = EdgeInsets.only(top: 47, bottom: 34);
@@ -513,5 +513,34 @@ void main() {
       expect(pages(tester).single, isIn(['Photo 2', 'Photo 3']));
       await ctx.finish();
     });
+
+    for (final isOver in [false, true]) {
+      testWidgets(
+        'that is a video of a slideshow plays once, also when the phone is turned ${isOver ? 'at its end' : 'during it'}',
+        (tester) async {
+          final ctx = await openAlbum(tester, server: _Album(videos: const {1}));
+          await ctx.fingers.tap(tester.getCenter(find.bySemanticsLabel(t('slideshow'))));
+          await ctx.settlePictures();
+          expect(find.byType(PlayerScreen), findsOneWidget);
+          final video = ctx.platform.player.sessions.single..position = Duration(minutes: isOver ? 90 : 30);
+          await ctx.settle();
+
+          isOver ? video.sink.add(const PlayerEnded()) : null;
+          tester.view.physicalSize = tester.view.physicalSize.flipped;
+          await ctx.settle();
+          expect(ctx.platform.player.sessions, [video]);
+          isOver ? null : await endVideo(ctx);
+          for (var i = 0; i < 3; i++) {
+            await ctx.settle(const Duration(seconds: 2));
+            await ctx.settlePictures();
+          }
+
+          expect(ctx.server.to('/Items/p1/PlaybackInfo'), hasLength(1));
+          expect(find.byType(PlayerScreen), findsNothing);
+          expect(pages(tester), ['Photo 2']);
+          await ctx.finish();
+        },
+      );
+    }
   });
 }
