@@ -152,6 +152,12 @@ class QueuePlayer {
   /// Of the version that plays.
   final chapters = Observable<List<Chapter>>(const []);
 
+  /// The one that plays. Null where there are none.
+  Chapter? get chapter {
+    final all = chapters.value;
+    return all.isEmpty ? null : all[max(0, all.indexAt(playback.position.value))];
+  }
+
   /// The intro, the credits and so on, as far as this person wants to hear of them.
   final parts = Observable<List<Segment>>(const []);
   late final _offers = OfferWatch(_person);

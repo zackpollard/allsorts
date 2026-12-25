@@ -93,6 +93,54 @@ class _ObservePartState<T, P> extends State<ObservePart<T, P>> {
   Widget build(BuildContext context) => widget.builder(context, _part);
 }
 
+/// Rebuilds only when what it reads from several values is another. For what follows a clock.
+class ObserveWhat<T> extends StatefulWidget {
+  const ObserveWhat(this.observables, {super.key, required this.read, required this.builder});
+
+  final List<Observable<Object?>> observables;
+  final T Function() read;
+  final Widget Function(BuildContext context, T what) builder;
+
+  @override
+  State<ObserveWhat<T>> createState() => _ObserveWhatState();
+}
+
+class _ObserveWhatState<T> extends State<ObserveWhat<T>> {
+  late final List<void Function()> _stops = [for (final observable in widget.observables) observable.listen(_look)];
+  late T _what;
+
+  @override
+  void initState() {
+    super.initState();
+    _what = widget.read();
+    _stops;
+  }
+
+  @override
+  void didUpdateWidget(ObserveWhat<T> old) {
+    super.didUpdateWidget(old);
+    _what = widget.read();
+  }
+
+  @override
+  void dispose() {
+    for (final stop in _stops) {
+      stop();
+    }
+    super.dispose();
+  }
+
+  void _look(Object? _) {
+    final what = widget.read();
+    if (what != _what) {
+      setState(() => _what = what);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _what);
+}
+
 /// Rebuilds when any of several values changes.
 class ObserveAll extends StatefulWidget {
   const ObserveAll(this.observables, {super.key, required this.builder});

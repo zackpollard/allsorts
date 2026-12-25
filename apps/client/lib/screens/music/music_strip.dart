@@ -10,6 +10,7 @@ import '../../components/playing_strip.dart';
 import '../../components/room.dart';
 import '../../components/session_host.dart';
 import '../../components/spinner.dart';
+import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../platform/platform.dart';
@@ -62,7 +63,12 @@ class MusicStrip extends StatelessWidget {
     return ObserveAll(
       [music.song, music.isFetching, player.state, player.playback.state, player.queue.state],
       builder: (context) => switch (music.song.value) {
-        final BaseItemDto song => _buildSong(context, song),
+        final BaseItemDto song when song.isSong => _buildSong(context, song, text: song.playedLine),
+        final BaseItemDto book => ObserveWhat(
+          [player.playback.position, player.chapters],
+          read: () => _describeBook(player, book),
+          builder: (context, text) => _buildSong(context, book, text: text),
+        ),
         null => PlayingStrip(
           picture: const Center(child: Spinner(size: 24)),
           title: t('music_loading'),
@@ -72,7 +78,16 @@ class MusicStrip extends StatelessWidget {
     );
   }
 
-  Widget _buildSong(BuildContext context, BaseItemDto song) {
+  /// Whoever listens to a book for days wants to know how far they are.
+  static String _describeBook(QueuePlayer player, BaseItemDto book) {
+    final left = player.playback.state.value.duration - player.playback.position.value;
+    return [
+      player.chapter?.name ?? book.playedLine,
+      if (left > Duration.zero) formatLeft(left),
+    ].where((part) => part.isNotEmpty).join(' · ');
+  }
+
+  Widget _buildSong(BuildContext context, BaseItemDto song, {required String text}) {
     final session = SessionScope.of(context);
     final Session(:music, :player) = session;
     final room = Room.of(context);
@@ -82,7 +97,7 @@ class MusicStrip extends StatelessWidget {
           ? const Center(child: Spinner(size: 24))
           : Cover(item: song, size: PlayingStrip.pictureSize),
       title: song.name ?? '',
-      text: music.hasFailed ? describeMusicFailure(session) : song.playedLine,
+      text: music.hasFailed ? describeMusicFailure(session) : text,
       progress: _Progress(player: player),
       onOpen: () => SessionHost.showMusic(context),
       actions: [
