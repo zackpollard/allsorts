@@ -120,8 +120,8 @@ class LineJudge {
   /// Something has to come in for so many looks altogether to tell how fast it does.
   static const _leastBusy = 0.2;
 
-  /// The least that a piece takes where the player does not say, in looks.
-  static const _shortest = 0.5;
+  /// A piece hardly ever begins and ends with a look, so at the ends of a row of them about this much is without.
+  static const _unseen = 0.5;
 
   /// How much more than the video itself comes in with it.
   static const _spare = 1.1;
@@ -152,8 +152,7 @@ class LineJudge {
     return time < _leastBusy ? 0 : _average(looks) * looks.length / time;
   }
 
-  /// For players that do not say how long something came in. A piece hardly ever begins and ends with a look, so where
-  /// something came at so many of them in a row, it took about one less.
+  /// For players that do not say how long something came in.
   static double _guessBusy(List<LiveSample> looks) {
     if (!looks.any(_isQuiet)) {
       return looks.length.toDouble();
@@ -165,7 +164,7 @@ class LineJudge {
       if (look != null && !_isQuiet(look)) {
         row++;
       } else if (row > 0) {
-        time += max(row - 1, _shortest);
+        time += row - _unseen;
         row = 0;
       }
     }

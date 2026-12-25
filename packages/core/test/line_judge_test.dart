@@ -235,10 +235,11 @@ void main() {
     });
 
     test('shows what it carries by single pieces once the player is full', () {
-      final ctx = TestContext(current: 1.5);
+      expect(TestContext(current: 1.5).wait(60, incoming: [4.5, 0, 0]).next, 6);
+    });
 
-      expect(ctx.wait(60, incoming: [4.5, 0, 0]).next, 6);
-      expect(ctx.wait(60, incoming: [2, 2.5, 0]).next, 3);
+    test('is not taken for faster than that when each piece takes part of two looks, and maybe nearly all of both', () {
+      expect(TestContext(current: 1.5).wait(60, incoming: [4, 5, 0]).next, 4);
     });
 
     test('shows it by how long they took, where that is known', () {
