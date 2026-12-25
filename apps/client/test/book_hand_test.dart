@@ -328,6 +328,20 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('comes close with a button as well', (tester) async {
+      final ctx = await openComicBook(tester, phone: _phone);
+
+      await tap(ctx, _middle);
+      await tap(ctx, tester.getCenter(find.text(t('zoom')).hitTestable()));
+      expect(scale(tester), greaterThan(1));
+      expect(find.byType(PlaceBar), findsNothing);
+
+      await ctx.back();
+      expect(scale(tester) ?? 1, 1);
+      expect(find.byType(BookScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('shows two pages on a tablet on its side, until someone wants one', (tester) async {
       final ctx = await openComicBook(tester, phone: const Size(1180, 820), page: 2);
       expect(shownPages(tester), [1, 2]);

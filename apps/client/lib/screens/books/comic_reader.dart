@@ -388,7 +388,8 @@ class _ComicReaderState extends State<ComicReader> {
       places: BookPlaces(count: _reading.pageCount, current: place.pages.last, describe: _describe, onChoose: _jump),
       actions: (hide) => [
         RowAction(label: t('comic_view'), icon: AppIcons.book, onSelect: () => unawaited(_showView())),
-        if (!_isLong && !_isInHand)
+        // Two fingers do that as well, but not everybody has two to spare.
+        if (!_isLong)
           RowAction(
             label: t('zoom'),
             icon: AppIcons.zoomIn,
