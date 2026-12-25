@@ -142,8 +142,8 @@ class RemoteDevices {
     }
 
     _drop();
-    if (_player.playback.state.value.isGrowing) {
-      casting.value = CastNews(device, trouble: CastTrouble.live);
+    if (_findObstacle(device) case final CastTrouble trouble) {
+      casting.value = CastNews(device, trouble: trouble);
       return false;
     }
 
@@ -158,6 +158,16 @@ class RemoteDevices {
     }
 
     return _playOn(_control(link, link.session, _onCastProblem), choice);
+  }
+
+  /// Why what plays here cannot go on there.
+  CastTrouble? _findObstacle(CastNeighbour device) {
+    final PlaybackState(:item, :isGrowing) = _player.playback.state.value;
+    return isGrowing
+        ? CastTrouble.live
+        : item == null
+        ? null
+        : device.findObstacle(item);
   }
 
   /// Goes on with what this person left playing on a Chromecast, for when somebody comes back to the app. Starts nothing

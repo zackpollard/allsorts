@@ -116,6 +116,37 @@ void main() {
     });
   });
 
+  group('a speaker', () {
+    check('gets no film, and is not even asked', (ctx) async {
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+
+      expect(await ctx.cast(speaker), isFalse);
+
+      expect(ctx.news.last, 'noPicture!');
+      expect(ctx.deviceWords('kitchen'), isEmpty);
+      expect(ctx.player.isIdle, isFalse);
+    });
+
+    check('gets music and nothing else', (ctx) async {
+      final song = newFilm('a', type: 'Audio')..['MediaType'] = 'Audio';
+      expect(await ctx.cast(speaker), isTrue);
+
+      unawaited(ctx.player.play(BaseItemDto(song)));
+      await ctx.time.pass(second * 4);
+      expect(ctx.remote.isPlaying, isTrue);
+
+      await ctx.player.play(BaseItemDto(newFilm('b')));
+      await ctx.time.pass(second);
+      expect(ctx.news, contains('noPicture!'));
+      await ctx.remote.add([BaseItemDto(newFilm('b'))], isNext: false);
+      await ctx.time.pass(second);
+      expect(ctx.news.where((said) => said == 'noPicture!'), hasLength(2));
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.remote.item!.id, 'a');
+    });
+  });
+
   group('a device', () {
     for (final finding in [ProofFinding.genuine, ProofFinding.outdated]) {
       check('that is ${finding.name} is no question', (ctx) async {
@@ -393,6 +424,40 @@ void main() {
 
       expect(ctx.remote.item!.id, 'a');
       expect(ctx.page.asked.last['maxBitrate'], 5000000);
+    });
+
+    check('says that it is ready there also when the film is paused', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      unawaited(ctx.remote.pause());
+      await ctx.time.pass(second);
+      ctx
+        ..sut.release()
+        ..restart()
+        ..news.clear();
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second * 2);
+
+      expect(ctx.news, ['ready']);
+      expect(ctx.remote.isPlaying, isFalse);
+    });
+
+    check('says that a film is still on its way there', (ctx) async {
+      ctx.newPage = () => ctx.makePage(takes: (_) => second * 8);
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 2);
+      ctx
+        ..sut.release()
+        ..restart()
+        ..news.clear();
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+      expect(ctx.news, ['starting']);
+
+      await ctx.time.pass(second * 8);
+      expect(ctx.news, ['starting', 'ready']);
     });
 
     check('goes on the same way when the device is chosen again', (ctx) async {

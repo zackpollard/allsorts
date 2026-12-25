@@ -4,7 +4,6 @@ import 'package:cast/cast.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
-import '../library/item_abilities.dart';
 import '../library/item_facts.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
@@ -173,9 +172,11 @@ class CastLink implements RemoteLink {
     _onTold = onTold;
     _onProblem = onProblem;
     askedAt = null;
-    _film == null ? _onStep(CastStep.ready) : null;
+    _sayStep();
     _tellNow();
   }
+
+  void _sayStep() => _onStep(_film?.since == null ? CastStep.ready : CastStep.starting);
 
   /// The device as an app that is signed in to the server, with what it has on.
   SessionInfoDto get session {
@@ -405,7 +406,7 @@ class CastLink implements RemoteLink {
         _onStep(CastStep.connecting);
       case CastChange.back:
         _isAway = false;
-        _onStep(_film?.since == null ? CastStep.ready : CastStep.starting);
+        _sayStep();
         greet().onError<CastException>((error, _) => _logger.debug('Could not look at the page: $error')).ignore();
       case CastChange.cleared:
         _onCleared();
@@ -466,14 +467,17 @@ class CastLink implements RemoteLink {
     required int start,
     required Duration from,
     required TrackChoice tracks,
-  }) => _try(() {
-    if (items[start].isTvChannel || items[start].type == BaseItemKind.recording) {
-      return _refuse(CastTrouble.live, 'Channels and running recordings do not go there yet');
-    }
-
+  }) => _try(() async {
+    await _checkFit([items[start]]);
     _isLess = false;
-    return _begin(items, start, from: from, tracks: tracks);
+    await _begin(items, start, from: from, tracks: tracks);
   });
+
+  Future<void> _checkFit(List<BaseItemDto> items) async {
+    if (items.map(_device.findObstacle).nonNulls.firstOrNull case final CastTrouble trouble) {
+      await _refuse(trouble, 'This does not go there');
+    }
+  }
 
   /// Whoever waits for it does so [since] then, or from now on.
   Future<void> _begin(
@@ -697,6 +701,7 @@ class CastLink implements RemoteLink {
 
   @override
   Future<void> add(List<BaseItemDto> items, {required bool isNext}) => _try(() async {
+    await _checkFit(items);
     final film = _film;
     if (film == null) {
       return _begin(items, 0);

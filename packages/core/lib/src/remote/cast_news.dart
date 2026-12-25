@@ -1,4 +1,8 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import '../constants.dart';
+import '../library/item_abilities.dart';
+import '../music/music_facts.dart';
 import '../ports.dart';
 
 /// Where things are with a Chromecast.
@@ -43,8 +47,20 @@ enum CastTrouble {
   /// Channels and recordings that still run do not go there yet.
   live,
 
+  /// It is a speaker, and this has a picture.
+  noPicture,
+
   /// Somebody uses it for something else, or it did not come back after the line was cut. Everything plays here again.
   gone,
+}
+
+extension CastLimits on CastNeighbour {
+  /// Why [item] cannot go there at all. Null when it can.
+  CastTrouble? findObstacle(BaseItemDto item) => switch (item) {
+    _ when item.isTvChannel || item.isRecordingNow => CastTrouble.live,
+    _ when !hasPicture && !item.isHeard => CastTrouble.noPicture,
+    _ => null,
+  };
 }
 
 /// How it goes with a Chromecast that was chosen.

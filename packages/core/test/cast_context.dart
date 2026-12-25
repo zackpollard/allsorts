@@ -23,6 +23,9 @@ const _proof = '12130a097369676e61747572651206646576696365';
 const den = (id: 'den', name: 'Den', model: 'Chromecast', address: '192.168.1.7', port: 8009, hasPicture: true);
 const kitchen = (id: 'kitchen', name: 'Kitchen', model: '', address: '192.168.1.8', port: 8009, hasPicture: true);
 
+/// A speaker, which is where the kitchen is.
+const speaker = (id: 'kitchen', name: 'Kitchen', model: '', address: '192.168.1.8', port: 8009, hasPicture: false);
+
 Json newFilm(String id, {int minutes = 40, String type = 'Movie'}) => {
   'Id': id,
   'Name': 'Film $id',
