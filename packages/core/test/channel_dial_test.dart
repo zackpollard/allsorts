@@ -65,10 +65,9 @@ void main() {
     });
   });
 
-  test('waits for the end of a number that starts with a dash more', () async {
+  test('waits for the end of a number after its dash', () async {
     final sut = await typing(['10', '10-2'], '10-');
 
-    expect(sut.state.value!.channel, isNull);
     expect(found, isEmpty);
     sut.type('2');
     await pumpEventQueue();
@@ -116,6 +115,29 @@ void main() {
       final sut = await typing(['10', '10-1', '10-2'], '10');
 
       expect(sut.state.value!.matches!.map((channel) => channel.name), ['10']);
+    });
+
+    for (final (name, numbers) in [
+      ('also when nobody has the number before it', ['10-1', '10-2', '101', '9']),
+      ('and not the one before it', ['10', '10-1', '10-2', '101']),
+    ]) {
+      test('offers those after the dash, $name', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final sut = await typing(numbers, '10-');
+          expect(sut.state.value!.matches!.map((channel) => channel.name), ['10-1', '10-2']);
+
+          await timers.elapse(dialPause);
+
+          expect(found, ['10-1']);
+        });
+      });
+    }
+
+    test('says so when nothing is below it', () async {
+      final sut = await typing(['10', '11'], '10-');
+
+      expect(sut.state.value!.isUnknown, isTrue);
     });
 
     test('offers nothing after its first digit', () async {

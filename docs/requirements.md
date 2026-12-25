@@ -52,7 +52,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - A small box shows the number typed so far, with the name and logo of the channel it matches.
 - It goes to the channel about 2 seconds after the last digit. It goes at once on OK, or when no longer number can match.
 - Back cancels. An unknown number says so, and the channel stays.
-- Numbers with a part after the point, such as 10.1, can be reached. Leading zeros do not matter.
+- Numbers with a part after the point, such as 10.1, can be reached. Leading zeros do not matter. After "10." all channels below 10 are there to choose from, and the first one is where it goes by itself.
 - Over a video it changes the channel. In the guide and the list it moves to that channel, also from the buttons above them.
 - Without an answer from the server the box goes by the numbers it had. If it has none, it says that the server cannot be reached.
 - Not every remote has digits. A button in the guide and over the video opens the same box with keys on the screen.
@@ -1544,7 +1544,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - In the video the sheet stays below the picture.
 - A small window of a computer has the same keys for the mouse.
 
-**Check:** with channels 1, 10.1, 10.2 and 11, tap 1 and wait; 1 and 1; 1, 0 and wait; 1, 0 and a tap on the second; 1, 0, point, 2. Type 99, and then a right one. Do it from the list, from the guide and over a channel, on a phone held both ways and on a tablet. Connect a keyboard and type a number without opening the sheet.
+**Check:** with channels 1, 10.1, 10.2 and 11, tap 1 and wait; 1 and 1; 1, 0 and wait; 1, 0 and a tap on the second; 1, 0, point, and see both stay; 2. Type 99, and then a right one. Do it from the list, from the guide and over a channel, on a phone held both ways and on a tablet. Connect a keyboard and type a number without opening the sheet.
 
 ### PHN-30: music out of sight, on Android
 

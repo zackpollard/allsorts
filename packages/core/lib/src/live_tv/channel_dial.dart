@@ -34,7 +34,7 @@ class DialState {
 /// Getting to a channel by typing its number.
 ///
 /// Numbers like `10-2` can also be typed as `102`, because few remotes have a dash. Where nothing has the number `10`,
-/// that is the way to `10-1` and all others below it.
+/// that is the way to `10-1` and all others below it, and `10-` always is.
 class ChannelDial {
   ChannelDial({required LiveTv liveTv, required Logger logger}) : _liveTv = liveTv, _logger = logger;
 
@@ -148,7 +148,9 @@ class ChannelDial {
     final typed = _ChannelNumber(current.text);
     final hasDash = current.text.contains(_dash);
     // The dash that was typed last is not part of the number yet.
-    final start = current.text.endsWith(_dash) ? '${typed.text}$_dash' : typed.text;
+    final isOpen = current.text.endsWith(_dash);
+    final start = isOpen ? '${typed.text}$_dash' : typed.text;
+    final stem = isOpen ? start : '$start$_dash';
     final exact = <BaseItemDto>[];
     final glued = <BaseItemDto>[];
     final below = <BaseItemDto>[];
@@ -164,7 +166,7 @@ class ChannelDial {
       } else if (!hasDash && number.digits == start) {
         glued.add(channel);
       } else {
-        if (!hasDash && number.text.startsWith('$start$_dash')) {
+        if ((isOpen || !hasDash) && number.text.startsWith(stem)) {
           below.add(channel);
         }
         canGrow = canGrow || start == '0' || (hasDash ? number.text : number.digits).startsWith(start);

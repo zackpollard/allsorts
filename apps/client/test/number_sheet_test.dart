@@ -181,10 +181,12 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('can be typed with the point', (tester) async {
+    testWidgets('can be typed with the point, and stay in sight after it', (tester) async {
       final ctx = await open(newDottedServer(tester));
       await dial(ctx, '.10.');
       expect(inSheet('10.'), findsOneWidget);
+      expect(inSheet('10.1'), findsOneWidget);
+      expect(inSheet('10.2'), findsOneWidget);
 
       await dial(ctx, '2');
       await ctx.settle();
