@@ -50,7 +50,7 @@ The column for phones is that of Android, tried on emulated ones. An iPhone and 
 | 4K and the kind of HDR on the page of a title | Yes | Yes |
 | Media information, refreshing, deleting, splitting versions | Yes | Yes, also joining files as versions of one title |
 | Editing metadata and pictures, identifying | No, administration | In the browser, with a way there from the menu of a title |
-| Downloading, sharing | No, of no use on a TV | Downloads: yes, on Android. Sharing: no, the official app for Android has it neither |
+| Downloading, sharing | No, of no use on a TV | Downloads: yes. Sharing: no, the official app for Android has it neither |
 
 ## Beyond the library
 
@@ -114,7 +114,7 @@ The official app has none of this. It needs Seerr beside the server.
 | The app itself on the screen of a car | No | Yes, a picture only while it is parked |
 | Chromecast | Only in the version from Google Play | Yes, without any of Google's code |
 | What another device plays, on the lock screen | Yes | Yes |
-| Downloads, and the app without its server | Films and episodes play in the app, all else in others. What was watched is not told | Yes, on Android: everything plays in the app, also in the car, and what was watched is told without opening it. Not yet on an iPhone |
+| Downloads, and the app without its server | Films and episodes play in the app, all else in others. What was watched is not told | Yes: everything plays in the app, also in the car, and what was watched is told without opening it |
 | Pages about a title elsewhere, such as IMDb | Yes | Yes |
 
 What the official app has on a phone and Everyfin leaves out:
@@ -129,4 +129,4 @@ What the official app has on a phone and Everyfin leaves out:
 | Links to a title for others | The official app has them in a browser only |
 | Renaming files, changing pictures and texts of titles | One tap leads to the page of the server for that |
 
-What is missing on an iPhone and an iPad so far: the small window, turning a video by a button and its brightness, signing in a TV with the camera, telling mobile data from Wi-Fi, and downloads that go on while the app is closed. Choosing a picture of oneself is written and was never tried there.
+What is missing on an iPhone and an iPad so far: the small window, turning a video by a button and its brightness, signing in a TV with the camera, and telling mobile data from Wi-Fi. Choosing a picture of oneself and downloads are written and were never tried there. Files that play as they are go on coming while the app is closed. Copies that the server makes come only while it is open, and only then does the server hear what was watched without it.

@@ -542,6 +542,19 @@ How to try this, with a car or without one, is in [car.md](car.md).
 
 **Check:** put the phone into plane mode and end the app. Open it: the first page is there within a second, and a film from it plays. Mark another as a favourite and go to its page. Swipe the app away and end plane mode, on mobile data and without the charger: within a few seconds the film is a favourite in a browser, with the app still closed. Do the same with the server switched off, start the phone again, and switch the server on after a quarter of an hour: it is told within half an hour more. With the app open, unplug the server and plug it in again without touching the phone. Start the car without the server and play an album from it.
 
+### OFF-5: downloads while an iPhone or iPad sleeps
+
+OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for what comes and no card, and the server hears what it has missed once somebody opens the app.
+
+- What was taken along goes on coming while the app is out of sight, while the screen is off, and after iOS has ended the app to make room. Whoever opens the app again finds all of that here within a few seconds, a film of several gigabytes included.
+- The same holds out of sight as in sight: only networks that cost nothing by the byte unless someone allowed others, one video and three songs at a time, and 1 GB stays free.
+- When the server is reached at another address by then, or the person has signed in anew, everything that has come still counts. At most the last 64 MB are loaded once more. The same goes for what someone has wait.
+- Someone who closes the app by hand stops all of it, as iOS has it for every app. It goes on when they open it.
+- A copy that the server makes (OFF-1) comes while the app is open, and for half a minute after. It goes on where it was as soon as somebody opens the app.
+- When iOS has nothing left to load, it wakes the app to order more. How soon that is, iOS decides, and it takes longer each time. So of a very large order the rest may come only once the app is open again.
+
+**Check:** on an iPhone, take a film of 3 GB along that it plays as it is, and an album. Switch the screen off at once, wait until they could be here, and open the app without the server: both play to their end. Do the same and start a game that needs much memory meanwhile. Do it once more, swipe the app away in the middle, and open it: it goes on. Leave the house in the middle, without mobile data allowed: nothing comes until there is Wi-Fi. Take a film in MKV along, switch the screen off for five minutes, and open the app: it goes on where it was.
+
 ## People
 
 ### PPL-1: switch between people
