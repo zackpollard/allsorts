@@ -765,6 +765,8 @@ void main() {
       for (var month = 1; month <= 12; month++) 'month_$month',
       for (var day = 1; day <= 7; day++) 'weekday_$day',
       for (final zone in timeZones.keys) 'zone_$zone',
+      for (final page in ['profile', 'home', 'playback', 'subtitles', 'screensaver']) ...[page, '${page}_detail'],
+      ...['speed', 'server_address', 'address_add'],
       for (final sort in ItemSort.values) 'sort_${keyOf(sort)}',
       for (final group in FilterGroup.values) 'filter_${keyOf(group)}',
       for (final choice in FilterChoice.values) 'filter_is_${keyOf(choice)}',

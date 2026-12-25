@@ -57,6 +57,16 @@ class SettingRow {
     }
   }
 
+  /// The same among settings of other pages: it says that it is one of [page].
+  SettingRow named(String page) => SettingRow(
+    label: label,
+    icon: icon,
+    picture: picture,
+    setting: setting,
+    detail: () => [page, ?detail?.call()].join('  ·  '),
+    onSelect: onSelect,
+  );
+
   final String label;
   final IconData? icon;
 

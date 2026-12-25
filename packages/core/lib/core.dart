@@ -187,3 +187,4 @@ export 'src/versions/app_installer.dart';
 export 'src/versions/new_versions.dart';
 export 'src/versions/release.dart';
 export 'src/versions/version_number.dart';
+export 'src/words.dart';

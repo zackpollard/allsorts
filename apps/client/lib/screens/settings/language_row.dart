@@ -15,9 +15,12 @@ import 'settings_page.dart';
 /// Knows the languages by name, as soon as the server has told them. Until then there are only codes. Builds again
 /// when one of [settings] changes.
 class LanguageNames extends StatefulWidget {
-  const LanguageNames({super.key, required this.settings, required this.builder});
+  const LanguageNames({super.key, required this.settings, this.isShown = true, required this.builder});
 
   final List<Observable<Object?>> settings;
+
+  /// Whether there is one to be seen. The server is not asked for their names before.
+  final bool isShown;
   final Widget Function(BuildContext context, Map<String, String> names) builder;
 
   @override
@@ -26,6 +29,7 @@ class LanguageNames extends StatefulWidget {
 
 class _LanguageNamesState extends State<LanguageNames> {
   Map<String, String> _names = const {};
+  bool _isAsked = false;
 
   @override
   void initState() {
@@ -33,7 +37,18 @@ class _LanguageNamesState extends State<LanguageNames> {
     unawaited(_load());
   }
 
+  @override
+  void didUpdateWidget(LanguageNames old) {
+    super.didUpdateWidget(old);
+    unawaited(_load());
+  }
+
   Future<void> _load() async {
+    if (_isAsked || !widget.isShown) {
+      return;
+    }
+
+    _isAsked = true;
     final logger = ServicesScope.of(context).logger;
     try {
       final all = await SessionScope.of(context).languages.getAll();

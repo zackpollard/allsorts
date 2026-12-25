@@ -1091,6 +1091,7 @@
   "server_stopping": "Your server is shutting down",
   "server_version": "Jellyfin {version}",
   "settings": "Settings",
+  "settings_search": "Search settings",
   "shift": "Shift",
   "show_all": "Show all",
   "shuffle": "Shuffle",
