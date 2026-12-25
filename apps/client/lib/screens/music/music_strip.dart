@@ -15,11 +15,12 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
+import '../remote/device_strip.dart';
 import 'cover.dart';
 import 'now_playing_screen.dart';
 
-/// A page with the music that plays at its lower edge, where a thumb gets at it. Everywhere else a small sign of it is in
-/// the corner, see `ScreenCorner`.
+/// A page with the music that plays at its lower edge, or else with a TV that can be controlled from here, where a thumb
+/// gets at it. Everywhere else a small sign of the music is in the corner, see `ScreenCorner`.
 class WithMusicStrip extends StatelessWidget {
   const WithMusicStrip({super.key, this.places, required this.child});
 
@@ -34,21 +35,26 @@ class WithMusicStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final platform = ServicesScope.of(context).platform;
-    final music = SessionScope.maybeOf(context)?.music;
-    if (music == null || !platform.isNear) {
+    final session = SessionScope.maybeOf(context);
+    if (session == null || !platform.isNear) {
       return child;
     }
 
+    final Session(:music, :devices) = session;
     return ObserveAll(
-      [music.song, music.isFetching, platform.atHand],
-      builder: (context) {
-        final hasMusic = music.song.value != null || music.isFetching.value;
-        return LowerEdge(
-          places: places,
-          strip: hasMusic && isUsedOn(Room.of(context), platform) ? const MusicStrip() : null,
-          child: child,
-        );
-      },
+      [music.song, music.isFetching, devices.current, devices.elsewhere.remote, platform.atHand],
+      builder: (context) => LowerEdge(
+        places: places,
+        strip: isUsedOn(Room.of(context), platform)
+            ? switch (devices.controlled) {
+                // What plays here comes first.
+                _ when music.song.value != null || music.isFetching.value => const MusicStrip(),
+                final RemotePlayer remote => DeviceStrip(key: ObjectKey(remote), remote: remote),
+                null => null,
+              }
+            : null,
+        child: child,
+      ),
     );
   }
 }

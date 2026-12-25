@@ -236,10 +236,10 @@ void main() {
     });
   });
 
-  testWidgets('goes when the music goes on elsewhere', (tester) async {
+  testWidgets('gives way to the device that the music goes on at', (tester) async {
     final ctx = await listen(
       tester,
-      phone: _tablet,
+      phone: _phone,
       answers: {
         'GET /Sessions': [
           {'Id': 's2', 'DeviceId': 'other', 'DeviceName': 'Bedroom', 'UserId': 'u1', 'SupportsRemoteControl': true},
@@ -256,7 +256,7 @@ void main() {
 
     expect(find.byType(NowPlayingScreen), findsNothing);
     expect(ctx.session.music.song.value, isNull);
-    expect(strip, findsNothing);
+    expect(find.descendant(of: strip, matching: find.text('Bedroom')), findsOneWidget);
     await ctx.finish();
   });
 

@@ -20,6 +20,7 @@ class HandButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPress,
+    this.onHold,
     this.size = 56,
     this.ground = Palette.clear,
     required this.child,
@@ -28,12 +29,16 @@ class HandButton extends StatelessWidget {
   HandButton.tool(HandTool tool, {super.key, this.size = 56, this.ground = Palette.clear, double iconSize = 26})
     : label = tool.label,
       onPress = tool.onPress,
+      onHold = null,
       child = Icon(tool.icon, size: iconSize, color: Palette.text);
 
   static const _idle = 0.35;
 
   final String label;
   final VoidCallback? onPress;
+
+  /// For a finger that stays on it.
+  final VoidCallback? onHold;
   final double size;
   final Color ground;
   final Widget child;
@@ -48,6 +53,7 @@ class HandButton extends StatelessWidget {
     excludeSemantics: true,
     child: Pressable(
       onPress: onPress,
+      onHold: onHold,
       child: Container(
         width: size,
         height: size,

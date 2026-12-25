@@ -48,6 +48,7 @@ const _keys = {
 /// SERVER=<folder with server.json> SHOTS=<folder> KEYS="up right select*2 hold:select hold:down:3 type:abc back wait:3 open:<item id> play:<item id>"
 /// CHOICES="display_size=125" are settings of the person, by the names they are kept under.
 /// OTHERS="Robin Sam:1234" are signed in here as well, with a PIN or without. They have no more than a face.
+/// CALLED="Living room TV" is how the device is listed on the server, for a second run beside this one.
 /// OTHER=<address> is one more where the server can be reached.
 /// FOLLOW=yes keeps what is chosen on the server too, for the next run with it.
 /// DESK=yes is a computer, with a window of SCREEN=1280x800. `screen:3440x1440` gives it another size, and `zoom:150`

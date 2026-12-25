@@ -10,6 +10,7 @@ import '../../components/toasts.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../scope.dart';
 import '../play_item.dart';
 import 'control_screen.dart';
@@ -17,6 +18,8 @@ import 'panel_page.dart';
 
 /// What has to do with the other device itself. The newest of these is the one that counts.
 const deviceSubject = 'device';
+
+IconData thisDeviceIcon(BuildContext context) => Hands.canTouch(context) ? AppIcons.phone : AppIcons.display;
 
 /// Lets someone choose where everything plays from now on.
 Future<void> openDevices(BuildContext context) async {
@@ -97,7 +100,7 @@ class _Devices extends StatelessWidget {
         selected: current?.session.value.id ?? _thisDevice,
         onSelect: (id) => Navigator.of(context).pop((found.where((device) => device.id == id).firstOrNull,)),
         options: [
-          Option(value: _thisDevice, label: t('this_device'), icon: AppIcons.display),
+          Option(value: _thisDevice, label: t('this_device'), icon: thisDeviceIcon(context)),
           for (final device in found)
             Option(
               value: device.id!,

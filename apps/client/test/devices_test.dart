@@ -13,61 +13,13 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'music_server.dart';
+import 'other_device.dart';
 import 'test_mouse.dart';
-
-const _commands = [
-  'SetVolume',
-  'Mute',
-  'SetAudioStreamIndex',
-  'SetSubtitleStreamIndex',
-  'SetRepeatMode',
-  'MoveUp',
-  'MoveLeft',
-  'Select',
-  'Back',
-  'SendString',
-  'DisplayMessage',
-  'GoHome',
-];
-
-Map<String, Object?> _newDevice({
-  Map<String, Object?>? item,
-  Map<String, Object?> play = const {},
-  List<String> commands = _commands,
-}) => {
-  'Id': 's2',
-  'DeviceId': 'bedroom',
-  'DeviceName': 'Bedroom',
-  'Client': 'Jellyfin Web',
-  'UserId': 'u1',
-  'SupportsRemoteControl': true,
-  'SupportedCommands': commands,
-  'NowPlayingItem': ?item,
-  'PlayState': {
-    'PositionTicks': const Duration(minutes: 10).inTicks,
-    'CanSeek': true,
-    'IsPaused': false,
-    'IsMuted': false,
-    'VolumeLevel': 50,
-    ...play,
-  },
-};
-
-/// Like what a server sends about a film that plays: with its tracks, without its files.
-Map<String, Object?> _newPlaying(int number) => {
-  ...newFilm(number),
-  'MediaSources': const <Object>[],
-  'MediaStreams': [
-    {'Type': 'Audio', 'Index': 1, 'DisplayTitle': 'English'},
-    {'Type': 'Audio', 'Index': 2, 'DisplayTitle': 'French'},
-    {'Type': 'Subtitle', 'Index': 3, 'DisplayTitle': 'Dutch'},
-  ],
-};
 
 void main() {
   Future<TestContext> newContext(WidgetTester tester, {List<Object>? devices, Size? window}) async {
     final ctx = TestContext(tester, {
-      'GET /Sessions': devices ?? [_newDevice()],
+      'GET /Sessions': devices ?? [newDevice()],
       'POST /Sessions/s2/Playing': 204,
       for (final command in ['Pause', 'Unpause', 'Stop', 'Seek', 'NextTrack', 'PreviousTrack'])
         'POST /Sessions/s2/Playing/$command': 204,
@@ -103,8 +55,8 @@ void main() {
   }
 
   /// The controls of a device that plays a film.
-  Future<void> control(TestContext ctx, {List<String> commands = _commands}) async {
-    final playing = _newDevice(item: _newPlaying(3), commands: commands);
+  Future<void> control(TestContext ctx, {List<String> commands = otherCommands}) async {
+    final playing = newDevice(item: newPlayingFilm(3), commands: commands);
     ctx.server.answers['GET /Sessions'] = [playing];
     await choose(ctx);
     await say(ctx, playing);
@@ -156,7 +108,7 @@ void main() {
     await ctx.press([up, left, left, select]);
     await ctx.press([select]);
 
-    ctx.server.answers['GET /Sessions'] = [_newDevice(item: _newPlaying(3))];
+    ctx.server.answers['GET /Sessions'] = [newDevice(item: newPlayingFilm(3))];
     await ctx.settle(const Duration(seconds: 6));
 
     expect(find.text('Bedroom'), findsOneWidget);
@@ -213,7 +165,7 @@ void main() {
     expect(find.byType(PlayerScreen), findsNothing);
     expect(find.byType(ControlScreen), findsOneWidget);
 
-    await say(ctx, _newDevice(item: _newPlaying(3), play: {'PositionTicks': const Duration(minutes: 20).inTicks}));
+    await say(ctx, newDevice(item: newPlayingFilm(3), play: {'PositionTicks': const Duration(minutes: 20).inTicks}));
     await ctx.press([down, down, down, select]);
 
     expect(ordersTo(ctx), ['Stop']);
@@ -322,14 +274,14 @@ void main() {
 
       expect(ordersTo(ctx), ['Seek']);
       final ticks = ctx.server.to('/Sessions/s2/Playing/Seek').single.uri.queryParameters['seekPositionTicks'];
-      expect(int.parse(ticks!), (_newPlaying(3)['RunTimeTicks']! as int) ~/ 2);
+      expect(int.parse(ticks!), (newPlayingFilm(3)['RunTimeTicks']! as int) ~/ 2);
       await ctx.finish();
     });
 
     testWidgets('leave the line alone where the device cannot jump', (tester) async {
       final ctx = await newContext(tester, window: const Size(1280, 800));
       await control(ctx);
-      await say(ctx, _newDevice(item: _newPlaying(3), play: {'CanSeek': false}));
+      await say(ctx, newDevice(item: newPlayingFilm(3), play: {'CanSeek': false}));
 
       expect(find.byType(ControlScreen), findsOneWidget);
       expect(find.byType(LineMouse), findsNothing);
@@ -389,7 +341,7 @@ void main() {
         },
       };
       ctx.server.answers['GET /Items/c1'] = newChannel('News', const Duration(minutes: 1));
-      final playing = _newDevice(item: newChannel('News', const Duration(minutes: 1)), commands: ['ChannelUp']);
+      final playing = newDevice(item: newChannel('News', const Duration(minutes: 1)), commands: ['ChannelUp']);
       ctx.server.answers['GET /Sessions'] = [playing];
       await choose(ctx);
       await say(ctx, playing);
@@ -424,11 +376,11 @@ void main() {
       };
       ctx.server.answers.addAll({
         'GET /Items/c1': newChannel('News'),
-        'GET /Sessions': [_newDevice(item: newChannel('News'))],
+        'GET /Sessions': [newDevice(item: newChannel('News'))],
       });
       ctx.services.clock.learn(now);
       await choose(ctx);
-      await say(ctx, _newDevice(item: newChannel('News')));
+      await say(ctx, newDevice(item: newChannel('News')));
 
       ctx.server.answers['GET /Items/c1'] = newChannel('Weather');
       await ctx.settle(const Duration(seconds: 20));
@@ -439,7 +391,7 @@ void main() {
 
     testWidgets('name the artist and the album of a song', (tester) async {
       final ctx = await newContext(tester);
-      final playing = _newDevice(
+      final playing = newDevice(
         item: {
           'Id': 'm3',
           'Name': 'Lamp',
@@ -474,8 +426,8 @@ void main() {
       await control(ctx);
       await ctx.press([down, right]);
 
-      await say(ctx, _newDevice());
-      await say(ctx, _newDevice(item: _newPlaying(2)));
+      await say(ctx, newDevice());
+      await say(ctx, newDevice(item: newPlayingFilm(2)));
       expect(find.text('Film 2'), findsWidgets);
       await ctx.press([select]);
 
@@ -489,7 +441,7 @@ void main() {
       await ctx.press([right, select]);
       expect(find.text('Nothing is playing there'), findsOneWidget);
 
-      await say(ctx, _newDevice(item: _newPlaying(3)));
+      await say(ctx, newDevice(item: newPlayingFilm(3)));
       await ctx.press([select]);
 
       expect(ordersTo(ctx), ['Pause']);

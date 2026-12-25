@@ -4,8 +4,10 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/line_mouse.dart';
+import '../../components/room.dart';
 import '../../constants.dart';
 import '../../format.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -26,6 +28,9 @@ class ControlTimeline extends StatefulWidget {
 class _ControlTimelineState extends State<ControlTimeline> {
   /// How much further each step goes while the key is held.
   static const _heldFactor = 3;
+
+  /// Of the times beside the line. Larger ones would leave nothing of it on a phone.
+  static const _mostGrowth = 1.3;
 
   late final Profile _profile = SessionScope.of(context).profile;
   late final Timer _refresh;
@@ -92,16 +97,43 @@ class _ControlTimelineState extends State<ControlTimeline> {
     final style = TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     final position = _remote.position;
     final left = _remote.duration - (_target ?? position);
+    // Under a thumb the line has all the room that the times leave, whatever they need. It stays as long while they change.
+    final isInHand = Hands.of(context) != null && !Room.of(context).isAmple;
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _mostGrowth);
+    final longest = formatClock(_remote.duration);
+    Widget time(String text, {required double width, bool isLeft = false}) => isInHand
+        ? Stack(
+            alignment: isLeft ? Alignment.centerRight : Alignment.centerLeft,
+            children: [
+              Visibility.maintain(
+                visible: false,
+                child: ExcludeSemantics(
+                  child: Text(isLeft ? '-$longest' : longest, style: style, textScaler: scaler),
+                ),
+              ),
+              Text(text, style: style, textScaler: scaler),
+            ],
+          )
+        : SizedBox(
+            width: width,
+            child: Text(text, style: style, textAlign: isLeft ? TextAlign.right : null),
+          );
     final span = TimelineSpan(end: _remote.duration);
-    final track = TimelineTrack(span: span, position: position, target: _target, hasFocus: _hasFocus);
+    final track = TimelineTrack(
+      span: span,
+      position: position,
+      target: _target,
+      hasFocus: _hasFocus,
+      isForFingers: Hands.areFingers(context),
+    );
     return RemoteArea(
       focusNode: widget.focusNode,
       onPress: _onPress,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
       child: Row(
-        spacing: 18,
+        spacing: isInHand ? 12 : 18,
         children: [
-          SizedBox(width: 74, child: Text(formatClock(_target ?? position), style: style)),
+          time(formatClock(_target ?? position), width: 74),
           Expanded(
             child: _remote.playState.canSeek ?? false
                 ? LineMouse(
@@ -115,14 +147,7 @@ class _ControlTimelineState extends State<ControlTimeline> {
                   )
                 : track,
           ),
-          SizedBox(
-            width: 82,
-            child: Text(
-              _remote.duration == Duration.zero ? '' : '-${formatClock(left)}',
-              style: style,
-              textAlign: TextAlign.right,
-            ),
-          ),
+          time(_remote.duration == Duration.zero ? '' : '-${formatClock(left)}', width: 82, isLeft: true),
         ],
       ),
     );

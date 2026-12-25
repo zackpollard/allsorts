@@ -374,6 +374,9 @@ class FakeVolume implements DeviceVolume {
   double level = 0.5;
 
   @override
+  bool lendsKeys = true;
+
+  @override
   Future<double> get() async => level;
 
   @override

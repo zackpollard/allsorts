@@ -45,4 +45,7 @@ class _Volume implements DeviceVolume {
 
   @override
   Future<void> set(double volume) => AndroidScreenCare._channel.invokeMethod('setVolume', volume);
+
+  @override
+  bool get lendsKeys => true;
 }

@@ -8,12 +8,15 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../app.dart';
 import '../../components/desk_text.dart';
 import '../../components/question.dart';
+import '../../components/room.dart';
+import '../../components/sight_listener.dart';
 import '../../components/toasts.dart';
 import '../../components/volume.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../live_tv/live_tv_view.dart';
+import '../music/music_strip.dart';
 import '../open_item.dart';
 import 'control_screen.dart';
 import 'device_panel.dart';
@@ -53,6 +56,11 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   late final StreamSubscription<RemoteDeviceNotice> _deviceNotices;
   late final StreamSubscription<void> _starts;
   final _messages = <RemoteMessage>[];
+  late final SightListener _sight;
+  late final void Function() _stopHands;
+
+  /// Ends the look-out for what this person has on elsewhere. Null while there is none.
+  void Function()? _stopWatching;
 
   /// The page opened last from afar. The next one takes its place, so that someone browsing on a
   /// phone does not leave a pile of pages behind here.
@@ -73,6 +81,23 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     _stopAside = _session.syncPlay.isAside.listen(_onAside);
     _deviceNotices = _session.devices.notices.listen(_onDeviceNotice);
     _starts = _session.devices.started.listen((_) => openControls(_navigator));
+    _sight = SightListener(_services.platform, onHide: _watchElsewhere, onShow: _watchElsewhere);
+    _stopHands = _services.platform.atHand.listen((_) => _watchElsewhere());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _watchElsewhere();
+  }
+
+  /// Only where a page has a strip that shows it, and somebody sees that.
+  void _watchElsewhere() {
+    final isWanted = _sight.isInSight && WithMusicStrip.isUsedOn(Room.of(context), _services.platform);
+    if (isWanted != (_stopWatching != null)) {
+      _stopWatching?.call();
+      _stopWatching = isWanted ? _session.devices.elsewhere.watch() : null;
+    }
   }
 
   /// A new navigator starts without the message that was on screen.
@@ -86,6 +111,9 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
 
   @override
   void dispose() {
+    _stopWatching?.call();
+    _sight.dispose();
+    _stopHands();
     unawaited(_deviceNotices.cancel());
     unawaited(_starts.cancel());
     _stopAside();

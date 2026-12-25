@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -13,16 +14,22 @@ import '../../components/item_heading.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
+import '../../components/setting_list.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
+import '../live_tv/channel_dial.dart';
 import '../track_options.dart';
 import 'control_menu.dart';
 import 'control_timeline.dart';
+import 'device_panel.dart';
+import 'hand_pad.dart';
+import 'hand_remote.dart';
 
 Route<void>? _shown;
 
@@ -36,11 +43,12 @@ void openControls(NavigatorState navigator) {
   // As in the player, left is back in every language.
   final route = _shown = screenRoute<void>(
     const Directionality(textDirection: TextDirection.ltr, child: ControlScreen()),
+    hasStrip: false,
   );
   unawaited(navigator.push(route));
 }
 
-/// Controls the player of another device. Closes when that is no longer the one chosen.
+/// Controls the player of another device. Closes when that is no longer the one chosen, or is not there any more.
 class ControlScreen extends StatefulWidget {
   const ControlScreen({super.key});
 
@@ -50,27 +58,42 @@ class ControlScreen extends StatefulWidget {
 
 class _ControlScreenState extends State<ControlScreen> {
   late final RemoteDevices _devices = SessionScope.of(context).devices;
-  late RemotePlayer _remote = _devices.current.value!;
-  late final void Function() _stop;
+  late RemotePlayer _remote = _devices.controlled!;
+  late final List<void Function()> _stops;
 
   @override
   void initState() {
     super.initState();
-    _stop = _devices.current.listen(_onChange);
+    _stops = [
+      _devices.current.listen((_) => _follow()),
+      _devices.elsewhere.remote.listen((_) => _follow()),
+      // Someone with a thumb on the arrows may be between two films.
+      _devices.elsewhere.keep(),
+    ];
   }
 
   @override
   void dispose() {
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
     super.dispose();
   }
 
-  void _onChange(RemotePlayer? remote) {
-    if (remote != null) {
-      setState(() => _remote = remote);
+  /// To another one that was chosen. When the one here goes, so does the page.
+  void _follow() {
+    final chosen = _devices.current.value;
+    if (chosen != null) {
+      setState(() => _remote = chosen);
       return;
     }
 
+    if (_remote != _devices.elsewhere.remote.value) {
+      _leave();
+    }
+  }
+
+  void _leave() {
     // Someone may be leaving already, while this fades away.
     final route = ModalRoute.of(context);
     if (route == null || !route.isActive) {
@@ -112,7 +135,14 @@ class _ControlsState extends State<_Controls> {
   /// On a channel, when the next programme begins.
   Timer? _change;
 
+  final _timelineNode = FocusNode();
+  final _tilesNode = FocusNode();
+  final _waysNode = FocusNode();
+
   RemotePlayer get _remote => widget.remote;
+
+  /// Whether the device was chosen here, so that everything goes there.
+  bool get _isChosen => _session.devices.current.value == _remote;
 
   @override
   void initState() {
@@ -122,16 +152,45 @@ class _ControlsState extends State<_Controls> {
       _remote.queue.listen((_) => _refresh()),
       _session.library.revision.listen((_) => unawaited(_loadDetails())),
     ];
+    FocusManager.instance.addEarlyKeyEventHandler(_onVolumeKey);
     unawaited(_loadDetails());
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onVolumeKey);
     _change?.cancel();
     for (final stop in _stops) {
       stop();
     }
+    for (final node in [_timelineNode, _tilesNode, _waysNode]) {
+      node.dispose();
+    }
     super.dispose();
+  }
+
+  static final _volumeKeys = {
+    LogicalKeyboardKey.audioVolumeUp: volumeStep,
+    LogicalKeyboardKey.audioVolumeDown: -volumeStep,
+  };
+
+  /// The keys at the side of a phone are for the device while someone looks at this page, and nowhere else.
+  KeyEventResult _onVolumeKey(KeyEvent event) {
+    final step = _volumeKeys[event.logicalKey];
+    final lendsKeys = ServicesScope.of(context).platform.screenCare?.volume?.lendsKeys ?? false;
+    final isInFront = ModalRoute.of(context)?.isCurrent ?? false;
+    if (step == null ||
+        !lendsKeys ||
+        !isInFront ||
+        _remote.item == null ||
+        !_remote.can(GeneralCommandType.setVolume)) {
+      return KeyEventResult.ignored;
+    }
+
+    if (event is! KeyUpEvent) {
+      unawaited(_remote.changeVolume(step));
+    }
+    return KeyEventResult.handled;
   }
 
   void _refresh() {
@@ -185,13 +244,33 @@ class _ControlsState extends State<_Controls> {
       _ => null,
     };
     if (request == null) {
-      return false;
+      return _isInHand && _goAlong(press.key);
     }
 
     if (_remote.item != null && !press.isRepeat) {
       unawaited(request());
     }
     return true;
+  }
+
+  /// Whether the page has the form for a thumb.
+  bool get _isInHand => Hands.of(context) != null && (Hands.canTouch(context) || !Room.of(context).isAmple);
+
+  /// Someone can have a keyboard there as well.
+  bool _goAlong(RemoteKey key) {
+    final nodes = [
+      for (final node in [_timelineNode, _tilesNode, _waysNode])
+        if (node.context != null && node.canRequestFocus) node,
+    ];
+    final next =
+        nodes.indexWhere((node) => node.hasFocus) +
+        switch (key) {
+          RemoteKey.up => -1,
+          RemoteKey.down => 1,
+          _ => nodes.length,
+        };
+    nodes.elementAtOrNull(next < 0 ? nodes.length : next)?.requestFocus();
+    return next >= 0 && next < nodes.length;
   }
 
   Future<void> _skipForward() => _remote.seekBy(_session.profile.skipForwardLength);
@@ -229,31 +308,116 @@ class _ControlsState extends State<_Controls> {
 
   List<RowAction> get _choices {
     final item = _remote.item;
-    final isFavorite = item?.id == _details?.id && (_details?.isFavorite ?? false);
+    final isFavorite = _isFavorite;
     return [
-      if (_remote.audioStreams.length > 1 && _remote.can(GeneralCommandType.setAudioStreamIndex))
-        RowAction(label: t('audio'), icon: AppIcons.audio, onSelect: () => unawaited(_chooseAudio())),
-      if (_remote.subtitleStreams.isNotEmpty && _remote.can(GeneralCommandType.setSubtitleStreamIndex))
+      if (_hasAudio) RowAction(label: t('audio'), icon: AppIcons.audio, onSelect: () => unawaited(_chooseAudio())),
+      if (_hasSubtitles)
         RowAction(label: t('subtitles'), icon: AppIcons.subtitles, onSelect: () => unawaited(_chooseSubtitles())),
-      if (_remote.queue.value.items.length > 1)
-        RowAction(label: t('queue'), icon: AppIcons.queue, onSelect: () => unawaited(_chooseFromQueue())),
+      if (_hasQueue) RowAction(label: t('queue'), icon: AppIcons.queue, onSelect: () => unawaited(_chooseFromQueue())),
       if (item != null)
         RowAction(
           label: t('favorite'),
           icon: isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
           isOn: isFavorite,
-          onSelect: () =>
-              unawaited(attempt(context, () => _session.library.setFavorite(item.id!, isFavorite: !isFavorite))),
+          onSelect: () => unawaited(_setFavorite(item, isFavorite: !isFavorite)),
         ),
       RowAction(label: t('more'), icon: AppIcons.more, onSelect: () => unawaited(openControlMenu(context, _remote))),
     ];
   }
 
+  bool get _hasQueue => _remote.queue.value.items.length > 1;
+
+  bool get _isFavorite => _remote.item?.id == _details?.id && (_details?.isFavorite ?? false);
+
+  Future<void> _setFavorite(BaseItemDto item, {required bool isFavorite}) =>
+      attempt(context, () => _session.library.setFavorite(item.id!, isFavorite: isFavorite));
+
+  bool get _hasAudio => _remote.audioStreams.length > 1 && _remote.can(GeneralCommandType.setAudioStreamIndex);
+
+  bool get _hasSubtitles =>
+      _remote.subtitleStreams.isNotEmpty && _remote.can(GeneralCommandType.setSubtitleStreamIndex);
+
   List<RowAction> get _ways => [
     if (_remote.item != null)
-      RowAction(label: t('watch_here'), icon: AppIcons.display, onSelect: () => unawaited(_session.devices.takeBack())),
-    RowAction(label: t('disconnect'), icon: AppIcons.disconnect, onSelect: _session.devices.release),
+      RowAction(
+        label: t('watch_here'),
+        icon: thisDeviceIcon(context),
+        isMain: true,
+        onSelect: () => unawaited(_session.devices.takeBack()),
+      ),
+    if (_isChosen)
+      RowAction(
+        label: t('disconnect'),
+        icon: AppIcons.disconnect,
+        isIconOnly: _isInHand && _remote.item != null,
+        onSelect: _session.devices.release,
+      ),
   ];
+
+  /// What a remote has besides its arrows, as far as the device can do that.
+  List<RowAction> get _tools => [
+    if (_remote.can(GeneralCommandType.sendString))
+      RowAction(
+        label: t('remote_type'),
+        word: t('type'),
+        icon: AppIcons.keyboard,
+        onSelect: () => unawaited(openRemoteField(context, _remote)),
+      ),
+    if (_remote.can(GeneralCommandType.channelUp) && _hasLiveTv)
+      RowAction(
+        label: t('channel_number_type'),
+        word: t('number'),
+        icon: AppIcons.number,
+        onSelect: () => unawaited(_dial()),
+      ),
+    if (_remote.can(GeneralCommandType.guide))
+      RowAction(label: t('guide'), icon: AppIcons.guide, onSelect: () => unawaited(_remote.open(Place.guide))),
+    if (!HandPad.isFor(_remote) && _hasQueue)
+      RowAction(label: t('queue'), icon: AppIcons.queue, onSelect: () => unawaited(_chooseFromQueue())),
+    RowAction(
+      label: t('more'),
+      icon: AppIcons.more,
+      onSelect: () => unawaited(openControlMenu(context, _remote, first: _lesser)),
+    ),
+  ];
+
+  /// What a TV has as buttons on this page.
+  List<SettingRow> _lesser() {
+    final item = _remote.item;
+    if (item == null) {
+      return const [];
+    }
+
+    SettingRow order(String label, IconData icon, Future<void> Function() request) =>
+        SettingRow(label: label, icon: icon, onSelect: (_) => unawaited(request()));
+    return [
+      if (_hasQueue) ...[
+        SettingRow(label: t('queue'), icon: AppIcons.queue, onSelect: (_) => unawaited(_chooseFromQueue())),
+        if (!item.isHeard) ...[
+          order(t('previous'), AppIcons.previous, _remote.previous),
+          order(t('next'), AppIcons.next, _remote.next),
+        ],
+      ],
+      SettingRow(
+        label: t('favorite'),
+        icon: _isFavorite ? AppIcons.favorite : AppIcons.favoriteBorder,
+        detail: () => t(_isFavorite ? 'on' : 'off'),
+        onSelect: (_) => unawaited(_setFavorite(item, isFavorite: !_isFavorite)),
+      ),
+      if (_remote.can(GeneralCommandType.mute)) order(t('mute'), AppIcons.muted, _remote.toggleMute),
+      order(t('stop'), AppIcons.stop, _remote.stop),
+    ];
+  }
+
+  bool get _hasLiveTv => _session.home.keptViews?.any((view) => view.collectionType == CollectionType.livetv) ?? false;
+
+  /// Goes to a channel there by the number that is typed here.
+  Future<void> _dial() async {
+    final channel = await openNumberSheet(context);
+    if (channel != null) {
+      await _remote.play([channel], start: 0);
+    }
+  }
 
   Future<void> _chooseAudio() async {
     final choice = await showOptions(
@@ -319,33 +483,49 @@ class _ControlsState extends State<_Controls> {
         fit: StackFit.expand,
         children: [
           Backdrop(artwork: item?.backdrop),
-          Padding(
-            padding: Room.marginsOf(context).copyWith(top: Room.of(context).titleTop),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Device(session: _remote.session.value),
-                const SizedBox(height: 56),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 40,
-                    children: [
-                      if (item != null) _picture(item),
-                      // Starts over with the timeline once something plays.
-                      Expanded(
-                        child: SectionColumn(key: ValueKey(item == null), sections: _sections(item)),
-                      ),
-                    ],
+          if (_isInHand)
+            _buildInHand(item)
+          else
+            Padding(
+              padding: Room.marginsOf(context).copyWith(top: Room.of(context).titleTop),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Device(session: _remote.session.value),
+                  const SizedBox(height: 56),
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 40,
+                      children: [
+                        if (item != null) _picture(item),
+                        // Starts over with the timeline once something plays.
+                        Expanded(
+                          child: SectionColumn(key: ValueKey(item == null), sections: _sections(item)),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
   }
+
+  Widget _buildInHand(BaseItemDto? item) => HandRemote(
+    remote: _remote,
+    item: item == null || _details?.id != item.id ? item : _details,
+    onName: () => unawaited(openDevices(context)),
+    onSubtitles: _hasSubtitles ? () => unawaited(_chooseSubtitles()) : null,
+    onAudio: _hasAudio ? () => unawaited(_chooseAudio()) : null,
+    tiles: _tools,
+    ways: _ways,
+    timelineNode: _timelineNode,
+    tilesNode: _tilesNode,
+    waysNode: _waysNode,
+  );
 
   /// On a channel, the programme is what matters.
   BaseItemDto _onNow(BaseItemDto item) => _remote.isChannel ? item.currentProgram ?? item : item;

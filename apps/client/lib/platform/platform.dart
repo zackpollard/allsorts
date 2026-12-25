@@ -85,6 +85,9 @@ abstract interface class DeviceVolume {
 
   /// A device has few steps, so it may end up a little beside this.
   Future<void> set(double volume);
+
+  /// Whether the app hears those keys first, and can use them for something else.
+  bool get lendsKeys;
 }
 
 /// The video in a small window in front of other apps.

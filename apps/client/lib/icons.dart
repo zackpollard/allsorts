@@ -132,6 +132,7 @@ abstract final class AppIcons {
   static const unticked = IconData(0xe158, fontFamily: _family);
   static const fitScreen = IconData(0xe28c, fontFamily: _family);
   static const turnScreen = IconData(0xe55f, fontFamily: _family);
+  static const phone = IconData(0xe5c6, fontFamily: _family);
 
   static const _family = 'MaterialIcons';
 }

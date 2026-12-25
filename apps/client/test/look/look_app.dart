@@ -44,7 +44,12 @@ class LookApp {
     final baseUrl = Uri.parse(state['url']! as String);
     final route = OneAddress(baseUrl);
     // The server signs out whoever was there before with the same ID, such as another run at the same time.
-    final identity = ClientIdentity(client: 'look', version: '1', device: 'look', deviceId: 'look-$pid');
+    final identity = ClientIdentity(
+      client: 'look',
+      version: '1',
+      device: Platform.environment['CALLED'] ?? 'look',
+      deviceId: 'look-$pid',
+    );
     final kept = switch (environment['KEPT']) {
       final String file => KeptAnswers.open(File(file)),
       null => null,
