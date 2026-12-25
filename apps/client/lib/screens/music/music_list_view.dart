@@ -296,7 +296,6 @@ class _MusicListViewState extends State<MusicListView> {
             key: _choosing,
             chosen: _chosen,
             items: _items,
-            listNode: _listNode,
             child: _withLetters(PullToLoad(onLoad: () => _items.renew(), child: _content())),
           ),
         ),

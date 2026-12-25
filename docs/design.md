@@ -723,7 +723,7 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 
 Undo is made of what was known before. For a film that is in the list already. A series is marked by one request, after which nobody could say what of it had been watched, so its episodes are asked for first. An album in a playlist becomes its songs there, so what came in is what the playlist has now and had not before.
 
-`Choosing` stands around a list and has the foot. It is a frame and not a mode of `ItemGrid`, because songs are no grid. The menu of a title stays what holding a finger opens, with "Select several" in it: choosing at once by holding, as photo apps do, would have taken that menu away. The first page has all places in one route, and Back belongs to the route. So a page that has begun something says so to whoever shows it (`EndedByBack`, `PlaceBack`), and one that is not in front keeps nothing.
+`Choosing` stands around a list and says what is at the foot. `LowerEdge` draws it there (`AtLowerEdge`), above the places and what plays, because a page itself goes out into the dark at that edge. `Choosing` is a frame and not a mode of `ItemGrid`, because songs are no grid. The menu of a title stays what holding a finger opens, with "Select several" in it: choosing at once by holding, as photo apps do, would have taken that menu away. The first page has all places in one route, and Back belongs to the route. So a page that has begun something says so to whoever shows it (`EndedByBack`, `PlaceBack`), and one that is not in front keeps nothing.
 
 ### Music under a finger
 

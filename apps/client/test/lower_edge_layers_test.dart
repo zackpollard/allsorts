@@ -1,4 +1,5 @@
 import 'package:client/app.dart';
+import 'package:client/components/button_row.dart';
 import 'package:client/components/edges.dart';
 import 'package:client/components/lower_edge.dart';
 import 'package:client/components/places_bar.dart';
@@ -29,6 +30,11 @@ class _Layers {
   final hasPlaces = ValueNotifier(true);
   final hasStrip = ValueNotifier(true);
 
+  /// How high what the page has at its foot is. None at 0.
+  final foot = ValueNotifier(0.0);
+  final isShown = ValueNotifier(true);
+  final hasPage = ValueNotifier(true);
+
   late double lower;
   late double start;
 
@@ -56,8 +62,23 @@ class _Layers {
     ],
   );
 
+  Widget _buildPage() => RemoteArea(
+    isAutofocused: true,
+    onPress: (_) => false,
+    child: Pressable(onPress: () => pressed.add('page'), child: const SizedBox.expand()),
+  );
+
+  Widget? _buildFoot() => foot.value == 0
+      ? null
+      : SizedBox(
+          height: foot.value,
+          child: ButtonRow(
+            actions: [RowAction(label: 'Undo', onSelect: () => pressed.add('undo'))],
+          ),
+        );
+
   Widget build() => ListenableBuilder(
-    listenable: Listenable.merge([hasPlaces, hasStrip]),
+    listenable: Listenable.merge([hasPlaces, hasStrip, foot, isShown, hasPage]),
     builder: (context, _) => LowerEdge(
       places: hasPlaces.value ? _buildPlaces() : null,
       strip: hasStrip.value ? _buildStrip() : null,
@@ -65,10 +86,9 @@ class _Layers {
         builder: (context) {
           lower = WithinEdges.lowerOf(context);
           start = Room.marginsOf(context).start;
-          return RemoteArea(
-            isAutofocused: true,
-            onPress: (_) => false,
-            child: Pressable(onPress: () => pressed.add('page'), child: const SizedBox.expand()),
+          return TickerMode(
+            enabled: isShown.value,
+            child: hasPage.value ? AtLowerEdge(foot: _buildFoot(), child: _buildPage()) : _buildPage(),
           );
         },
       ),
@@ -225,6 +245,80 @@ void main() {
         await ctx.finish();
       });
     }
+  });
+
+  group('what a page has at its foot for a while', () {
+    final foot = find.byKey(const ValueKey('foot'));
+
+    testWidgets('stands above all else that is there, and in front of where the page goes out', (tester) async {
+      final (ctx, layers) = await open(tester);
+      final before = layers.lower;
+
+      layers.foot.value = 60;
+      await ctx.settle();
+
+      expect(tester.getRect(foot).bottom, lessThan(tester.getRect(strip).top));
+      expect(layers.lower, before + 60 + 6);
+      final layersInFront = tester.widget<Stack>(find.ancestor(of: foot, matching: find.byType(Stack)).first).children;
+      final fade = layersInFront.indexWhere((layer) => layer is Positioned && layer.child is EdgeFade);
+      expect(fade, greaterThan(0));
+      expect(layersInFront.indexWhere((layer) => layer.key == const ValueKey('foot')), greaterThan(fade));
+      await ctx.fingers.tap(tester.getCenter(find.text('Undo')));
+      expect(layers.pressed, ['undo']);
+      await ctx.finish();
+    });
+
+    testWidgets('follows its height, and messages stand above it', (tester) async {
+      final (ctx, layers) = await open(tester);
+      layers.foot.value = 60;
+      await ctx.settle();
+      ctx.services.toasts.show(const Toast('Done'));
+      await ctx.settle();
+
+      layers.foot.value = 120;
+      await ctx.settle();
+
+      expect(tester.getSize(foot).height, 120);
+      expect(tester.getRect(find.text('Done')).bottom, lessThan(tester.getRect(foot).top));
+      layers.foot.value = 0;
+      await ctx.settle();
+      expect(foot, findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('is there only while the page is in front', (tester) async {
+      final (ctx, layers) = await open(tester);
+      final before = layers.lower;
+      layers.foot.value = 60;
+      await ctx.settle();
+
+      layers.isShown.value = false;
+      await ctx.settle();
+      expect((foot.evaluate().length, layers.lower), (0, before));
+      layers.isShown.value = true;
+      await ctx.settle();
+      expect(foot, findsOneWidget);
+
+      layers.hasPage.value = false;
+      await ctx.settle();
+      expect((foot.evaluate().length, layers.lower), (0, before));
+      await ctx.finish();
+    });
+
+    testWidgets('is the first that keys get to, and they go back to the page with it', (tester) async {
+      final (ctx, layers) = await open(tester);
+      layers.foot.value = 60;
+      await ctx.settle();
+
+      await ctx.press([down, select, down, select, up, up, down, select]);
+      expect(layers.pressed, ['undo', 'open', 'undo']);
+      layers.foot.value = 0;
+      await ctx.settle();
+
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      expect(focused.findAncestorWidgetOfExactType<AtLowerEdge>(), isNotNull);
+      await ctx.finish();
+    });
   });
 
   group('keys', () {

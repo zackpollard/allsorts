@@ -424,6 +424,17 @@ void main() {
     });
   });
 
+  testWidgets('the foot goes with the list that it belongs to', (tester) async {
+    final ctx = await open(tester);
+    await begin(ctx, 1);
+    await tap(ctx, find.text('Suggestions'));
+    expect(find.text('1 selected'), findsNothing);
+
+    await ctx.back();
+    await ctx.settle();
+    await ctx.finish();
+  });
+
   testWidgets('the tools of a list have it too, with nothing chosen yet', (tester) async {
     final ctx = await open(tester);
     await tap(ctx, find.byIcon(AppIcons.more));

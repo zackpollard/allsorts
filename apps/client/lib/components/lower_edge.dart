@@ -2,14 +2,16 @@ import 'package:flutter/widgets.dart';
 
 import '../input/remote.dart';
 import '../scope.dart';
+import '../theme.dart';
 import 'edges.dart';
+import 'measured.dart';
 import 'room.dart';
 import 'room_text.dart';
 import 'toasts.dart';
 import 'way_back.dart';
 
-/// What stands in front of the lower edge of a page: the places of the app, and above them what plays. The page goes on
-/// under both. To its lists it looks as if the system had that much more there, so they end above it, and nobody else
+/// What stands in front of the lower edge of a page: the places of the app, above them what plays, and above that what the
+/// page has there for a while, see [AtLowerEdge]. The page goes on under all of it. To its lists it looks as if the system had that much more there, so they end above it, and nobody else
 /// counts heights. Where a page is low the places stand at its start instead.
 ///
 /// With keys, down leads there from the end of a page. Up and Back lead back.
@@ -40,6 +42,8 @@ class _LowerEdgeState extends State<LowerEdge> {
   static const _widestStrip = 720.0;
   static const _lowStripWidth = 340.0;
   static const _placesHeight = 64.0;
+  static const _widestFoot = 860.0;
+  static const _footGap = 6.0;
 
   /// The three buttons that Android can have there are higher than this, in its own units, and nothing dims what is behind
   /// them. A line to swipe on is lower, and a page may be seen there.
@@ -51,6 +55,11 @@ class _LowerEdgeState extends State<LowerEdge> {
   final _pageNode = FocusNode();
   final _stripNode = FocusNode();
   final _placesNode = FocusNode();
+  final _footNode = FocusNode();
+
+  /// By the page that has it, because pages can lie beside each other. The last one is there.
+  final _feet = <Object, Widget>{};
+  double _footHeight = 0;
   late final Toasts _toasts = ServicesScope.of(context).toasts;
   late Room _room;
   late double _growth;
@@ -82,7 +91,12 @@ class _LowerEdgeState extends State<LowerEdge> {
     return view.viewPadding.bottom / view.devicePixelRatio > _systemButtons;
   }
 
-  double get _covered => _barHeight + (widget.strip == null ? 0 : _stripGap + _stripHeight);
+  Widget? get _foot => _feet.values.lastOrNull;
+
+  /// Of what is there for good.
+  double get _standing => _barHeight + (widget.strip == null ? 0 : _stripGap + _stripHeight);
+
+  double get _covered => _standing + (_foot == null ? 0 : _footGap + _footHeight);
 
   @override
   void didChangeDependencies() {
@@ -107,6 +121,7 @@ class _LowerEdgeState extends State<LowerEdge> {
   void dispose() {
     WidgetsBinding.instance.addPostFrameCallback((_) => _toasts.removeFoot(this));
     _pageNode.dispose();
+    _footNode.dispose();
     _stripNode.dispose();
     _placesNode.dispose();
     super.dispose();
@@ -118,13 +133,59 @@ class _LowerEdgeState extends State<LowerEdge> {
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _toasts.setFoot(this, foot) : null);
   }
 
+  /// The keys stay there when something else is, and go back to the page with the last of it.
+  void _setFoot(Object page, Widget? foot) {
+    if (_feet[page] == foot) {
+      return;
+    }
+
+    final hadFocus = _footNode.hasFocus;
+    setState(() => foot == null ? _feet.remove(page) : _feet[page] = foot);
+    _tellToasts();
+    if (_foot == null) {
+      _footHeight = 0;
+      return hadFocus ? _leave() : null;
+    }
+
+    if (hadFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_footNode.hasFocus) {
+          _enter(_footNode);
+        }
+      });
+    }
+  }
+
+  void _onFootHeight(double height) {
+    if (height != _footHeight) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _foot != null) {
+          setState(() => _footHeight = height);
+          _tellToasts();
+        }
+      });
+    }
+  }
+
   bool _onPagePress(RemotePress press) =>
       !press.isRepeat &&
       switch (press.key) {
-        RemoteKey.down => _enter(_stripNode) || !_hasRail && _enter(_placesNode),
+        RemoteKey.down => _enter(_footNode) || _enter(_stripNode) || !_hasRail && _enter(_placesNode),
         RemoteKey.left => _hasRail && _enter(_placesNode),
         _ => false,
       };
+
+  bool _onFootPress(RemotePress press) {
+    switch (press.key) {
+      case RemoteKey.up:
+        _leave();
+        return true;
+      case RemoteKey.down:
+        return _enter(_stripNode) || !_hasRail && _enter(_placesNode);
+      case _:
+        return false;
+    }
+  }
 
   bool _onStripPress(RemotePress press) {
     switch (press.key) {
@@ -159,9 +220,12 @@ class _LowerEdgeState extends State<LowerEdge> {
   /// Back to where the remote was before. That may be gone by now.
   void _leave() {
     final scope = _pageNode.enclosingScope!;
-    for (final node in [_placesNode, _stripNode]) {
+    for (final node in [_placesNode, _stripNode, _footNode]) {
       if (node.hasFocus) {
-        scope.focusedChild!.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+        // It may have been at several things there.
+        while (scope.focusedChild?.ancestors.contains(node) ?? false) {
+          scope.focusedChild!.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+        }
         break;
       }
     }
@@ -189,9 +253,14 @@ class _LowerEdgeState extends State<LowerEdge> {
         children: [
           MoreEdges(
             more: EdgeInsetsDirectional.only(start: rail, bottom: _covered),
-            child: RemoteArea(focusNode: _pageNode, canFocus: false, onPress: _onPagePress, child: widget.child),
+            child: RemoteArea(
+              focusNode: _pageNode,
+              canFocus: false,
+              onPress: _onPagePress,
+              child: _EdgeScope(edge: this, child: widget.child),
+            ),
           ),
-          if (_covered > 0 && !_room.isLow || _hasSystemButtons)
+          if (_standing > 0 && !_room.isLow || _hasSystemButtons)
             Positioned(
               left: 0,
               right: 0,
@@ -212,6 +281,29 @@ class _LowerEdgeState extends State<LowerEdge> {
                   width: _room.isLow ? _lowStripWidth : _widestStrip,
                   height: double.infinity,
                   child: _area(_stripNode, _onStripPress, strip),
+                ),
+              ),
+            ),
+          if (_foot case final Widget foot)
+            PositionedDirectional(
+              key: const ValueKey('foot'),
+              start: edges.start + rail + _stripMargin,
+              end: edges.end + _stripMargin,
+              bottom: edges.bottom + _standing + _footGap,
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _widestFoot),
+                  child: Measured(
+                    onHeight: _onFootHeight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Palette.surfaceRaised,
+                        borderRadius: BorderRadius.circular(Sizes.radius),
+                      ),
+                      child: RemoteArea(focusNode: _footNode, canFocus: false, onPress: _onFootPress, child: foot),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -244,4 +336,58 @@ class _LowerEdgeState extends State<LowerEdge> {
 
   Widget _area(FocusNode node, bool Function(RemotePress press) onPress, Widget child) =>
       RemoteArea(focusNode: node, canFocus: false, onPress: onPress, onFocusChange: _onInside, child: child);
+}
+
+class _EdgeScope extends InheritedWidget {
+  const _EdgeScope({required this.edge, required super.child});
+
+  final _LowerEdgeState edge;
+
+  @override
+  bool updateShouldNotify(_EdgeScope old) => edge != old.edge;
+}
+
+/// Puts the [foot] of a page in front of the lower edge around it, for as long as there is one and the page is in front.
+class AtLowerEdge extends StatefulWidget {
+  const AtLowerEdge({super.key, required this.foot, required this.child});
+
+  final Widget? foot;
+  final Widget child;
+
+  @override
+  State<AtLowerEdge> createState() => _AtLowerEdgeState();
+}
+
+class _AtLowerEdgeState extends State<AtLowerEdge> {
+  late _LowerEdgeState _edge;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _edge = context.dependOnInheritedWidgetOfExactType<_EdgeScope>()!.edge;
+    _tell();
+  }
+
+  @override
+  void didUpdateWidget(AtLowerEdge old) {
+    super.didUpdateWidget(old);
+    _tell();
+  }
+
+  @override
+  void dispose() {
+    _put(null);
+    super.dispose();
+  }
+
+  void _tell() => _put(TickerMode.valuesOf(context).enabled ? widget.foot : null);
+
+  /// After this frame, in which the edge around it may have been built already.
+  void _put(Widget? foot) {
+    final edge = _edge;
+    WidgetsBinding.instance.addPostFrameCallback((_) => edge.mounted ? edge._setFoot(this, foot) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

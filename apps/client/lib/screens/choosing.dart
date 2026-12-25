@@ -7,11 +7,10 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
-import '../components/edges.dart';
 import '../components/ended_by_back.dart';
 import '../components/hand_button.dart';
 import '../components/item_card.dart';
-import '../components/measured.dart';
+import '../components/lower_edge.dart';
 import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/toasts.dart';
@@ -32,7 +31,7 @@ ChosenTitles? newChosenTitles(BuildContext context) => Hands.of(context) == null
 /// Around such a list. While somebody chooses, what can be done with all of the titles stands at its foot, and afterwards
 /// a word to undo it. The list itself marks those that are [chosen], and hands what is pressed to [ChoosingState].
 class Choosing extends StatefulWidget {
-  const Choosing({super.key, required this.chosen, required this.items, required this.listNode, required this.child});
+  const Choosing({super.key, required this.chosen, required this.items, required this.child});
 
   /// See [newChosenTitles].
   final ChosenTitles? chosen;
@@ -40,8 +39,6 @@ class Choosing extends StatefulWidget {
   /// All that is in the list.
   final PagedList<BaseItemDto> items;
 
-  /// Where the keys go once there is nothing left at the foot.
-  final FocusNode listNode;
   final Widget child;
 
   @override
@@ -49,15 +46,8 @@ class Choosing extends StatefulWidget {
 }
 
 class ChoosingState extends State<Choosing> {
-  static const _widest = 860.0;
-
-  /// Between it and what is below.
-  static const _gap = 6.0;
-
-  final _footNode = FocusNode();
   late final Toasts _toasts = ServicesScope.of(context).toasts;
   late final Logger _logger = ServicesScope.of(context).logger;
-  double _height = 0;
   bool _isGathering = false;
 
   /// What is being done with the titles, and whether that takes so long that people want to know how far it is.
@@ -73,29 +63,9 @@ class ChoosingState extends State<Choosing> {
   bool get _isOn => _chosen?.isOn ?? false;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_chosen != null) {
-      _tellToasts();
-    }
-  }
-
-  @override
   void dispose() {
     _clock?.cancel();
-    _footNode.dispose();
-    if (_chosen != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _toasts.removeFoot(this));
-    }
     super.dispose();
-  }
-
-  /// Messages stand above it, unless another page covers this one.
-  void _tellToasts() {
-    final toasts = _toasts;
-    final isInFront = _height > 0 && TickerMode.valuesOf(context).enabled;
-    final foot = isInFront ? WithinEdges.lowerOf(context) + _gap + _height : null;
-    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? toasts.setFoot(this, foot) : null);
   }
 
   /// Opens [title] with [open], or chooses it while somebody does. Ctrl does so at any time, as in other lists of a
@@ -140,34 +110,12 @@ class ChoosingState extends State<Choosing> {
 
   void _end() {
     _work?.stop();
-    _leaveFoot();
     _chosen?.end();
-  }
-
-  /// What is there now goes away, and the keys may be on it.
-  void _leaveFoot() {
-    if (_footNode.hasFocus) {
-      widget.listNode.requestFocus();
-    }
-  }
-
-  /// The keys stay at the foot when something else is there.
-  void _change(VoidCallback change) {
-    final isThere = _footNode.hasFocus;
-    setState(change);
-    if (isThere) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_footNode.hasFocus) {
-          (_footNode.traversalDescendants.firstOrNull ?? widget.listNode).requestFocus();
-        }
-      });
-    }
   }
 
   void _forget() {
     _clock?.cancel();
     if (_done != null) {
-      _leaveFoot();
       setState(() => _done = null);
     }
   }
@@ -226,7 +174,7 @@ class ChoosingState extends State<Choosing> {
 
     final work = BatchWork();
     setState(() => _work = work);
-    _clock = Timer(spinnerDelay, () => _change(() => _isSlow = true));
+    _clock = Timer(spinnerDelay, () => setState(() => _isSlow = true));
     BatchResult? result;
     // Says why, when nothing at all could be done.
     await attempt(context, () async => result = await task.run(work));
@@ -235,7 +183,7 @@ class ChoosingState extends State<Choosing> {
     }
 
     _clock!.cancel();
-    _change(() {
+    setState(() {
       _work = null;
       _isSlow = false;
     });
@@ -253,7 +201,7 @@ class ChoosingState extends State<Choosing> {
     }
 
     if (result.undo case final Undo undo) {
-      _change(() => _done = (text: says, undo: undo));
+      setState(() => _done = (text: says, undo: undo));
       _clock = Timer(undoDuration, _forget);
       return _chosen!.end();
     }
@@ -268,36 +216,6 @@ class ChoosingState extends State<Choosing> {
     final undo = _done!.undo;
     _forget();
     unawaited(attempt(context, undo, done: t('undone')));
-  }
-
-  /// With keys, down leads there from the end of the list.
-  bool _onPress(RemotePress press) {
-    if (press.isRepeat || press.key != RemoteKey.down && press.key != RemoteKey.up) {
-      return false;
-    }
-
-    final stops = [..._footNode.traversalDescendants];
-    final here = stops.indexWhere((stop) => stop.hasFocus);
-    final next = press.key == RemoteKey.down
-        ? stops.elementAtOrNull(here + 1)
-        : switch (here) {
-            < 0 => null,
-            0 => widget.listNode,
-            _ => stops[here - 1],
-          };
-    next?.requestFocus();
-    return next != null;
-  }
-
-  void _onHeight(double height) {
-    if (height != _height) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _setHeight(height) : null);
-    }
-  }
-
-  void _setHeight(double height) {
-    setState(() => _height = height);
-    _tellToasts();
   }
 
   @override
@@ -323,45 +241,9 @@ class ChoosingState extends State<Choosing> {
       (null, _, final done?) => _DoneLine(text: done.text, onUndo: _undo),
       _ => null,
     };
-    if (foot == null && _height > 0) {
-      _onHeight(0);
-    }
-    final lower = WithinEdges.lowerOf(context);
-    final sides = Room.marginsOf(context, inset: 8);
-    return RemoteArea(
-      canFocus: false,
-      onPress: _onPress,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          MoreEdges(
-            more: EdgeInsetsDirectional.only(bottom: _height == 0 ? 0 : _height + _gap),
-            child: widget.child,
-          ),
-          if (foot != null)
-            PositionedDirectional(
-              start: sides.start,
-              end: sides.end,
-              bottom: lower == 0 ? 2 * _gap : lower + _gap,
-              child: Center(
-                heightFactor: 1,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: _widest),
-                  child: Measured(
-                    onHeight: _onHeight,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Palette.surfaceRaised,
-                        borderRadius: BorderRadius.circular(Sizes.radius),
-                      ),
-                      child: RemoteArea(focusNode: _footNode, canFocus: false, onPress: (_) => false, child: foot),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+    return AtLowerEdge(
+      foot: foot == null ? null : _Foot(child: foot),
+      child: widget.child,
     );
   }
 
@@ -388,6 +270,46 @@ class ChoosingState extends State<Choosing> {
         ),
     ];
   }
+}
+
+/// Lines of buttons. Up and down go from one to the next, and past the last ones out of here.
+class _Foot extends StatefulWidget {
+  const _Foot({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Foot> createState() => _FootState();
+}
+
+class _FootState extends State<_Foot> {
+  final _node = FocusNode();
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  bool _onPress(RemotePress press) {
+    final way = switch (press.key) {
+      RemoteKey.up => -1,
+      RemoteKey.down => 1,
+      _ => 0,
+    };
+    final stops = [..._node.traversalDescendants];
+    final next = stops.indexWhere((stop) => stop.hasFocus) + way;
+    if (way == 0 || next < 0 || next >= stops.length) {
+      return false;
+    }
+
+    stops[next].requestFocus();
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      RemoteArea(focusNode: _node, canFocus: false, onPress: _onPress, child: widget.child);
 }
 
 /// How many are chosen, and what can be done with them. On a narrow page that is below each other.

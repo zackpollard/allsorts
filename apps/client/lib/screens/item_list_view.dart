@@ -381,7 +381,6 @@ class _ItemListViewState extends State<ItemListView> {
               key: _choosing,
               chosen: _chosen,
               items: _items,
-              listNode: _gridNode,
               child: _withLetters(
                 PullToLoad(
                   onLoad: () => _items.renew(),
