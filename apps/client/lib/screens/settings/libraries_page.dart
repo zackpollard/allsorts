@@ -8,9 +8,11 @@ import '../../components/load_view.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
+import '../../components/row_pull.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -48,9 +50,6 @@ class _LibraryRows extends StatefulWidget {
 class _LibraryRowsState extends State<_LibraryRows> {
   static const _picture = Size(128, 72);
 
-  /// Around the picture of a row and under it.
-  static const _rowPadding = 34.0;
-
   late final Session _session = SessionScope.of(context);
   late final LibraryArrangement _arrangement = _session.arrangement;
   late final List<void Function()> _stops;
@@ -62,6 +61,9 @@ class _LibraryRowsState extends State<_LibraryRows> {
   List<BaseItemDto>? _before;
 
   bool get _isMoving => _before != null;
+
+  /// Whether a finger has it, which needs no help.
+  bool _isPulled = false;
 
   @override
   void initState() {
@@ -93,15 +95,28 @@ class _LibraryRowsState extends State<_LibraryRows> {
     _index = index;
   });
 
+  bool _lift(int index) {
+    setState(() {
+      _before = _libraries;
+      _index = index;
+      _isPulled = true;
+    });
+    return true;
+  }
+
   void _cancel() => setState(() {
     _index = _before!.indexOf(_libraries[_index]);
     _libraries = _before!;
     _before = null;
+    _isPulled = false;
   });
 
   void _drop() {
     _arrangement.saveOrder(_libraries);
-    setState(() => _before = null);
+    setState(() {
+      _before = null;
+      _isPulled = false;
+    });
   }
 
   void _onSelect(int index) {
@@ -171,11 +186,18 @@ class _LibraryRowsState extends State<_LibraryRows> {
       child: RowList(
         count: _libraries.length,
         index: _index,
-        extent: _picture.height + _rowPadding,
+        extent: PictureRow.extentOf(context, _picture),
         focusNode: _node,
         isAutofocused: true,
         onMove: _onMove,
         onSelect: _onSelect,
+        pull: _session.profile.canChange && _libraries.length > 1
+            ? RowPull(
+                onLift: _lift,
+                onDrop: () => _isMoving ? _drop() : null,
+                onCancel: () => mounted && _isMoving ? _cancel() : null,
+              )
+            : null,
         builder: (context, index, {required isFocused}) => _row(_libraries[index], isFocused: isFocused),
       ),
     ),
@@ -183,11 +205,14 @@ class _LibraryRowsState extends State<_LibraryRows> {
 
   Widget _row(BaseItemDto library, {required bool isFocused}) {
     final isLifted = _isMoving && isFocused;
+    final picture = PictureRow.fitPicture(context, _picture);
     return PictureRow(
-      picture: ArtworkImage(artwork: library.wide, width: _picture.width, icon: iconOf(library)),
-      pictureSize: _picture,
+      picture: ArtworkImage(artwork: library.wide, width: picture.width, icon: iconOf(library)),
+      pictureSize: picture,
       title: library.name ?? '',
-      detail: isLifted ? t('move_help') : _describe(library),
+      detail: isLifted && !_isPulled
+          ? t(Hands.areFingers(context) ? 'move_help_fingers' : 'move_help')
+          : _describe(library),
       isFocused: isFocused,
       isLifted: isLifted,
     );

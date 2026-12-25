@@ -1,7 +1,11 @@
 import 'package:client/components/row_list.dart';
+import 'package:client/components/row_pull.dart';
+import 'package:client/components/row_tools.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'home_view_test.dart' show readRows, titles;
 
@@ -59,11 +63,16 @@ void main() {
     bool canChange = true,
     List<Map<String, Object?>> libraries = const [_films, _series, _sets],
     String? page,
+    Size? phone,
   }) async {
     final ctx = TestContext(tester, _newAnswers(canChange: canChange, libraries: libraries));
-    await ctx.start();
-    await ctx.press([up, for (var i = 0; i < libraries.length + 2; i++) right, down]);
-    await ctx.choose('Home');
+    await ctx.start(phone: phone);
+    if (phone == null) {
+      await ctx.press([up, for (var i = 0; i < libraries.length + 2; i++) right, down]);
+      await ctx.choose('Home');
+    } else {
+      await ctx.openSettings('Home');
+    }
     if (page != null) {
       await ctx.choose(page);
     }
@@ -183,6 +192,62 @@ void main() {
     final saved = ctx.server.to('/Users/Configuration').single.body! as Map<String, Object?>;
     expect(saved['OrderedViews'], ['series', 'sets', 'films']);
     await ctx.finish();
+  });
+
+  group('a library under a finger', () {
+    const phone = Size(390, 844);
+    Offset gripOf(WidgetTester tester, String name) => tester.getCenter(
+      find.descendant(
+        of: find.ancestor(of: find.text(name), matching: find.byType(RowTools)),
+        matching: find.byType(RowGrip),
+      ),
+    );
+    List<Object?> saved(TestContext ctx) => [
+      for (final request in ctx.server.to('/Users/Configuration')) (request.body! as Map)['OrderedViews'],
+    ];
+
+    testWidgets('is pulled to its place by its grip', (tester) async {
+      final ctx = await open(tester, page: 'Libraries', phone: phone);
+      expectTargets(tester);
+
+      await ctx.fingers.pull(
+        gripOf(tester, 'Films'),
+        gripOf(tester, 'Sets'),
+        meanwhile: () async => expect(find.textContaining('to move it'), findsNothing),
+      );
+      await ctx.settle();
+
+      expect(rows(tester), ['Series', 'Sets', 'Films']);
+      expect(saved(ctx), [
+        ['series', 'sets', 'films'],
+      ]);
+      await ctx.finish();
+    });
+
+    testWidgets('goes back when the system takes the finger away', (tester) async {
+      final ctx = await open(tester, page: 'Libraries', phone: phone);
+      final finger = await ctx.fingers.touch(gripOf(tester, 'Films'));
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(const Offset(0, 12));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(rows(tester).first, 'Series');
+
+      await finger.cancel();
+      await ctx.settle();
+
+      expect(rows(tester), ['Films', 'Series', 'Sets']);
+      expect(saved(ctx), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('has no grip where nothing may be changed', (tester) async {
+      final ctx = await open(tester, page: 'Libraries', phone: phone, canChange: false);
+
+      expect(rows(tester), ['Films', 'Series', 'Sets']);
+      expect(find.byType(RowGrip), findsNothing);
+      await ctx.finish();
+    });
   });
 
   testWidgets('a hidden library leaves the row above, and can be shown again from here', (tester) async {
