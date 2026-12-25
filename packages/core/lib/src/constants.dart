@@ -433,6 +433,12 @@ const collectionLimit = 500;
 /// The server says what someone may do with a playlist one at a time. This many are asked about at once.
 const playlistRequestLimit = 10;
 
+/// Most titles that somebody can choose to do the same with all of them at once.
+const batchLimit = 500;
+
+/// So many of those are on their way to the server at a time.
+const batchLanes = 4;
+
 /// A film has a handful of versions at most.
 const versionLimit = 6;
 
