@@ -137,16 +137,20 @@ class LineJudge {
     return next;
   }
 
-  /// The quality that was chosen last comes now.
+  /// The quality that was chosen last comes now, unless the player began anew since.
   void noteChange() {
-    final (:from, :isLess, :oldUpTo) = _chosen!;
-    if (isLess) {
-      noteFall(from: from);
+    final chosen = _chosen;
+    if (chosen == null) {
+      return;
+    }
+
+    if (chosen.isLess) {
+      noteFall(from: chosen.from);
     } else {
       noteOpening();
       _rest = climbRest;
     }
-    _oldUpTo = oldUpTo;
+    _oldUpTo = chosen.oldUpTo;
   }
 
   /// The one that was chosen last does not come. What plays was not too much for the line then, and the next try waits a
