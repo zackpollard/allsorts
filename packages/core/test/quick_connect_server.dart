@@ -20,6 +20,7 @@ class QuickConnectServer {
   /// Every number that was tried, by the ID of who was to be let in.
   final tried = <(String person, String code)>[];
   final _open = <String>[];
+  final _entered = <String>[];
   int _count = 0;
 
   /// How many more numbers it gives out.
@@ -76,10 +77,17 @@ class QuickConnectServer {
     return {'Code': code, 'Secret': 'secret of $code'};
   }
 
-  Object _enter(String? code) => switch (approved[code]) {
-    final String person => {'User': _describe(person), 'AccessToken': 'new token of $person'},
-    null => const ApiResponse(404),
-  };
+  /// A second sign-in of the same person ends the first one, as on a real server.
+  Object _enter(String? code) {
+    final person = approved[code];
+    if (person == null) {
+      return const ApiResponse(404);
+    }
+
+    _entered.add(person);
+    final count = _entered.where((other) => other == person).length;
+    return {'User': _describe(person), 'AccessToken': '${count == 1 ? 'new' : 'newer'} token of $person'};
+  }
 
   Map<String, Object?> _describe(String id) => {
     'Id': id,

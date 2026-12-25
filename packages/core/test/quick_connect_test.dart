@@ -241,6 +241,64 @@ void main() {
     expect((now.pin, now.token), ('1234', 'new token of ben'));
   });
 
+  group('somebody whom two phones let in', () {
+    test('is there once, with the sign-in that the server has kept', () async {
+      final ctx = _Context(
+        atPause: {
+          1: (ctx) => ctx
+            ..approve('amy', 0)
+            ..approve('amy', 1)
+            ..approve('ben', 2),
+        },
+      );
+      final shown = <List<String>>[];
+      ctx.sut.arrived.listen((people) => shown.add([for (final account in people) account.userName]));
+
+      await ctx.sut.run();
+
+      expect(ctx.here, ['amy', 'ben']);
+      expect(ctx.accounts.active.value?.token, 'newer token of amy');
+      expect(shown.last, ['Amy', 'Ben']);
+    });
+
+    test('has the later sign-in also when the server takes long for the earlier one', () async {
+      Map<String, Object?> amy(String token) => {
+        'User': {'Id': 'amy', 'Name': 'Amy'},
+        'AccessToken': token,
+      };
+      final held = Completer<Object?>();
+      final ctx = _Context(
+        places: 2,
+        answers: {
+          'POST /Users/AuthenticateWithQuickConnect': Sequence([held, amy('second')]),
+        },
+        atPause: {
+          1: (ctx) => ctx
+            ..approve('amy', 0)
+            ..approve('amy', 1),
+        },
+      );
+
+      final result = ctx.sut.run();
+      await pumpEventQueue();
+      held.complete(amy('first'));
+
+      expect((await result)?.token, 'second');
+      expect(ctx.accounts.all.value, hasLength(1));
+    });
+
+    test('goes on with the newer sign-in when the second phone comes later, without a word', () async {
+      final ctx = _Context(atPause: {1: (ctx) => ctx.approve('amy', 0), 3: (ctx) => ctx.approve('amy', 1)});
+
+      await ctx.sut.run();
+      await pumpEventQueue();
+
+      expect(ctx.here, ['amy']);
+      expect(ctx.accounts.active.value?.token, 'newer token of amy');
+      expect(ctx.late, isEmpty);
+    });
+  });
+
   group('that is given up', () {
     test('lets nobody in', () async {
       final ctx = _Context(

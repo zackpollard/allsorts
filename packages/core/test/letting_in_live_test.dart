@@ -125,6 +125,23 @@ void main() => withServer('guests', (find) {
     expect(namesOn('tv'), ['guests-ben', 'guests-cat']);
   });
 
+  test('has somebody whom two phones let in once, with the sign-in that still holds', () async {
+    final tv = (await newSignIn('tv')).quickConnect(places: placesInCode);
+    final result = tv.run();
+    await untilThere(tv);
+    final sut = await newLettingIn(tv);
+    final [amy, ben] = sut.here;
+
+    expect(await sut.letIn([ben, amy]), isEmpty);
+    expect(await sut.letIn([amy, ben]), isEmpty);
+
+    await result;
+    expect(namesOn('tv'), unorderedEquals(['guests-amy', 'guests-ben']));
+    for (final account in accountsOn('tv').all.value) {
+      expect((await newClient('tv', token: account.token).user.getCurrentUser()).name, account.userName);
+    }
+  });
+
   test('has room for the people of two phones at the same time', () async {
     await (await newSignIn('other phone')).withPassword(username: 'guests-cat', password: 'x');
     final late = <String>[];

@@ -134,6 +134,8 @@ class QuickConnect {
 
   /// Those that nobody has used yet, and that the server still knows.
   final _open = <QuickConnectResult>{};
+
+  /// Whom each number has let in. Two phones may both do that for the same person.
   final _guests = <QuickConnectResult, Account>{};
   final _isEnough = Completer<void>();
 
@@ -211,7 +213,7 @@ class QuickConnect {
         break;
       }
     }
-    if (_guests.length > 1) {
+    if (arrived.value.length > 1) {
       await _pause(welcomeDelay);
     }
   }
@@ -219,6 +221,7 @@ class QuickConnect {
   /// Somebody else may have let people in with the same QR code at that moment.
   Future<void> _receiveLate() async {
     final known = {..._guests.keys};
+    final here = {for (final account in arrived.value) account.id};
     for (var time = Duration.zero; time < lateGuestLimit && _open.isNotEmpty; time += lateGuestInterval) {
       await _signIn._wait(lateGuestInterval);
       try {
@@ -228,8 +231,11 @@ class QuickConnect {
       }
 
       for (final one in _all.where((one) => _guests.containsKey(one) && known.add(one))) {
-        await _signIn._accounts.add(_guests[one]!);
-        _onLate?.call(_guests[one]!);
+        final account = _guests[one]!;
+        await _signIn._accounts.add(account);
+        if (here.add(account.id)) {
+          _onLate?.call(account);
+        }
       }
     }
   }
@@ -240,35 +246,51 @@ class QuickConnect {
   /// Lets in whoever was approved since the last time. While nobody was, it is enough to ask about the two numbers that
   /// are used before the others.
   Future<void> _look() async {
+    final api = _signIn._client.authentication;
     var count = 2;
     int before;
     do {
       before = _guests.length;
-      await Future.wait([..._open.take(count).map(_ask)]);
+      final asked = [..._open.take(count)];
+      final states = await Future.wait([
+        for (final one in asked) _ask(one, () => api.getQuickConnectState(secret: one.secret ?? '')),
+      ]);
+      // One after the other: the server only keeps the last sign-in of somebody who comes twice.
+      for (final (index, one) in asked.indexed) {
+        if (!_isCancelled && (states[index]?.authenticated ?? false)) {
+          await _ask(one, () => _enter(one));
+        }
+      }
       count = _all.length;
     } while (_guests.length > before);
   }
 
-  Future<void> _ask(QuickConnectResult one) async {
-    final api = _signIn._client.authentication;
-    try {
-      final state = await api.getQuickConnectState(secret: one.secret ?? '');
-      if (_isCancelled || !(state.authenticated ?? false)) {
-        return;
-      }
+  Future<void> _enter(QuickConnectResult one) async {
+    final account = _signIn._read(
+      await _signIn._client.authentication.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: one.secret)),
+    );
+    _open.remove(one);
+    _guests
+      ..updateAll((_, known) => known.id == account.id ? account : known)
+      ..[one] = account;
+    arrived.value = [
+      ...{for (final one in _all) _guests[one]}.nonNulls,
+    ];
+  }
 
-      final result = await api.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: one.secret));
-      _open.remove(one);
-      _guests[one] = _signIn._read(result);
-      arrived.value = [for (final one in _all) ?_guests[one]];
+  /// What the server says to a [question] about [one]. Null when it says nothing, or no longer knows it.
+  Future<T?> _ask<T>(QuickConnectResult one, Future<T> Function() question) async {
+    try {
+      return await question();
     } on ServerUnreachable {
-      return;
+      return null;
     } on RequestRejected catch (error) {
       if (error.statusCode != 404) {
         rethrow;
       }
 
       _open.remove(one);
+      return null;
     }
   }
 }
