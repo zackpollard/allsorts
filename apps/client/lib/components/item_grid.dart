@@ -19,6 +19,7 @@ import 'kept_page.dart';
 import 'load_view.dart';
 import 'measured.dart';
 import 'message_panel.dart';
+import 'observe.dart';
 import 'picture_card.dart';
 import 'pressable.dart';
 import 'room.dart';
@@ -42,6 +43,7 @@ class ItemGrid extends StatefulWidget {
     this.onHighlight,
     this.onPlace,
     this.head,
+    this.chosen,
   });
 
   final PagedList<BaseItemDto> items;
@@ -68,6 +70,9 @@ class ItemGrid extends StatefulWidget {
 
   /// Stands above the cards and scrolls away with them. The remote gets there through whoever shows it.
   final Widget? head;
+
+  /// Those that are marked while someone chooses several. What a press does then is up to whoever shows the grid.
+  final ChosenTitles? chosen;
 
   /// How much room [count] cards with titles take.
   static double heightFor(BuildContext context, {required int count, required CardShape shape}) {
@@ -455,15 +460,24 @@ class ItemGridState extends State<ItemGrid> {
               onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
               onPress: () => widget.onSelect(item),
               onHold: widget.onHold == null ? null : () => widget.onHold!(item),
-              child: ItemCard(
-                item: item,
-                shape: widget.shape,
-                size: _card,
-                isFocused: _hasFocus && index == _index,
-                hasTitle: widget.hasTitles,
-                caption: widget.caption,
-              ),
+              child: switch (widget.chosen) {
+                final ChosenTitles chosen => Observe(
+                  chosen.titles,
+                  builder: (_, _) => _buildTitle(item, index, isChosen: chosen.isOn ? chosen.has(item) : null),
+                ),
+                null => _buildTitle(item, index),
+              },
             ),
     );
   }
+
+  Widget _buildTitle(BaseItemDto item, int index, {bool? isChosen}) => ItemCard(
+    item: item,
+    shape: widget.shape,
+    size: _card,
+    isFocused: _hasFocus && index == _index,
+    hasTitle: widget.hasTitles,
+    caption: widget.caption,
+    isChosen: isChosen,
+  );
 }

@@ -1849,6 +1849,19 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** open an album with thousands on a phone, throw it far, open a photo, pull through ten of them, mark one as a favourite, and pull it down: the list is at that photo. Pinch one, move to its edge, and go on. Turn the phone there. Play a video between two photos and come back. Start a slideshow with a video in it and turn the phone while that plays. Read a chapter with pulls and with touches, change the size of the text in the settings of the phone, and turn the phone. Read a comic from right to left, one on a tablet on its side, and a strip.
 
+### PHN-31: choosing several titles
+
+- In a library, a list and a library of music, the menu of a title has "Select several". From then on a tap chooses a title or takes it out again, and opens nothing. On a small page the last button of the tools has it too. On a computer, a click with Ctrl held down chooses at any time.
+- What is chosen has a tick and a frame, in the list wherever it is scrolled to. The foot says how many there are, with "Select all", which goes for titles that nobody has scrolled to as well. All are 500 at most, and it says so where there are more.
+- At the foot are Watched, Favourite and Playlist, each for all of them. When all are watched already, the button takes that back. Behind More are a collection, taking them along, and for whoever may do that joining films as versions of one, looking for their information again, and deleting. Nobody finds a word there for what they may not do. "Delete" comes only when the server lets this person delete each of them, and asks first.
+- What was done is said at the foot, with "Undo" for seven seconds. That brings back exactly what was: how far each film had been watched, and for a series which of its episodes had been. What was put into a playlist or a collection goes out of it again. Deleting cannot be undone.
+- When it takes longer than a moment, the foot says how far it is and has "Stop". What is done by then stays done and can be undone.
+- When some of them fail, those stay chosen, and a message says how many and why. Without the server none of the others has to wait for that one by one.
+- Going back, the cross at the foot and taking out the last one end it. Going to another place of the app and coming back does not.
+- With keys, OK chooses, holding it opens the menu of all that are chosen, and down from the end of the list leads to the foot. On TVs there is none of this.
+
+**Check:** on a phone, hold a film, choose "Select several" and five more, scroll far and choose another. Mark them as watched, look at two of them, and undo it. Do the same with a series of which three episodes were watched and one was begun: after "Undo" these are as they were. Choose all of a library with 200 titles, make them favourites, and stop it half way. Put four songs into a playlist and undo it. Delete two films, as somebody who may and as somebody who may not. Turn off the Wi-Fi and mark three. Turn the phone while some are chosen, go to Search and back, and then back. Do it on a tablet, on a computer with the mouse and then with keys only, and with a screen reader, which says of each title whether it is chosen.
+
 ### PHN-33: signing in a TV with the camera
 
 - The page of "Sign in a TV" has the picture of the camera above the six digits and their keys, all in sight at once at every size and either way up. Whoever scans need not type, and whoever types need not scan.

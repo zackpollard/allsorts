@@ -84,6 +84,11 @@ extension ItemAbilities on BaseItemDto {
     _ => (_videos.contains(type) && !isMissing) || _songs.contains(type) || type == BaseItemKind.book,
   };
 
+  /// Whether the server can have it as one of several versions of the same title.
+  bool get canBeVersion =>
+      const {BaseItemKind.movie, BaseItemKind.episode, BaseItemKind.musicVideo, BaseItemKind.video}.contains(type) &&
+      !isMissing;
+
   /// Reading its information again makes sense for whatever is kept in a library.
   bool get canRefresh => type != null && !_broadcasts.contains(type) && !isRecordingNow;
 

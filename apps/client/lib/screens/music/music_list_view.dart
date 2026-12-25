@@ -22,8 +22,8 @@ import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
+import '../choosing.dart';
 import '../filter_menu.dart';
-import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 import '../under_title.dart';
@@ -110,6 +110,8 @@ class _MusicListViewState extends State<MusicListView> {
   final _toolsNode = FocusNode();
   final _letterNode = FocusNode();
   final _grid = GlobalKey<ItemGridState>();
+  final _choosing = GlobalKey<ChoosingState>();
+  late final ChosenTitles? _chosen = newChosenTitles(context);
 
   /// The letter that the names in sight begin with.
   final _here = ValueNotifier<String?>(null);
@@ -290,7 +292,13 @@ class _MusicListViewState extends State<MusicListView> {
           ),
         if (!_areToolsInList) Observe(_items.revision, builder: (_, _) => _bar()),
         Expanded(
-          child: _withLetters(PullToLoad(onLoad: () => _items.renew(), child: _content())),
+          child: Choosing(
+            key: _choosing,
+            chosen: _chosen,
+            items: _items,
+            listNode: _listNode,
+            child: _withLetters(PullToLoad(onLoad: () => _items.renew(), child: _content())),
+          ),
         ),
       ],
     ),
@@ -380,8 +388,9 @@ class _MusicListViewState extends State<MusicListView> {
         emptyMessage: emptyMessage,
         emptyAction: emptyAction,
         head: _head(),
-        onSelect: (index) => unawaited(_session.music.playFrom(_items, index)),
-        onHold: _openMenu,
+        chosen: _chosen,
+        onSelect: _onSong,
+        onHold: _onSongHeld,
       );
     }
 
@@ -397,17 +406,24 @@ class _MusicListViewState extends State<MusicListView> {
       isAutofocused: true,
       emptyMessage: emptyMessage,
       emptyAction: emptyAction,
-      onSelect: (item) => openItem(context, item),
-      onHold: (item) => unawaited(showItemMenu(context, item)),
+      onSelect: (item) => _choosing.currentState!.select(item, (item) => openItem(context, item)),
+      onHold: (item) => unawaited(_choosing.currentState!.hold(item)),
       onPlay: (item) => playWithKey(context, item),
       onPlace: Hands.canTouch(context) ? (item) => _here.value = letterOf(item.name ?? '') : null,
       head: _head(),
+      chosen: _chosen,
     );
   }
 
-  void _openMenu(int index) {
+  void _onSong(int index) {
+    void play() => unawaited(_session.music.playFrom(_items, index));
+    final song = _items[index];
+    song == null ? play() : _choosing.currentState!.select(song, (_) => play());
+  }
+
+  void _onSongHeld(int index) {
     if (_items[index] case final BaseItemDto song) {
-      unawaited(showItemMenu(context, song));
+      unawaited(_choosing.currentState!.hold(song));
     }
   }
 }

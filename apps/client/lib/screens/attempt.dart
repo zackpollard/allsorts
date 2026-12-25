@@ -23,7 +23,7 @@ Future<bool> attempt(BuildContext context, Future<void> Function() change, {Stri
     await change();
   } on Exception catch (error, stack) {
     services.logger.error('The server did not do it', error, stack);
-    say(_describe(error));
+    say(explainFailure(error));
     return false;
   }
   if (done != null) {
@@ -32,7 +32,8 @@ Future<bool> attempt(BuildContext context, Future<void> Function() change, {Stri
   return true;
 }
 
-String _describe(Exception error) => switch (error) {
+/// Why the server did not do something.
+String explainFailure(Exception error) => switch (error) {
   RequestRejected(statusCode: 401 || 403) => t('error_not_allowed'),
   _ => describeError(error),
 };

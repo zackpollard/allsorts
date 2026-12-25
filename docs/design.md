@@ -715,6 +715,14 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 - **The tools are the head of the grid** (`ItemGrid.head`). They go up with the cards, and the cards take their height into account wherever the list has to be put in a place.
 - **The number in the filters is a question of its own** (`ChoiceCount`), and only where the sheet hides the list. Beside a menu at the side, the list says it.
 
+### Choosing several titles
+
+`ChosenTitles` holds what is chosen and `BatchEditor` does the same with all of it, both in `core`. The server has a request for one title at a time, so four are on their way at once and each can fail by itself: what is left stays chosen, and that is the whole report. A list hears of all of it in one go, or it would load again after every title.
+
+Undo is made of what was known before. For a film that is in the list already. A series is marked by one request, after which nobody could say what of it had been watched, so its episodes are asked for first. An album in a playlist becomes its songs there, so what came in is what the playlist has now and had not before.
+
+`Choosing` stands around a list and has the foot. It is a frame and not a mode of `ItemGrid`, because songs are no grid. The menu of a title stays what holding a finger opens, with "Select several" in it: choosing at once by holding, as photo apps do, would have taken that menu away. The first page has all places in one route, and Back belongs to the route. So a page that has begun something says so to whoever shows it (`EndedByBack`, `PlaceBack`), and one that is not in front keeps nothing.
+
 ### Music under a finger
 
 - **One page of what plays, three forms** (`PlayingForm`). The room decides, and only the frame differs (`ThumbPage`, or the two halves of a TV): the line, the buttons, the lyrics and the queue are the same parts everywhere. The cover is the one thing that can be of any size, so it gives way, and nothing on that page ever scrolls but the lyrics. Whether the quick things below have words is reckoned from the heights of all texts (`ButtonRow.measureTiles`) with the longest name a song can have, so they stay as they are from one song to the next.

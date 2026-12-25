@@ -28,8 +28,8 @@ import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'attempt.dart';
+import 'choosing.dart';
 import 'filter_menu.dart';
-import 'item_menu.dart';
 import 'open_item.dart';
 import 'play_item.dart';
 import 'screen_corner.dart';
@@ -95,6 +95,8 @@ class _ItemListViewState extends State<ItemListView> {
   final _barNode = FocusNode();
   final _letterNode = FocusNode();
   final _grid = GlobalKey<ItemGridState>();
+  final _choosing = GlobalKey<ChoosingState>();
+  late final ChosenTitles? _chosen = newChosenTitles(context);
   late ItemQuery _query = _settings?.restore(widget.query) ?? widget.query;
   late PagedList<BaseItemDto> _items = switch (widget.settingsName) {
     final String name => _session.keptLists.take(name, _query) ?? _library.list(_query),
@@ -375,24 +377,31 @@ class _ItemListViewState extends State<ItemListView> {
             const SizedBox(height: 14),
           ],
           Expanded(
-            child: _withLetters(
-              PullToLoad(
-                onLoad: () => _items.renew(),
-                child: ItemGrid(
-                  key: _grid,
-                  items: _items,
-                  shape: _shape,
-                  hasTitles: _hasTitles.value,
-                  focusNode: _gridNode,
-                  isAutofocused: true,
-                  emptyMessage: _emptyMessage,
-                  emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
-                  onHighlight: (item) => _highlighted.value = item,
-                  onSelect: (item) => openItem(context, item),
-                  onHold: (item) => unawaited(showItemMenu(context, item)),
-                  onPlay: (item) => playWithKey(context, item),
-                  onPlace: !Hands.canTouch(context) ? null : (item) => _here.value = letterOf(item.name ?? ''),
-                  head: areToolsInList ? Observe(_items.revision, builder: (_, _) => _head()) : null,
+            child: Choosing(
+              key: _choosing,
+              chosen: _chosen,
+              items: _items,
+              listNode: _gridNode,
+              child: _withLetters(
+                PullToLoad(
+                  onLoad: () => _items.renew(),
+                  child: ItemGrid(
+                    key: _grid,
+                    items: _items,
+                    shape: _shape,
+                    hasTitles: _hasTitles.value,
+                    focusNode: _gridNode,
+                    isAutofocused: true,
+                    emptyMessage: _emptyMessage,
+                    emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
+                    onHighlight: (item) => _highlighted.value = item,
+                    onSelect: (item) => _choosing.currentState!.select(item, (item) => openItem(context, item)),
+                    onHold: (item) => unawaited(_choosing.currentState!.hold(item)),
+                    onPlay: (item) => playWithKey(context, item),
+                    onPlace: !Hands.canTouch(context) ? null : (item) => _here.value = letterOf(item.name ?? ''),
+                    head: areToolsInList ? Observe(_items.revision, builder: (_, _) => _head()) : null,
+                    chosen: _chosen,
+                  ),
                 ),
               ),
             ),
@@ -495,7 +504,7 @@ class _ItemListViewState extends State<ItemListView> {
   List<RowAction> _fewTools() {
     final first = [?_sortTool(), ?_filterTool(), ?_shuffleTool() ?? _surpriseTool()];
     final labels = {for (final action in first) action.label};
-    final others = [..._tools().where((action) => !labels.contains(action.label))];
+    final others = [..._tools().where((action) => !labels.contains(action.label)), ?_selectTool()];
     return [
       ...first,
       if (others.length == 1)
@@ -551,6 +560,15 @@ class _ItemListViewState extends State<ItemListView> {
           icon: AppIcons.surprise,
           isIconOnly: true,
           onSelect: () => unawaited(_surprise()),
+        )
+      : null;
+
+  /// The menu of each title has it as well, on every page.
+  RowAction? _selectTool() => _chosen != null && (_items.total ?? 0) > 1
+      ? RowAction(
+          label: t('select_several'),
+          icon: AppIcons.selectSeveral,
+          onSelect: () => _choosing.currentState!.begin(),
         )
       : null;
 

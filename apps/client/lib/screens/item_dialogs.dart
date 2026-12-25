@@ -137,14 +137,20 @@ String _describeLoss(BaseItemDto item) => switch (item.type) {
 
 Future<void> refreshItem(BuildContext context, BaseItemDto item) async {
   final editor = SessionScope.of(context).editor;
+  final kind = await chooseRefresh(context);
+  if (kind != null && context.mounted) {
+    await attempt(context, () => editor.refresh(item.id!, kind), done: t('refresh_started'));
+  }
+}
+
+/// Asks how thoroughly the server is to look.
+Future<RefreshKind?> chooseRefresh(BuildContext context) async {
   final choice = await showOptions(
     context,
     title: t('refresh'),
     options: [for (final kind in RefreshKind.values) Option(value: kind, label: _describeRefresh(kind))],
   );
-  if (choice != null && context.mounted) {
-    await attempt(context, () => editor.refresh(item.id!, choice.value), done: t('refresh_started'));
-  }
+  return choice?.value;
 }
 
 String _describeRefresh(RefreshKind kind) => switch (kind) {

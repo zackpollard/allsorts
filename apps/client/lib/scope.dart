@@ -360,6 +360,13 @@ class Session {
   late final playlists = Playlists(client: client, library: library, userId: account.userId);
   late final collections = Collections(client: client, library: library);
   late final editor = ItemEditor(client: client, library: library);
+  late final batches = BatchEditor(
+    client: client,
+    library: library,
+    editor: editor,
+    playlists: playlists,
+    collections: collections,
+  );
 
   /// The rows of the home screen. Kept here so that they are still there when someone comes back to them.
   late final home = Home(

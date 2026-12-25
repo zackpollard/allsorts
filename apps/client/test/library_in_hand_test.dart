@@ -162,7 +162,7 @@ void main() {
       expectTargets(tester, except: letterKeys);
 
       await tap(ctx, find.byIcon(AppIcons.more));
-      expect(ctx.choices, ['View', 'Play all', 'Surprise me', 'Search']);
+      expect(ctx.choices, ['View', 'Play all', 'Surprise me', 'Search', 'Select several']);
       await ctx.back();
       await ctx.fingers.pull(const Offset(150, 700), const Offset(150, 200));
       await ctx.settle();

@@ -8,6 +8,7 @@ import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/clock.dart';
 import '../components/edges.dart';
+import '../components/ended_by_back.dart';
 import '../components/highlight.dart';
 import '../components/item_card.dart';
 import '../components/kept_page.dart';
@@ -146,6 +147,9 @@ class _Page {
 
   /// Whether it has done so under the line with the places.
   final isUnderLine = ValueNotifier(false);
+
+  /// See [PlaceBack].
+  final begun = Observable<VoidCallback?>(null);
   _Tab? _tab;
   late Widget _child;
 
@@ -153,7 +157,7 @@ class _Page {
   Widget contentOf(_Tab tab) {
     if (tab != _tab) {
       _tab = tab;
-      _child = KeyedSubtree(key: _content, child: tab.builder(node));
+      _child = PlaceBack(key: _content, begun: begun, child: tab.builder(node));
     }
     return _child;
   }
@@ -471,7 +475,9 @@ class _TabsState extends State<_Tabs> {
   bool get _isLeftByBack => _platform.backAtStart == BackAtStart.hides;
 
   void _onBack() {
-    if (!_hasBar && !_navigation.hasFocus && _hasKeys) {
+    if (_page.begun.value case final VoidCallback end) {
+      end();
+    } else if (!_hasBar && !_navigation.hasFocus && _hasKeys) {
       _navigation.requestFocus();
     } else if (_index != _homeIndex) {
       _open(_homeIndex);
@@ -572,11 +578,14 @@ class _TabsState extends State<_Tabs> {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: _page.isScrolled,
-    builder: (context, isScrolled, child) => PopScope(
-      // The system shows beforehand where this leads, so it has to know.
-      canPop: _isLeftByBack && _index == _homeIndex && !isScrolled,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
-      child: child!,
+    builder: (context, isScrolled, child) => Observe(
+      _page.begun,
+      builder: (context, begun) => PopScope(
+        // The system shows beforehand where this leads, so it has to know.
+        canPop: _isLeftByBack && _index == _homeIndex && !isScrolled && begun == null,
+        onPopInvokedWithResult: (didPop, _) => didPop ? null : _onBack(),
+        child: child!,
+      ),
     ),
     child: WhileInFront(
       every: waitingLife,

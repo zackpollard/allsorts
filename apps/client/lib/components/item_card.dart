@@ -64,6 +64,7 @@ class ItemCard extends StatelessWidget {
     this.onPlay,
     this.hasTitle = true,
     this.isCountingNew = false,
+    this.isChosen,
   });
 
   final BaseItemDto item;
@@ -83,6 +84,9 @@ class ItemCard extends StatelessWidget {
 
   /// See [PictureCard.onPlay].
   final VoidCallback? onPlay;
+
+  /// See [PictureCard.isChosen].
+  final bool? isChosen;
 
   Caption _caption(DateTime? now) => now == null
       ? caption(item)
@@ -112,6 +116,7 @@ class ItemCard extends StatelessWidget {
         minute,
         isUnaired,
         onPlay != null,
+        isChosen,
       ),
       builder: () => _card(caption),
     );
@@ -127,6 +132,7 @@ class ItemCard extends StatelessWidget {
       hasTitle: hasTitle && !_isNamePicture,
       isFocused: isFocused,
       isRound: shape == CardShape.round,
+      isChosen: isChosen,
       picture: _isNamePicture
           ? _NamePicture(item.name ?? '')
           : ItemPicture(

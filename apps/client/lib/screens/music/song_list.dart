@@ -8,12 +8,14 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
+import '../../components/choice_mark.dart';
 import '../../components/edges.dart';
 import '../../components/highlight_scroll.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
 import '../../components/measured.dart';
 import '../../components/message_panel.dart';
+import '../../components/observe.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
@@ -56,6 +58,7 @@ class SongList extends StatefulWidget {
     this.pull,
     this.taking,
     this.isFitted = false,
+    this.chosen,
   });
 
   static double rowHeightOf(BuildContext context) => (Room.of(context).isNarrow ? 60 : 58) * RoomText.growthOf(context);
@@ -106,6 +109,9 @@ class SongList extends StatefulWidget {
 
   /// Whether it is no higher than its songs.
   final bool isFitted;
+
+  /// Those that are marked while someone chooses several, as in a grid of cards.
+  final ChosenTitles? chosen;
 
   @override
   State<SongList> createState() => _SongListState();
@@ -519,26 +525,13 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
 
   Widget _buildRow(int index) {
     final song = widget.songs[index];
-    final row = _Lit(
-      index: index,
-      highlight: _highlight,
-      hasFocus: _hasFocus,
-      builder: ({required isFocused}) => SongRow(
-        song: song,
-        number: widget.isNumbered ? song?.indexNumber ?? index + 1 : null,
-        hasArtist: widget.hasArtists,
-        hasAlbum: widget.hasAlbums,
-        hasTools: _isTouched,
-        // Two things under a finger leave a small page no room for it.
-        hasLength: !(_isTouched && widget.pull != null && Room.of(context).isTight),
-        isFocused: isFocused,
-        isMoving: index == widget.movingIndex,
-        isLifted: _isPulling && index == _index,
-        isPlaying: widget.playingIndex == null
-            ? song != null && song.id == _music.song.value?.id
-            : index == widget.playingIndex,
+    final row = switch (widget.chosen) {
+      final ChosenTitles chosen when song != null => Observe(
+        chosen.titles,
+        builder: (_, _) => _buildSong(song, index, isChosen: chosen.isOn ? chosen.has(song) : null),
       ),
-    );
+      _ => _buildSong(song, index),
+    };
     return _isTouched
         ? RowTools(
             extent: _rowHeight,
@@ -548,6 +541,28 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
           )
         : row;
   }
+
+  Widget _buildSong(BaseItemDto? song, int index, {bool? isChosen}) => _Lit(
+    index: index,
+    highlight: _highlight,
+    hasFocus: _hasFocus,
+    builder: ({required isFocused}) => SongRow(
+      song: song,
+      number: widget.isNumbered ? song?.indexNumber ?? index + 1 : null,
+      hasArtist: widget.hasArtists,
+      hasAlbum: widget.hasAlbums,
+      hasTools: _isTouched,
+      // Two things under a finger leave a small page no room for it.
+      hasLength: !(_isTouched && widget.pull != null && Room.of(context).isTight),
+      isFocused: isFocused,
+      isMoving: index == widget.movingIndex,
+      isLifted: _isPulling && index == _index,
+      isPlaying: widget.playingIndex == null
+          ? song != null && song.id == _music.song.value?.id
+          : index == widget.playingIndex,
+      isChosen: isChosen,
+    ),
+  );
 }
 
 /// Above some songs of a list, such as those of a disc.
@@ -630,6 +645,7 @@ class SongRow extends StatelessWidget {
     this.number,
     this.hasArtist = true,
     this.hasAlbum = false,
+    this.isChosen,
   });
 
   static const inset = 16.0;
@@ -655,6 +671,9 @@ class SongRow extends StatelessWidget {
   final bool hasArtist;
   final bool hasAlbum;
 
+  /// Null while nobody chooses among the songs.
+  final bool? isChosen;
+
   bool get _isVideo => song?.mediaType == MediaType.video;
 
   Size get _picture => _isVideo ? _still : _cover;
@@ -670,6 +689,7 @@ class SongRow extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isPlaying,
+      checked: isChosen,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 2),
         padding: EdgeInsetsDirectional.only(start: inset, end: hasTools ? 2 : inset),
@@ -677,6 +697,7 @@ class SongRow extends StatelessWidget {
           color: switch (this) {
             SongRow(isFocused: true) => Palette.focus,
             SongRow(isLifted: true) => Palette.surfaceRaised,
+            SongRow(isChosen: true) => Palette.surface,
             _ => Palette.clear,
           },
           borderRadius: BorderRadius.circular(Sizes.radius),
@@ -744,6 +765,10 @@ class SongRow extends StatelessWidget {
   Widget _line(String text, TextStyle style) => Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis);
 
   Widget _start(BaseItemDto song, TextStyle faint) {
+    if (isChosen case final bool isChosen) {
+      return Center(child: ChoiceMark(isChosen: isChosen));
+    }
+
     final mark = Icon(AppIcons.playing, size: 24, color: isFocused ? Palette.onFocus : Palette.accent);
     if (number != null) {
       return Center(child: isPlaying ? mark : Text('$number', style: faint.copyWith(fontSize: 17)));

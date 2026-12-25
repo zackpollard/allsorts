@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../input/hands.dart';
 import '../theme.dart';
+import 'choice_mark.dart';
 import 'focus_frame.dart';
 import 'play_picture.dart';
 import 'room_text.dart';
@@ -19,6 +20,7 @@ class PictureCard extends StatelessWidget {
     this.onPlay,
     this.hasTitle = true,
     this.isRound = false,
+    this.isChosen,
   });
 
   /// What the names below it take.
@@ -38,6 +40,9 @@ class PictureCard extends StatelessWidget {
 
   /// Cuts the picture to a circle, with the name in the middle below.
   final bool isRound;
+
+  /// Null while nobody chooses among the cards.
+  final bool? isChosen;
   final bool isFocused;
 
   double get _radius => isRound ? size.width / 2 : Sizes.radius;
@@ -46,6 +51,7 @@ class PictureCard extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     label: title,
     selected: isFocused,
+    checked: isChosen,
     child: SizedBox(
       width: size.width,
       child: Column(
@@ -58,7 +64,16 @@ class PictureCard extends StatelessWidget {
               size: size,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(_radius),
-                child: onPlay == null ? picture : PlayPicture(name: title, onPlay: onPlay!, child: picture),
+                child: switch (isChosen) {
+                  final bool isChosen => ChoicePicture(
+                    isChosen: isChosen,
+                    radius: _radius,
+                    isRound: isRound,
+                    child: picture,
+                  ),
+                  null when onPlay != null => PlayPicture(name: title, onPlay: onPlay!, child: picture),
+                  null => picture,
+                },
               ),
             ),
           ),
