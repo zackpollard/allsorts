@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
+import 'fitted_line.dart';
 import 'room.dart';
 import 'room_text.dart';
 import 'section_column.dart';
@@ -19,11 +20,9 @@ Section linkSection(BuildContext context, {required String id, required String t
           padding: Room.marginsOf(context),
           alignment: AlignmentDirectional.centerStart,
           color: isFocused ? Palette.focus : Palette.clear,
-          child: Text(
+          child: FittedLine(
             text,
             style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.accent),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ),
       ),

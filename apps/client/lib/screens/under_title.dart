@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../components/fitted_line.dart';
 import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/room_text.dart';
@@ -107,18 +108,18 @@ class TitleAbove extends StatelessWidget {
       start:
           margins.start + (room.hasLine && ModalRoute.canPopOf(context)! ? BackArrow.sizeIn(context) : 0) - inset.width,
       end: margins.end,
-      child: room.isTight ? _buildWithCount(context) : _buildName(),
+      child: room.isTight ? _buildWithCount(context) : _buildName(isTight: false),
     );
   }
 
-  Widget _buildName({Color color = Palette.text}) => SpokenHeading(
-    child: Text(
-      title,
-      style: TextStyles.title.copyWith(color: color),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    ),
-  );
+  Widget _buildName({Color color = Palette.text, bool isTight = true}) {
+    final style = TextStyles.title.copyWith(color: color);
+    return SpokenHeading(
+      child: isTight
+          ? FittedLine(title, style: style)
+          : Text(title, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
+  }
 
   Widget _buildWithCount(BuildContext context) => Row(
     children: [
