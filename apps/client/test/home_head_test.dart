@@ -82,7 +82,7 @@ void main() {
       );
 
       expect(inHead(find.text('Harbour Lights')), findsOneWidget);
-      for (final text in ['Low Water', 'S2 E3     1h 30m     24m left', 'Resume']) {
+      for (final text in ['Low Water', 'S2 E3     1h 30m     24 min left', 'Resume']) {
         expect(inHead(find.text(text, findRichText: true)), findsOneWidget, reason: text);
       }
       expect(namesIn(tester, 'Continue watching'), ['Film 2', 'Film 3']);

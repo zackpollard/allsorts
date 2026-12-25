@@ -52,9 +52,10 @@ class HomeHead extends StatelessWidget {
     final runtime = item.isPlayable ? item.runtime : null;
     return [
       if (item.episodeCode ?? item.productionYear?.toString() case final String which) ShortFact(which),
-      if (runtime != null) ShortFact(formatRuntime(runtime)),
-      if (runtime != null && item.resumePosition > Duration.zero)
-        ShortFact(t('time_left', {'time': formatRuntime(runtime - item.resumePosition)})),
+      if (runtime != null) ...[
+        ShortFact(formatRuntime(runtime)),
+        if (item.remaining case final Duration left) ShortFact(formatLeft(left)),
+      ],
     ];
   }
 
