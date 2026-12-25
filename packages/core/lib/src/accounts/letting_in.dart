@@ -35,6 +35,9 @@ class LettingIn {
   /// Those on this device whom the server knows, with whoever is watching first.
   final List<Account> here;
 
+  /// Who was let in so far, in the order in which it happened.
+  final arrived = <Account>[];
+
   /// Who most likely wants to be in: whoever is watching, or the only one there is. Null when it could be anyone, or when
   /// they have to say first that it is them.
   Account? get likely => switch (here) {
@@ -105,6 +108,7 @@ class LettingIn {
       }
       try {
         await _letIn(account, left);
+        arrived.add(account);
       } on Exception catch (error) {
         failures[account] = error;
       }

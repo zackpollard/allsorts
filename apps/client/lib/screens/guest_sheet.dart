@@ -38,8 +38,9 @@ Future<bool> letGuestsIn(BuildContext context, DeviceRequest request, {required 
     clientOf: services.clientOf,
     logger: services.logger,
   );
-  final people = await Navigator.of(context).push(OverRoute<List<Account>>((_) => _GuestSheet(letting), from: context));
-  if (people == null || people.isEmpty) {
+  await Navigator.of(context).push(OverRoute<void>((_) => _GuestSheet(letting), from: context));
+  final people = letting.arrived;
+  if (people.isEmpty) {
     return false;
   }
 
@@ -55,7 +56,6 @@ Future<bool> letGuestsIn(BuildContext context, DeviceRequest request, {required 
   return true;
 }
 
-/// Returns who was let in.
 class _GuestSheet extends StatefulWidget {
   const _GuestSheet(this.letting);
 
@@ -74,9 +74,6 @@ class _GuestSheetState extends State<_GuestSheet> {
 
   /// Those who have entered their PIN here.
   final _proven = <String>{};
-
-  /// Those who are in, once somebody else was not.
-  final _in = <Account>[];
   bool _isFull = false;
 
   LettingIn get _letting => widget.letting;
@@ -138,21 +135,20 @@ class _GuestSheetState extends State<_GuestSheet> {
       return;
     }
 
-    _in.addAll(people.where((account) => !failures.containsKey(account)));
     if (failures.isEmpty) {
-      return Navigator.of(context).pop(_in);
+      return Navigator.of(context).pop();
     }
 
     final isOver = failures.values.every((failure) => failure is CodeGone);
-    setState(() => _chosen.removeWhere(_in.contains));
+    setState(() => _chosen.removeWhere(_letting.arrived.contains));
     await tell(
       context,
-      title: t(_in.isEmpty ? 'guests_none_in' : 'guests_some_in'),
+      title: t(_letting.arrived.isEmpty ? 'guests_none_in' : 'guests_some_in'),
       detail: isOver ? t('guests_code_gone', {'names': _join(failures.keys)}) : _describe(failures),
     );
     // There is nothing left to let anybody in with.
     if (isOver && mounted) {
-      Navigator.of(context).pop(_in);
+      Navigator.of(context).pop();
     }
   }
 
@@ -209,7 +205,7 @@ class _GuestSheetState extends State<_GuestSheet> {
       value: account,
       label: account.userName,
       detail: switch (account) {
-        _ when _in.contains(account) => t('guests_is_in'),
+        _ when _letting.arrived.contains(account) => t('guests_is_in'),
         _ when _isLocked(account) => t('guests_with_pin'),
         _ => null,
       },

@@ -232,6 +232,7 @@ void main() {
       expect(failures.keys.single.userId, 'ben');
       expect(failures.values.single, isA<RequestRejected>());
       expect(ctx.door.approved.values, ['cat', 'amy']);
+      expect(ctx.sut.arrived.map((account) => account.userId), ['cat', 'amy']);
     });
 
     test('gives the next one the number of somebody who is not in, because the device asks about two', () async {

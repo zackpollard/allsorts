@@ -213,6 +213,24 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('says who is in when somebody else is given up', (tester) async {
+    final ctx = await GuestContext.withGuests(tester, here: ['amy', 'ben']);
+    final answer = ctx.server.answers['POST /QuickConnect/Authorize']! as Object? Function(ApiRequest);
+    ctx.server.answers['POST /QuickConnect/Authorize'] = (ApiRequest request) =>
+        request.uri.queryParameters['userId'] == 'ben' ? const ApiResponse(403) : answer(request);
+    final (_, result) = await ctx.openSheet();
+    await ctx.tap('Ben');
+    await ctx.tap('Sign in 2 people');
+    await ctx.tap('OK');
+
+    await tester.binding.handlePopRoute();
+    await ctx.settle();
+
+    expect(await result, isTrue);
+    expect(find.text('Amy is signed in on Bedroom TV'), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('says that the numbers no longer hold, and has nothing more to do then', (tester) async {
     final ctx = await GuestContext.withGuests(tester);
     final (_, result) = await ctx.openSheet();
