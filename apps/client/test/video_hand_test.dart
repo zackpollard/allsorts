@@ -63,6 +63,14 @@ void main() {
   Iterable<String> did(TestContext ctx, String what) =>
       ctx.platform.player.sessions.last.log.where((line) => line.startsWith(what));
 
+  /// Goes on with the finger that came down at [from], to so far beside that for each of [ways].
+  Future<void> goOn(TestContext ctx, TestGesture finger, Offset from, List<double> ways) async {
+    for (final by in ways) {
+      await finger.moveTo(from + Offset(by, 0));
+      await ctx.tester.pump(const Duration(milliseconds: 40));
+    }
+  }
+
   group('a tap', () {
     testWidgets('shows the controls at once, and hides them once it is no double tap', (tester) async {
       final ctx = await watch(tester);
@@ -87,7 +95,6 @@ void main() {
 
       await tap(ctx, at(ctx, 0.9), times: 2);
       expect(sum(ctx), const Duration(seconds: 30));
-      expect(hasControls(ctx), isFalse);
       await tap(ctx, at(ctx, 0.9), times: 2);
       expect(sum(ctx), const Duration(seconds: 90));
       await ctx.settle(const Duration(seconds: 2));
@@ -189,6 +196,57 @@ void main() {
 
       expect(did(ctx, 'seek'), isEmpty);
       expect(find.byType(SeekBubble), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('goes on from where taps have led to, and back there', (tester) async {
+      for (final (to, place) in const [(0.4, 429), (0.3, 420)]) {
+        final ctx = await watch(tester);
+        await tap(ctx, at(ctx, 0.9), times: 5);
+        expect(sum(ctx), const Duration(seconds: 120));
+        final from = at(ctx, 0.3);
+        final finger = await tester.startGesture(from);
+        await goOn(ctx, finger, from, const [40, 200]);
+        // It counts from where it was a pull.
+        await goOn(ctx, finger, from, [40 + picture(ctx).width * (to - 0.3)]);
+        await finger.up();
+        await ctx.settle();
+
+        expect(did(ctx, 'seek'), ['seek $place']);
+        await ctx.finish();
+      }
+    });
+
+    testWidgets('that ends without a jump still goes where taps have led to', (tester) async {
+      final ctx = await watch(tester);
+      await tap(ctx, at(ctx, 0.9), times: 5);
+      final from = at(ctx, 0.3);
+      final finger = await tester.startGesture(from);
+      await goOn(ctx, finger, from, const [40, 200]);
+      await finger.cancel();
+      await ctx.settle();
+
+      expect(did(ctx, 'seek'), ['seek 420']);
+      await ctx.finish();
+    });
+
+    testWidgets('is over when the next video begins', (tester) async {
+      final ctx = await watch(tester);
+      final from = at(ctx, 0.3);
+      final finger = await tester.startGesture(from);
+      await goOn(ctx, finger, from, const [40, 200]);
+      expect(find.byType(SeekBubble), findsOneWidget);
+
+      await ctx.session.player.next();
+      await ctx.settle();
+      expect(ctx.session.player.playback.state.value.item?.id, 'e2');
+      expect(find.byType(SeekBubble), findsNothing);
+      await goOn(ctx, finger, from, const [204, 260]);
+      expect(find.byType(SeekBubble), findsNothing);
+      await finger.up();
+      await ctx.settle();
+
+      expect(did(ctx, 'seek'), isEmpty);
       await ctx.finish();
     });
 

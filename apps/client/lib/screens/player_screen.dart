@@ -327,6 +327,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final id = _findWatchedId();
     if (id != _watchedId) {
       _watchedId = id;
+      // A place in the last one is none in this.
+      _scrubber.cancel();
       _closeMenus();
     }
     _refresh();

@@ -108,7 +108,10 @@ class _VideoHandState extends State<VideoHand> {
   bool _isSpent = false;
   _Pull _pull = _Pull.none;
   Offset _begin = Offset.zero;
-  Duration _from = Duration.zero;
+
+  /// Where the video was, or where taps have led to if it has not gone there yet.
+  Aim _from = (place: Duration.zero, isLive: false);
+  bool _hasSkipped = false;
   bool _isBack = false;
   bool _isForLight = false;
 
@@ -124,6 +127,7 @@ class _VideoHandState extends State<VideoHand> {
 
   /// Before it was made faster.
   double? _usualSpeed;
+  late final void Function() _stop;
 
   Playback get _playback => widget.player.playback;
 
@@ -132,7 +136,14 @@ class _VideoHandState extends State<VideoHand> {
   Size get _size => context.size!;
 
   @override
+  void initState() {
+    super.initState();
+    _stop = widget.scrubber.target.listen(_onTarget);
+  }
+
+  @override
   void dispose() {
+    _stop();
     for (final timer in [_signEnd, _taps, _hiding]) {
       timer?.cancel();
     }
@@ -276,6 +287,13 @@ class _VideoHandState extends State<VideoHand> {
 
   HandLevel? get _pulled => _isForLight ? widget.brightness : widget.loudness;
 
+  /// The mark can go from under the finger, such as with the next video, in which the place would be another one.
+  void _onTarget(Duration? target) {
+    if (target == null && _pull == _Pull.place) {
+      _endPull(isMeant: false);
+    }
+  }
+
   void _startPull(ScaleStartDetails start) {
     if (_isSpent || !widget.isReady || _isAtEdge) {
       return;
@@ -290,8 +308,12 @@ class _VideoHandState extends State<VideoHand> {
     _begin = start.localFocalPoint;
     if (moved.dx.abs() >= moved.dy.abs()) {
       if (widget.player.canSeek) {
+        final skipped = widget.scrubber.target.value;
+        _hasSkipped = skipped != null;
+        _from = skipped == null
+            ? (place: _playback.position.value, isLive: _playback.isAtLive)
+            : (place: skipped, isLive: widget.scrubber.isAtLive);
         _pull = _Pull.place;
-        _from = _playback.position.value;
         _lookAt(0);
       }
     } else {
@@ -321,10 +343,10 @@ class _VideoHandState extends State<VideoHand> {
 
   void _lookAt(double by) {
     _isBack = by.abs() < _backReach;
-    final aim = widget.scrubber.aim(_from + _reach * (by / _size.width), reach: Duration.zero);
-    widget.scrubber.hold(_isBack ? (place: _from, isLive: _playback.isAtLive) : aim);
+    final aim = widget.scrubber.aim(_from.place + _reach * (by / _size.width), reach: Duration.zero);
+    widget.scrubber.hold(_isBack ? _from : aim);
     if (widget.bubble case final bubble?) {
-      final place = widget.scrubber.target.value ?? _from;
+      final place = widget.scrubber.target.value ?? _from.place;
       _show(bubble(place, isLive: widget.scrubber.isAtLive), isLasting: true);
     }
   }
@@ -365,11 +387,20 @@ class _VideoHandState extends State<VideoHand> {
 
     _isSpent = true;
     if (pull == _Pull.place) {
-      isMeant && !_isBack ? widget.scrubber.confirm() : widget.scrubber.cancel();
+      _letPlaceGo(isMeant: isMeant && !_isBack);
       if (widget.bubble != null) {
         _clearSign();
       }
     }
+  }
+
+  /// Where taps have led to stays, whatever comes of the pull after them.
+  void _letPlaceGo({required bool isMeant}) {
+    final scrubber = widget.scrubber;
+    if (_hasSkipped && !isMeant && scrubber.isHeld) {
+      scrubber.hold(_from);
+    }
+    isMeant || _hasSkipped ? scrubber.confirm() : scrubber.cancel();
   }
 
   @override
