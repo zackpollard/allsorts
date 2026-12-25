@@ -113,6 +113,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   late final _scroll = HighlightScroll(
     _offsetIn,
     extentOf: () => _edges?.last ?? _rowHeight,
+    isKept: () => _head != null && !_followsHighlight,
     onHand: Hands.follow(context, _stayInSight),
   );
   bool _hasFocus = false;
@@ -222,9 +223,13 @@ class _OptionListState<T> extends State<OptionList<T>> {
     }
   }
 
+  /// Whether the list goes to its highlight when that is lit or what is above it grows. Under a finger or a mouse it stays
+  /// where it is.
+  bool get _followsHighlight => _head != null && (Hands.of(context)?.inUse.value ?? Hand.keys) == Hand.keys;
+
   void _onFocusChange(bool hasFocus) {
     setState(() => _hasFocus = hasFocus);
-    if (_head != null && hasFocus) {
+    if (hasFocus && _followsHighlight) {
       _scroll.reveal();
     }
   }
@@ -232,7 +237,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   void _onHeadHeight(double height) {
     final isOther = height != _headHeight;
     _headHeight = height;
-    if (isOther && _hasFocus) {
+    if (isOther && _hasFocus && _followsHighlight) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
   }

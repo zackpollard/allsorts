@@ -84,6 +84,28 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('leaves a list that was scrolled where it is, when the keyboard goes and when something is tapped', (
+      tester,
+    ) async {
+      final ctx = await openAllSettings(tester, phone: const Size(360, 640));
+      await search(ctx, 'episode');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+      await ctx.settle();
+      const label = 'Play the next episode by itself';
+      await ctx.fingers.pull(const Offset(200, 370), const Offset(200, 270));
+      await ctx.settle();
+      final place = tester.getRect(ctx.rowOf(label));
+
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await ctx.settle();
+      expect(tester.getRect(ctx.rowOf(label)), place);
+      await ctx.tapRow(label);
+
+      expect(ctx.detailOf(label), endsWith('Off'));
+      expect(tester.getRect(ctx.rowOf(label)), place);
+      await ctx.finish();
+    });
+
     testWidgets('is there for keys above the first page', (tester) async {
       final ctx = await openAllSettings(tester, phone: tabletSize);
       ctx.services.hands!.useKeys();

@@ -109,8 +109,9 @@ class _PlacedPosition extends ScrollPositionWithSingleContext {
 /// Scrolls a list to where its highlight is. The list is there from the start, so nothing before that is built, and
 /// again each time more or less of it fits on the screen.
 class HighlightScroll extends ListScroll {
-  HighlightScroll(this._offsetIn, {double Function()? extentOf, super.onHand})
+  HighlightScroll(this._offsetIn, {double Function()? extentOf, bool Function()? isKept, super.onHand})
     : _extentOf = extentOf ?? (() => 0),
+      _isKept = isKept ?? (() => false),
       super(keepScrollOffset: false);
 
   /// Where the list belongs, for how much of it is in sight. May be past an end.
@@ -118,6 +119,9 @@ class HighlightScroll extends ListScroll {
 
   /// How much each line takes, for a list where that can change.
   final double Function() _extentOf;
+
+  /// Whether the list stays where it is while its lines do, however much of it is in sight, such as when a keyboard goes.
+  final bool Function() _isKept;
 
   double _offsetFor(double viewport) => _offsetIn(viewport - lower);
 
@@ -142,6 +146,7 @@ class HighlightScroll extends ListScroll {
         oldPosition: oldPosition,
         offsetIn: _offsetFor,
         extentOf: _extentOf,
+        isKept: _isKept,
       );
 }
 
@@ -152,10 +157,12 @@ class _HighlightPosition extends ScrollPositionWithSingleContext {
     required super.oldPosition,
     required this.offsetIn,
     required this.extentOf,
+    required this.isKept,
   }) : super(keepScrollOffset: false);
 
   final double Function(double viewport) offsetIn;
   final double Function() extentOf;
+  final bool Function() isKept;
 
   /// When the list was last put in its place.
   double? _extent;
@@ -166,7 +173,7 @@ class _HighlightPosition extends ScrollPositionWithSingleContext {
   @override
   bool applyViewportDimension(double viewportDimension) {
     final extent = extentOf();
-    if (hasViewportDimension && viewportDimension == this.viewportDimension && extent == _extent) {
+    if (hasViewportDimension && extent == _extent && (viewportDimension == this.viewportDimension || isKept())) {
       return super.applyViewportDimension(viewportDimension);
     }
 
