@@ -63,6 +63,9 @@ class QueuedTitle {
   final Artwork? picture;
 }
 
+/// How loud another device is, from 0 to 100, and whether it is silent all the same.
+typedef OtherLoudness = ({int level, bool isMuted});
+
 enum PlayingStatus {
   playing,
 
@@ -91,6 +94,8 @@ class NowPlaying {
     this.awaitsServer = false,
     this.awaitsSound = false,
     this.queue = const [],
+    this.isElsewhere = false,
+    this.loudness,
   });
 
   final PlayingTitle title;
@@ -135,12 +140,18 @@ class NowPlaying {
   /// Of music and audiobooks, where [MediaControls.showsQueue]. It is the same list for as long as nothing in it changes.
   final List<QueuedTitle> queue;
 
+  /// Whether another device plays it, see [MediaControls.showsOthers]. There is no sound here to look after then.
+  final bool isElsewhere;
+
+  /// Of the other device, which the keys for loudness of this one are for then. Null where it cannot be changed from here.
+  final OtherLoudness? loudness;
+
   /// Whether there is nothing new in it but the place.
   bool isLike(NowPlaying other) => other._facts == _facts;
 
   Object get _facts => (
     (title, status, speed, speeds, hasNext, hasPrevious, canSeek, skipBack, skipForward, volume),
-    (isFavorite, isShuffled, repeat, awaitsServer, awaitsSound, queue),
+    (isFavorite, isShuffled, repeat, awaitsServer, awaitsSound, queue, isElsewhere, loudness),
   );
 }
 
@@ -206,6 +217,19 @@ class ControlVolume extends ControlRequest {
   final double volume;
 }
 
+/// One step louder or quieter.
+class ControlVolumeStep extends ControlRequest {
+  const ControlVolumeStep({required this.isLouder});
+
+  final bool isLouder;
+}
+
+class ControlMute extends ControlRequest {
+  const ControlMute({required this.isMuted});
+
+  final bool isMuted;
+}
+
 /// Where a device shows what plays in any of its apps, and has buttons for it: the lock screen, the panel of a desktop,
 /// the keys of a keyboard or of headphones.
 abstract interface class MediaControls {
@@ -214,6 +238,10 @@ abstract interface class MediaControls {
 
   /// Whether the queue has a place there as well, as in a car.
   bool get showsQueue;
+
+  /// Whether what plays on another device that was chosen here is shown as well, as on a phone that lies beside the sofa.
+  /// It goes on out of sight then.
+  bool get showsOthers;
 
   /// Takes the place of what was shown before. Told once and again only when something changes that the device cannot
   /// know. Null when nothing plays any more, and then nothing of it may stay behind.

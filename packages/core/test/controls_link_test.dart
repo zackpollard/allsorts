@@ -5,6 +5,8 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fake_line.dart';
+import 'fakes.dart';
 import 'music_playback_test.dart' show MusicContext, newSong;
 import 'playback_director_test.dart' show FakeDirector;
 
@@ -30,6 +32,9 @@ class FakeControls implements MediaControls {
   bool showsQueue = false;
 
   @override
+  bool showsOthers = false;
+
+  @override
   Future<void> show(NowPlaying? playing) async => log.add(playing);
 }
 
@@ -40,6 +45,39 @@ Map<String, Object?> _picture(String tag) => {
 
 Map<String, Object?> _episode(int number) => newSong(number, extra: const {'Type': 'Episode', 'MediaType': 'Video'});
 
+const _everything = [
+  'SetVolume', 'Mute', 'Unmute', 'SetShuffleQueue', 'SetRepeatMode', 'ChannelUp', 'ChannelDown', //
+];
+
+final _film = <String, Object?>{
+  'Id': 's1',
+  'Type': 'Movie',
+  'Name': 'Low tide',
+  'RunTimeTicks': (_minute * 40).inTicks,
+};
+final _song = {..._film, 'Type': 'Audio', 'MediaType': 'Audio'};
+
+/// A TV that this person has chosen.
+Map<String, Object?> _newDen({
+  Map<String, Object?>? item,
+  Map<String, Object?> play = const {},
+  List<String> queue = const [],
+  List<String> commands = _everything,
+}) => {
+  'Id': 'den',
+  'DeviceName': 'Den',
+  'SupportedCommands': commands,
+  'NowPlayingItem': ?item,
+  'NowPlayingQueue': [
+    for (final id in queue) {'Id': id, 'PlaylistItemId': 'entry-$id'},
+  ],
+  if (queue.isNotEmpty) 'PlaylistItemId': 'entry-s1',
+  'PlayState': {'PositionTicks': 0, 'CanSeek': true, 'IsPaused': false, 'VolumeLevel': 40, 'IsMuted': false, ...play},
+};
+
+String _nameCommand(Map<String, Object?> command) =>
+    [command['Name'], ...?(command['Arguments'] as Map<String, Object?>?)?.values].join(' ');
+
 class _Context extends MusicContext {
   _Context() : super(songs: 0);
 
@@ -48,10 +86,35 @@ class _Context extends MusicContext {
   /// The pictures asked for, and their answers.
   final pictures = <String, Completer<Uint8List>>{};
 
+  Duration steady() => now.difference(DateTime(2026));
+
+  late final events = FakeLine().events(client);
+  late final devices = RemoteDevices(
+    client: client,
+    events: events,
+    player: player,
+    library: library,
+    music: Music(client: client, library: library, logger: logger, store: MemoryStore(), accountId: 'u1'),
+    syncPlay: SyncPlay(
+      client: client,
+      events: events,
+      player: player,
+      library: library,
+      profile: profile,
+      settings: GroupSettings(MemoryStore()),
+      steady: steady,
+      logger: logger,
+    ),
+    userId: 'u1',
+    steady: steady,
+    logger: logger,
+  );
+
   late final sut = ControlsLink(
     controls: controls,
     player: player,
     entrance: Entrance(player: player, music: music, library: library),
+    devices: devices,
     profile: profile,
     findSpeeds: () => const [0.5, 1, 1.5, 2],
     loadPicture: (artwork) => (pictures[artwork.tag] = Completer()).future,
@@ -745,6 +808,172 @@ void main() {
 
       expect(ctx.controls.log, isEmpty);
       expect(ctx.device.sessions, isEmpty);
+    });
+  });
+
+  group('what plays on another device', () {
+    /// Somebody who has chosen the TV in the den, and controls that show it.
+    Future<_Context> choose({List<String> commands = _everything, bool showsOthers = true}) async {
+      final ctx = _Context()
+        ..controls.showsOthers = showsOthers
+        ..sut;
+      ctx.server.answers.addAll({
+        for (final button in ['Pause', 'Unpause', 'Stop', 'Seek', 'NextTrack', 'PreviousTrack'])
+          'POST /Sessions/den/Playing/$button': 204,
+        'POST /Sessions/den/Command': 204,
+      });
+      await ctx.devices.choose(SessionInfoDto(_newDen(commands: commands)));
+      await pumpEventQueue();
+      return ctx;
+    }
+
+    Future<void> tell(_Context ctx, Map<String, Object?> session) async {
+      ctx.devices.current.value!.receive(SessionInfoDto(session));
+      await pumpEventQueue();
+    }
+
+    /// What it was told, without what somebody just looked up.
+    List<String> toldTo(_Context ctx) => [
+      for (final request in ctx.server.requests)
+        if (request.uri.path case final path when path.startsWith('/Sessions/den/'))
+          path.endsWith('/Command')
+              ? _nameCommand(request.body! as Map<String, Object?>)
+              : [path.split('/').last, ?request.uri.queryParameters['seekPositionTicks']].join(' '),
+    ];
+
+    test('is shown with its device, its place and how loud it is', () async {
+      final ctx = await choose();
+      expect(ctx.controls.shown, isNull);
+
+      await tell(ctx, _newDen(item: _film, play: {'PositionTicks': _minute.inTicks}));
+
+      expect((ctx.shown.title.name, ctx.shown.title.detail), ('Low tide', 'Den'));
+      expect((ctx.shown.title.isVideo, ctx.shown.title.length), (true, _minute * 40));
+      expect((ctx.shown.status, ctx.shown.position), (PlayingStatus.playing, _minute));
+      expect((ctx.shown.isElsewhere, ctx.shown.loudness), (true, (level: 40, isMuted: false)));
+      expect((ctx.shown.canSeek, ctx.shown.isFavorite), (true, null));
+      expect(ctx.shown.speeds, [1]);
+    });
+
+    test('is told once, and again when it is paused, waits, is louder or over', () async {
+      final ctx = await choose();
+      await tell(ctx, _newDen(item: _film));
+      ctx.now = ctx.now.add(_minute);
+      await tell(ctx, _newDen(item: _film, play: {'PositionTicks': _minute.inTicks}));
+      expect(ctx.controls.log, hasLength(1));
+
+      await tell(ctx, _newDen(item: _film, play: {'PositionTicks': _minute.inTicks, 'IsPaused': true}));
+      expect(ctx.shown.status, PlayingStatus.paused);
+      ctx.devices.current.value!.receive(SessionInfoDto(_newDen(item: _film)), isHeld: true);
+      await pumpEventQueue();
+      expect(ctx.shown.status, PlayingStatus.waiting);
+      await tell(ctx, _newDen(item: _film, play: {'VolumeLevel': 0, 'IsMuted': true}));
+      expect(ctx.shown.loudness, (level: 0, isMuted: true));
+
+      ctx.devices.release();
+      await pumpEventQueue();
+      expect(ctx.controls.shown, isNull);
+    });
+
+    test('is not shown where that is not for others', () async {
+      final ctx = await choose(showsOthers: false);
+
+      await tell(ctx, _newDen(item: _film));
+
+      expect(ctx.controls.log, isEmpty);
+    });
+
+    test('does what is pressed', () async {
+      final ctx = await choose();
+      await tell(ctx, _newDen(item: _song, play: {'PositionTicks': _minute.inTicks}));
+
+      for (final request in [
+        const ControlPress(ControlButton.pause),
+        const ControlPress(ControlButton.playPause),
+        const ControlPress(ControlButton.play),
+        const ControlPress(ControlButton.next),
+        const ControlPress(ControlButton.previous),
+        const ControlPress(ControlButton.shuffle),
+        const ControlPress(ControlButton.shuffle),
+        const ControlPress(ControlButton.repeat),
+        const ControlSkip(Duration(seconds: 30)),
+        const ControlSeek(Duration(seconds: 20)),
+        const ControlVolume(0.25),
+        const ControlVolumeStep(isLouder: true),
+        const ControlVolumeStep(isLouder: false),
+        const ControlMute(isMuted: false),
+        const ControlMute(isMuted: true),
+        const ControlMute(isMuted: false),
+        const ControlPress(ControlButton.stop),
+      ]) {
+        await ctx.press(request);
+      }
+
+      expect(toldTo(ctx), [
+        'Pause', 'Unpause', 'Unpause', 'NextTrack', 'PreviousTrack', //
+        'SetShuffleQueue Shuffle', 'SetShuffleQueue Sorted', 'SetRepeatMode RepeatAll',
+        'Seek ${(_minute + _second * 30).inTicks}', 'Seek ${(_second * 20).inTicks}',
+        'SetVolume 25', 'SetVolume 30', 'SetVolume 25', 'Mute', 'Unmute', 'Stop',
+      ]);
+      expect(ctx.controls.shown, isNull);
+    });
+
+    test('is not asked for what it does not know', () async {
+      final ctx = await choose(commands: const []);
+      await tell(ctx, _newDen(item: _song, commands: const [], play: {'CanSeek': false}));
+      expect((ctx.shown.loudness, ctx.shown.isShuffled, ctx.shown.repeat), (null, null, null));
+
+      for (final request in [
+        const ControlVolume(0.5),
+        const ControlVolumeStep(isLouder: true),
+        const ControlMute(isMuted: true),
+        const ControlSeek(_minute),
+        const ControlSpeed(2),
+        const ControlPress(ControlButton.favorite),
+        const ControlPress(ControlButton.shuffle),
+        const ControlPress(ControlButton.repeat),
+      ]) {
+        await ctx.press(request);
+      }
+
+      expect(toldTo(ctx), isEmpty);
+    });
+
+    for (final (what, item, queue, (:before, :after)) in [
+      ('a film alone', _film, const ['s1'], (before: false, after: false)),
+      ('the first of two', _film, const ['s1', 's2'], (before: false, after: true)),
+      ('the last of two', _film, const ['s0', 's1'], (before: true, after: false)),
+      ('a song alone', _song, const ['s1'], (before: true, after: false)),
+      ('a film of which no queue is known', _film, const <String>[], (before: false, after: false)),
+      (
+        'an episode of which no queue is known',
+        {..._film, 'Type': 'Episode'},
+        const <String>[],
+        (before: true, after: true),
+      ),
+      (
+        'a channel',
+        const {'Id': 's1', 'Type': 'TvChannel', 'Name': 'One'},
+        const <String>[],
+        (before: true, after: true),
+      ),
+    ]) {
+      test('of $what offers ${[if (before) 'the one before', if (after) 'the next'].join(' and ')}', () async {
+        final ctx = await choose();
+
+        await tell(ctx, _newDen(item: item, queue: queue));
+
+        expect((ctx.shown.hasPrevious, ctx.shown.hasNext), (before, after));
+      });
+    }
+
+    test('is a secret from the lock screen when someone watches without a note', () async {
+      final ctx = await choose();
+      ctx.player.isUnnoted.value = true;
+
+      await tell(ctx, _newDen(item: _film));
+
+      expect((ctx.shown.title.name, ctx.shown.title.detail), (null, 'Den'));
     });
   });
 

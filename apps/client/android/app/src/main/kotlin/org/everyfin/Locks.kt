@@ -17,19 +17,12 @@ class Locks(app: Context) {
         .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, NAME)
         .apply { setReferenceCounted(false) }
 
-    var isOn = false
-        set(value) {
-            if (value == field) {
-                return
-            }
-
-            field = value
-            if (value) {
-                processor.acquire()
-                wifi.acquire()
-            } else {
-                processor.release()
-                wifi.release()
-            }
+    fun hold(processor: Boolean, wifi: Boolean) {
+        if (processor != this.processor.isHeld) {
+            if (processor) this.processor.acquire() else this.processor.release()
         }
+        if (wifi != this.wifi.isHeld) {
+            if (wifi) this.wifi.acquire() else this.wifi.release()
+        }
+    }
 }

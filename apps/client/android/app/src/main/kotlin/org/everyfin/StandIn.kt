@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackParameters
@@ -114,7 +115,15 @@ class StandIn(
                     PositionSupplier.getConstant(playing.positionMs)
                 },
             )
+            .apply { playing.loudness?.let { sayHowLoud(it) } }
             .build()
+    }
+
+    /** With this, Android gives the keys for loudness to the other device, wherever somebody presses them. */
+    private fun State.Builder.sayHowLoud(loudness: Loudness) {
+        setDeviceInfo(DeviceInfo.Builder(DeviceInfo.PLAYBACK_TYPE_REMOTE).setMaxVolume(LOUDEST).build())
+        setDeviceVolume(loudness.level)
+        setIsDeviceMuted(loudness.isMuted)
     }
 
     /** The queue stays the same from title to title, because only what is said beside it is another one. */
@@ -210,6 +219,19 @@ class StandIn(
 
         ask(name, null)
         return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int) = askLoudness("volume", deviceVolume)
+
+    override fun handleIncreaseDeviceVolume(flags: Int) = askLoudness("louder", null)
+
+    override fun handleDecreaseDeviceVolume(flags: Int) = askLoudness("quieter", null)
+
+    override fun handleSetDeviceMuted(muted: Boolean, flags: Int) = askLoudness("mute", muted)
+
+    private fun askLoudness(what: String, how: Any?): ListenableFuture<*> {
+        ask(what, how)
+        return answer()
     }
 
     override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {

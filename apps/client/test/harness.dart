@@ -305,6 +305,9 @@ class FakeControls implements MediaControls {
   bool showsQueue = false;
 
   @override
+  bool showsOthers = false;
+
+  @override
   Future<void> show(NowPlaying? playing) async {
     shown = playing;
     changes++;

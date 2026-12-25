@@ -16,13 +16,18 @@ import '../playback/viewing_settings.dart';
 import '../ports.dart';
 import 'entrance.dart';
 import 'media_controls.dart';
+import 'other_controls.dart';
+import 'remote_devices.dart';
+import 'remote_player.dart';
 
-/// Keeps the [MediaControls] of the device in step with what plays here, and does what someone presses there.
+/// Keeps the [MediaControls] of the device in step with what plays here, and does what someone presses there. Where they
+/// show that, the same goes for what plays on another device that was chosen here.
 class ControlsLink {
   ControlsLink({
     required MediaControls controls,
     required QueuePlayer player,
     required Entrance entrance,
+    required RemoteDevices devices,
     required Profile profile,
     required List<double> Function() findSpeeds,
     required Future<Uint8List> Function(Artwork artwork) loadPicture,
@@ -31,6 +36,7 @@ class ControlsLink {
   }) : _controls = controls,
        _player = player,
        _entrance = entrance,
+       _devices = devices,
        _profile = profile,
        _findSpeeds = findSpeeds,
        _load = loadPicture,
@@ -42,6 +48,7 @@ class ControlsLink {
   final MediaControls _controls;
   final QueuePlayer _player;
   final Entrance _entrance;
+  final RemoteDevices _devices;
   final Profile _profile;
   final List<double> Function() _findSpeeds;
   final Future<Uint8List> Function(Artwork artwork) _load;
@@ -86,6 +93,7 @@ class ControlsLink {
         _playback.volume,
       ])
         change.listen((_) => _followSoon()),
+      if (_controls.showsOthers) _devices.followCurrent(_followSoon),
     ];
     _follow();
   }
@@ -131,7 +139,17 @@ class ControlsLink {
     return playing.isLike(shown) && (playing.position - shown.position - passed).abs() < controlsTolerance;
   }
 
+  /// The other device that these are for now. While one is chosen, nothing plays here.
+  RemotePlayer? get _other => switch (_devices.current.value) {
+    final RemotePlayer remote when _controls.showsOthers && remote.item != null => remote,
+    _ => null,
+  };
+
   NowPlaying? _look() {
+    if (_other case final RemotePlayer remote) {
+      return _lookAt(remote);
+    }
+
     final item = _player.state.value.item;
     final queue = _player.queue.state.value;
     final entry = queue.current;
@@ -169,6 +187,34 @@ class ControlsLink {
     );
   }
 
+  /// It says whose it is too, or somebody would look for the sound on this device.
+  NowPlaying _lookAt(RemotePlayer remote) {
+    final item = remote.item!;
+    return NowPlaying(
+      title: _describe(
+        item,
+        id: '${item.id} ${remote.queue.value.index}',
+        length: remote.duration > Duration.zero ? remote.duration : null,
+        device: remote.name,
+      ),
+      status: !remote.isPlaying
+          ? PlayingStatus.paused
+          : remote.isWaiting
+          ? PlayingStatus.waiting
+          : PlayingStatus.playing,
+      position: remote.position,
+      hasNext: remote.hasNext,
+      hasPrevious: remote.hasPrevious,
+      canSeek: remote.canSeek,
+      skipBack: _profile.skipBackLength,
+      skipForward: _profile.skipForwardLength,
+      isShuffled: remote.isShuffled,
+      repeat: remote.repeat,
+      isElsewhere: true,
+      loudness: remote.loudness,
+    );
+  }
+
   /// Anew only for other entries, of which there can be hundreds.
   List<QueuedTitle> _describeQueue(QueueState queue) {
     if (!queue.hasEntries(_entries)) {
@@ -197,13 +243,14 @@ class ControlsLink {
     return isOpen && _playback.clock.pace > 0 ? PlayingStatus.playing : PlayingStatus.waiting;
   }
 
-  PlayingTitle _describe(BaseItemDto item, {required String id, required Duration? length}) {
+  /// What plays on another [device] has that before everything else.
+  PlayingTitle _describe(BaseItemDto item, {required String id, required Duration? length, String? device}) {
     final isTold = !_player.isUnnoted.value;
     final title = PlayingTitle(
       id: id,
       isVideo: !item.isHeard,
       name: isTold ? item.name ?? '' : null,
-      detail: isTold ? _join([item.playedLine]) : null,
+      detail: isTold ? _join([device, item.playedLine]) : device,
       album: isTold && item.isHeard ? _join([item.album]) : null,
       picture: isTold ? _findPicture(item.poster) : null,
       length: length,
@@ -257,9 +304,11 @@ class ControlsLink {
       ControlSkip() || ControlSeek() => shown.canSeek,
       ControlSpeed() => shown.speeds.length > 1,
       ControlEntry(:final id) => shown.queue.any((title) => title.id == id),
-      ControlVolume() => true,
+      ControlVolume() || ControlVolumeStep() || ControlMute() => !shown.isElsewhere || shown.loudness != null,
     };
-    if (isOffered) {
+    if (isOffered && shown.isElsewhere) {
+      unawaited(_other?.answer(request));
+    } else if (isOffered) {
       unawaited(
         _entrance.press(request is ControlSpeed ? ControlSpeed(_findNearest(request.speed, shown.speeds)) : request),
       );

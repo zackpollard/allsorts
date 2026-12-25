@@ -130,13 +130,16 @@ class RemotePlayer implements PlaybackDirector {
 
   bool get isPlaying => item != null && !(playState.isPaused ?? false);
 
+  /// Whether what it has on does not move yet, although nobody has paused it.
+  bool get isWaiting => _start != null || _isHeld;
+
   bool get isChannel => item?.type == BaseItemKind.tvChannel;
 
   Duration get duration => item?.runtime ?? Duration.zero;
 
   /// Moves by itself between two messages of the server.
   Duration get position {
-    final place = isPlaying && _start == null && !_isHeld ? _place + _steady() - _placedAt : _place;
+    final place = isPlaying && !isWaiting ? _place + _steady() - _placedAt : _place;
     return duration > Duration.zero && place > duration ? duration : place;
   }
 
@@ -221,10 +224,10 @@ class RemotePlayer implements PlaybackDirector {
     }
     session.value = SessionInfoDto({
       ..._told.json,
+      'NowPlayingItem': ?_complete(_told.nowPlayingItem),
       'PlayState': {...play, for (final MapEntry(:key, :value) in _wishes.entries) key: value.value},
     });
     _followQueue();
-      'NowPlayingItem': ?_complete(_told.nowPlayingItem),
     if (_wishes.isNotEmpty || _seekUntil != null) {
       _awaitWord(remoteSilenceLimit);
     }
@@ -477,12 +480,12 @@ class RemotePlayer implements PlaybackDirector {
     _accept();
   }
 
-  void _followQueue() {
-    final playing = item;
-    if (playing == null) {
   /// With what was learnt about it since. A Chromecast says neither whose a title is nor what its picture is.
   Map<String, Object?>? _complete(BaseItemDto? item) => item == null ? null : {...?_known[item.id]?.json, ...item.json};
 
+  void _followQueue() {
+    final playing = item;
+    if (playing == null) {
       queue.value = const RemoteQueue();
       return;
     }
@@ -532,10 +535,10 @@ class RemotePlayer implements PlaybackDirector {
       for (final item in await _library.getItems(unknown)) {
         _known[item.id!] = item;
       }
+      session.value = SessionInfoDto({...session.value.json, 'NowPlayingItem': ?_complete(item)});
       _followQueue();
     } on Exception catch (error) {
       _logger.debug('Could not look up the queue of the other device: $error');
-      session.value = SessionInfoDto({...session.value.json, 'NowPlayingItem': ?_complete(item)});
       _asked.removeAll(unknown);
     }
   }

@@ -24,6 +24,8 @@ NowPlaying _newPlaying({
   RepeatMode? repeat,
   List<QueuedTitle> queue = const [],
   bool awaitsSound = false,
+  bool isElsewhere = false,
+  OtherLoudness? loudness,
 }) => NowPlaying(
   title: title,
   status: status,
@@ -39,6 +41,8 @@ NowPlaying _newPlaying({
   repeat: repeat,
   queue: queue,
   awaitsSound: awaitsSound,
+  isElsewhere: isElsewhere,
+  loudness: loudness,
 );
 
 const _book = PlayingTitle(id: 'b1', isVideo: false, name: 'The slow train');
@@ -137,6 +141,16 @@ void main() {
     }
   });
 
+  test('says that another device plays it, and how loud that is where it can be told', () async {
+    await sut.show(_newPlaying(isElsewhere: true, loudness: (level: 40, isMuted: true)));
+    await sut.show(_newPlaying(isElsewhere: true));
+
+    final [loud as Map, silent as Map] = shown;
+    expect(loud['isElsewhere'], isTrue);
+    expect(loud['loudness'], {'level': 40, 'isMuted': true});
+    expect((silent['isElsewhere'], silent['loudness']), (true, null));
+  });
+
   test('hands the queue over again only when it is another one', () async {
     await sut.show(_newPlaying(title: _book, queue: _queue));
     expect(last()['queue'], [
@@ -181,6 +195,10 @@ void main() {
     ('entry', '7', isA<ControlEntry>().having((entry) => entry.id, 'id', '7')),
     ('seek', 5000, isA<ControlSeek>().having((seek) => seek.to.inSeconds, 'to', 5)),
     ('speed', 1.5, isA<ControlSpeed>().having((speed) => speed.speed, 'speed', 1.5)),
+    ('volume', 25, isA<ControlVolume>().having((volume) => volume.volume, 'volume', 0.25)),
+    ('louder', null, isA<ControlVolumeStep>().having((step) => step.isLouder, 'isLouder', isTrue)),
+    ('quieter', null, isA<ControlVolumeStep>().having((step) => step.isLouder, 'isLouder', isFalse)),
+    ('mute', true, isA<ControlMute>().having((mute) => mute.isMuted, 'isMuted', isTrue)),
   ]) {
     test('passes on that someone asked for $what', () async {
       await sut.show(_newPlaying());

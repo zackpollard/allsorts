@@ -105,6 +105,10 @@ class Entrance {
         await _player.setSpeed(speed);
       case ControlVolume(:final volume):
         _player.setLevel((volume * PlaybackVolume.highest).round());
+      case ControlVolumeStep(:final isLouder):
+        _player.setLevel(_player.playback.volume.value.level + (isLouder ? volumeStep : -volumeStep));
+      case ControlMute(:final isMuted):
+        isMuted == _player.playback.volume.value.isMuted ? null : _player.toggleMute();
     }
   }
 

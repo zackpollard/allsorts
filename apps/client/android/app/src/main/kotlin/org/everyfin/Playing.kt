@@ -11,6 +11,11 @@ data class Repeat(val mode: String, val label: String)
 /** What the buttons of an audiobook are called. */
 data class Spoken(val back: String, val forward: String, val speed: String)
 
+/** How loud another device is, from 0 to [LOUDEST]. */
+data class Loudness(val level: Int, val isMuted: Boolean)
+
+const val LOUDEST = 100
+
 /** One title of the queue, with what Dart calls its picture. */
 class Queued(val id: String, val name: String, val detail: String?, val lengthMs: Long?, val picture: String?)
 
@@ -48,11 +53,18 @@ data class Playing(
     val spoken: Spoken?,
     /** All that plays one after the other. It is the same list for as long as nothing in it changes. */
     val queue: List<Queued>,
+    /** Whether another device plays it, so that nothing is heard here. */
+    val isElsewhere: Boolean,
+    /** Of that device, which the keys of the phone are for then. Null where it cannot be changed from here. */
+    val loudness: Loudness?,
 ) {
     enum class Status { PLAYING, WAITING, PAUSED }
 
-    /** Whether there is a sound that has to go on while nobody looks, or one that comes by itself. */
-    val goesOn get() = !title.isVideo && (status != Status.PAUSED || awaitsServer || awaitsSound)
+    /** Whether it is a picture on this phone, which stops when nobody looks. */
+    val needsPage get() = title.isVideo && !isElsewhere
+
+    /** Whether there is something that has to go on while nobody looks, or that comes by itself. */
+    val goesOn get() = !needsPage && (status != Status.PAUSED || awaitsServer || awaitsSound)
 
     /** Where [title] is in the [queue], or -1 where nobody said so. */
     val place = queue.indexOfFirst { it.id == title.id }
@@ -80,6 +92,11 @@ data class Playing(
             if (hasSpeeds) {
                 add(Player.COMMAND_SET_SPEED_AND_PITCH)
             }
+            if (loudness != null) {
+                add(Player.COMMAND_GET_DEVICE_VOLUME)
+                add(Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS)
+                add(Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS)
+            }
         }
 
     companion object {
@@ -104,6 +121,10 @@ data class Playing(
                     Spoken(it["back"] as String, it["forward"] as String, it["speed"] as String)
                 },
                 queue = (said["queue"] as List<*>?)?.map { readQueued(it as Map<*, *>) } ?: before?.queue.orEmpty(),
+                isElsewhere = said["isElsewhere"] == true,
+                loudness = (said["loudness"] as Map<*, *>?)?.let {
+                    Loudness(level = (it["level"] as Number).toInt(), isMuted = it["isMuted"] == true)
+                },
             )
         }
 

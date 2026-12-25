@@ -164,6 +164,7 @@ export 'src/remote/controls_link.dart';
 export 'src/remote/device_list.dart';
 export 'src/remote/entrance.dart';
 export 'src/remote/media_controls.dart';
+export 'src/remote/other_controls.dart';
 export 'src/remote/playing_elsewhere.dart';
 export 'src/remote/remote_commands.dart';
 export 'src/remote/remote_devices.dart';

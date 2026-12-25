@@ -32,6 +32,7 @@ void main() {
     Size? window,
     double textScale = 1,
   }) async {
+    void Function(FakePlatform platform)? begin,
     final ctx = CastContext(tester, {
       for (var i = 1; i <= 3; i++) ...{
         'GET /Items/m$i': newFilm(i),
@@ -40,6 +41,7 @@ void main() {
       ...answers,
     });
     await ctx.start(phone: phone, window: window, edges: _edges, textScale: textScale);
+    begin?.call(ctx.platform);
     return ctx;
   }
 
@@ -549,6 +551,71 @@ void main() {
   });
 
   group('for whoever switches it off', () {
+  group('beside the sofa, on a phone that shows what plays', () {
+    Future<CastContext> playShown(WidgetTester tester) async {
+      final ctx = await newContext(
+        tester,
+        begin: (platform) => platform.mediaControls = FakeControls()..showsOthers = true,
+      );
+      await ctx.cast();
+      await ctx.play(newFilm(1), from: const Duration(minutes: 5));
+      await ctx.settle(connected);
+      return ctx;
+    }
+
+    FakeControls controlsOf(CastContext ctx) => ctx.platform.mediaControls!;
+
+    testWidgets('it stays there and does what is pressed, with nobody looking', (tester) async {
+      final ctx = await playShown(tester);
+      hideApp(tester);
+      await ctx.leave();
+
+      expect(ctx.device.lines, 1);
+      final shown = controlsOf(ctx).shown!;
+      expect((shown.title.name, shown.title.detail, shown.isElsewhere), ('Film 1', 'Den', true));
+
+      controlsOf(ctx)
+        ..press(const ControlVolumeStep(isLouder: true))
+        ..press(const ControlPress(ControlButton.pause));
+      await ctx.settle();
+      expect(ctx.device.level, closeTo(0.55, 0.001));
+      expect(controlsOf(ctx).shown!.status, PlayingStatus.paused);
+      await ctx.finish();
+    });
+
+    testWidgets('it goes once the film is over, and the line with it', (tester) async {
+      final ctx = await playShown(tester);
+      hideApp(tester);
+      await ctx.leave();
+
+      controlsOf(ctx).press(const ControlPress(ControlButton.stop));
+      await ctx.leave();
+
+      expect(controlsOf(ctx).shown, isNull);
+      expect(ctx.device.lines, 0);
+      expect(ctx.socket.isOpen, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('a pause is not waited out for ever, and somebody who looks finds it again', (tester) async {
+      final ctx = await playShown(tester);
+      hideApp(tester);
+      await ctx.leave();
+      controlsOf(ctx).press(const ControlPress(ControlButton.pause));
+      await ctx.settle(const Duration(minutes: 9));
+      expect((ctx.device.lines, controlsOf(ctx).shown == null), (1, false));
+
+      await ctx.settle(const Duration(minutes: 1));
+      await ctx.leave();
+      expect((ctx.device.lines, controlsOf(ctx).shown == null), (0, true));
+
+      showApp(tester);
+      await ctx.settle();
+      expect((ctx.device.lines, controlsOf(ctx).shown?.status), (1, PlayingStatus.paused));
+      await ctx.finish();
+    });
+  });
+
     testWidgets('it looks for nothing and speaks with nobody', (tester) async {
       final ctx = await newContext(tester);
       await ctx.cast();

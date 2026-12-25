@@ -444,6 +444,7 @@ class Session {
       controls: controls,
       player: player,
       entrance: entrance,
+      devices: devices,
       profile: profile,
       findSpeeds: () => _services.platform.capabilities.speeds,
       loadPicture: loadControlsPicture,

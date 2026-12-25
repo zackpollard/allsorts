@@ -68,6 +68,30 @@ class PlayingTest {
     }
 
     @Test
+    fun `goes on out of sight for a film on another device, and needs no page for it`() {
+        val film = "title" to title + ("isVideo" to true)
+        val there = "isElsewhere" to true
+
+        assertEquals(true to true, read(film, there).run { goesOn to !needsPage })
+        assertEquals(false to true, read(film, there, "status" to "paused").run { goesOn to !needsPage })
+        assertEquals(false, !read(film).needsPage)
+    }
+
+    @Test
+    fun `leaves the keys for loudness to a device that can be told`() {
+        val keys = setOf(
+            Player.COMMAND_GET_DEVICE_VOLUME,
+            Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
+            Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,
+        )
+        val loud = read("isElsewhere" to true, "loudness" to mapOf("level" to 40, "isMuted" to true))
+
+        assertEquals(Loudness(level = 40, isMuted = true), loud.loudness)
+        assertEquals(keys, loud.commands)
+        assertEquals(emptySet<Int>(), read("isElsewhere" to true).commands)
+    }
+
+    @Test
     fun `offers what Dart does, and nothing else`() {
         assertEquals(emptySet<Int>(), read().commands)
         for ((what, command) in listOf(

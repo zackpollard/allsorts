@@ -1124,7 +1124,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### CST-4: it goes on without this device
 
-- Whoever sent something there may leave the app, close it or switch the phone off. It plays on there, and the server learns the place.
+- Whoever sent something there may leave the app, close it or switch the phone off. It plays on there, and the server learns the place. A phone with Android goes on showing it (PHN-36).
 - Coming back finds it as it is by then, also after the app was closed: the strip is there within a second or two. Somebody who has chosen to play here again, or to leave the device, is not brought back.
 - Nothing is started there by coming back.
 
@@ -1818,11 +1818,21 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - **Type** opens the keyboard of the phone. Each letter is in the open field of the TV at once.
 - **Number** asks for the number of a channel as on every page of live TV (PHN-22), and the TV goes there. **Guide** opens the guide on the TV.
 - **Continue on this phone** goes on with it here, from the same second and with the same tracks, and ends it there. The queue comes along where it is known: Jellyfin 10.11 says what a device has in its queue, 12.4 does not, and then only what this phone sent there is known. Else a series goes on with its next episodes, a song with the rest of its album, and anything else ends. A channel goes on as it is now. The other way round, "Play on another device" over a video sends it to the TV.
-- The keys at the side of the phone make the TV louder and quieter while this page is in front, and the phone on every other page. Where a phone keeps its keys to itself, as an iPhone does, they are always for the phone.
+- The keys at the side of the phone make the TV louder and quieter while this page is in front, and the phone on every other page. While something plays on a device that was chosen, they are for that device everywhere (PHN-36). Where a phone keeps its keys to itself, as an iPhone does, they are always for the phone.
 - When nothing plays there any more, the page stays for whoever is using the arrows. When the device goes away, the page closes and says so.
 - While nobody sees the app, it asks and hears nothing about other devices, also with the remote open. Whoever comes back finds the remote up to date after a moment.
 
 **Check:** play a film on a TV and open the app of the same person on a phone: the TV is at the lower edge within a few seconds. Pause it from there. Open the remote and use every button, also a held arrow through a long list, and type into the search of the TV. Go to a channel by its number and open the guide. Turn the phone on its side with its texts at 130 %, and everything is still in sight. Press the keys for the loudness on that page and on another one. Continue on the phone, and send it back to the TV from the video. Stop the film with the remote of the TV: it goes from the phone. Do it with two TVs, with a channel, with a song of an album that was started on the TV (the next song follows on the phone), and pull the plug of the TV while the page is open.
+
+### PHN-36: another device from the lock screen, on Android
+
+- What plays on a device that was chosen (DEV-2), a Chromecast or a TV with this app, is on the lock screen and among the notices like music (PHN-30): its title and picture, the name of the device, its line, pause, and the titles before and after. It stays there while the phone is in a pocket, also when the app was swiped away, and says what is on when an episode follows by itself.
+- The keys at the side of the phone make that device louder and quieter, whatever is on the screen, and with the screen off. Android shows a slider of its own for it.
+- The phone keeps its line to the device for that. It lets go of it once nothing plays there any more, or after ten minutes of pause. What plays there goes on without it, and whoever opens the app finds it again.
+- What somebody has on elsewhere without having chosen that device here is on no lock screen, and takes no keys.
+- An iPhone or iPad shows nothing of it outside of the app, and neither does a computer.
+
+**Check:** send an episode to a TV and switch the screen of the phone off. Make it louder and quieter with the keys. Wait until the next episode begins: the lock screen has its name. Pause it there, and go on. Swipe the app away: the notice stays, and pause works. Stop the film with the remote of the TV: the notice goes within a few seconds. Leave a film paused for a quarter of an hour: the notice is gone, and the app has it at its place when it is opened. Send music to a speaker and leave the phone alone for an hour.
 
 ### PHN-29: photos and books under a finger
 

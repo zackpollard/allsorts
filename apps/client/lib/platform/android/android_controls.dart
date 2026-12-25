@@ -22,6 +22,10 @@ class AndroidControls implements MediaControls {
   @override
   final bool showsQueue;
 
+  /// A TV is where others play, and not what steers them.
+  @override
+  bool get showsOthers => showsQueue;
+
   final _requests = StreamController<ControlRequest>.broadcast(sync: true);
   NowPlaying? _shown;
 
@@ -56,6 +60,8 @@ class AndroidControls implements MediaControls {
   /// The queue goes over only when it is another one, like the title.
   Map<String, Object?> _describeRest(NowPlaying playing, {required NowPlaying? before}) => {
     'awaitsSound': playing.awaitsSound,
+    'isElsewhere': playing.isElsewhere,
+    if (playing.loudness case (:final level, :final isMuted)) 'loudness': {'level': level, 'isMuted': isMuted},
     if (playing.repeat case final RepeatMode mode) 'repeat': {'mode': mode.value, 'label': _nameRepeat(mode)},
     if (!playing.title.isVideo && playing.speeds.length > 1)
       'spoken': {
@@ -105,6 +111,10 @@ class AndroidControls implements MediaControls {
       'earlier' => ControlSkip(-bookSkip),
       'later' => const ControlSkip(bookSkip),
       'entry' => ControlEntry(how! as String),
+      'volume' => ControlVolume((how! as int) / PlaybackVolume.highest),
+      'louder' => const ControlVolumeStep(isLouder: true),
+      'quieter' => const ControlVolumeStep(isLouder: false),
+      'mute' => ControlMute(isMuted: how! as bool),
       _ => ControlPress(ControlButton.values.byName(what)),
     });
   }

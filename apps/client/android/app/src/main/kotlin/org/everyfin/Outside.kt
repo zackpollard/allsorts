@@ -31,9 +31,9 @@ private const val FRONT_LIMIT_MS = 500L
 private const val SECRET = "secret"
 
 /**
- * What plays here, for everything outside of the app: the lock screen, the notice, headphones, a car. Dart says what that is, and
- * [PlayService] shows it for as long as there is something. There is one per process of a phone, and it may be there long before
- * Dart is: whoever asks for something then has the program begin.
+ * What plays here, or on another device that was chosen here, for everything outside of the app: the lock screen, the notice,
+ * headphones, a car. Dart says what that is, and [PlayService] shows it for as long as there is something. There is one per process
+ * of a phone, and it may be there long before Dart is: whoever asks for something then has the program begin.
  */
 class Outside private constructor(private val app: Context) {
     val player = StandIn(app, ::ask, ::goOn, ::begin)
@@ -140,7 +140,8 @@ class Outside private constructor(private val app: Context) {
 
     private fun show(playing: Playing?) {
         player.show(playing)
-        locks.isOn = playing?.goesOn == true
+        // Another device has a line of its own to what it plays. From here it is only told something now and then.
+        locks.hold(processor = playing?.goesOn == true, wifi = playing?.goesOn == true && !playing.isElsewhere)
         service?.offer(playing)
         if (playing == null) {
             return letGo()
@@ -193,7 +194,7 @@ class Outside private constructor(private val app: Context) {
     /** Android keeps a phone awake for a key alone, not until Dart has begun and the server has said what there is to play. */
     private fun beginWith(wish: () -> Unit) {
         val number = ++wishes
-        locks.isOn = true
+        locks.hold(processor = true, wifi = true)
         whenReady { inFront(wish) }
         main.postDelayed({ if (number == wishes) show(player.playing) }, START_LIMIT_MS)
     }
@@ -232,7 +233,7 @@ class Outside private constructor(private val app: Context) {
 
     /** Newer versions give the sound only to an app that somebody looks at or whose service stands in front, which takes a moment. */
     private fun inFront(wish: () -> Unit) {
-        if (player.playing?.title?.isVideo == true || service?.isPlaybackOngoing == true) {
+        if (player.playing?.needsPage == true || service?.isPlaybackOngoing == true) {
             return wish()
         }
 
@@ -253,7 +254,7 @@ class Outside private constructor(private val app: Context) {
 
     fun onServiceEnd() {
         service = null
-        locks.isOn = false
+        locks.hold(processor = false, wifi = false)
         endSoon()
     }
 

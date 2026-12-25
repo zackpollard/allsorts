@@ -58,6 +58,7 @@ class SessionKeeper {
         _stayAwake();
       }),
       _player.playback.interruption.listen((_) => _waitForMusic()),
+      if (_platform.mediaControls?.showsOthers ?? false) _session.devices.followCurrent(_onOther),
       if (_platform.car?.state case final Observable<CarState> car) car.listen(_onCar),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.isConnected.listen((isConnected) => isConnected ? _onConnected() : null),
@@ -84,13 +85,13 @@ class SessionKeeper {
 
   /// This person is no longer the one here.
   void end() {
+    for (final stop in _stops) {
+      stop();
+    }
     _session.devices.stop();
     _session.syncPlay.stop();
     _session.commands.stop();
     _session.notices.stop();
-    for (final stop in _stops) {
-      stop();
-    }
     _rest();
     _ticker?.cancel();
     _refresh?.cancel();
@@ -100,15 +101,22 @@ class SessionKeeper {
     unawaited(_session.theme.stop());
   }
 
+  /// What another device has on while the controls of this one show that. They are of use only for as long as they are
+  /// right, so the line to it stays, out of sight as well.
+  RemotePlayer? get _other => switch (_session.devices.current.value) {
+    final RemotePlayer remote when (_platform.mediaControls?.showsOthers ?? false) && remote.item != null => remote,
+    _ => null,
+  };
+
   bool get _goesOn => switch (_platform.whileHidden) {
     WhileHidden.nothing => false,
-    WhileHidden.music => !_player.isIdle && !_player.hasVideo,
+    WhileHidden.music => !_player.isIdle && !_player.hasVideo || _other != null,
     WhileHidden.everything => true,
   };
 
   /// Nobody can see the app any longer.
   void hide() {
-    _session.devices.hide();
+    _other == null ? _session.devices.hide() : null;
     if (_platform.whileHidden != WhileHidden.everything) {
       _player.leave();
     }
@@ -224,6 +232,14 @@ class SessionKeeper {
     }
   }
 
+  /// Something changed on the other device. With nothing on there any more, nobody out there needs a line to it.
+  void _onOther() {
+    _waitForMusic();
+    if (!_isSeen() && !_isLeaving && !_goesOn) {
+      unawaited(suspend());
+    }
+  }
+
   /// Nobody is waited for forever who has paused their music and gone. Where the device has a way to bring it back, that
   /// also works once the app has let go of everything. The end of a call is waited for, because only a player that is
   /// open hears of it.
@@ -233,6 +249,7 @@ class SessionKeeper {
         !_isSeen() &&
         !_isLeaving &&
         !_player.isMoving &&
+        !(_other?.isPlaying ?? false) &&
         !_player.playback.isBrieflyInterrupted;
     if (!isWaiting) {
       _patience?.cancel();
