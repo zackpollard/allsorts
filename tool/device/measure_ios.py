@@ -4,9 +4,10 @@
   measure_ios.py <folder for what it finds> <folder with server.json>...
       --start "<command>"   starts the app anew on the device, and --front "<command>" brings it back to the front. Without --front
                             whatever needs it is left out. With install_ios.sh on a Mac these are
-                              ssh <Mac> xcrun devicectl device process launch --terminate-existing --device <device> <name of the app> -- -apart
-                              ssh <Mac> xcrun devicectl device process launch --device <device> <name of the app> -- -apart
-                            devicectl takes the word for options of its own when "--" is not before it
+                              ssh <Mac> xcrun devicectl device process launch --timeout 45 --terminate-existing --device <device> <name of the app> -- -apart
+                              ssh <Mac> xcrun devicectl device process launch --timeout 45 --device <device> <name of the app> -- -apart
+                            devicectl takes the word for options of its own when "--" is not before it. Both have to give up by
+                            themselves within a minute, because what this starts on the Mac goes on there when this has long ended
       --library <folder>    another test server, with a library that is too long to be fetched at once
       --only films,music    only these parts
 
@@ -28,6 +29,7 @@ as if it was just installed, and only in there does this sign in anywhere. Whoev
 It waits until somebody has opened the app and put the device down, and begins once nobody has touched it for a while and nothing plays,
 is read or is typed there. It stops when somebody touches the screen or a key in the app, or when that goes out of sight: the app
 closes at once, nothing else is done with the device, and then this tidies up on the test server. In the end the app is closed too.
+While the search shows the keyboard of the system, only letters count there, and a touch above it.
 So tell whoever has the device before you start this. Out of sight, which is at each start and for up to a
 minute with "music" and with "away", the app does not see what they do, and comes back in front of it.
 Everything it finds goes into the folder: table.md, numbers.jsonl, and pictures of the pages of the app, which it draws itself. In those
@@ -312,7 +314,8 @@ class Round(measure_android.Evening):
 
     def order(self, name):
         """Has the Mac do something with the app. It would go on there without this, and open the app again behind the back of
-        somebody who touches it meanwhile. So this waits for it, and closes that one as well."""
+        somebody who touches it meanwhile. So this waits for it, and closes that one as well. Whatever is over ssh cannot be called back,
+        and has to give up by itself before this does."""
         self.hands.check()
         with self.hands.finishing():
             try:
