@@ -33,6 +33,9 @@ class TestContext {
   var isMade = true;
   var isStandingStill = false;
 
+  /// Whether nothing comes of what is chosen.
+  var isGivenUp = false;
+
   /// The share of each look in which something comes in, where that is known.
   double? busy;
 
@@ -60,6 +63,9 @@ class TestContext {
       cost: isSeen ? cost : null,
       whole: whole == null ? null : (whole! * _mbit).round(),
     );
+    if (next != null) {
+      isGivenUp ? sut.noteGivenUp() : sut.noteChange();
+    }
     return next == null ? null : next / _mbit;
   }
 
@@ -354,6 +360,15 @@ void main() {
       expect(ctx.wait(400, incoming: [20]), (next: 8, after: seenClimbRest.inSeconds));
     });
 
+    test('is tried again a minute after nothing came of it, and not after five', () {
+      final ctx = TestContext()
+        ..isSeen = true
+        ..isGivenUp = true;
+      expect(ctx.wait(400, incoming: [20]), (next: 8, after: seenClimbRest.inSeconds));
+
+      expect(ctx.wait(400, incoming: [20]), (next: 8, after: tryRest.inSeconds));
+    });
+
     test('has to have more of it there, and nothing is only tried', () {
       double? wait({required bool isSeen}) =>
           (TestContext(current: 4)..isSeen = isSeen).wait(400, incoming: [6.8]).next;
@@ -452,6 +467,13 @@ void main() {
 
       expect(ctx.current, 6);
       expect(ctx.wait(200, incoming: [40]).next, isNull);
+    });
+
+    test('was not too much where nothing came of getting less, because the line had more again', () {
+      final ctx = TestContext(current: 6)..isGivenUp = true;
+      expect(ctx.wait(60, incoming: [4], buffered: 10, change: -0.3).next, 3);
+
+      expect(ctx.wait(100, incoming: [20]), (next: 8, after: tryRest.inSeconds));
     });
 
     test('rests as well when somebody else saw that it was too much', () {

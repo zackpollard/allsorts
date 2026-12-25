@@ -17,14 +17,28 @@ typedef ChangeCost = ({Duration work, int bits});
 /// there was room for a while, and only as much as the line has shown to carry. A line that is gone, as in a tunnel, says
 /// nothing about how much it carries once it is back. A quality that was too much rests, longer each time, so that it never
 /// goes to and fro.
+///
+/// Whoever asks says what came of each answer, because a change takes a while and the line may be another one by then.
 class LineJudge {
   /// Never says more than [most].
-  LineJudge({required this.most, required DateTime Function() now}) : _now = now, _changedAt = now();
+  LineJudge({required this.most, required DateTime Function() now})
+    : _now = now,
+      _changedAt = now(),
+      _judgedFrom = now();
 
   final int most;
   final DateTime Function() _now;
 
   DateTime _changedAt;
+
+  /// What came in before that says nothing about now.
+  DateTime _judgedFrom;
+
+  /// What was chosen last, until it is known whether it comes to that.
+  ({int from, bool isLess, Duration? oldUpTo})? _chosen;
+
+  /// When a change was given up last.
+  DateTime? _givenUpAt;
 
   /// Up to here the video comes in as it was before that. Null once the player begins anew somewhere.
   Duration? _oldUpTo;
@@ -44,6 +58,8 @@ class LineJudge {
   /// [isMade] by the server, a video never needs more than [current], and a file does now and then. [left] is how much of
   /// it is still to come, watched at this [speed]. Where the change has a [cost], the picture is gone for a moment, so it has
   /// to be worth that. So has the one to [whole], which is what the file itself takes where only that is seen.
+  ///
+  /// After each answer follows [noteChange] or [noteGivenUp].
   int? choose(
     List<LiveSample> looks, {
     required Iterable<int> steps,
@@ -60,7 +76,7 @@ class LineJudge {
       _oldUpTo = null;
     }
     final known = looks.sublist(cut + 1)
-      ..removeWhere((look) => !look.at.isAfter(_changedAt) || look.loaded! < (_oldUpTo ?? Duration.zero));
+      ..removeWhere((look) => !look.at.isAfter(_judgedFrom) || look.loaded! < (_oldUpTo ?? Duration.zero));
     if (known.length < _fewest || known.last.least! >= left - _nearly) {
       return null;
     }
@@ -80,8 +96,9 @@ class LineJudge {
           : _findReserve(cost, next: next ?? current, rate: rate, lost: lost, speed: speed);
       if (_isRunningDry(recent, speed: speed, rate: rate / current, findReserve: findReserve)) {
         _speed = (usable: usable, isMost: true, at: known.last.at);
-        noteFall(from: current);
-        _oldUpTo = isSeen ? null : known.last.loaded! + pieceLength;
+        if (next != null) {
+          _chosen = (from: current, isLess: true, oldUpTo: isSeen ? null : known.last.loaded! + pieceLength);
+        }
         return next;
       }
     }
@@ -101,7 +118,8 @@ class LineJudge {
       _tooMuch = null;
     }
     final waited = _now().difference(_changedAt);
-    if (waited < (isSeen ? seenClimbRest : _rest)) {
+    final isTooSoon = _givenUpAt != null && _now().difference(_givenUpAt!) < tryRest;
+    if (isTooSoon || waited < (isSeen ? seenClimbRest : _rest)) {
       return null;
     }
 
@@ -114,11 +132,28 @@ class LineJudge {
         better.where((step) => step <= shown * tightSpeed && !isSeen && waited >= tryRest).lastOrNull ??
         (isWorthIt && whole <= shown * seenSpeed ? whole : null);
     if (next != null) {
-      _changedAt = _now();
-      _oldUpTo = isSeen ? null : known.last.loaded! + pieceLength;
-      _rest = climbRest;
+      _chosen = (from: current, isLess: false, oldUpTo: isSeen ? null : known.last.loaded! + pieceLength);
     }
     return next;
+  }
+
+  /// The quality that was chosen last comes now.
+  void noteChange() {
+    final (:from, :isLess, :oldUpTo) = _chosen!;
+    if (isLess) {
+      noteFall(from: from);
+    } else {
+      noteOpening();
+      _rest = climbRest;
+    }
+    _oldUpTo = oldUpTo;
+  }
+
+  /// The one that was chosen last does not come. What plays was not too much for the line then, and the next try waits a
+  /// little, because the server begins to convert for each.
+  void noteGivenUp() {
+    _chosen = null;
+    _judgedFrom = _givenUpAt = _now();
   }
 
   /// [from] was too much for the line.
@@ -130,7 +165,8 @@ class LineJudge {
 
   /// The player begins anew, so what came in until now belongs to another one.
   void noteOpening() {
-    _changedAt = _now();
+    _chosen = null;
+    _changedAt = _judgedFrom = _now();
     _oldUpTo = null;
   }
 

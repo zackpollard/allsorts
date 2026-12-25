@@ -272,6 +272,24 @@ void main() {
       expect((report.stops, report.changes), (0, 0));
     });
 
+    test('gaps that came to nothing do not keep the film from getting better again', () async {
+      final gaps = [
+        for (final from in [40, 120, 200]) (from, from + 24),
+      ];
+      final sut = newSut(
+        (second) =>
+            gaps.any((gap) => second >= gap.$1 && second < gap.$2) ? 3 : (second >= 300 && second < 400 ? 5 : 90),
+        bitrate: 10,
+        length: 3000,
+        work: 12,
+      );
+
+      final report = await sut.watch(minutes: 12);
+
+      expect(sut.asked.last, 10);
+      expect((report.stops, report.changes), (0, 2));
+    });
+
     test('nothing changes for as long as the server does not hand out the other quality', () async {
       final sut = newSut((second) => second >= 40 && second < 64 ? 4 : 90, bitrate: 10)..relay.isBroken = true;
 
