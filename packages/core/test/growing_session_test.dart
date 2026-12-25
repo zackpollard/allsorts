@@ -81,6 +81,10 @@ class FakeRelay implements PlaylistRelay {
   }
 
   @override
+  Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read) async =>
+      throw UnsupportedError('Not for a video that is still being made');
+
+  @override
   Future<Uri> offer(Future<String> Function() list) async {
     offered = list;
     return Uri.parse('http://127.0.0.1/list.m3u8');

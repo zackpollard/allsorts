@@ -10,6 +10,7 @@ import '../settings/settings_page.dart';
 
 /// How music sounds.
 void openMusicSettings(BuildContext context) {
+  final Services(:platform, preferences: device) = ServicesScope.of(context);
   final session = SessionScope.of(context);
   final canConvert = session.profile.policy?.enableAudioPlaybackTranscoding ?? true;
   openSettings(
@@ -28,14 +29,16 @@ void openMusicSettings(BuildContext context) {
         },
       ),
       // Anything but the best is converted by the server, which not everyone may ask of it.
-      if (canConvert)
-        SettingRow.choice(
-          ServicesScope.of(context).preferences.musicQuality,
-          label: t('music_quality'),
-          icon: AppIcons.quality,
-          choices: [Quality.best, ...musicQualitySteps.map(Quality.upTo)],
-          describe: describeQuality,
-        ),
+      if (canConvert) ...[
+        qualityRow(device.musicQuality, label: t('music_quality'), steps: musicQualitySteps),
+        if (platform.network != null)
+          qualityRow(
+            device.musicQualityCostly,
+            label: t('quality_costly'),
+            steps: musicQualitySteps,
+            mostByItself: mostCostlyMusicBitrate,
+          ),
+      ],
       SettingRow.flag(session.preferences.isShowingLyrics, label: t('lyrics_shown'), icon: AppIcons.lyrics),
     ],
   );

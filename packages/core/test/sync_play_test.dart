@@ -152,6 +152,9 @@ class _ClockSession implements PlayerSession {
   Future<Arrival> getArrival() async => const Arrival();
 
   @override
+  Future<void> setBitrate(int bitrate) async {}
+
+  @override
   Future<Duration> getPosition() async => position;
 
   @override

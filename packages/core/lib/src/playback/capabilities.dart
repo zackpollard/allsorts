@@ -109,6 +109,7 @@ class PlaybackCapabilities {
     this.isGapless = false,
     this.canSeekGrowing = false,
     this.opensPieceLists = false,
+    this.hasQualities = false,
     this.piecesAhead,
     this.room,
     this.maxStreams,
@@ -156,6 +157,9 @@ class PlaybackCapabilities {
   /// Whether the player is given the list of the pieces of a video, and not the one of its versions. The server lists each
   /// film in HDR there a second time, converted to ordinary colours, and a player may choose that one.
   final bool opensPieceLists;
+
+  /// Whether the player goes over from one quality of a video to another without a gap. See [PlayerSession.setBitrate].
+  final bool hasQualities;
 
   /// How many pieces of a video that is still being made the player loads ahead before it rests, counting them as long
   /// as the longest. Lets us work out how much it has when it does not say so.

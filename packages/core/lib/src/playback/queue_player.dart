@@ -108,9 +108,10 @@ class QueuePlayer {
     playback.state.listen((_) => _noteOutage());
     state.listen((_) => _noteOutage());
     _stopListening = [
-      device.musicQuality.listen((_) => _onMusicQuality()),
-      device.musicQualityCostly.listen((_) => _onMusicQuality()),
+      device.musicQuality.listen((_) => unawaited(_onMusicQuality())),
+      device.musicQualityCostly.listen((_) => unawaited(_onMusicQuality())),
       connection.listen(() => unawaited(_onLine())),
+      playback.lineSpeed.listen((speed) => speed == null ? null : connection.learnSpeed(speed)),
     ];
   }
 
@@ -663,7 +664,7 @@ class QueuePlayer {
     setting.value = quality ?? setting.initial;
     final limit = await _connection.getLimit();
     if (attempt == _attempt && !isIdle) {
-      await playback.setMaxBitrate(limit.chosen, measuredBitrate: limit.measured);
+      await playback.setMaxBitrate(limit.chosen, measuredBitrate: limit.measured, automaticBitrate: limit.automatic);
     }
   }
 
@@ -896,10 +897,16 @@ class QueuePlayer {
   /// else may have chosen it.
   bool get _hasMusicLimit => _profile.policy?.enableAudioPlaybackTranscoding ?? true;
 
-  void _onMusicQuality() {
-    final limit = _connection.musicLimit;
-    if (_isHeard && _hasMusicLimit && limit != playback.state.value.maxBitrate) {
-      unawaited(playback.setMaxBitrate(limit));
+  Future<void> _onMusicQuality() async {
+    if (!_isHeard || !_hasMusicLimit) {
+      return;
+    }
+
+    final attempt = _attempt;
+    // The line is not tried out while a song comes in along it.
+    final limit = await _connection.getKnownLimit(isMusic: true) ?? _noLimit;
+    if (attempt == _attempt) {
+      await playback.adaptTo(limit);
     }
   }
 
@@ -920,9 +927,18 @@ class QueuePlayer {
     }
   }
 
-  Future<BitrateLimit> _getLimit(BaseItemDto item) async => item.isHeard && !_hasMusicLimit
-      ? (chosen: null, measured: null)
-      : await _connection.getLimit(isMusic: item.isHeard);
+  Future<BitrateLimit> _getLimit(BaseItemDto item) async {
+    if (item.isHeard && !_hasMusicLimit) {
+      return _noLimit;
+    }
+
+    final limit = await _connection.getLimit(isMusic: item.isHeard);
+    // For whom the server converts no video, it refuses all that is above a limit.
+    final isFixed = !item.isHeard && _profile.policy?.enableVideoPlaybackTranscoding == false;
+    return isFixed && limit.automatic != null ? _noLimit : limit;
+  }
+
+  static const BitrateLimit _noLimit = (chosen: null, measured: null, automatic: null);
 
   bool get _isMusicOn {
     final phase = playback.state.value.phase;
@@ -1091,6 +1107,7 @@ class QueuePlayer {
         tracks: _findTracks(item, picked: tracks, previous: previous),
         maxBitrate: limit?.chosen,
         measuredBitrate: limit?.measured,
+        automaticBitrate: limit?.automatic,
         findLimit: limits == null || place != _connection.place ? () => _getLimit(item) : null,
         entryId: entry.id,
       );

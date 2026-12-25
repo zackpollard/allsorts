@@ -96,6 +96,10 @@ class FakeRelay implements PlaylistRelay {
 
   @override
   Future<Uri> offer(Future<String> Function() list) async => Uri.parse('http://127.0.0.1/list.m3u8');
+
+  @override
+  Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read) =>
+      offer(() async => (await read(bitrates.first))!);
 }
 
 /// A server with channels 1 to [channels]. On each, a programme of an hour starts every full hour. The one on

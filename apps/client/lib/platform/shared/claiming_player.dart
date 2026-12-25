@@ -188,5 +188,8 @@ class _ClaimingSession implements PlayerSession {
   Future<Arrival> getArrival() => _session.getArrival();
 
   @override
+  Future<void> setBitrate(int bitrate) => _session.setBitrate(bitrate);
+
+  @override
   Future<void> setVolume(double volume) => _session.setVolume(volume);
 }

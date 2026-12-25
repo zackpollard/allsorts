@@ -465,6 +465,22 @@ void main() {
       expect(ctx.all((look) => look.incoming), [null, null, 8000000, 0, 4000000]);
     });
 
+    test('took a share of the time, where the player says for how long', () async {
+      final ctx = _Context();
+      await ctx.start();
+      for (final (bytes, busy) in [(0, 0), (1000000, 250), (1000000, 250), (3000000, 1250), (4000000, 3000)]) {
+        ctx
+          ..now = ctx.now.add(liveStatsRefresh)
+          ..arrival = Arrival(
+            received: bytes,
+            busy: Duration(milliseconds: busy),
+          );
+        await ctx.sut.measure();
+      }
+
+      expect(ctx.all((look) => look.busy).skip(ctx.sut.samples.value.length - 4), [0.25, 0, 1, 1]);
+    });
+
     for (final (name, interrupt) in <(String, void Function(_Context ctx))>[
       ('a jump', (ctx) => ctx.view = (videoId: 'c1', session: ctx.session, jumps: 1, finished: null)),
       (

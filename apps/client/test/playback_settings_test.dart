@@ -119,7 +119,12 @@ void main() {
       expect(isGoingSmall.value, isTrue);
       expect(hasLevelPulls.value, isTrue);
 
+      expect(find.text('Quality on Wi-Fi at home'), findsOneWidget);
+      expect(find.text('Quality on Wi-Fi away from home'), findsOneWidget);
       await ctx.choose('Quality on mobile data');
+      await ctx.shoot('quality-mobile-data');
+      expect(find.text('Up to 3.6 GB an hour'), findsOneWidget);
+      expect(find.text('4.5 GB an hour'), findsOneWidget);
       await ctx.choose('Best for this TV');
       await ctx.choose(_smallWindow);
       await ctx.choose(_levels);
@@ -128,6 +133,22 @@ void main() {
       expect(quality.value, Quality.best);
       expect(isGoingSmall.value, isFalse);
       expect(hasLevelPulls.value, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('has the quality follow the line wherever someone wants that', (tester) async {
+      final ctx = await open(tester, 'Playback');
+      expect(find.text('Quality at home'), findsOneWidget);
+      final DevicePreferences(:quality, :qualityAway) = ctx.services.preferences;
+
+      await ctx.choose('Quality at home');
+      expect(find.textContaining('an hour'), findsNothing);
+      await ctx.choose('As fast as the connection allows');
+      await ctx.choose('Quality away from home');
+      await ctx.choose('Best for this TV');
+
+      expect(quality.value, Quality.automatic);
+      expect(qualityAway.value, Quality.best);
       await ctx.finish();
     });
 

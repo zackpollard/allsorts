@@ -7,10 +7,12 @@ import '../constants.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import '../realtime/server_events.dart';
+import 'line_judge.dart';
 import 'quality.dart';
 
-/// The most bits per second a video may take: what someone chose, or else what the line can carry.
-typedef BitrateLimit = ({int? chosen, int? measured});
+/// The most bits per second a video may take: what someone chose, or else what the line can carry. Where that is judged
+/// again and again while it plays, [automatic] is as far as it may go up.
+typedef BitrateLimit = ({int? chosen, int? measured, int? automatic});
 
 /// Where a server is, and how this device gets out to it.
 typedef LinePlace = ({Uri address, NetworkWay? way});
@@ -49,10 +51,22 @@ class Connection {
   LinePlace? _known;
   bool? _isAtHome;
   int? _measured;
-  DateTime? _measuredAt;
+  DateTime? _measuredUntil;
 
   /// Changes whenever there may be another limit.
   LinePlace get place => (address: _client.baseUrl, way: _network?.way.value);
+
+  /// What came in while something played. A test says more, but only where that costs nothing: there a line that was too
+  /// slow is tried out again soon, and one that nobody has tried out is not known by what little it had to do.
+  void learnSpeed(LineSpeed speed) {
+    final known = _isMeasured ? _measured : null;
+    final isNews = speed.isMost || (known == null ? _isCostly : speed.usable > known);
+    if (isNews) {
+      _notePlace();
+      _measured = speed.usable;
+      _measuredUntil = _now().add(speed.isMost && !_isCostly ? tooMuchRest : speedTestLifetime);
+    }
+  }
 
   /// Whether every byte costs something.
   bool get _isCostly => _network?.way.value.kind == NetworkKind.costly;
@@ -93,7 +107,7 @@ class Connection {
     final here = place;
     if (_known != here) {
       _known = here;
-      _isAtHome = _measured = _measuredAt = null;
+      _isAtHome = _measured = _measuredUntil = null;
     }
     return here;
   }
@@ -107,37 +121,52 @@ class Connection {
   /// The same for music, which has one for everywhere, and maybe a lower one where every byte costs something.
   Setting<Quality> get musicQuality => _isCostly ? _device.musicQualityCostly : _device.musicQuality;
 
-  /// The most that was chosen for music here. Null when nobody did.
+  /// The most that was chosen for music here, even where it is judged by the line. Null when nobody did.
   int? get musicLimit => [
     ?_device.musicQuality.value.most,
     if (_isCostly) ?_device.musicQualityCostly.value.most,
   ].fold<int?>(null, (least, limit) => min(least ?? limit, limit));
 
   Future<BitrateLimit> getLimit({bool isMusic = false}) async {
-    if (isMusic && musicLimit != null) {
-      return (chosen: musicLimit, measured: null);
+    if (isMusic && musicLimit != null && !musicQuality.value.isAutomatic) {
+      return (chosen: musicLimit, measured: null, automatic: null);
     }
 
     // Asked once, because a server that is away takes long to say nothing.
     final isHome = !_isCostly && await isAtHome();
     // Someone may have left the house meanwhile.
     if (_isCostly) {
-      return (chosen: isMusic ? null : _device.qualityCostly.value.most, measured: null);
+      return isMusic
+          ? _limitWithoutTest(
+              musicQuality.value,
+              most: min(musicLimit ?? mostCostlyMusicBitrate, mostCostlyMusicBitrate),
+            )
+          : _limitWithoutTest(_device.qualityCostly.value, most: mostCostlyBitrate, first: costlyBitrate);
     }
 
-    final quality = isMusic ? Quality.automatic : _qualityOf(isHome: isHome).value;
-    return (chosen: quality.most, measured: quality.isAutomatic && !isHome ? await _measure() : null);
+    final quality = isMusic ? musicQuality.value : _qualityOf(isHome: isHome).value;
+    if (isHome || !(isMusic || quality.isAutomatic)) {
+      return _limitWithoutTest(quality, most: qualitySteps.first);
+    }
+
+    return (chosen: null, measured: await _measure(), automatic: quality.isAutomatic ? qualitySteps.first : null);
   }
+
+  /// [first] is what to begin with as long as nothing has shown what the line carries. Null for the [most].
+  BitrateLimit _limitWithoutTest(Quality quality, {required int most, int? first}) => quality.isAutomatic
+      ? (chosen: null, measured: min((_isMeasured ? _measured : first) ?? most, most), automatic: most)
+      : (chosen: quality.most, measured: null, automatic: null);
 
   /// The same without a test of the line, which would show too little while something else is loading. Null when it takes
   /// one, and when the server cannot be reached.
-  Future<BitrateLimit?> getKnownLimit() async {
+  Future<BitrateLimit?> getKnownLimit({bool isMusic = false}) async {
     final isHome = _isCostly ? null : await _findHome();
-    final isKnown = _isCostly || (isHome != null && (isHome || _isMeasured || !_device.qualityAway.value.isAutomatic));
-    return isKnown ? getLimit() : null;
+    final isChosen = isMusic ? musicLimit != null : !_device.qualityAway.value.isAutomatic;
+    final isKnown = _isCostly || (isHome != null && (isHome || _isMeasured || isChosen));
+    return isKnown ? getLimit(isMusic: isMusic) : null;
   }
 
-  bool get _isMeasured => _measuredAt != null && _now().difference(_measuredAt!) < speedTestLifetime;
+  bool get _isMeasured => _known == place && _measuredUntil != null && _now().isBefore(_measuredUntil!);
 
   Future<int?> _measure() async {
     final here = _notePlace();
@@ -149,7 +178,7 @@ class Connection {
     final speed = await measureSpeed();
     final usable = speed == null ? null : (speed * usableSpeed).round();
     if (here == _notePlace()) {
-      _measuredAt = now;
+      _measuredUntil = now.add(speedTestLifetime);
       _measured = usable;
     }
     return usable;

@@ -505,9 +505,20 @@ const qualitySteps = [
   420000,
 ];
 
-/// Where someone pays for what comes in, until they choose for themselves: 1.4 GB an hour. The server makes 1080 lines of
-/// it, and only 720 of the next step up.
+/// Those that a video goes through where the quality follows the line. Of 4 Mbit/s the server makes a picture of 720 lines,
+/// and of 3 and 6 one of 1080, so nobody would see what that costs.
+final automaticQualitySteps = [
+  for (final step in qualitySteps)
+    if (step != 4000000) step,
+];
+
+/// Where someone pays for what comes in, a video begins with this until the line is known: 1.4 GB an hour.
 const costlyBitrate = 3000000;
+
+/// The most that a video and a song take there by themselves: 3.6 GB and 0.7 GB an hour. A song from a CD is below that as
+/// it is.
+const mostCostlyBitrate = 8000000;
+const mostCostlyMusicBitrate = 1500000;
 
 /// How much is left of the quality when the connection cannot keep up. A smaller drop would only stall again.
 const qualityDrop = 0.75;
@@ -523,6 +534,43 @@ const speedTestLifetime = Duration(hours: 1);
 
 /// How much of a measured speed a video may use.
 const usableSpeed = 0.7;
+
+/// The same of a line that has just become too slow, which is measured over [judgedSpan] of too little.
+const tightSpeed = 0.9;
+const judgedSpan = Duration(seconds: 12);
+
+/// The same where everybody would see that the quality changes for the better.
+const seenSpeed = 0.6;
+
+/// How long the pieces are that the server makes of a video. Of one that it only repackages, they are longer.
+const pieceLength = Duration(seconds: 3);
+
+/// What waits to be shown is about to run out when it would last no longer than this. Where the player has to be opened
+/// again for another quality, it loses all of that, so there it waits for as long as it takes to have the other one ready.
+const dryLimit = Duration(seconds: 25);
+const seenDryLimit = Duration(seconds: 10);
+
+/// How much has to wait to be shown, and for how long, before a video may take more of the line. What the line has shown
+/// to carry is taken over [shownSpan].
+const roomLimit = Duration(seconds: 15);
+const roomSpan = Duration(seconds: 10);
+const shownSpan = Duration(minutes: 1);
+
+/// How long a quality stays before a better one, where nobody sees it change: the first, any other, and one that the line
+/// forced on it. And where the picture is gone for a moment, which also takes more room on the line: [seenSpeed].
+const firstClimbRest = Duration(seconds: 8);
+const climbRest = Duration(seconds: 30);
+const fallRest = Duration(minutes: 1);
+const seenClimbRest = Duration(minutes: 5);
+const tryRest = Duration(minutes: 1);
+
+/// How long a quality rests that was too much for the line. Twice as long each time, up to [mostDoublings] times.
+const tooMuchRest = Duration(minutes: 5);
+const mostDoublings = 3;
+
+/// How long the server still has a video ready in the quality that was left, while the player gets the rest of its last
+/// piece.
+const leftQualityRest = Duration(seconds: 10);
 
 const defaultSkipForward = Duration(seconds: 30);
 const defaultSkipBack = Duration(seconds: 10);

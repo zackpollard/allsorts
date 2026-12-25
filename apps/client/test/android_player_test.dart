@@ -247,6 +247,14 @@ void main() {
       expect(await session.selectAudio((_) => 0), isFalse);
     });
 
+    test('has the rest come in with another quality', () async {
+      final session = await open();
+
+      await session.setBitrate(8000000);
+
+      expect(media3.about('setBitrate')['bitrate'], 8000000);
+    });
+
     test('says when the speed is not its own to change', () async {
       final session = await open();
       expect(await session.setSpeed(1.5), isTrue);
@@ -258,9 +266,10 @@ void main() {
 
     test('knows what came in', () async {
       final session = await open();
-      media3.answers['describe'] = () => {'received': 5000, 'buffered': 1200};
+      media3.answers['describe'] = () => {'received': 5000, 'busy': 300, 'buffered': 1200};
       final arrival = await session.getArrival();
       expect((arrival.received, arrival.buffered), (5000, const Duration(milliseconds: 1200)));
+      expect(arrival.busy, const Duration(milliseconds: 300));
     });
 
     test('has nothing to tell once it is closed', () async {

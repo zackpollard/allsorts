@@ -376,6 +376,19 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('have the quality follow the line', (tester) async {
+      final ctx = await play(tester);
+      await open(ctx, 5);
+
+      await ctx.choose('Quality');
+      await ctx.choose('As fast as the connection allows');
+
+      expect(ctx.session.player.playback.state.value.quality, Quality.automatic);
+      await open(ctx, 5);
+      expect(find.text('As fast as the connection allows'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('change the size of the picture', (tester) async {
       final ctx = await play(tester);
       await open(ctx, 5);

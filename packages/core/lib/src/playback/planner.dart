@@ -122,6 +122,8 @@ class PlaybackPlanner {
 
   bool get isGapless => _capabilities.isGapless;
 
+  bool get hasQualities => _capabilities.hasQualities;
+
   bool get canSeekGrowing => _capabilities.canSeekGrowing;
 
   int? get piecesAhead => _capabilities.piecesAhead;
@@ -168,6 +170,11 @@ class PlaybackPlanner {
         version.videoStream?.bitRate != null &&
         _capabilities.segmentVideoCodecs.contains(version.videoStream?.codec?.toLowerCase());
   }
+
+  /// Whether the server leaves the picture of [version] as it is where it may take that many bits a second.
+  bool isPictureCopied(MediaSourceInfo version, {required int maxBitrate}) =>
+      (version.bitrate ?? 0) <= maxBitrate &&
+      _capabilities.segmentVideoCodecs.contains(version.videoStream?.codec?.toLowerCase());
 
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
 

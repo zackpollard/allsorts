@@ -374,6 +374,10 @@ class MpvSession implements PlayerSession {
     return _receivedBefore + _speed * age / Duration.microsecondsPerSecond;
   }
 
+  /// This player is opened again for another quality.
+  @override
+  Future<void> setBitrate(int bitrate) async {}
+
   /// mpv takes the third power of what it is told.
   @override
   Future<void> setVolume(double volume) => _run(() => _mpv.set('volume', 100 * pow(volume, 1 / 3)));

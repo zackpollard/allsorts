@@ -310,6 +310,10 @@ class GrowingSession implements PlayerSession {
   @override
   Future<PictureWork?> getPictureWork() async => _inner?.getPictureWork();
 
+  /// What is still being made comes in one quality.
+  @override
+  Future<void> setBitrate(int bitrate) async {}
+
   @override
   Future<Arrival> getArrival() async => await _inner?.getArrival() ?? const Arrival();
 

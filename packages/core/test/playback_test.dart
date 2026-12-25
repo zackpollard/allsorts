@@ -127,6 +127,9 @@ class FakeSession implements PlayerSession {
   Future<Arrival> getArrival() async => arrival;
 
   @override
+  Future<void> setBitrate(int bitrate) async => log.add('bitrate $bitrate');
+
+  @override
   Future<void> close() async {
     log.add('close');
     await holdClose?.future;

@@ -6,7 +6,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fake_time.dart';
 import 'fakes.dart';
-import 'playback_test.dart' show testCapabilities;
 
 /// How many Mbit/s a line carries at a moment, in seconds.
 typedef LineShape = double Function(double second);
@@ -40,6 +39,9 @@ const _warmUp = 1.2;
 const _workSpeed = 4;
 const _pieceLength = 3;
 
+/// What each piece takes in the list of them, in bits.
+const _entry = 850.0 * 8;
+
 /// As in Video.kt.
 const _ahead = 50.0;
 const _enoughToStart = 1.0;
@@ -64,6 +66,9 @@ class _Line {
   double now = 0;
   double bits = 0;
 
+  /// For how long something was coming in.
+  double busy = 0;
+
   void step() {
     var room = shape(now) * 1000000 * _step;
     now += _step;
@@ -76,6 +81,7 @@ class _Line {
         return;
       }
 
+      final before = room;
       final share = min(room / active.length, active.map((load) => load.left).reduce(min));
       room -= share * active.length;
       bits += share * active.length;
@@ -87,6 +93,7 @@ class _Line {
           load.done.complete();
         }
       }
+      busy += (before - room) / (shape(now - _step) * 1000000);
     }
   }
 
@@ -106,23 +113,30 @@ class _Server implements ApiTransport {
 
   final LineBench bench;
   final jobs = <String, ({int first, double at})>{};
+  final requests = <ApiRequest>[];
   int _sessions = 0;
 
   @override
   Future<ApiResponse> send(ApiRequest request) async {
+    requests.add(request);
     final size = request.uri.path == '/Playback/BitrateTest' ? int.parse(request.uri.queryParameters['size']!) : 0;
     await bench.line.load(_question + size * 8);
     return switch (request.uri.path) {
       '/System/Endpoint' => ApiResponse(200, {'IsInNetwork': bench.isAtHome}),
-      '/Items/film' => ApiResponse(200, bench.film),
-      '/Items/film/PlaybackInfo' => ApiResponse(200, _offer(request.body! as Map<String, Object?>)),
+      '/Items/first' || '/Items/second' => ApiResponse(200, bench.describeTitle(request.uri.pathSegments.last)),
+      '/Items/first/PlaybackInfo' ||
+      '/Items/second/PlaybackInfo' => ApiResponse(200, _offer(request.body! as Map<String, Object?>)),
       _ => const ApiResponse(204),
     };
   }
 
   Map<String, Object?> _offer(Map<String, Object?> asked) {
     final most = asked['MaxStreamingBitrate']! as int;
-    final isDirect = bench.filmBitrate <= most && asked['EnableDirectPlay'] == true;
+    final isDirect = bench.bitrate <= most && asked['EnableDirectPlay'] == true;
+    if (!isDirect && !bench.canConvert) {
+      return {'ErrorCode': 'NoCompatibleStream', 'MediaSources': <Object>[]};
+    }
+
     final session = 'session${++_sessions}';
     return {
       'PlaySessionId': session,
@@ -131,7 +145,7 @@ class _Server implements ApiTransport {
           ...bench.source,
           'SupportsDirectPlay': isDirect,
           if (!isDirect)
-            'TranscodingUrl': '/videos/film/main.m3u8?Session=$session&Bitrate=${min(most, bench.filmBitrate)}',
+            'TranscodingUrl': '/videos/film/main.m3u8?Session=$session&Bitrate=${min(most, bench.bitrate)}',
         },
       ],
     };
@@ -158,18 +172,22 @@ class _Relay implements PlaylistRelay {
 
   final LineBench bench;
 
+  /// What the player finds here, by its address.
+  final _offered = <String, Future<String?> Function()>{};
+
   @override
   Future<String> read(Uri uri, {Duration limit = playlistLimit}) async {
-    await bench.line.load(_question * 4);
+    final count = (bench.length / _pieceLength).ceil();
+    await bench.line.load(_question + _entry * count);
     return [
       '#EXTM3U',
-      for (var piece = 0; piece < bench.length / _pieceLength; piece++) ...[
-        '#EXTINF:$_pieceLength,',
-        '$piece.ts${uri.hasQuery ? '?${uri.query}' : ''}',
-      ],
+      for (var piece = 0; piece < count; piece++) ...['#EXTINF:$_pieceLength,', '$piece.ts?${uri.query}'],
       '#EXT-X-ENDLIST',
     ].join('\n');
   }
+
+  /// As the player does it, which asks the server itself for what is not here.
+  Future<List<VideoPiece>> list(Uri uri) async => readPieces((await (_offered['$uri'] ?? () => read(uri))())!, of: uri);
 
   @override
   Future<int?> getSize(Uri uri) async {
@@ -181,8 +199,19 @@ class _Relay implements PlaylistRelay {
   @override
   Future<String?> readFrom(Uri uri, int from) async => null;
 
+  static Uri nameOf(int bitrate) => Uri.parse('http://here/$bitrate.m3u8');
+
   @override
-  Future<Uri> offer(Future<String> Function() list) async => throw const PlayerException('Not here');
+  Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read) async {
+    _offered.addAll({for (final bitrate in bitrates) '${nameOf(bitrate)}': () => read(bitrate)});
+    return nameOf(bitrates.first);
+  }
+
+  @override
+  Future<Uri> offer(Future<String> Function() list) async {
+    _offered['http://here/list.m3u8'] = list;
+    return Uri.parse('http://here/list.m3u8');
+  }
 }
 
 class _Session implements PlayerSession {
@@ -196,14 +225,25 @@ class _Session implements PlayerSession {
   bool isPlaying = false;
   bool isWaiting = false;
   bool isClosed = false;
+  double _pieceFrom = 0;
+  bool _isDropped = false;
+
+  /// Null for a file as it is.
+  List<VideoPiece>? _pieces;
+
+  /// The quality it is to go on with.
+  int? _wanted;
   double? _filledFrom;
   int _fill = 0;
   _Load? _load;
 
-  String? get _name => uri.queryParameters['Session'];
-  bool get isConverted => _name != null;
-  int get bitrate => isConverted ? int.parse(uri.queryParameters['Bitrate']!) : bench.filmBitrate;
+  bool get isConverted => _pieces != null;
   double get buffered => loadedTo - position;
+
+  /// How many bits a second there are from each place on.
+  final _rates = <(double from, int bitrate)>[];
+
+  int get shownBitrate => _rates.lastWhere((rate) => rate.$1 <= position, orElse: () => (0, 0)).$2;
 
   @override
   Stream<PlayerEvent> get events => _events.stream;
@@ -211,8 +251,8 @@ class _Session implements PlayerSession {
   @override
   Future<void> prepare({Duration? start}) async {
     await _sleep(_opening);
-    if (isConverted) {
-      await bench.line.load(_question * 4);
+    if (uri.path.endsWith('.m3u8')) {
+      _pieces = await bench.relay.list(uri);
     }
     await _go((start ?? Duration.zero).inMilliseconds / 1000);
   }
@@ -245,23 +285,38 @@ class _Session implements PlayerSession {
         continue;
       }
 
-      if (isConverted) {
-        await bench.server.make(_name!, next);
+      if (_wanted case final int wanted) {
+        _wanted = null;
+        _pieces = await bench.relay.list(_Relay.nameOf(wanted));
+      }
+      final asked = _pieces?[next].uri.queryParameters;
+      if (asked != null) {
+        await bench.server.make(asked['Session']!, next);
       }
       if (fill != _fill) {
         return;
       }
 
+      final rate = asked == null ? bench.bitrate : int.parse(asked['Bitrate']!);
       final from = max(loadedTo, isConverted ? next * _pieceLength.toDouble() : loadedTo);
       final to = min(bench.length, isConverted ? (next + 1) * _pieceLength.toDouble() : from + 0.5);
       next++;
-      final size = (to - from) * bitrate;
+      final size = (to - from) * rate;
+      _pieceFrom = from;
+      _rates
+        ..removeWhere((rate) => rate.$1 >= from)
+        ..add((from, rate));
       await bench.line.load(
         size,
         onBegin: (load) => _load = load,
         onBits: (bits) => loadedTo += bits / size * (to - from),
       );
-      loadedTo = fill == _fill ? to : loadedTo;
+      if (_isDropped) {
+        _isDropped = false;
+        next--;
+      } else {
+        loadedTo = fill == _fill ? to : loadedTo;
+      }
     }
   }
 
@@ -270,10 +325,28 @@ class _Session implements PlayerSession {
       return;
     }
 
-    isWaiting = isWaiting ? buffered < _enoughToGoOn && loadedTo < bench.length : buffered < _step;
-    if (!isWaiting) {
+    isWaiting = isWaiting
+        ? buffered < _enoughToGoOn && loadedTo < bench.length
+        : buffered < _step && loadedTo < bench.length;
+    if (position >= bench.length) {
+      isPlaying = false;
+      _events.add(const PlayerEnded());
+    } else if (!isWaiting) {
       position += _step;
-      bench.watched += bitrate * _step;
+      bench.watched += shownBitrate * _step;
+    }
+  }
+
+  /// With less, the piece on its way starts again as the smaller one, unless some of it was seen already. As in Media3.
+  @override
+  Future<void> setBitrate(int bitrate) async {
+    _wanted = bitrate;
+    final isLess = bitrate < _rates.last.$2;
+    if (_load case final _Load load when isLess && position < _pieceFrom && !load.done.isCompleted) {
+      bench.line.drop(load);
+      loadedTo = _pieceFrom;
+      load.done.complete();
+      _isDropped = true;
     }
   }
 
@@ -289,6 +362,8 @@ class _Session implements PlayerSession {
   @override
   Future<Arrival> getArrival() async => Arrival(
     received: bench.line.bits ~/ 8,
+    // Only the one of Android says so, and that one has qualities.
+    busy: bench.hasQualities ? Duration(milliseconds: (bench.line.busy * 1000).round()) : null,
     buffered: Duration(milliseconds: (buffered * 1000).round()),
   );
 
@@ -344,22 +419,33 @@ class _Player implements VideoPlayer {
 
 Future<void> _sleep(double seconds) => Future.delayed(Duration(milliseconds: (seconds * 1000).round()));
 
-/// A film on its way over a line whose speed changes as told, in the time of a test: the line, a server that converts, a
-/// player that loads ahead like the one of Android, and all that this app does in between.
+/// Two films or songs on their way over a line whose speed changes as told, in the time of a test: the line, a server that
+/// converts, a player that loads ahead like the one of Android, and all that this app does in between.
 class LineBench {
   LineBench(
     LineShape shape, {
-    this.filmBitrate = 8000000,
+    this.bitrate = 8000000,
     this.isAtHome = false,
     NetworkKind network = NetworkKind.costly,
     Map<String, String> chosen = const {},
+    this.hasQualities = true,
+    this.canConvert = true,
+    this.isSong = false,
+    this.length = 1200,
   }) : line = _Line(shape),
        _network = FakeNetwork()..way.value = (kind: network, id: 'line'),
        _device = DevicePreferences(MemoryStore(chosen));
 
-  final int filmBitrate;
+  final int bitrate;
   final bool isAtHome;
-  final double length = 1200;
+  final bool hasQualities;
+
+  /// Whether the server does what it is asked for.
+  final bool canConvert;
+  final bool isSong;
+
+  /// Of a title, in seconds.
+  final double length;
   final _Line line;
   final FakeNetwork _network;
   final DevicePreferences _device;
@@ -370,44 +456,49 @@ class LineBench {
   double watched = 0;
 
   late final server = _Server(this);
+  late final profile = Profile(client: _client, logger: logger);
+  late final relay = _Relay(this);
   late final _player = _Player(this);
   late final QueuePlayer sut = _build();
 
   late final Map<String, Object?> source = {
-    'Id': 'film',
-    'Container': 'mkv',
+    'Id': 'version',
+    'Container': isSong ? 'flac' : 'mkv',
     'Protocol': 'File',
     'RunTimeTicks': (length * 10000000).round(),
-    'Bitrate': filmBitrate,
+    'Bitrate': bitrate,
     'DefaultAudioStreamIndex': 1,
     'SupportsDirectPlay': true,
     'SupportsTranscoding': true,
     'MediaStreams': [
-      {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'BitRate': filmBitrate},
-      {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'BitRate': 128000},
+      if (!isSong) {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'BitRate': bitrate},
+      {'Type': 'Audio', 'Index': 1, 'Codec': isSong ? 'flac' : 'aac'},
     ],
   };
-  late final Map<String, Object?> film = {
-    'Id': 'film',
-    'Type': 'Movie',
-    'MediaType': 'Video',
+
+  Map<String, Object?> describeTitle(String id) => {
+    'Id': id,
+    'Type': isSong ? 'Audio' : 'Movie',
+    'MediaType': isSong ? 'Audio' : 'Video',
     'RunTimeTicks': (length * 10000000).round(),
     'MediaSources': [source],
   };
 
+  late final _client = JellyfinClient(
+    route: OneAddress(Uri.parse('http://server')),
+    identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
+    transport: server,
+    token: 'token',
+  );
+
   QueuePlayer _build() {
-    final client = JellyfinClient(
-      route: OneAddress(Uri.parse('http://server')),
-      identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
-      transport: server,
-      token: 'token',
-    );
+    final client = _client;
     final queue = PlayQueue();
     return QueuePlayer(
       queue: queue,
       library: Library(client: client, logger: logger),
       extras: VideoExtras(client: client, logger: logger),
-      profile: Profile(client: client, logger: logger),
+      profile: profile,
       connection: Connection(client: client, device: _device, logger: logger, network: _network, now: time.now),
       device: _device,
       person: PersonPreferences(MemoryStore(), 'p'),
@@ -418,72 +509,97 @@ class LineBench {
         player: _player,
         planner: PlaybackPlanner(
           client: client,
-          findCapabilities: () => testCapabilities,
+          findCapabilities: () => PlaybackCapabilities(
+            containers: const ['mkv'],
+            video: const [VideoSupport(codec: 'h264', maxLevel: 51)],
+            audioCodecs: const ['aac'],
+            segmentFormat: SegmentFormat.ts,
+            segmentVideoCodecs: const ['h264'],
+            segmentAudioCodecs: const ['aac'],
+            hasQualities: hasQualities,
+          ),
           device: _device,
           now: time.now,
         ),
         reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
         files: FakeFiles(const {}),
-        relay: _Relay(this),
+        relay: relay,
         logger: logger,
         now: time.now,
       ),
     );
   }
 
-  /// Watches for some minutes.
-  Future<LineReport> watch({double minutes = 10}) => time.run(() async {
+  /// Watches for some minutes, [first] one title and then the other. [onStep] hears where in the time that is.
+  Future<LineReport> watch({double minutes = 10, void Function(double second)? onStep}) => time.run(() async {
     final stops = <double>[];
     final changes = <double>[];
-    double? start;
+    final starts = <double>[];
+    final titles = <String>[];
     var still = 0.0;
     var bitrate = 0;
     var before = 0.0;
-    void end() {
-      if (start == null) {
-        start = still;
-      } else if (bitrate != _player.current!.bitrate) {
+    var seconds = 0.0;
+    void end(String title, int shown) {
+      if (titles.lastOrNull != title) {
+        titles.add(title);
+        starts.add(still);
+      } else if (bitrate != shown) {
         changes.add(still);
-      } else if (still > 0) {
+      } else {
         stops.add(still);
       }
       still = 0;
-      bitrate = _player.current!.bitrate;
+      bitrate = shown;
     }
 
-    unawaited(sut.play(BaseItemDto(film)));
-    for (var step = 0; step < minutes * 60 / _step; step++) {
-      await time.pass(const Duration(milliseconds: 100));
+    unawaited(sut.playAll([BaseItemDto(describeTitle('first')), BaseItemDto(describeTitle('second'))]));
+    Future<void> pass() {
       line.step();
+      return time.pass(const Duration(milliseconds: 100));
+    }
+
+    for (var step = 0; step < minutes * 60 / _step; step++) {
+      await pass();
       _player.current?.step();
+      onStep?.call(step * _step);
       if (step % 5 == 0) {
         unawaited(sut.tick());
       }
       await time.settle();
-      final place = _player.current?.position ?? 0;
-      final isMoving = (_player.current?.isPlaying ?? false) && !_player.current!.isWaiting && place != before;
-      before = place;
+      final session = _player.current;
+      final isMoving = session != null && session.isPlaying && !session.isWaiting && session.position != before;
+      before = session?.position ?? 0;
       if (!isMoving) {
         still += _step;
-      } else if (still > 0 || bitrate != _player.current!.bitrate) {
-        end();
+        continue;
+      }
+
+      seconds += _step;
+      final title = sut.state.value.item!.id!;
+      if (still > 0 || bitrate != session.shownBitrate || titles.lastOrNull != title) {
+        end(title, session.shownBitrate);
       }
     }
     if (still > 0) {
       stops.add(still);
     }
-    unawaited(sut.stop());
-    await time.pass(const Duration(seconds: 1));
-    final seconds = _player.current!.position;
-    return (
-      start: start ?? double.infinity,
+    double sum(List<double> times) => times.fold(0, (sum, time) => sum + time);
+    final report = (
+      start: starts.firstOrNull ?? double.infinity,
       stops: stops.length,
-      stopped: stops.fold(0.0, (sum, stop) => sum + stop),
+      stopped: sum(stops),
       changes: changes.length,
-      changing: changes.fold(0.0, (sum, change) => sum + change),
+      changing: sum(changes),
       hour: line.bits / 8 / 1e9 / seconds * 3600,
       bitrate: watched / seconds / 1e6,
     );
+    // What the server is still told.
+    unawaited(sut.stop());
+    for (var step = 0; step < 10; step++) {
+      await pass();
+    }
+    return report;
   });
 }
 
@@ -503,32 +619,46 @@ final lines = <String, LineShape>{
   'slow': (_) => 1.8,
   'gets slow after 2 minutes': (second) => second < 2 * minute ? 12 : 1.8,
   'gets fast after 2 minutes': (second) => second < 2 * minute ? 1.8 : 20,
-  'gaps of 6 seconds twice a minute': (second) => second % 30 < 6 ? 0 : 10,
+  'gaps of 6 seconds twice a minute': (second) => second % 30 >= 24 ? 0 : 10,
   'a tunnel of 20 seconds': (second) => second > 100 && second < 120 ? 0 : 10,
   'a tunnel soon after the start': (second) => second > 12 && second < 32 ? 0 : 10,
   'a crowded cell': crowded(0.4, 8),
   'to and fro every minute': (second) => second % 120 < 60 ? 6 : 2,
 };
 
+String show(double value, [int digits = 1]) => value.toStringAsFixed(digits).padLeft(6);
+
 String describe(LineReport report) {
   final (:start, :stops, :stopped, :changes, :changing, :hour, :bitrate) = report;
-  String show(double value, [int digits = 1]) => value.toStringAsFixed(digits).padLeft(6);
   return '${show(start)} | ${'$stops'.padLeft(3)} ${show(stopped)} | ${'$changes'.padLeft(3)} ${show(changing)} | '
       '${show(hour, 2)} | ${show(bitrate, 2)}';
 }
 
-/// `dart run test/line_bench.dart` prints what all of them do to a film.
-Future<void> main() async {
+/// `dart run test/line_bench.dart` prints what all of them do to a film. With `seen`, the player has to be opened again for
+/// another quality.
+Future<void> main(List<String> arguments) async {
+  final isSeen = arguments.contains('seen');
   print('${''.padRight(34)} | starts | stands still | changes      | GB/h   | Mbit/s');
   for (final (name, network, film) in [
-    ('mobile data, 8 Mbit/s', NetworkKind.costly, 8000000),
-    ('mobile data, 20 Mbit/s', NetworkKind.costly, 20000000),
-    ('away on Wi-Fi, 8 Mbit/s', NetworkKind.free, 8000000),
+    ('mobile data, a film of 8.2 Mbit/s', NetworkKind.costly, 8200000),
+    ('away on Wi-Fi, a film of 8.2 Mbit/s', NetworkKind.free, 8200000),
+    ('away on Wi-Fi, a film of 20 Mbit/s', NetworkKind.free, 20000000),
   ]) {
     print(name);
+    Future<LineReport> watch(LineShape shape) =>
+        LineBench(shape, network: network, bitrate: film, hasQualities: !isSeen).watch();
     for (final MapEntry(:key, :value) in lines.entries) {
-      final report = await LineBench(value, network: network, filmBitrate: film).watch();
-      print('  ${key.padRight(32)} | ${describe(report)}');
+      print('  ${key.padRight(32)} | ${describe(await watch(value))}');
     }
+    // One of them is a matter of luck.
+    final cells = [for (var seed = 1; seed <= 10; seed++) await watch(crowded(0.4, 8, seed: seed))];
+    double average(num Function(LineReport report) value) =>
+        cells.fold(0.0, (sum, report) => sum + value(report)) / cells.length;
+    print(
+      '  ${'ten crowded cells, on average'.padRight(32)} | ${show(average((cell) => cell.start))} | '
+      '${average((cell) => cell.stops).toStringAsFixed(1)} ${show(average((cell) => cell.stopped))} | '
+      '${average((cell) => cell.changes).toStringAsFixed(1)} ${show(average((cell) => cell.changing))} | '
+      '${show(average((cell) => cell.hour), 2)} | ${show(average((cell) => cell.bitrate), 2)}',
+    );
   }
 }

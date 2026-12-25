@@ -15,6 +15,7 @@ const publishedCapabilities = PlaybackCapabilities(
   maxAudioChannels: 2,
   audioContainers: _songs,
   canSeekGrowing: true,
+  hasQualities: true,
   speeds: _speeds,
   pictureShapes: PictureShape.values,
 );
@@ -203,6 +204,7 @@ PlaybackCapabilities readCapabilities(Map<Object?, Object?> facts) {
     maxAudioChannels: _mostChannels,
     audioContainers: _songs,
     canSeekGrowing: true,
+    hasQualities: true,
     speeds: _speeds,
     pictureShapes: PictureShape.values,
     hdr: [if (hasDepth) ...screen],

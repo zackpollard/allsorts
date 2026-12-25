@@ -1400,6 +1400,18 @@ void main() {
       expect(ctx.player.sessions, hasLength(2));
     });
 
+    test('goes back to how it was before anyone chose', () async {
+      final ctx = TestContext();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      await ctx.sut.setQuality(const Quality.upTo(4000000));
+
+      await ctx.sut.setQuality(null);
+      await pumpEventQueue();
+
+      expect(ctx.device.quality.value, Quality.best);
+      expect(ctx.sut.playback.state.value.quality, Quality.best);
+    });
+
     test('follows the line when nobody chose one, without calling it a choice', () async {
       final ctx = TestContext();
       ctx.server.answers

@@ -47,8 +47,10 @@ Future<TestContext> _listen(
   int start = 0,
   Map<String, Object?> answers = const {},
   Size? window,
+  void Function(FakePlatform platform)? prepare,
 }) async {
   final ctx = TestContext(tester, MusicServer(songs: songs, answers: answers).all());
+  prepare?.call(ctx.platform);
   await ctx.start(window: window);
   await ctx.playSongs(songs, start: start);
   return ctx;
@@ -1197,8 +1199,25 @@ void main() {
       await ctx.choose('Sound and lyrics');
 
       expect(find.text('Quality of music'), canConvert ? findsOneWidget : findsNothing);
+      expect(find.text('Quality on mobile data'), findsNothing);
       await ctx.finish();
     }
+  });
+
+  testWidgets('music on mobile data has a quality of its own', (tester) async {
+    final ctx = await _listen(tester, prepare: (platform) => platform.network = FakeNetwork());
+    await _use(ctx, _toMore);
+    await ctx.choose('Sound and lyrics');
+
+    await ctx.choose('Quality on mobile data');
+    await ctx.shoot('music-quality-mobile-data');
+    expect(find.text('144 MB an hour'), findsOneWidget);
+    await ctx.choose('Up to 320 kbps');
+
+    final DevicePreferences(:musicQuality, :musicQualityCostly) = ctx.services.preferences;
+    expect(musicQualityCostly.value, const Quality.upTo(320000));
+    expect(musicQuality.value, Quality.best);
+    await ctx.finish();
   });
 }
 

@@ -14,6 +14,7 @@ import 'connection.dart';
 import 'device_profile.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
+import 'line_judge.dart';
 import 'live_stats.dart';
 import 'open_streams.dart';
 import 'pgs_reader.dart';
@@ -86,6 +87,7 @@ class PlaybackState {
     this.subtitleIndex,
     this.secondSubtitleIndex,
     this.maxBitrate,
+    this.isAutomatic = false,
     this.speed = 1,
     this.method,
     this.copy,
@@ -109,12 +111,20 @@ class PlaybackState {
 
   /// The limit someone chose, or null for the best the device can play.
   final int? maxBitrate;
-  Quality get quality => maxBitrate == null ? Quality.best : Quality.upTo(maxBitrate!);
+
+  /// Whether the quality follows the line.
+  final bool isAutomatic;
   final PlayMethod? method;
 
   /// What plays from this device instead of [source] itself.
   final TitleCopy? copy;
   final PlaybackProblem? problem;
+
+  Quality get quality => switch (maxBitrate) {
+    _ when isAutomatic => Quality.automatic,
+    final int most => Quality.upTo(most),
+    null => Quality.best,
+  };
 
   MediaStream? get subtitleStream => subtitleStreams.where((stream) => stream.index == subtitleIndex).firstOrNull;
 
@@ -243,7 +253,7 @@ class Playback {
     // The state holds on to it until the picture moves again, also while the viewer pauses to let more of it load.
     isStalled: () =>
         state.value.isStalled && state.value.phase == PlaybackPhase.playing && _stoodStill >= standstillLimit,
-    findStarts: _findStarts,
+    findStarts: () async => [for (final piece in await _findPieces(_plan)) piece.start],
     room: _planner.room,
     relay: _relay,
     now: _now,
@@ -307,8 +317,8 @@ class Playback {
   /// Where someone wanted to go back to. Null after a jump ahead, which may land a little later.
   Duration? _backTo;
 
-  /// See [_findStart].
-  Future<List<Duration>>? _starts;
+  /// See [_findStart]. Those of one stream.
+  ({Uri uri, Future<WholeList?> list})? _list;
 
   /// The player says that it is far from where it should be. Only the second time in a row counts, because it may say
   /// so for a moment while it loads.
@@ -379,9 +389,24 @@ class Playback {
   /// while.
   bool _isLineOld = false;
 
-  /// The limit we set ourselves because the connection could not keep up.
-  int? _stallBitrate;
+  /// The limit we set ourselves, because the connection could not keep up or, where that decides, could carry more.
+  int? _foundBitrate;
   bool _canLowerQuality = true;
+
+  /// How far the quality may go up by itself. Null where it does not follow the line.
+  int? _automaticBitrate;
+  LineJudge? _judge;
+  bool _isChangingQuality = false;
+
+  /// Those that the player can go over to by itself, by their bits per second, and what the server has said about them. Null
+  /// where it has to be opened again for another one.
+  Map<int, PlaybackPlan?>? _qualities;
+
+  /// The quality it went over from. The server is told a little later that nobody needs it any more.
+  ({PlaybackPlan plan, DateTime at})? _left;
+
+  /// What the line has shown to carry, while the quality follows it.
+  final lineSpeed = Observable<LineSpeed?>(null);
 
   /// How often the decoder of the device has given up on this video, and what it was given until the server converted it
   /// for that reason.
@@ -391,14 +416,16 @@ class Playback {
   /// How long the picture may stand still, which grows with every try that changes nothing.
   Duration _patience = stallLimit;
 
-  /// [item] must include its media sources. [measuredBitrate] is the limit where nobody chose one. For a title that is on
-  /// this device there is [findLimit] instead, which is only asked when the server has to help after all.
+  /// [item] must include its media sources. [measuredBitrate] is the limit where nobody chose one, and [automaticBitrate]
+  /// see [BitrateLimit.automatic]. For a title that is on this device there is [findLimit] instead, which is only asked
+  /// when the server has to help after all.
   Future<void> start(
     BaseItemDto item, {
     Duration from = Duration.zero,
     TrackChoice tracks = const TrackChoice(),
     int? maxBitrate,
     int? measuredBitrate,
+    int? automaticBitrate,
     Future<BitrateLimit> Function()? findLimit,
     String? entryId,
   }) async {
@@ -413,6 +440,7 @@ class Playback {
     final chosen = _findSource(item, tracks);
     _look = _HdrLook.unknown;
     _wanted = null;
+    _automaticBitrate = automaticBitrate;
     _beginAtBest(item, chosen);
     _measuredBitrate = measuredBitrate;
     _findLimit = findLimit;
@@ -521,6 +549,7 @@ class Playback {
     subtitleIndex: _mapSubtitle(tracks.subtitleIndex ?? source.defaultSubtitleStreamIndex),
     secondSubtitleIndex: _mapSubtitle(tracks.secondSubtitleIndex),
     maxBitrate: maxBitrate,
+    isAutomatic: _automaticBitrate != null,
     speed: speed,
   );
 
@@ -529,12 +558,18 @@ class Playback {
     _indexHelp = _IndexHelp.unused;
     _refusals = 0;
     _refusedTo = null;
-    _stallBitrate = null;
-    _canLowerQuality = true;
+    _forgetLine();
     _decoderLosses = 0;
     _givenToDecoder = null;
+  }
+
+  /// What one line could not carry says nothing about another, and nothing about another title.
+  void _forgetLine() {
+    _foundBitrate = null;
+    _canLowerQuality = true;
     _patience = stallLimit;
     _droughts.clear();
+    _judge = _automaticBitrate == null ? null : LineJudge(most: _automaticBitrate!, now: _now);
   }
 
   bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
@@ -874,29 +909,44 @@ class Playback {
       return target;
     }
 
-    final starts = await _findStarts().timeout(pieceListLimit, onTimeout: () => const []);
-    return starts.lastWhere((start) => start <= target, orElse: () => target);
+    final pieces = await _findPieces(_plan).timeout(pieceListLimit, onTimeout: () => const []);
+    return _findPiece(pieces, target)?.start ?? target;
   }
 
-  /// Where the pieces begin that the server makes of a finished video. None for a file, or when nobody knows.
-  Future<List<Duration>> _findStarts() async {
-    final (plan, relay) = (_plan, _relay);
+  static VideoPiece? _findPiece(List<VideoPiece> pieces, Duration at) =>
+      pieces.where((piece) => piece.start <= at).lastOrNull;
+
+  /// The pieces that the server makes of a finished video. None for a file, or when nobody knows.
+  Future<List<VideoPiece>> _findPieces(PlaybackPlan? plan) async => (await _findList(plan))?.pieces ?? const [];
+
+  Future<WholeList?> _findList(PlaybackPlan? plan) async {
+    final relay = _relay;
     if (plan == null || relay == null || plan.method == PlayMethod.directPlay || state.value.isGrowing) {
-      return const [];
+      return null;
     }
 
-    return _starts ??= _readStarts(relay, plan.uri);
+    final known = _list;
+    final found = known?.uri == plan.uri ? known! : (uri: plan.uri, list: _readList(relay, plan.uri, known?.list));
+    _list = found;
+    return found.list;
   }
 
-  Future<List<Duration>> _readStarts(PlaylistRelay relay, Uri uri) async {
+  /// The one [before] was of the same video.
+  Future<WholeList?> _readList(PlaylistRelay relay, Uri uri, Future<WholeList?>? before) async {
     try {
+      // Both have the same pieces only where the server makes a picture of its own for each.
+      final other = _qualities == null ? null : await before;
+      if (other?.findOther(of: skipVersions(uri, hasLength: true)) case final WholeList list) {
+        return list;
+      }
+
       final list = await askForPieceList(uri, relay: relay);
-      return [for (final piece in readPieces(await relay.read(list), of: list)) piece.start];
+      return WholeList(await relay.read(list), of: list);
     } on Exception catch (error) {
       _logger.debug('Where the pieces begin is not known: $error');
       // The line may only be gone for a moment.
-      _starts = null;
-      return const [];
+      _list = null;
+      return null;
     }
   }
 
@@ -959,6 +1009,11 @@ class Playback {
       _droughts.add(_now());
     }
   }
+
+  /// Whether the quality is what stops the picture, where it follows the line. A gap says nothing about how much that
+  /// carries, so something has to come in all the time without being enough, or for [isLong].
+  Future<bool> _isTooMuch(PlayerSession session, {required bool isLong}) async =>
+      await _isDrought() || (isLong && await _isStarved(session));
 
   /// How many bits a second came in since then. Null when the device does not say.
   Future<double?> _measureLine(
@@ -1160,7 +1215,7 @@ class Playback {
   /// How someone chose to have this video played. Null when nobody did, and when it does not play that way.
   Delivery? get chosenDelivery {
     // The file itself cannot get smaller.
-    final isTooMuch = _wanted == Delivery.original && _stallBitrate != null;
+    final isTooMuch = _wanted == Delivery.original && _foundBitrate != null;
     return _delivery == _wanted && !isTooMuch ? _wanted : null;
   }
 
@@ -1176,11 +1231,9 @@ class Playback {
     return _open();
   }
 
-  /// Null plays the best the device can, or else the [measuredBitrate] of the line.
-  Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate}) {
-    _measuredBitrate = measuredBitrate;
-    _findLimit = null;
-    _set(maxBitrate: () => maxBitrate);
+  /// Null plays the best the device can, or else what [measuredBitrate] and [automaticBitrate] say. See [start].
+  Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate, int? automaticBitrate}) {
+    _setLimit((chosen: maxBitrate, measured: measuredBitrate, automatic: automaticBitrate));
     // The file has the quality it has.
     _wanted = _wanted == Delivery.original ? null : _wanted;
     if (_look == _HdrLook.asMade) {
@@ -1197,7 +1250,8 @@ class Playback {
     _isLineOld = true;
   }
 
-  /// Opens what plays again when it is better or worse than [limit] has it. Someone who insisted on the file keeps it.
+  /// Keeps to [limit] from here on. What plays is only opened again when that makes it better or worse. Someone who
+  /// insisted on the file keeps it.
   Future<void> adaptTo(BitrateLimit limit) async {
     final PlaybackState(:phase, :source) = state.value;
     final isOpen = _session != null || phase == PlaybackPhase.loading;
@@ -1206,21 +1260,28 @@ class Playback {
     }
 
     int cap(int bitrate) => min(bitrate, source?.bitrate ?? bitrate);
-    if (cap(_mostOf(limit)) != cap(_bitrateLimit)) {
-      _keepTo(limit);
+    final before = _bitrateLimit;
+    final wasAutomatic = _automaticBitrate != null;
+    _keepTo(limit);
+    // Of one line that costs something as little is known as of the next, and what plays shows soon enough what it carries.
+    if (limit.automatic case final int most when wasAutomatic && before <= most && before > _bitrateLimit) {
+      _foundBitrate = before;
+    }
+    if (cap(_bitrateLimit) != cap(before)) {
       await _open();
     }
   }
 
   void _keepTo(BitrateLimit limit) {
+    _setLimit(limit);
+    _forgetLine();
+  }
+
+  void _setLimit(BitrateLimit limit) {
     _findLimit = null;
     _measuredBitrate = limit.measured;
-    _set(maxBitrate: () => limit.chosen);
-    // What the line before could not carry says nothing about this one.
-    _stallBitrate = null;
-    _canLowerQuality = true;
-    _patience = stallLimit;
-    _droughts.clear();
+    _automaticBitrate = limit.automatic;
+    _set(maxBitrate: () => limit.chosen, isAutomatic: limit.automatic != null);
   }
 
   Future<void> setVolume(PlaybackVolume next) async {
@@ -1308,6 +1369,7 @@ class Playback {
     }
 
     _updateReach();
+    _leaveQuality();
     unawaited(liveStats.keepUp());
     if (_isCatchingUp && !(session is GrowingSession && session.isCatchingUp)) {
       _isCatchingUp = false;
@@ -1384,8 +1446,115 @@ class Playback {
       unawaited(_checkLook(session));
       unawaited(_followRange(session));
     }
+    unawaited(_followLine(session));
     await _checkForStall();
     _reportProgressWhenDue();
+  }
+
+  /// Where the quality follows the line, has it do so. Someone who insisted on the file keeps it.
+  Future<void> _followLine(PlayerSession session) async {
+    final (judge, plan) = (_judge, _plan);
+    final PlaybackState(:isGrowing, :item, :source, :duration, :speed) = state.value;
+    if (judge == null || plan == null || plan.isHere || isGrowing || _isChangingQuality || isSeeking.value) {
+      return;
+    }
+    if (_wanted == Delivery.original || !_canLowerQuality || _isLineOld) {
+      return;
+    }
+
+    final isSong = item?.isHeard ?? false;
+    final steps = isSong ? musicQualitySteps : _qualities?.keys ?? automaticQualitySteps;
+    final current = _neededRate;
+    final isWhole = current >= (source?.bitrate ?? double.infinity);
+    final next = !current.isFinite
+        ? null
+        : judge.choose(
+            liveStats.samples.value,
+            steps: isWhole ? steps.where((step) => step < current) : steps,
+            current: current.round(),
+            isMade: plan.method == PlayMethod.transcode,
+            left: duration - position.value,
+            speed: speed,
+            isSeen: _qualities == null,
+          );
+    lineSpeed.value = judge.speed;
+    // Whoever listens hears the gap, so only the next song gets better.
+    if (next == null || (isSong && next > current)) {
+      return;
+    }
+
+    _isChangingQuality = true;
+    try {
+      await _changeQuality(next, session: session, before: plan);
+    } finally {
+      if (session == _session) {
+        _isChangingQuality = false;
+      }
+    }
+  }
+
+  /// Has everything ready for another quality while what is on still plays.
+  Future<void> _changeQuality(int bitrate, {required PlayerSession session, required PlaybackPlan before}) async {
+    final PlaybackPlan plan;
+    final qualities = _qualities;
+    try {
+      plan = qualities?[bitrate] ?? await _planner.plan(_describe(bitrate));
+    } on Exception catch (error) {
+      _logger.debug('No other quality: $error');
+      _canLowerQuality = error is! NoPlayableStream && _canLowerQuality;
+      return;
+    }
+
+    final isInPlace = qualities != null && plan.method == PlayMethod.transcode;
+    if (session == _session && !isInPlace) {
+      await _warmUp(plan, from: position.value);
+    }
+    if (session != _session || _isLineOld || (!isInPlace && isSeeking.value)) {
+      return _reporter.abandon(plan);
+    }
+
+    _logger.debug('The line carries ${_judge?.speed?.usable} bits a second, so on with $bitrate');
+    _foundBitrate = bitrate;
+    if (!isInPlace) {
+      return _open(given: plan);
+    }
+
+    // It has the time that the piece on its way still takes.
+    unawaited(_warmUp(plan, from: liveStats.samples.value.lastOrNull?.loaded ?? position.value));
+    qualities[bitrate] = _plan = plan;
+    _leaveQuality(isAtOnce: true);
+    _left = (plan: before, at: _now());
+    await _command((session) => session.setBitrate(bitrate));
+    _reportProgress();
+  }
+
+  void _leaveQuality({bool isAtOnce = false}) {
+    final left = _left;
+    if (left == null || (!isAtOnce && _now().difference(left.at) < leftQualityRest)) {
+      return;
+    }
+
+    _left = null;
+    if (left.plan != _plan) {
+      unawaited(_reporter.endLate(left.plan));
+    }
+  }
+
+  /// The server takes a moment to begin to convert. This has it make the piece that comes next, going on [from] there.
+  Future<void> _warmUp(PlaybackPlan plan, {required Duration from}) async {
+    final relay = _relay;
+    // A song is there in a moment.
+    final pieces = state.value.source?.videoStream == null ? const <VideoPiece>[] : await _findPieces(plan);
+    final next = _findPiece(pieces, from);
+    if (relay == null || next == null) {
+      return;
+    }
+
+    try {
+      await relay.getSize(next.uri);
+    } on PlayerException catch (error) {
+      _logger.debug('Not ready beforehand: $error');
+    }
   }
 
   /// What the screen shows right now. Null when nothing plays, or the device does not say.
@@ -1474,8 +1643,8 @@ class Playback {
   }
 
   /// [notice] is for when the server has handed out a stream. [from] is where the player begins when that is not where
-  /// the video goes on.
-  Future<void> _open({bool isSecondTry = false, PlaybackNotice? notice, Duration? from}) async {
+  /// the video goes on. [given] is what the server has said beforehand.
+  Future<void> _open({bool isSecondTry = false, PlaybackNotice? notice, Duration? from, PlaybackPlan? given}) async {
     if (state.value.source == null) {
       return;
     }
@@ -1484,24 +1653,21 @@ class Playback {
     final attempt = ++_attempt;
     bool isStale() => attempt != _attempt;
     _set(phase: PlaybackPhase.loading, isStalled: false);
+    final list = given == null ? null : _list;
     await _close();
     if (isStale()) {
+      given == null ? null : unawaited(_reporter.abandon(given));
       return;
     }
+
+    _list = list;
 
     if (state.value.isLive) {
       position.value = reach.value = Duration.zero;
     }
 
-    PlaybackRequest describe() => _mapRequest(
-      state.value,
-      areSubtitlesDrawnIn: _areSubtitlesDrawnIn,
-      maxBitrate: _bitrateLimit,
-      delivery: _delivery,
-      isForced: chosenDelivery == Delivery.original && !_areSubtitlesDrawnIn,
-    );
     // Again when the line changed meanwhile.
-    for (var find = _findLimit; find != null && _planner.needsServer(describe()); find = _findLimit) {
+    for (var find = _findLimit; find != null && _planner.needsServer(_describe(_bitrateLimit)); find = _findLimit) {
       final limit = await find();
       if (isStale()) {
         return;
@@ -1514,7 +1680,7 @@ class Playback {
 
     final current = state.value;
     try {
-      final plan = await _prepare(describe(), isStale);
+      final plan = given ?? await _prepare(_describe(_bitrateLimit), isStale);
       if (plan == null) {
         return;
       }
@@ -1555,6 +1721,7 @@ class Playback {
       }
 
       _session = session;
+      _judge?.noteOpening();
       _events = session.events.listen(_onEvent);
       // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
       await session.prepare(start: state.value.isLive ? null : _openedAt);
@@ -1626,9 +1793,9 @@ class Playback {
         return;
       }
 
-      if (error is NoPlayableStream && _stallBitrate != null) {
+      if (error is NoPlayableStream && _foundBitrate != null) {
         _logger.debug('Lower quality refused: $error');
-        _stallBitrate = null;
+        _foundBitrate = null;
         _canLowerQuality = false;
         return _open();
       }
@@ -1663,6 +1830,15 @@ class Playback {
     // These can take minutes, and nothing else has to wait for them.
     unawaited(_loadSubtitles());
   }
+
+  /// How what is on is asked for.
+  PlaybackRequest _describe(int maxBitrate) => _mapRequest(
+    state.value,
+    areSubtitlesDrawnIn: _areSubtitlesDrawnIn,
+    maxBitrate: maxBitrate,
+    delivery: _delivery,
+    isForced: chosenDelivery == Delivery.original && !_areSubtitlesDrawnIn,
+  );
 
   PlaybackRequest _mapRequest(
     PlaybackState wanted, {
@@ -1723,7 +1899,12 @@ class Playback {
     final relay = _relay;
     final picture = _expectPicture(plan.source);
     if (relay == null || !state.value.isGrowing) {
-      return _player.open(plan.uri, isGrowing: isGrowingList(plan.uri), picture: picture, hasSound: _hasSound(plan));
+      return _player.open(
+        await _offerQualities(plan) ?? await _offerList(plan) ?? plan.uri,
+        isGrowing: isGrowingList(plan.uri),
+        picture: picture,
+        hasSound: _hasSound(plan),
+      );
     }
 
     return GrowingSession(
@@ -1736,6 +1917,50 @@ class Playback {
       onBegunLate: () => unawaited(_reporter.endLate(plan)),
       now: _now,
     );
+  }
+
+  /// Where the player finds everything the server can make of a video whose quality follows the line. Null when it has no
+  /// choice.
+  Future<Uri?> _offerQualities(PlaybackPlan plan) async {
+    final (relay, most, source) = (_relay, _automaticBitrate, state.value.source);
+    final isMade = plan.method == PlayMethod.transcode && source?.videoStream != null && !state.value.isGrowing;
+    if (relay == null || most == null || !isMade || !_planner.hasQualities) {
+      return null;
+    }
+    // Its pieces begin elsewhere than those of a picture that the server makes.
+    if (_planner.isPictureCopied(source!, maxBitrate: _bitrateLimit)) {
+      return null;
+    }
+
+    final file = source.bitrate ?? qualitySteps.first;
+    final steps = automaticQualitySteps.where((step) => step <= most && step < file);
+    final offered = {_bitrateLimit: plan, for (final step in steps) step: step == _bitrateLimit ? plan : null};
+    try {
+      final uri = await relay.offerQualities([
+        ...offered.keys,
+      ], (bitrate) async => (await _findList(offered[bitrate]))?.text);
+      _qualities = offered;
+      return uri;
+    } on PlayerException catch (error) {
+      _logger.debug('Only one quality: $error');
+      return null;
+    }
+  }
+
+  /// The player need not fetch a list again that is here already. Null when it is not.
+  Future<Uri?> _offerList(PlaybackPlan plan) async {
+    final (relay, known) = (_relay, _list);
+    final list = known?.uri == plan.uri ? await known!.list : null;
+    if (relay == null || list == null) {
+      return null;
+    }
+
+    try {
+      return await relay.offer(() async => list.text);
+    } on PlayerException catch (error) {
+      _logger.debug('The player fetches the list itself: $error');
+      return null;
+    }
   }
 
   /// Only of the file itself is it known what is in there.
@@ -1981,6 +2206,10 @@ class Playback {
     final events = _events;
     final wasStarted = _isStarted;
     final returnLimit = _isServerElsewhere ? brokenTunerReturnLimit : tunerReturnLimit;
+    _leaveQuality(isAtOnce: true);
+    _qualities = null;
+    _isChangingQuality = false;
+    _list = null;
     _session = null;
     _plan = null;
     _events = null;
@@ -1989,7 +2218,6 @@ class Playback {
     _seekTarget = null;
     _jump = null;
     _backTo = null;
-    _starts = null;
     _isAstray = false;
     _isCatchingUp = false;
     // What is opened again after this waits for someone.
@@ -2055,7 +2283,8 @@ class Playback {
       ..removeWhere((look) => !look.at.isAfter(_movedAt!))
       ..add((at: _now(), arrival: session.getArrival()));
     final patience = _watched >= provenAfter ? stallLimit : _patience;
-    final lower = _findLowerQuality();
+    final isTooMuch = _judge == null || await _isTooMuch(session, isLong: stoodStill >= patience * 2);
+    final lower = isTooMuch ? _findLowerQuality() : null;
     _droughts.removeWhere((at) => _now().difference(at) > droughtMemory);
     final isTooOften = lower != null && _droughts.length >= mostDroughts && await _isDrought();
     if (session != _session || (stoodStill < patience && !isTooOften)) {
@@ -2082,8 +2311,8 @@ class Playback {
     }
 
     // A smaller picture may be within the reach of a slow server. If not, it is no help. On a slow line it is.
-    if (_stallBitrate != null && !isTooOften && _acceptLook()) {
-      _stallBitrate = null;
+    if (_foundBitrate != null && !isTooOften && _acceptLook()) {
+      _foundBitrate = null;
       _notices.add(PlaybackNotice.deliveryChanged);
       return _open();
     }
@@ -2096,9 +2325,13 @@ class Playback {
     if (lower == null) {
       _patience = patience * 2;
     } else {
-      _stallBitrate = lower;
+      _judge?.noteFall(from: _bitrateLimit);
+      _foundBitrate = lower;
       _droughts.clear();
-      _notices.add(PlaybackNotice.qualityLowered);
+      // Where it follows the line, that is what someone asked for.
+      if (_judge == null) {
+        _notices.add(PlaybackNotice.qualityLowered);
+      }
     }
     await _open();
   }
@@ -2108,9 +2341,7 @@ class Playback {
     return _canLowerQuality ? qualitySteps.where((step) => step <= current * qualityDrop).firstOrNull : null;
   }
 
-  int get _bitrateLimit => _stallBitrate ?? _mostOf((chosen: state.value.maxBitrate, measured: _measuredBitrate));
-
-  static int _mostOf(BitrateLimit limit) => limit.chosen ?? limit.measured ?? qualitySteps.first;
+  int get _bitrateLimit => _foundBitrate ?? state.value.maxBitrate ?? _measuredBitrate ?? qualitySteps.first;
 
   Future<bool> _pickAudioTrack(PlayerSession session) async {
     final index = state.value.audioIndex;
@@ -2422,6 +2653,7 @@ class Playback {
     int? Function()? subtitleIndex,
     int? Function()? secondSubtitleIndex,
     int? Function()? maxBitrate,
+    bool? isAutomatic,
     double? speed,
     PlaybackPlan? plan,
     PlaybackProblem? problem,
@@ -2436,6 +2668,7 @@ class Playback {
       subtitleIndex: subtitleIndex == null ? old.subtitleIndex : subtitleIndex(),
       secondSubtitleIndex: secondSubtitleIndex == null ? old.secondSubtitleIndex : secondSubtitleIndex(),
       maxBitrate: maxBitrate == null ? old.maxBitrate : maxBitrate(),
+      isAutomatic: isAutomatic ?? old.isAutomatic,
       speed: speed ?? old.speed,
       method: plan == null ? old.method : plan.method,
       copy: plan == null ? old.copy : plan.copy,

@@ -20,19 +20,21 @@ class SettingRow {
         onSelect: (_) => setting.value = !setting.value,
       );
 
-  /// Opens a menu of choices.
+  /// Opens a menu of choices. What is to know about one of them, [explain] says there.
   static SettingRow choice<T>(
     Observable<T> setting, {
     required String label,
     required List<T> choices,
     required String Function(T value) describe,
+    String? Function(T value)? explain,
     IconData? icon,
   }) => SettingRow(
     label: label,
     icon: icon,
     setting: setting,
     detail: () => describe(setting.value),
-    onSelect: (context) => choose(context, setting, label: label, choices: choices, describe: describe),
+    onSelect: (context) =>
+        choose(context, setting, label: label, choices: choices, describe: describe, explain: explain),
   );
 
   static Future<void> choose<T>(
@@ -41,9 +43,12 @@ class SettingRow {
     required String label,
     required List<T> choices,
     required String Function(T value) describe,
+    String? Function(T value)? explain,
   }) async {
     // Options wrap the value, because null can be a choice and is also what a dismissed menu returns.
-    final options = [for (final choice in choices) Option(value: (choice,), label: describe(choice))];
+    final options = [
+      for (final choice in choices) Option(value: (choice,), label: describe(choice), detail: explain?.call(choice)),
+    ];
     final chosen = await showOptions(context, title: label, selected: (setting.value,), options: options);
     if (chosen != null) {
       setting.value = chosen.value.$1;

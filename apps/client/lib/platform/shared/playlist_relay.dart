@@ -6,6 +6,8 @@ import 'package:core/core.dart';
 
 import '../../constants.dart';
 
+typedef _Answer = Future<void> Function(HttpResponse response);
+
 /// Offers our own lists to the player on an address only this device can reach.
 class LoopbackRelay implements PlaylistRelay {
   static final _type = ContentType('application', 'vnd.apple.mpegurl');
@@ -14,7 +16,7 @@ class LoopbackRelay implements PlaylistRelay {
     ..connectionTimeout = playlistLimit
     ..userAgent = videoAgent;
   Future<HttpServer>? _server;
-  Future<String> Function()? _list;
+  Map<String, _Answer> _offered = const {};
   int _offers = 0;
 
   @override
@@ -73,7 +75,24 @@ class LoopbackRelay implements PlaylistRelay {
   }
 
   @override
-  Future<Uri> offer(Future<String> Function() list) async {
+  Future<Uri> offer(Future<String> Function() list) =>
+      _offer((_) => {'.m3u8': (response) => _writeList(response, list)});
+
+  @override
+  Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read) => _offer((name) {
+    final text = [
+      '#EXTM3U',
+      // Each piece can be shown without the one before, so nothing has to come twice.
+      '#EXT-X-INDEPENDENT-SEGMENTS',
+      for (final bitrate in bitrates) ...['#EXT-X-STREAM-INF:BANDWIDTH=$bitrate', '$name/$bitrate.m3u8'],
+    ].join('\n');
+    return {
+      '.m3u8': (response) => _writeList(response, () async => text),
+      for (final bitrate in bitrates) '/$bitrate.m3u8': (response) => _writeList(response, () => read(bitrate)),
+    };
+  });
+
+  Future<Uri> _offer(Map<String, _Answer> Function(String name) make) async {
     final HttpServer server;
     try {
       server = await (_server ??= _serve());
@@ -82,9 +101,10 @@ class LoopbackRelay implements PlaylistRelay {
       throw const PlayerException('This device offers no address of its own');
     }
 
-    _list = list;
     // A new name each time: players keep what they have read under an old one.
-    return Uri.http('${server.address.address}:${server.port}', _pathOf(++_offers));
+    final name = '/${++_offers}';
+    _offered = {for (final MapEntry(:key, :value) in make(name).entries) '$name$key': value};
+    return Uri.http('${server.address.address}:${server.port}', '$name.m3u8');
   }
 
   Future<HttpServer> _serve() async {
@@ -95,17 +115,20 @@ class LoopbackRelay implements PlaylistRelay {
 
   Future<void> _answer(HttpRequest request) async {
     final response = request.response;
-    final list = request.uri.path == _pathOf(_offers) ? _list : null;
-    if (list == null) {
-      response.statusCode = HttpStatus.notFound;
-    } else {
-      final text = await list();
-      response.headers.contentType = _type;
-      response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
-      response.write(text);
-    }
+    await (_offered[request.uri.path] ?? _refuse)(response);
     await response.close();
   }
 
-  static String _pathOf(int offer) => '/$offer.m3u8';
+  static Future<void> _refuse(HttpResponse response) async => response.statusCode = HttpStatus.notFound;
+
+  static Future<void> _writeList(HttpResponse response, Future<String?> Function() list) async {
+    final text = await list();
+    if (text == null) {
+      return _refuse(response);
+    }
+
+    response.headers.contentType = _type;
+    response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
+    response.write(text);
+  }
 }

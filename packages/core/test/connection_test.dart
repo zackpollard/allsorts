@@ -37,6 +37,15 @@ class TestContext {
   };
 }
 
+const BitrateLimit _none = (chosen: null, measured: null, automatic: null);
+
+BitrateLimit _upTo(int? chosen) => (chosen: chosen, measured: null, automatic: null);
+
+BitrateLimit _following(int measured, {required int most}) => (chosen: null, measured: measured, automatic: most);
+
+/// What playing has shown of the line.
+LineSpeed _speed(int usable, {bool isMost = false}) => (usable: usable, isMost: isMost, at: DateTime(2026));
+
 Quality _limit(int? most) => most == null ? Quality.best : Quality.upTo(most);
 
 void main() {
@@ -51,7 +60,7 @@ void main() {
     final ctx = TestContext(isAtHome: true);
     ctx.device.qualityAway.value = const Quality.upTo(4000000);
 
-    expect(await ctx.sut.getLimit(), (chosen: null, measured: null));
+    expect(await ctx.sut.getLimit(), _none);
     expect(ctx.speedTests, isEmpty);
   });
 
@@ -61,7 +70,7 @@ void main() {
       ..quality.value = const Quality.upTo(80000000)
       ..qualityAway.value = const Quality.upTo(4000000);
 
-    expect(await ctx.sut.getLimit(), (chosen: 4000000, measured: null));
+    expect(await ctx.sut.getLimit(), _upTo(4000000));
     expect(ctx.speedTests, isEmpty);
   });
 
@@ -88,7 +97,7 @@ void main() {
   });
 
   test('knows the limit without a test at home, by choice, and for an hour after one', () async {
-    expect(await TestContext(isAtHome: true).sut.getKnownLimit(), (chosen: null, measured: null));
+    expect(await TestContext(isAtHome: true).sut.getKnownLimit(), _none);
     final ctx = TestContext(isAtHome: false)..setPace(const Duration(seconds: 1));
 
     expect(await ctx.sut.getKnownLimit(), isNull);
@@ -98,7 +107,7 @@ void main() {
     ctx.now = ctx.now.add(speedTestLifetime);
     expect(await ctx.sut.getKnownLimit(), isNull);
     ctx.device.qualityAway.value = const Quality.upTo(4000000);
-    expect(await ctx.sut.getKnownLimit(), (chosen: 4000000, measured: null));
+    expect(await ctx.sut.getKnownLimit(), _upTo(4000000));
   });
 
   test('counts a download that never ends as a slow line', () async {
@@ -134,8 +143,8 @@ void main() {
         ..quality.value = const Quality.upTo(80000000)
         ..qualityAway.value = const Quality.upTo(20000000);
 
-      expect(await ctx.sut.getLimit(), (chosen: costlyBitrate, measured: null));
-      expect(await ctx.sut.getKnownLimit(), (chosen: costlyBitrate, measured: null));
+      expect(await ctx.sut.getLimit(), _following(costlyBitrate, most: mostCostlyBitrate));
+      expect(await ctx.sut.getKnownLimit(), _following(costlyBitrate, most: mostCostlyBitrate));
       expect(ctx.server.requests, isEmpty);
     });
 
@@ -145,32 +154,139 @@ void main() {
 
         (await ctx.sut.getQuality()).value = _limit(chosen);
 
-        expect(await ctx.sut.getLimit(), (chosen: chosen, measured: null));
+        expect(await ctx.sut.getLimit(), _upTo(chosen));
         expect((ctx.device.quality.value, ctx.device.qualityAway.value), (Quality.best, Quality.automatic));
         expect(ctx.server.requests, isEmpty);
       });
     }
 
     for (final (everywhere, costly, limit, limitAtHome) in [
-      (null, null, null, null),
-      (320000, null, 320000, 320000),
-      (null, 128000, 128000, null),
-      (320000, 128000, 128000, 320000),
-      (128000, 320000, 128000, 128000),
+      (Quality.best, Quality.best, _none, _none),
+      (_limit(320000), Quality.best, _upTo(320000), _upTo(320000)),
+      (Quality.best, _limit(128000), _upTo(128000), _none),
+      (_limit(320000), _limit(128000), _upTo(128000), _upTo(320000)),
+      (_limit(128000), _limit(320000), _upTo(128000), _upTo(128000)),
+      (Quality.automatic, _limit(128000), _upTo(128000), _following(qualitySteps.first, most: qualitySteps.first)),
+      (_limit(320000), Quality.automatic, _following(320000, most: 320000), _upTo(320000)),
+      (Quality.best, Quality.automatic, _following(mostCostlyMusicBitrate, most: mostCostlyMusicBitrate), _none),
     ]) {
-      test('music has ${limit ?? 'no limit'} with $everywhere everywhere and $costly there', () async {
+      test('music has $limit with $everywhere everywhere and $costly there', () async {
         final ctx = TestContext(isAtHome: true)
-          ..device.musicQuality.value = _limit(everywhere)
-          ..device.musicQualityCostly.value = _limit(costly);
+          ..device.musicQuality.value = everywhere
+          ..device.musicQualityCostly.value = costly;
 
-        expect((ctx.sut.musicLimit, ctx.sut.musicQuality), (limitAtHome, ctx.device.musicQuality));
+        expect(await ctx.sut.getLimit(isMusic: true), limitAtHome);
+        expect(ctx.sut.musicQuality, ctx.device.musicQuality);
         ctx.network.way.value = _mobile;
 
-        expect(ctx.sut.musicLimit, limit);
-        expect(await ctx.sut.getLimit(isMusic: true), (chosen: limit, measured: null));
+        expect(await ctx.sut.getLimit(isMusic: true), limit);
         expect(ctx.sut.musicQuality, ctx.device.musicQualityCostly);
+        expect(ctx.speedTests, isEmpty);
       });
     }
+
+    test('nobody has to choose anything for music to follow the line there', () {
+      expect(DevicePreferences(MemoryStore()).musicQualityCostly.value, Quality.automatic);
+    });
+  });
+
+  group('a line that has been playing', () {
+    test('is known for an hour where it costs something', () async {
+      final ctx = TestContext(isAtHome: false)..network.way.value = _mobile;
+
+      ctx.sut.learnSpeed(_speed(5000000));
+
+      expect((await ctx.sut.getLimit()).measured, 5000000);
+      ctx.now = ctx.now.add(speedTestLifetime);
+      expect((await ctx.sut.getLimit()).measured, costlyBitrate);
+      expect(ctx.speedTests, isEmpty);
+    });
+
+    test(
+      'counts for an hour elsewhere when it is more than the test has shown, and for no longer when it is not',
+      () async {
+        final ctx = TestContext(isAtHome: false)..setPace(const Duration(seconds: 1));
+        final tested = (await ctx.sut.getLimit()).measured!;
+        final tests = ctx.speedTests.length;
+
+        ctx.sut.learnSpeed(_speed(tested + 1));
+        ctx.now = ctx.now.add(speedTestLifetime ~/ 2);
+        ctx.sut.learnSpeed(_speed(tested));
+
+        expect((await ctx.sut.getLimit()).measured, tested + 1);
+        expect(ctx.speedTests, hasLength(tests));
+        ctx.now = ctx.now.add(speedTestLifetime ~/ 2);
+        ctx.sut.learnSpeed(_speed(tested));
+        expect((await ctx.sut.getLimit()).measured, tested);
+        expect(ctx.speedTests.length, greaterThan(tests));
+      },
+    );
+
+    test('that was too slow is soon tried out again where that costs nothing', () async {
+      final ctx = TestContext(isAtHome: false);
+
+      ctx.sut.learnSpeed(_speed(2000000, isMost: true));
+
+      expect(await ctx.sut.getLimit(), _following(2000000, most: qualitySteps.first));
+      expect(ctx.speedTests, isEmpty);
+      ctx.now = ctx.now.add(tooMuchRest);
+      await ctx.sut.getLimit();
+      expect(ctx.speedTests, isNotEmpty);
+    });
+
+    test('is not taken for slower than it was seen, until it was too slow', () async {
+      final ctx = TestContext(isAtHome: false)..network.way.value = _mobile;
+
+      ctx.sut
+        ..learnSpeed(_speed(6000000))
+        ..learnSpeed(_speed(2000000));
+      expect((await ctx.sut.getLimit()).measured, 6000000);
+      ctx.sut.learnSpeed(_speed(2000000, isMost: true));
+
+      expect((await ctx.sut.getLimit()).measured, 2000000);
+      expect((await ctx.sut.getLimit(isMusic: true)).measured, mostCostlyMusicBitrate);
+    });
+
+    test('may carry more than anyone wants to pay for', () async {
+      final ctx = TestContext(isAtHome: false)..network.way.value = _mobile;
+
+      ctx.sut.learnSpeed(_speed(50000000));
+
+      expect(await ctx.sut.getLimit(), _following(mostCostlyBitrate, most: mostCostlyBitrate));
+    });
+
+    test('says nothing about the next one', () async {
+      final ctx = TestContext(isAtHome: false)..network.way.value = _cafe;
+      ctx.sut.learnSpeed(_speed(6000000, isMost: true));
+
+      ctx.network.way.value = _mobile;
+
+      expect((await ctx.sut.getLimit()).measured, costlyBitrate);
+    });
+  });
+
+  test('begins with the best at home for someone who wants it to follow the line there, too', () async {
+    final ctx = TestContext(isAtHome: true)..device.quality.value = Quality.automatic;
+
+    expect(await ctx.sut.getLimit(), _following(qualitySteps.first, most: qualitySteps.first));
+    expect(ctx.speedTests, isEmpty);
+  });
+
+  test('tries nothing out elsewhere for someone who wants the best there', () async {
+    final ctx = TestContext(isAtHome: false)..device.qualityAway.value = Quality.best;
+
+    expect(await ctx.sut.getLimit(), _none);
+    expect(ctx.speedTests, isEmpty);
+  });
+
+  test('knows the limit of music without a test where one was chosen', () async {
+    final ctx = TestContext(isAtHome: false);
+    expect(await ctx.sut.getKnownLimit(isMusic: true), isNull);
+
+    ctx.device.musicQuality.value = const Quality.upTo(320000);
+
+    expect(await ctx.sut.getKnownLimit(isMusic: true), _upTo(320000));
+    expect(ctx.speedTests, isEmpty);
   });
 
   group('on another way out to the same address', () {
@@ -212,7 +328,7 @@ void main() {
       ctx.network.way.value = _mobile;
       answer.complete({'IsInNetwork': true});
 
-      expect(await limit, (chosen: costlyBitrate, measured: null));
+      expect((await limit).measured, costlyBitrate);
     });
 
     test('measures anew, and keeps nothing of a test that began on the way before', () async {

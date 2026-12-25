@@ -30,6 +30,49 @@ void main() {
     });
   }
 
+  group('a whole list', () {
+    final here = Uri.parse('http://server/base/videos/a/main.m3u8?Bitrate=3&Session=one&ApiKey=secret');
+    final there = Uri.parse('http://server/base/videos/a/main.m3u8?Bitrate=8&Session=two&ApiKey=secret');
+    String newText(Uri uri) => [
+      '#EXTM3U',
+      '#EXT-X-MAP:URI="hls1/main/-1.mp4?${uri.query}&runtimeTicks=0"',
+      for (var piece = 0; piece < 2; piece++) ...[
+        '#EXTINF:3.000000, nodesc',
+        'hls1/main/$piece.mp4?${uri.query}&runtimeTicks=${piece * 30000000}',
+      ],
+      '#EXT-X-ENDLIST',
+      '',
+    ].join('\n');
+
+    test('says where its pieces are, wherever it is read', () {
+      final sut = WholeList(newText(here), of: here);
+
+      final elsewhere = readPieces(sut.text, of: Uri.parse('http://127.0.0.1:1/2.m3u8'));
+      expect(
+        '${elsewhere.last.uri}',
+        'http://server/base/videos/a/hls1/main/1.mp4?${here.query}&runtimeTicks=30000000',
+      );
+      expect(elsewhere.last.start, const Duration(seconds: 3));
+      expect(sut.text, contains('#EXT-X-MAP:URI="http://server/base/videos/a/hls1/main/-1.mp4?${here.query}'));
+      expect(isWholeList(sut.text), isTrue);
+    });
+
+    test('knows the one of another quality, to the letter', () {
+      final other = WholeList(newText(here), of: here).findOther(of: there)!;
+
+      expect(other.text, WholeList(newText(there), of: there).text);
+      expect(other.pieces.last.uri.queryParameters['Session'], 'two');
+      expect(other.findOther(of: here)!.text, WholeList(newText(here), of: here).text);
+    });
+
+    test('knows no other where the pieces are asked for in a way of their own, or of another video', () {
+      final sut = WholeList(newText(here), of: here);
+
+      expect(sut.findOther(of: Uri.parse('http://server/base/videos/b/main.m3u8?Session=two')), isNull);
+      expect(WholeList(newList([3, 3]), of: here).findOther(of: there), isNull);
+    });
+  });
+
   test('knows how much there is', () {
     final sut = newSut([3, 3.5, 2]);
 

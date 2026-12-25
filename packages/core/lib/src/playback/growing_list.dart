@@ -69,6 +69,40 @@ List<VideoPiece> readPieces(String text, {required Uri of}) {
   return pieces;
 }
 
+/// The list of all pieces of a finished video, which grows with its length and is large: 2 MB for two hours. So it is only
+/// fetched once.
+class WholeList {
+  /// [text] is what the server says at the address [of] the list.
+  WholeList(String text, {required Uri of}) : _uri = of, text = _mapEntries(text, (entry) => '${of.resolve(entry)}');
+
+  WholeList._(this._uri, this.text);
+
+  static final _begin = RegExp('(?<=#EXT-X-MAP:URI=")[^"]+');
+
+  final Uri _uri;
+
+  /// It says where each piece is, wherever the list itself comes from.
+  final String text;
+  late final List<VideoPiece> pieces = readPieces(text, of: _uri);
+
+  /// The list at the address [of] another quality that the server makes of the same video, without asking for it: all are cut
+  /// at the same places, and what is asked for with a list is asked for with each of its pieces. Null when that is not so.
+  WholeList? findOther({required Uri of}) {
+    final (asked, wanted) = ('?${_uri.query}', '?${of.query}');
+    final isAsked = pieces.every((piece) => '?${piece.uri.query}'.startsWith(asked));
+    return isAsked && of.replace(query: '') == _uri.replace(query: '')
+        ? WholeList._(of, _mapEntries(text, (entry) => entry.replaceFirst(asked, wanted)))
+        : null;
+  }
+
+  static String _mapEntries(String text, String Function(String entry) map) => [
+    for (final line in text.split('\n').map((line) => line.trim()))
+      line.startsWith('#')
+          ? line.replaceFirstMapped(_begin, (match) => map(match[0]!))
+          : (line.isEmpty ? line : map(line)),
+  ].join('\n');
+}
+
 /// The pieces the server has made so far of a video that is still being made.
 ///
 /// The server only adds to its list, so reading it again picks up what is new.

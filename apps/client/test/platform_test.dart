@@ -234,6 +234,27 @@ void main() {
       expect(await utf8.decodeStream(await get(uri)), 'read 2');
       expect((await get(old)).statusCode, HttpStatus.notFound);
     });
+
+    test('offers a video in several qualities, and the list of each once the player wants it', () async {
+      final sut = LoopbackRelay();
+      final known = {3000000: 'pieces of 3'};
+
+      final uri = await sut.offerQualities([3000000, 8000000], (bitrate) async => known[bitrate]);
+
+      final list = (await utf8.decodeStream(await get(uri))).split('\n');
+      expect(list.where((line) => line.startsWith('#EXT-X-STREAM-INF')), [
+        '#EXT-X-STREAM-INF:BANDWIDTH=3000000',
+        '#EXT-X-STREAM-INF:BANDWIDTH=8000000',
+      ]);
+      expect(list, contains('#EXT-X-INDEPENDENT-SEGMENTS'));
+      final [first, second] = [...list.where((line) => !line.startsWith('#')).map(uri.resolve)];
+      expect(await utf8.decodeStream(await get(first)), 'pieces of 3');
+      expect((await get(second)).statusCode, HttpStatus.notFound);
+      known[8000000] = 'pieces of 8';
+      expect(await utf8.decodeStream(await get(second)), 'pieces of 8');
+      await sut.offer(() async => 'another video');
+      expect((await get(first)).statusCode, HttpStatus.notFound);
+    });
   });
 
   group('LanDiscovery', () {

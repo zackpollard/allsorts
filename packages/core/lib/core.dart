@@ -107,6 +107,7 @@ export 'src/playback/growing_session.dart';
 export 'src/playback/language_wishes.dart';
 export 'src/playback/languages.dart';
 export 'src/playback/last_played.dart';
+export 'src/playback/line_judge.dart';
 export 'src/playback/live_stats.dart';
 export 'src/playback/offers.dart';
 export 'src/playback/open_streams.dart';

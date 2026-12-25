@@ -18,10 +18,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -34,12 +31,14 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
-import java.util.concurrent.atomic.AtomicLong
 
 private const val CONNECT_MS = 10_000
 
@@ -58,7 +57,7 @@ private const val LIST_BEGINNING_MS = 1L
 private const val OFF_THE_END_MS = 1_000L
 
 /** Where this app offers its own lists, as in `LoopbackRelay` in Dart. */
-private const val OWN_HOST = "127.0.0.1"
+const val OWN_HOST = "127.0.0.1"
 
 /** The places in a file without an index are found by its clock, of which there is little where a second takes much. */
 private const val CLOCK_SEARCH_BYTES = 1_500 * TsExtractor.TS_PACKET_SIZE
@@ -87,31 +86,8 @@ class Wish(
 
 /** Media3 only hears that a receiver takes sound again once it has played some, so a film that waits for it has to ask. */
 @OptIn(UnstableApi::class)
-private class TrackChoice(context: Context) : DefaultTrackSelector(context) {
+private class TrackChoice(context: Context, qualities: ExoTrackSelection.Factory) : DefaultTrackSelector(context, qualities) {
     fun chooseAgain() = invalidate(null)
-}
-
-/**
- * Counts what the player gets. Android counts too, but newer versions say the same for a second before they look again, and
- * then a line that is busy all the time seems to stop every other second.
- */
-@OptIn(UnstableApi::class)
-private class Received : TransferListener {
-    private val count = AtomicLong()
-    val bytes get() = count.get()
-
-    override fun onBytesTransferred(source: DataSource, spec: DataSpec, isNetwork: Boolean, bytes: Int) {
-        // What this app hands out itself did not come over the line.
-        if (spec.uri.host != OWN_HOST) {
-            count.addAndGet(bytes.toLong())
-        }
-    }
-
-    override fun onTransferInitializing(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
-
-    override fun onTransferStart(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
-
-    override fun onTransferEnd(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
 }
 
 /** What came of something that was asked for. */
@@ -140,6 +116,9 @@ class Video(
     private val choice = DecoderChoice(blind)
     private lateinit var renderers: Renderers
     private lateinit var trackChoice: TrackChoice
+
+    /** For a list that this app has written. Others are left to Media3. */
+    private val qualities = if (wish.uri.host == OWN_HOST) QualityChoice() else null
     private var player = newPlayer()
 
     /** The thread that decodes looks at this one too. */
@@ -147,7 +126,7 @@ class Video(
     private var preparing: Answer? = null
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
     private val losses = LossWatch()
-    private val received = Received()
+    private val received = Received(SystemClock::elapsedRealtime)
     private val decoderWait = DecoderWait(chip)
     private val look = object : Runnable {
         override fun run() {
@@ -183,7 +162,7 @@ class Video(
         renderers = Renderers(context, choice) {
             preparing != null && decoderWait.mayWait(SystemClock.elapsedRealtime())
         }
-        trackChoice = TrackChoice(context)
+        trackChoice = TrackChoice(context, qualities ?: AdaptiveTrackSelection.Factory())
         val memory = context.getSystemService(ActivityManager::class.java)
         val device = ActivityManager.MemoryInfo().also(memory::getMemoryInfo).totalMem
         val load = DefaultLoadControl.Builder()
@@ -241,6 +220,7 @@ class Video(
             )
             .setAllowChunklessPreparation(false)
             .setPlaylistParserFactory(QuickLists())
+            .setLoadErrorHandlingPolicy(if (qualities == null) DefaultLoadErrorHandlingPolicy() else SameQuality())
             .setPlaylistTrackerFactory { data, errors, parsers, cmcd, executor ->
                 DefaultHlsPlaylistTracker(data, errors, parsers, cmcd, Double.MAX_VALUE, executor)
             }
@@ -310,6 +290,11 @@ class Video(
         return true
     }
 
+    /** What is there already is played as it is. */
+    fun setBitrate(bitrate: Int) {
+        qualities?.bitrate = bitrate
+    }
+
     fun setVolume(volume: Float) {
         player.volume = volume
         decodeSound(volume < 1 || player.playbackParameters.speed != 1f)
@@ -373,6 +358,7 @@ class Video(
             else -> null
         },
         "received" to received.bytes,
+        "busy" to received.busyMs,
         "buffered" to player.totalBufferedDuration,
     )
 

@@ -104,6 +104,22 @@ void main() {
       expect(ctx.player.sessions, hasLength(2));
     });
 
+    test('keeps on another line that costs something what the one before has shown, and begins anew at home', () async {
+      final ctx = TestContext();
+      await ctx.play();
+      await ctx.goTo(_mobile);
+      // As if the line had carried more by then.
+      await ctx.sut.playback.adaptTo((chosen: null, measured: 6000000, automatic: mostCostlyBitrate));
+      final before = ctx.player.sessions.length;
+
+      await ctx.goTo(_otherMobile);
+      expect(ctx.player.sessions, hasLength(before));
+      await ctx.goTo(_cafe, isAtHome: true);
+
+      expect(ctx.limits.last, best);
+      expect(ctx.sut.playback.state.value.quality, Quality.best);
+    });
+
     test('keeps to the file when someone insisted on it', () async {
       final ctx = TestContext();
       await ctx.play();
@@ -254,6 +270,18 @@ void main() {
       );
       expect(ctx.sut.playback.state.value.maxBitrate, 192000);
       expect(ctx.player.sessions, hasLength(2));
+    });
+
+    test('is not opened again for a line that carries it, and says that it follows it', () async {
+      final ctx = TestContext(type: 'Audio');
+      await ctx.playSongs();
+
+      ctx.device.musicQuality.value = Quality.automatic;
+      await pumpEventQueue();
+
+      expect(ctx.player.sessions, hasLength(1));
+      expect(ctx.sut.playback.state.value.quality, Quality.automatic);
+      expect(ctx.speedTests, isEmpty);
     });
   });
 

@@ -35,7 +35,8 @@ void main() {
     final answered = find(r'(?:case|method ==) "(\w+)"', ['ios/Runner/Videos.swift']);
 
     expect(asked, contains('chooseSound'));
-    expect(answered, asked);
+    // Only a player that has several qualities at once is asked for another one, and this one is opened again.
+    expect(answered, asked.difference(const {'setBitrate'}));
   });
 
   test('names the next song as it will be opened, and takes that back', () async {

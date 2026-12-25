@@ -197,12 +197,19 @@ class SystemPlayerSession implements PlayerSession {
 
   @override
   Future<Arrival> getArrival() async => switch (await _describe()) {
-    {'received': final int received, 'buffered': final int buffered} => Arrival(
+    {'received': final int received, 'buffered': final int buffered} && final facts => Arrival(
       received: received,
+      busy: switch (facts['busy']) {
+        final int busy => Duration(milliseconds: busy),
+        _ => null,
+      },
       buffered: Duration(milliseconds: buffered),
     ),
     _ => const Arrival(),
   };
+
+  @override
+  Future<void> setBitrate(int bitrate) => _ask('setBitrate', {'bitrate': bitrate});
 
   @override
   Future<void> setVolume(double volume) => _ask('setVolume', {'volume': volume});

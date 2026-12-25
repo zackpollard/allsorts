@@ -108,6 +108,7 @@ class Videos(
             "pause" -> result.success(video.pause().let { null })
             "getPosition" -> result.success(video.positionMs)
             "setSpeed" -> result.success(video.setSpeed(call.float("speed")))
+            "setBitrate" -> result.success(video.setBitrate(call.int("bitrate")).let { null })
             "setVolume" -> result.success(video.setVolume(call.float("volume")).let { null })
             "countSounds" -> result.success(video.countSounds())
             "chooseSound" -> result.success(video.chooseSound(call.int("ordinal")))

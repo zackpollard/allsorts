@@ -88,13 +88,16 @@ class PlaybackVolume {
 
 /// How a video comes in, as far as the device can say.
 class Arrival {
-  const Arrival({this.received, this.waiting, this.buffered});
+  const Arrival({this.received, this.waiting, this.busy, this.buffered});
 
   /// Counts the bytes that came in over the network, from anywhere on, and only grows.
   final int? received;
 
   /// How many of them wait in a connection, because whoever reads from it has no room for them yet.
   final int? waiting;
+
+  /// For how long something was coming in, from anywhere on. It only grows, and rests whenever the player does.
+  final Duration? busy;
 
   /// How much video waits to be shown.
   final Duration? buffered;
@@ -132,6 +135,10 @@ abstract interface class PlayerSession {
   Future<PictureWork?> getPictureWork();
 
   Future<Arrival> getArrival();
+
+  /// Has the rest come in with this many bits a second, which has to be one of those that the video was offered in. What is
+  /// there already is shown as it is. Only asked of players that say [PlaybackCapabilities.hasQualities].
+  Future<void> setBitrate(int bitrate);
 
   /// From 0 to 1, below whatever the device itself is set to.
   Future<void> setVolume(double volume);
@@ -208,4 +215,8 @@ abstract interface class PlaylistRelay {
 
   /// An address on this device that answers with [list], until the next offer.
   Future<Uri> offer(Future<String> Function() list);
+
+  /// The same for a finished video in several qualities, by how many bits a second they take, and with the one to begin
+  /// with at the front. [read] gives the list of the pieces of one, as soon as the player wants it.
+  Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read);
 }

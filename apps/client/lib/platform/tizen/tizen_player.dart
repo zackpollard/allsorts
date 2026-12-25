@@ -274,6 +274,10 @@ class TizenPlayerSession implements PlayerSession {
     }
   }
 
+  /// This player is opened again for another quality.
+  @override
+  Future<void> setBitrate(int bitrate) async {}
+
   @override
   Future<void> setVolume(double volume) => _run(() => _player.setVolume(_id, volume));
 

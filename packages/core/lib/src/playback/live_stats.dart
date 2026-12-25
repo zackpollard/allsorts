@@ -21,8 +21,10 @@ class LiveSample {
     required this.at,
     this.incoming,
     this.averageIncoming,
+    this.busy,
     this.bitrate,
     this.behindLive,
+    this.position,
     this.buffered,
   });
 
@@ -30,8 +32,10 @@ class LiveSample {
     at: at,
     incoming: incoming,
     averageIncoming: averageIncoming,
+    busy: busy,
     bitrate: bitrate,
     behindLive: behindLive,
+    position: position,
     buffered: buffered,
   );
 
@@ -43,12 +47,22 @@ class LiveSample {
   /// The same over some [incomingSpan], for people to read. Unknown for the first moments after a new start.
   final int? averageIncoming;
 
+  /// The share of the time since the look before in which something was coming in.
+  final double? busy;
+
   /// Bits per second a video that is still being made really has, from the sizes and lengths of its newest pieces.
   final int? bitrate;
 
   /// From the picture on screen to the newest there is on the server, of a video that is still being made.
   final Duration? behindLive;
+  final Duration? position;
   final Duration? buffered;
+
+  /// Up to where the video has come in.
+  Duration? get loaded => switch ((position, buffered)) {
+    (final position?, final buffered?) => position + buffered,
+    _ => null,
+  };
 }
 
 /// A video that has an end. [isWhole] says that it is played as it is, and not in pieces that the server makes of it.
@@ -98,7 +112,7 @@ class LiveStats {
   String? _videoId;
   bool _isMeasuring = false;
   bool _isWeighing = false;
-  ({LiveView view, int bytes, DateTime at})? _received;
+  ({LiveView view, int bytes, Duration? busy, DateTime at})? _received;
   ({LiveView view, BufferGauge growing, FileGauge whole})? _buffer;
 
   /// A video in pieces takes a list of them to work out, and how far the server has come with it. Nobody asks for these
@@ -197,14 +211,16 @@ class LiveStats {
     final pieces = [...?growing?.newest(liveBitrateSpan)];
     // The clock of a TV can be put right at any moment.
     final before = samples.value.where((look) => look.at.isBefore(at) && at.difference(look.at) <= liveStatsWindow);
-    final incoming = _getIncoming(view, arrival?.received, at);
+    final (:incoming, :busy) = _getIncoming(view, arrival, at);
     final bitrate = _getBitrate(pieces);
     final sample = LiveSample(
       at: at,
       incoming: incoming,
+      busy: busy,
       averageIncoming: _Stretch.endingWith([...before, LiveSample(at: at, incoming: incoming)]).getAverage(),
       bitrate: bitrate,
       behindLive: edge == null || position == null || view.jumps == null ? null : _atLeastZero(edge - position),
+      position: position,
       buffered: arrival?.buffered ?? _gaugeBuffer(view, arrival, position, bitrate, at),
     );
     samples.value = [...before, sample];
@@ -227,15 +243,23 @@ class LiveStats {
 
   /// After a jump or with a new player, much comes in at once that says nothing about the time before. And when nobody
   /// looked for a while, nobody knows when it came.
-  int? _getIncoming(LiveView view, int? bytes, DateTime at) {
-    final last = _received;
-    _received = bytes == null || view.jumps == null ? null : (view: view, bytes: bytes, at: at);
+  ({int? incoming, double? busy}) _getIncoming(LiveView view, Arrival? arrival, DateTime at) {
+    const nothing = (incoming: null, busy: null);
+    final (last, bytes, busy) = (_received, arrival?.received, arrival?.busy);
+    _received = bytes == null || view.jumps == null ? null : (view: view, bytes: bytes, busy: busy, at: at);
     if (bytes == null || last == null || last.view != view || bytes < last.bytes || !at.isAfter(last.at)) {
-      return null;
+      return nothing;
     }
 
     final passed = at.difference(last.at);
-    return passed > liveStatsGap ? null : _perSecond(bytes - last.bytes, passed);
+    return passed > liveStatsGap
+        ? nothing
+        : (
+            incoming: _perSecond(bytes - last.bytes, passed),
+            busy: busy == null || last.busy == null
+                ? null
+                : min(1, (busy - last.busy!).inMicroseconds / passed.inMicroseconds),
+          );
   }
 
   /// For players that do not say how much they have. After a jump they start over.

@@ -111,7 +111,7 @@ class DevicePreferences {
   DevicePreferences(KeyValueStore store, {DeviceUse use = DeviceUse.shared})
     : quality = Setting.quality(store, 'max_bitrate', initial: Quality.best),
       qualityAway = Setting.quality(store, 'max_bitrate_away', initial: Quality.automatic),
-      qualityCostly = Setting.quality(store, 'max_bitrate_costly', initial: const Quality.upTo(costlyBitrate)),
+      qualityCostly = Setting.quality(store, 'max_bitrate_costly', initial: Quality.automatic),
       pictureShape = Setting.choice(store, 'picture_shape', PictureShape.values, initial: PictureShape.fit),
       isScreenFollowing = Setting.flag(store, 'screen_follows_film', initial: true),
       maxAudioChannels = Setting.limit(store, 'max_audio_channels'),
@@ -127,7 +127,7 @@ class DevicePreferences {
         initial: DrawnInSubtitles.pictures,
       ),
       musicQuality = Setting.quality(store, 'max_music_bitrate', initial: Quality.best),
-      musicQualityCostly = Setting.quality(store, 'max_music_bitrate_costly', initial: Quality.best),
+      musicQualityCostly = Setting.quality(store, 'max_music_bitrate_costly', initial: Quality.automatic),
       hasLevelPulls = Setting.flag(store, 'level_pulls', initial: true),
       isGoingSmall = Setting.flag(store, 'small_window', initial: true),
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),

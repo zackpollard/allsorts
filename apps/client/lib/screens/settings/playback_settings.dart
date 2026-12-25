@@ -31,9 +31,15 @@ class PlaybackSettings extends StatelessWidget {
         title: t('playback'),
         rows: [
           if (canConvert) ...[
-            _qualityRow(device.quality, label: t('quality_home')),
-            _qualityRow(device.qualityAway, label: t('quality_away')),
-            if (platform.network != null) _qualityRow(device.qualityCostly, label: t('quality_costly')),
+            // Only what can be on mobile data has a Wi-Fi that is worth a word.
+            if (platform.network == null) ...[
+              qualityRow(device.quality, label: t('quality_home')),
+              qualityRow(device.qualityAway, label: t('quality_away')),
+            ] else ...[
+              qualityRow(device.quality, label: t('quality_home_wifi')),
+              qualityRow(device.qualityAway, label: t('quality_away_wifi')),
+              qualityRow(device.qualityCostly, label: t('quality_costly'), mostByItself: mostCostlyBitrate),
+            ],
             SettingRow(label: t('converting'), icon: AppIcons.settings, onSelect: _openConverting),
           ],
           if (profile.canChange) SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
@@ -96,14 +102,6 @@ class PlaybackSettings extends StatelessWidget {
       ),
     );
   }
-
-  SettingRow _qualityRow(Setting<Quality> setting, {required String label}) => SettingRow.choice(
-    setting,
-    label: label,
-    icon: AppIcons.quality,
-    choices: [setting.initial.most == null ? setting.initial : Quality.best, ...qualitySteps.map(Quality.upTo)],
-    describe: describeQuality,
-  );
 
   SettingRow _skipRow(Observable<String> setting, {required String label}) => SettingRow.choice(
     setting,
@@ -187,6 +185,29 @@ class PlaybackSettings extends StatelessWidget {
   }
 }
 
+/// Where every byte costs something, it says what an hour takes, and how much that is at the most when the quality follows
+/// the line: [mostByItself].
+SettingRow qualityRow(
+  Setting<Quality> setting, {
+  required String label,
+  List<int> steps = qualitySteps,
+  int? mostByItself,
+}) => SettingRow.choice(
+  setting,
+  label: label,
+  icon: AppIcons.quality,
+  choices: [Quality.best, Quality.automatic, ...steps.map(Quality.upTo)],
+  describe: describeQuality,
+  explain: (quality) {
+    final most = quality.isAutomatic ? mostByItself : quality.most;
+    return mostByItself == null || most == null
+        ? null
+        : t(quality.isAutomatic ? 'data_an_hour_up_to' : 'data_an_hour', {
+            'size': formatSize(most * Duration.secondsPerHour ~/ 8),
+          });
+  },
+);
+
 /// Offers only what is less than the file itself has. Returns null when dismissed.
 Future<Quality?> chooseQuality(BuildContext context, Quality current, {int? fileBitrate}) async {
   final choice = await showOptions(
@@ -196,6 +217,7 @@ Future<Quality?> chooseQuality(BuildContext context, Quality current, {int? file
     options: [
       for (final quality in [
         Quality.best,
+        Quality.automatic,
         ...listQualities(chosen: current.most, fileBitrate: fileBitrate).map(Quality.upTo),
       ])
         Option(value: quality, label: describeQuality(quality)),
