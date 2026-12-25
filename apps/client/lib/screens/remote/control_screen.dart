@@ -370,7 +370,7 @@ class _ControlsState extends State<_Controls> {
         icon: AppIcons.number,
         onSelect: () => unawaited(_dial()),
       ),
-    if (_remote.can(GeneralCommandType.guide))
+    if (_remote.can(GeneralCommandType.guide) && _hasLiveTv)
       RowAction(label: t('guide'), icon: AppIcons.guide, onSelect: () => unawaited(_remote.open(Place.guide))),
     if (!HandPad.isFor(_remote) && _hasQueue)
       RowAction(label: t('queue'), icon: AppIcons.queue, onSelect: () => unawaited(_chooseFromQueue())),

@@ -299,6 +299,15 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('offers no guide where there is no live TV', (tester) async {
+      final ctx = await control(tester);
+
+      expect(find.text('Type'), findsOneWidget);
+      expect(find.text('Number'), findsNothing);
+      expect(find.text(t('guide')), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('goes to a channel by its number, and to the guide', (tester) async {
       final ctx = LiveTvServer(tester, answers: answersWith([newTv()])).context;
       await ctx.start(phone: _phone, edges: _edges);
