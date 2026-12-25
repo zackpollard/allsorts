@@ -242,8 +242,18 @@ class Casts {
   /// A new one in place of the last. Null when yet another was chosen before that was gone.
   Future<CastLink?> _enter(_Cast cast) async {
     final turn = ++_turns;
-    await _link?.leave().timeout(castReportLimit + castStopLimit, onTimeout: () {});
-    return turn == _turns ? _link = _create(cast) : null;
+    final last = _link;
+    // Nobody waits longer for a device that hangs.
+    await last?.leave().timeout(castReportLimit + castStopLimit, onTimeout: () {});
+    if (turn != _turns) {
+      return null;
+    }
+
+    if (last?.device.id == cast.device.id) {
+      // Its page may still be on its way. That is for the new one now, and not to be ended.
+      last!.stage.leave();
+    }
+    return _link = _create(cast);
   }
 
   CastLink _create(_Cast cast) {

@@ -58,7 +58,7 @@ class CastLink implements RemoteLink {
   /// bits per second a version of a title has. [onLeft] hears that the device is let go of, and whether it is done with:
   /// nothing plays there that was sent from here.
   CastLink({
-    required CastNeighbour device,
+    required this.device,
     required CastStage Function({
       required void Function(CastMessage message) onSaid,
       required void Function(CastChange change) onChanged,
@@ -72,8 +72,7 @@ class CastLink implements RemoteLink {
     required Future<void> Function({required bool isDone}) onLeft,
     required Duration Function() steady,
     required Logger logger,
-  }) : _device = device,
-       _isReported = isReported,
+  }) : _isReported = isReported,
        _findRate = findRate,
        _onStep = onStep,
        _onTrouble = onTrouble,
@@ -93,7 +92,7 @@ class CastLink implements RemoteLink {
     GeneralCommandType.setSubtitleStreamIndex,
   ];
 
-  final CastNeighbour _device;
+  final CastNeighbour device;
   final Future<bool> Function(String itemId) _isReported;
   final Future<int?> Function(String itemId, {String? sourceId}) _findRate;
   final void Function(CastStep step) _onStep;
@@ -195,9 +194,9 @@ class CastLink implements RemoteLink {
     final film = _film;
     final volume = stage.volume;
     return SessionInfoDto({
-      'Id': _device.id,
-      'DeviceId': _device.id,
-      'DeviceName': _device.name,
+      'Id': device.id,
+      'DeviceId': device.id,
+      'DeviceName': device.name,
       'SupportsRemoteControl': true,
       'SupportedCommands': [for (final command in _commands) command.value],
       if (film != null) ...{
@@ -512,7 +511,7 @@ class CastLink implements RemoteLink {
   });
 
   Future<void> _checkFit(List<BaseItemDto> items) async {
-    if (items.map(_device.findObstacle).nonNulls.firstOrNull case final CastTrouble trouble) {
+    if (items.map(device.findObstacle).nonNulls.firstOrNull case final CastTrouble trouble) {
       await _refuse(trouble, 'This does not go there');
     }
   }

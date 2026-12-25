@@ -118,11 +118,13 @@ class CastStage {
 
   Future<void> setMuted({required bool isMuted}) async => (await _device!).setMuted(isMuted: isMuted);
 
-  /// Ends our page, so that the device is free, and lets go of it.
-  Future<void> clear() async {
+  /// Ends our page, so that the device is free, and lets go of it. Nobody waits long for that.
+  Future<void> clear() => _clear().timeout(castStopLimit, onTimeout: () {});
+
+  Future<void> _clear() async {
     try {
       // One that is on its way would come when nobody is there to end it.
-      await _launching?.timeout(castStopLimit);
+      await _launching;
       if (_page case final CastPage page) {
         final device = await _device!.timeout(answerLimit);
         await device.stop(page);

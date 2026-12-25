@@ -607,6 +607,37 @@ void main() {
         expect(ctx.device.page, isNull);
       });
     }
+
+    check('before a page that takes long ends that when it comes', (ctx) async {
+      ctx.device.delay = second * 8;
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second * 2);
+
+      ctx.sut.release();
+      await ctx.time.pass(second * 5);
+      expect(ctx.ended, ['cast-token-1']);
+      await ctx.time.pass(second * 3);
+
+      expect(await done, isFalse);
+      expect(ctx.device.page, isNull);
+      expect(ctx.deviceWords(), contains('STOP'));
+      expect(ctx.device.lines, 0);
+    });
+
+    check('before a page that takes long does not end it for whoever chooses the same again', (ctx) async {
+      ctx.device.delay = second * 8;
+      unawaited(ctx.sut.cast(den, mayTrust: ctx.ask));
+      await ctx.time.pass(second);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second * 20);
+
+      expect(await done, isTrue);
+      expect(ctx.deviceWords(), isNot(contains('STOP')));
+      expect(ctx.last!.step, CastStep.ready);
+    });
   });
 
   group('watching here', () {
