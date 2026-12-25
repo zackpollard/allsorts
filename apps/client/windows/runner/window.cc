@@ -6,7 +6,9 @@
 #include <string_view>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "graphics_watch.h"
 #include "message_loop.h"
+#include "next_copy.h"
 #include "resource.h"
 #include "window_place.h"
 
@@ -16,6 +18,8 @@ namespace {
 constexpr DWORD kCloseLimit = 5'000;
 constexpr int kSmallestWidth = 640;
 constexpr int kSmallestHeight = 360;
+
+constexpr UINT kGraphicsLostMessage = WM_APP + 3;
 
 // The same as `Palette.background`, so that nobody sees an empty window before the first picture.
 constexpr COLORREF kBackground = RGB(0x0A, 0x0D, 0x13);
@@ -120,6 +124,7 @@ void Window::AddFlutter(const WindowPlace& place) {
   // The newer renderer makes everything that it may ever need before the first picture, for which people would wait twice
   // as long.
   project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
+  watch_graphics(handle_, kGraphicsLostMessage);
   flutter_ = std::make_unique<flutter::FlutterViewController>(area.right, area.bottom, project);
   flutter::FlutterEngine* engine = flutter_->engine();
   RegisterPlugins(engine);
@@ -144,6 +149,9 @@ void Window::ShowFirst(WindowPlace place) {
   }
 
   ShowWindow(handle_, show_);
+  if (is_next_copy()) {
+    SetForegroundWindow(goes_to_front() ? handle_ : front_);
+  }
   // Put away by whoever has it started. It does not know yet how it looks when someone gets it back.
   if (IsIconic(handle_) && place.is_maximized && !place.is_full_screen) {
     place.Give(handle_);
@@ -178,6 +186,20 @@ void Window::LeaveNow() {
   Leave();
   run_until(has_left_, kCloseLimit);
   full_screen_->SavePlace();
+}
+
+void Window::StartAnew() {
+  sleep_->Begin();
+  wait_for_graphics(is_leaving_);
+  // Someone may have closed it meanwhile.
+  if (is_leaving_) {
+    return;
+  }
+
+  // The next copy would let this one be when it answers that it is there.
+  is_leaving_ = true;
+  start_next_copy(handle_);
+  End();
 }
 
 LRESULT CALLBACK Window::OnMessage(HWND handle, UINT message, WPARAM wide, LPARAM low) {
@@ -260,6 +282,10 @@ LRESULT Window::Answer(UINT message, WPARAM wide, LPARAM low) {
     case MediaControls::kButtonMessage:
     case MediaControls::kPlaceMessage:
       controls_->PassOn(message, low);
+      return 0;
+
+    case kGraphicsLostMessage:
+      StartAnew();
       return 0;
 
     case WM_SYSCOMMAND: {

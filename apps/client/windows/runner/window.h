@@ -39,8 +39,13 @@ class Window {
   // The system ends every program as soon as this returns.
   void LeaveNow();
 
+  // For when Flutter can no longer draw. The next copy has what was on again, paused, and opens where this one is.
+  void StartAnew();
+
   HWND handle_ = nullptr;
   int show_;
+  // Whoever types in another window keeps the keys when the next copy opens. Flutter takes them as soon as it is there.
+  HWND front_ = GetForegroundWindow();
   bool is_leaving_ = false;
   bool has_left_ = false;
   std::unique_ptr<flutter::FlutterViewController> flutter_;

@@ -8,6 +8,8 @@
 
 #include <string>
 
+#include "next_copy.h"
+
 namespace {
 
 constexpr INT_PTR kLargestShellError = 32;
@@ -55,6 +57,10 @@ Device::Device(flutter::BinaryMessenger* messenger, HWND view)
 void Device::Answer(const flutter::MethodCall<flutter::EncodableValue>& call, std::unique_ptr<Result> result) {
   if (call.method_name() == "folders") {
     return result->Success(find_folders());
+  }
+
+  if (call.method_name() == "isComingBack") {
+    return result->Success(is_next_copy());
   }
 
   if (call.method_name() == "keepScreenOn") {

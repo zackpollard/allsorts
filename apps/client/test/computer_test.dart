@@ -30,7 +30,7 @@ void main() {
 
     test('refuses a folder that another copy uses, and takes it once that is gone', () async {
       final other = await lockElsewhere();
-      await expectLater(lockFolder(computer.home), throwsStateError);
+      await expectLater(lockFolder(computer.home, patience: Duration.zero), throwsStateError);
 
       other.kill();
       await other.exitCode;
@@ -42,6 +42,13 @@ void main() {
         '${computer.home.path}/lock',
       ]);
       expect(next.stderr, contains('BlockingIOError'));
+    }, skip: Platform.isWindows);
+
+    test('waits for a copy that is just closing', () async {
+      final other = await lockElsewhere();
+      Timer(const Duration(milliseconds: 200), other.kill);
+
+      await expectLater(lockFolder(computer.home), completes);
     }, skip: Platform.isWindows);
   });
 

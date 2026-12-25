@@ -1,5 +1,6 @@
 #include "see_through.h"
 
+#include <atomic>
 #include <mutex>
 
 using Microsoft::WRL::ComPtr;
@@ -15,7 +16,9 @@ using MakeSurface = HRESULT(STDMETHODCALLTYPE*)(IDXGIFactory2*, IUnknown*, HWND,
 constexpr size_t kMakeSurface = 15;
 
 MakeSurface make_as_before = nullptr;
-HWND view_of_flutter = nullptr;
+void (*meet_device)(IUnknown*) = nullptr;
+// Null until its surface is to be seen through.
+std::atomic<HWND> view_of_flutter = nullptr;
 HWND listener = nullptr;
 UINT news = 0;
 
@@ -33,6 +36,7 @@ HRESULT STDMETHODCALLTYPE make_surface(IDXGIFactory2* factory, IUnknown* device,
                                        const DXGI_SWAP_CHAIN_DESC1* wish,
                                        const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* full_screen, IDXGIOutput* output,
                                        IDXGISwapChain1** made) {
+  meet_device(device);
   if (window != view_of_flutter) {
     return make_as_before(factory, device, window, wish, full_screen, output, made);
   }
@@ -61,30 +65,30 @@ HRESULT STDMETHODCALLTYPE make_surface(IDXGIFactory2* factory, IUnknown* device,
 
 }  // namespace
 
-bool make_see_through(HWND view, HWND window, UINT message) {
-  view_of_flutter = view;
-  listener = window;
-  news = message;
-  if (make_as_before != nullptr) {
-    return true;
-  }
-
+void watch_requests(void (*meet)(IUnknown* device)) {
   ComPtr<IDXGIFactory2> factory;
   if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory)))) {
-    return false;
+    return;
   }
 
   // All factories of this program share one table of functions.
   MakeSurface* place = reinterpret_cast<MakeSurface*>(*reinterpret_cast<void***>(factory.Get()) + kMakeSurface);
   DWORD rights;
   if (!VirtualProtect(place, sizeof(*place), PAGE_READWRITE, &rights)) {
-    return false;
+    return;
   }
 
+  meet_device = meet;
   make_as_before = *place;
   *place = make_surface;
   VirtualProtect(place, sizeof(*place), rights, &rights);
-  return true;
+}
+
+bool make_see_through(HWND view, HWND window, UINT message) {
+  listener = window;
+  news = message;
+  view_of_flutter = view;
+  return make_as_before != nullptr;
 }
 
 ComPtr<IDXGISwapChain1> see_through_surface() {

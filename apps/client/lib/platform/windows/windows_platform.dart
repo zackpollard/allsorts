@@ -31,6 +31,7 @@ class WindowsPlatform extends ComputerPlatform {
     required super.http,
     required VideoLayer layer,
     required this.player,
+    required this.isComingBack,
   }) : _layer = layer;
 
   /// By then the first page is there. Whoever plays something sooner has it loaded sooner.
@@ -49,6 +50,7 @@ class WindowsPlatform extends ComputerPlatform {
     final files = await computer.openFolders();
     final layer = VideoLayer(shaders: Directory('${files.cache.path}\\shaders'));
     await layer.findHdr();
+    final isComingBack = (await Computer.channel.invokeMethod<bool>('isComingBack'))!;
     final player = LatePlayer(
       () async => switch (await openMpv(logger)) {
         final Mpv mpv => MpvPlayer(mpv, screen: layer, logger: logger),
@@ -56,7 +58,14 @@ class WindowsPlatform extends ComputerPlatform {
       },
     );
     Timer(_patience, player.load);
-    return WindowsPlatform._(computer: computer, files: files, http: http, layer: layer, player: player);
+    return WindowsPlatform._(
+      computer: computer,
+      files: files,
+      http: http,
+      layer: layer,
+      player: player,
+      isComingBack: isComingBack,
+    );
   }
 
   final VideoLayer _layer;
@@ -69,6 +78,10 @@ class WindowsPlatform extends ComputerPlatform {
 
   @override
   final LatePlayer player;
+
+  /// The app starts itself anew when the driver of the graphics chip has, because Flutter then draws no more.
+  @override
+  final bool isComingBack;
 
   @override
   Observable<bool> get hasSoundOutput => player.hasSoundOutput;

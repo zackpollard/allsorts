@@ -11,6 +11,10 @@
 // it. ANGLE, through which Flutter draws, would ask for the right kind by itself if it was told to, but Flutter has no
 // way to tell it. So the request is answered in the place of Windows, the way ANGLE would have asked.
 
+// Sees every such request from now on, and tells [meet] whose it is before passing it on. To be called before Flutter is
+// there, because that asks on a thread of its own.
+void watch_requests(void (*meet)(IUnknown* device));
+
 // From the next surface on that Flutter asks for [view], which it does when that changes size. Whenever there is
 // another one, [window] gets [message]. Returns false where this cannot be done.
 bool make_see_through(HWND view, HWND window, UINT message);

@@ -1,6 +1,7 @@
 @TestOn('windows')
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -129,19 +130,20 @@ void main() {
     expect(age.inMilliseconds, inInclusiveRange(1, const Duration(minutes: 10).inMilliseconds));
   });
 
-  test('a folder that another copy uses is refused', () async {
+  test('a folder that another copy uses is refused until that one is gone', () async {
     final computer = PretendComputer();
     final other = await File('${computer.home.path}/lock').open(mode: FileMode.write);
     await other.lock();
 
-    await expectLater(lockFolder(computer.home), throwsStateError);
-    await other.close();
+    await expectLater(lockFolder(computer.home, patience: Duration.zero), throwsStateError);
 
+    // The end of a copy that is just closing.
+    Timer(const Duration(milliseconds: 200), other.close);
     await expectLater(lockFolder(computer.home), completes);
   });
 
   test('keeps sign-ins sealed, and says that nothing plays yet', () async {
-    final computer = PretendComputer(answers: const {'isInHdr': false});
+    final computer = PretendComputer(answers: const {'isInHdr': false, 'isComingBack': false});
     final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
 
     await sut.store.write('token', 'secret');
@@ -157,7 +159,7 @@ void main() {
     (true, [VideoRangeType.hdr10, VideoRangeType.hlg]),
   ]) {
     test('has ${isInHdr ? 'HDR where the display gets it' : 'no HDR where it is switched off'}', () async {
-      PretendComputer(answers: {'isInHdr': isInHdr});
+      PretendComputer(answers: {'isInHdr': isInHdr, 'isComingBack': false});
 
       final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
 
@@ -166,8 +168,18 @@ void main() {
     });
   }
 
+  for (final isComingBack in [true, false]) {
+    test('says when it was ${isComingBack ? '' : 'not '}started by the copy before it', () async {
+      PretendComputer(answers: {'isInHdr': false, 'isComingBack': isComingBack});
+
+      final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
+
+      expect(sut.isComingBack, isComingBack);
+    });
+  }
+
   test('closes its window to end the app', () async {
-    final computer = PretendComputer(answers: const {'isInHdr': false});
+    final computer = PretendComputer(answers: const {'isInHdr': false, 'isComingBack': false});
     final sut = await WindowsPlatform.load(MemoryLogger(), http: HttpClient(), openMpv: (_) async => null);
 
     await sut.exit();
