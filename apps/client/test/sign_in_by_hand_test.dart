@@ -709,6 +709,25 @@ void main() {
       });
     }
 
+    testWidgets('leaves the button in sight when the faces come later', (tester) async {
+      const phone = Size(360, 640);
+      final people = Completer<Object?>();
+      final ctx = await _start(tester, isSignedIn: true, phone: phone, answers: {'GET /Users/Public': people});
+      addPerson(tester.element(find.byType(HomeShell)));
+      await ctx.openKeyboard(height: 270);
+      expect(find.byType(Face), findsNothing);
+
+      people.complete([_zed, _amy, _tom]);
+      await ctx.settle();
+
+      expect(find.byType(Face), findsNWidgets(2));
+      expect(
+        tester.getBottomLeft(find.widgetWithText(BroadButton, 'Sign in')).dy,
+        lessThanOrEqualTo(phone.height - 270),
+      );
+      await ctx.finish();
+    });
+
     testWidgets('leaves what was typed when the phone is turned', (tester) async {
       final ctx = await _start(tester);
       await ctx.tap('Home');

@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../constants.dart';
 import '../input/front_screen.dart';
 import '../input/hands.dart';
 import '../input/shortcuts.dart';
@@ -56,6 +59,21 @@ class DeskText extends StatefulWidget {
       SelectionChangedCause.keyboard,
     );
     return field != null;
+  }
+
+  /// Scrolls to the one in use, with what belongs below it. Flutter does so when it gets the focus or the keyboard comes,
+  /// but not when something above it has grown.
+  static void showInUse() {
+    if (inUse case EditableTextState(:final renderEditable, :final textEditingValue, :final widget)) {
+      final caret = renderEditable.getLocalRectForCaret(
+        TextPosition(offset: max(0, textEditingValue.selection.extentOffset)),
+      );
+      renderEditable.showOnScreen(
+        rect: widget.scrollPadding.inflateRect(caret),
+        duration: scrollDuration,
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   final TextEditingController controller;

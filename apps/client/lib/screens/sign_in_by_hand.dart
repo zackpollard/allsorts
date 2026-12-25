@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../app.dart';
 import '../components/button_row.dart';
 import '../components/card_row.dart';
+import '../components/desk_text.dart';
 import '../components/face.dart';
 import '../components/face_grid.dart';
 import '../components/load_view.dart';
@@ -507,6 +508,7 @@ class _SignInFormState extends State<_SignInForm> {
     duration: MediaQuery.reduceMotionOf(context) ? Duration.zero : scrollDuration,
     curve: Curves.easeOutCubic,
     alignment: Alignment.topCenter,
+    onEnd: DeskText.showInUse,
     child: widget.others.isEmpty
         ? const SizedBox(width: double.infinity)
         : Padding(
