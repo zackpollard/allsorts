@@ -396,6 +396,58 @@ void main() {
     });
   });
 
+  group('on a low page no button lies on another', () {
+    for (final (phone, textScale) in const [
+      (Size(844, 390), 1.0),
+      (Size(667, 375), 1.0),
+      (Size(640, 360), 1.0),
+      (Size(568, 320), 1.0),
+      (Size(844, 390), 1.3),
+      (Size(640, 360), 1.3),
+      (Size(844, 390), 2.0),
+      (Size(640, 360), 2.0),
+    ]) {
+      for (final edges in const [EdgeInsets.only(left: 47, bottom: 21), EdgeInsets.only(right: 47, bottom: 21)]) {
+        final side = edges.left > 0 ? 'left' : 'right';
+        final where = 'on $phone with texts at $textScale and a notch at the $side';
+
+        void expectApart(TestContext ctx) {
+          final offer = ctx.tester.getRect(find.byType(WhiteOffer));
+          for (final sign in [find.byIcon(AppIcons.pause), skip(isForward: false), skip(isForward: true)]) {
+            final step = ctx.tester.getRect(find.ancestor(of: sign, matching: find.byType(HandButton)));
+            expect(step.overlaps(offer), isFalse, reason: '$step is on $offer');
+            expect(step.top, greaterThan(ctx.tester.getRect(button(AppIcons.lockOpen)).bottom));
+          }
+          expectTargets(ctx.tester);
+        }
+
+        testWidgets('$where, at the end of an episode', (tester) async {
+          final ctx = await watch(tester, phone: phone, textScale: textScale, edges: edges);
+          ctx.platform.player.sessions.last.position = episodeLength - const Duration(seconds: 20);
+          await ctx.settle();
+          expect(find.text('Up next in 0:20'), findsOneWidget);
+
+          expectApart(ctx);
+          await ctx.finish();
+        });
+
+        testWidgets('$where, behind live', (tester) async {
+          final server = LiveTvServer(tester);
+          final ctx = server.context;
+          ctx.platform.relay = FakeRelay();
+          await ctx.start(phone: phone, textScale: textScale, edges: edges);
+          await ctx.play(newChannel(2));
+          ctx.platform.player.sessions.last.position = const Duration(minutes: 1);
+          await ctx.settle();
+          expect(find.text('Go to live'), findsOneWidget);
+
+          expectApart(ctx);
+          await ctx.finish();
+        });
+      }
+    }
+  });
+
   group('on a tablet', () {
     testWidgets('held upright the picture can take the whole page, which such a device does not turn', (tester) async {
       final ctx = await watch(tester, phone: const Size(820, 1180));

@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_tiles.dart';
 import '../../components/pressable.dart';
+import '../../components/room.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -140,8 +141,8 @@ class WhiteOffer extends StatelessWidget {
     ),
   };
 
-  /// With what may stand above it, at the usual size of texts.
-  static const height = 60.0;
+  /// With a gap above it, at the usual size of texts.
+  static const height = BroadButton.height + 8;
   static const _dismissSize = 48.0;
 
   final IconData icon;
@@ -165,48 +166,59 @@ class WhiteOffer extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    container: true,
-    explicitChildNodes: true,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: 6,
-      children: [
-        if (note case final String note)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
-            child: Text(note, style: TextStyles.small.copyWith(color: Palette.text)),
-          ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            if (onDismiss != null)
-              HandButton.tool(
-                HandTool(icon: AppIcons.close, label: t('hide'), onPress: onDismiss),
-                size: _dismissSize,
-                iconSize: 22,
-                ground: Palette.scrim,
-              ),
-            Flexible(
-              child: RemoteArea(
-                focusNode: focusNode,
-                onPress: _onPress,
-                child: Pressable(
-                  onPress: onAccept,
-                  child: IntrinsicWidth(
-                    child: BroadButton(icon: Icon(icon), label: label, isFocused: true),
-                  ),
-                ),
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final parts = [
+      if (note case final String note)
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(color: Palette.scrim, borderRadius: BorderRadius.circular(Sizes.radius)),
+          child: Text(note, style: TextStyles.small.copyWith(color: Palette.text)),
         ),
-      ],
-    ),
+      _buildButtons(),
+    ];
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      explicitChildNodes: true,
+      // On a low page all of it is in one line, because what stands in the middle of that is close above.
+      child: Room.of(context).isLow
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: parts),
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 6,
+              children: parts,
+            ),
+    );
+  }
+
+  Widget _buildButtons() => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 8,
+    children: [
+      if (onDismiss != null)
+        HandButton.tool(
+          HandTool(icon: AppIcons.close, label: t('hide'), onPress: onDismiss),
+          size: _dismissSize,
+          iconSize: 22,
+          ground: Palette.scrim,
+        ),
+      Flexible(
+        child: RemoteArea(
+          focusNode: focusNode,
+          onPress: _onPress,
+          child: Pressable(
+            onPress: onAccept,
+            child: IntrinsicWidth(
+              child: BroadButton(icon: Icon(icon), label: label, isFocused: true),
+            ),
+          ),
+        ),
+      ),
+    ],
   );
 }
 

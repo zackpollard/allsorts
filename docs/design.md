@@ -590,6 +590,7 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 - **"Go to live" leaves after 8 seconds**, unlike "Next episode", because someone who went back on purpose watches a whole programme behind live. It comes with the controls from then on.
 - **Subtitles shrink more slowly than the picture**, by its size to the power of 0.6. A picture across a phone is a third as wide as a page on a computer. As large as there the words would cover it, and a third as large nobody could read them.
 - **What holds the device is given back by one thing** (`ScreenHold`): how it turns, its bars, its brightness. It lives as long as the page of the video.
+- **The buttons in the middle keep clear of the white one also while there is none** (`HandControls`). It comes by itself, and if they moved out of its way only then, a finger on its way to "on" would start the next episode.
 - **Full screen turns a phone until somebody holds it that way.** From then on Android turns it by itself again (`Turn.kt`), or the picture would stay on its side for someone who sits up.
 
 ### Live TV under a finger

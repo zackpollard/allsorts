@@ -70,7 +70,8 @@ class BroadButton extends StatelessWidget {
   /// Between two of them.
   static const gap = 10.0;
 
-  static const _height = 52.0;
+  /// At the usual size of texts.
+  static const height = 52.0;
   static const _padding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
 
   final Widget? icon;
@@ -98,8 +99,8 @@ class BroadButton extends StatelessWidget {
       label: [label, ?detail].join(', '),
       isFocused: isFocused,
       isOn: isOn,
-      height: _height,
-      width: isIconOnly ? _height : 0,
+      height: height,
+      width: isIconOnly ? height : 0,
       padding: _padding,
       child: Row(
         mainAxisAlignment: isCentered ? MainAxisAlignment.center : MainAxisAlignment.start,

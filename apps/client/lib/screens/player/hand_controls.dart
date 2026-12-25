@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
+import '../../components/button_tiles.dart';
 import '../../components/channel_logo.dart';
 import '../../components/edges.dart';
 import '../../components/observe.dart';
@@ -93,6 +94,15 @@ class HandControls extends StatelessWidget {
 
   static const _lineHeight = 48.0;
   static const _lineGap = 2.0;
+
+  /// The button in the middle, which is the largest, and how much of what it leaves is above it.
+  static const _middle = 76.0;
+  static const _aboveMiddle = 0.46;
+
+  /// Where the buttons in the middle of a page begin that is all picture. They keep clear of a [WhiteOffer] also while
+  /// there is none, so that they do not move when it comes, just before a finger is there.
+  static double _middleTopIn(BuildContext context, double height) =>
+      min((height - _middle) * _aboveMiddle, height - footIn(context) - BroadButton.height - _middle);
 
   final VideoStage stage;
 
@@ -397,13 +407,17 @@ class _Over extends StatelessWidget {
             ],
           ),
         ),
-        Align(
-          alignment: const Alignment(0, -0.08),
-          child: unlessLooking(
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 56,
-              children: controls._buildSteps(context, middle: 76, size: 60, ground: Palette.scrim),
+        Positioned(
+          top: HandControls._middleTopIn(context, stage.picture.height),
+          left: 0,
+          right: 0,
+          child: Center(
+            child: unlessLooking(
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 56,
+                children: controls._buildSteps(context, middle: HandControls._middle, size: 60, ground: Palette.scrim),
+              ),
             ),
           ),
         ),
