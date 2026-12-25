@@ -50,11 +50,13 @@ class MusicView extends StatelessWidget {
         initialId: profile.custom(LibrarySection.startSettingFor(view)).value,
         tabs: [
           for (final MapEntry(key: id, value: label) in describeMusicTabs().entries)
-            ViewTab(id: id, label: label, builder: (node) => _tab(_kinds[id], node)),
+            ViewTab(id: id, label: label, hasTools: _hasTools(_kinds[id]), builder: (node) => _tab(_kinds[id], node)),
         ],
       ),
     );
   }
+
+  static bool _hasTools(MusicKind? kind) => kind != null && (kind.sorts.isNotEmpty || kind.filterGroups.isNotEmpty);
 
   Widget _tab(MusicKind? kind, FocusNode node) => kind == null
       ? SuggestionsView(viewId: view.id!, focusNode: node)

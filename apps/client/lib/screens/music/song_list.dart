@@ -12,6 +12,7 @@ import '../../components/edges.dart';
 import '../../components/highlight_scroll.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/measured.dart';
 import '../../components/message_panel.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
@@ -51,6 +52,7 @@ class SongList extends StatefulWidget {
     this.emptyMessage,
     this.emptyAction,
     this.padding,
+    this.head,
     this.pull,
     this.taking,
     this.isFitted = false,
@@ -92,6 +94,9 @@ class SongList extends StatefulWidget {
 
   /// Around the rows. The margins of the page, unless told otherwise.
   final EdgeInsetsGeometry? padding;
+
+  /// Stands above the songs and scrolls away with them. The remote gets there through whoever shows it.
+  final Widget? head;
 
   /// Where there are fingers, rows have a grip with it. Where the row goes is told by [highlight].
   final RowPull? pull;
@@ -137,6 +142,11 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
   late double _rowHeight;
   late double _headingHeight;
   late EdgeInsets _padding;
+  final _headNode = FocusNode(canRequestFocus: false, skipTraversal: true);
+  final _headKey = GlobalKey();
+
+  /// Of what stands above the songs, once that was laid out.
+  double _headHeight = 0;
 
   /// The song that the mouse brought the highlight to. The list stays where it is for that.
   int? _pointed;
@@ -150,13 +160,16 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
     lift: _lift,
     boxOf: () =>
         (box: context.findRenderObject()! as RenderBox, height: _scroll.position.viewportDimension - _scroll.lower),
-    topOf: (index) => _padding.top + index * _rowHeight - _scroll.offset,
+    topOf: (index) => _top + index * _rowHeight - _scroll.offset,
     onChange: () => setState(() {}),
     onMove: _pullTo,
     scrollBy: (distance) => _scroll.jumpTo((_scroll.offset + distance).clamp(0, _scroll.position.maxScrollExtent)),
   );
 
   bool get _isPulling => _pulledRow?.top != null;
+
+  /// Above the first song.
+  double get _top => _headHeight + _padding.top;
 
   ValueNotifier<int> get _highlight => widget.highlight ?? _ownHighlight;
 
@@ -240,6 +253,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
     _highlight.removeListener(_onMoved);
     _ownHighlight.dispose();
     _hasFocus.dispose();
+    _headNode.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -254,8 +268,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
   }
 
   /// Whichever row the pulled one lies on most gives way to it.
-  void _pullTo(double top) =>
-      _point(((top + _scroll.offset - _padding.top) / _rowHeight).round().clamp(0, max(0, _count - 1)));
+  void _pullTo(double top) => _point(((top + _scroll.offset - _top) / _rowHeight).round().clamp(0, max(0, _count - 1)));
 
   /// The highlight goes there, and the list stays where it is.
   void _point(int index) {
@@ -354,10 +367,10 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
   /// Keeps the highlighted row near the middle, with the heading above it if it has one.
   double _offsetIn(double viewport) {
     final headings = widget.headings.keys.where((index) => index <= _index).length;
-    final top = _padding.top + _index * _rowHeight + headings * _headingHeight;
+    final top = _top + _index * _rowHeight + headings * _headingHeight;
     final middle = top + _rowHeight / 2 - viewport / 2;
     // Whole rows, so that none is cut in half at the top.
-    return widget.headings.isEmpty ? (middle / _rowHeight).round() * _rowHeight : middle;
+    return widget.headings.isEmpty ? _headHeight + ((middle - _headHeight) / _rowHeight).round() * _rowHeight : middle;
   }
 
   void _reveal() {
@@ -374,7 +387,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
 
   /// Headings make no odds here: there are few, and it is about getting close.
   void _stayInSight() {
-    final row = _scroll.lineInSight(_index, extent: _rowHeight, before: _padding.top);
+    final row = _scroll.lineInSight(_index, extent: _rowHeight, before: _top);
     _point(min(row, max(0, _count - 1)));
   }
 
@@ -387,9 +400,27 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
     onPress: _onPress,
     onHold: _count == 0 ? null : () => widget.onHold(_index),
     onFocusChange: _onFocusChange,
-    child: _count == 0
-        ? _message()
-        : RowWidth(padding: _padding.horizontal, isFitted: widget.isFitted, child: _withPulled(_list())),
+    child: switch (widget.head) {
+      _ when _count > 0 => RowWidth(
+        padding: _padding.horizontal,
+        isFitted: widget.isFitted,
+        child: _withPulled(_list()),
+      ),
+      null => _message(),
+      _ => Column(
+        children: [
+          _head(),
+          Expanded(child: _message()),
+        ],
+      ),
+    },
+  );
+
+  /// It is the same one with and without songs. What has the remote there does not have it on them.
+  Widget _head() => Focus(
+    focusNode: _headNode,
+    parentNode: Focus.maybeOf(context, createDependency: false),
+    child: Measured(key: _headKey, onHeight: (height) => _headHeight = height, child: widget.head!),
   );
 
   Widget _message() {
@@ -409,45 +440,61 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
     );
   }
 
-  Widget _list() => ListView.builder(
+  Widget _list() => CustomScrollView(
     controller: _scroll,
-    padding: _padding,
-    // Measuring row by row would go through all of a long list, and only headings differ.
-    itemExtent: widget.headings.isEmpty ? _rowHeight : null,
-    itemExtentBuilder: widget.headings.isEmpty ? null : (index, _) => _extentOf(index),
-    addAutomaticKeepAlives: false,
     shrinkWrap: widget.isFitted,
-    itemCount: _count,
-    itemBuilder: (context, index) {
-      if (_isPulling && index == _index) {
-        return const SizedBox();
-      }
-
-      final row = _buildRow(index);
-      final tappable = Pressable(
-        onHighlight: ({required isPointed}) {
-          _pointed = isPointed ? index : null;
-          _highlight.value = index;
-        },
-        onPress: () => widget.onSelect(index),
-        onHold: () => widget.onHold(index),
-        child: switch (widget.taking) {
-          final RowTaking taking when _isTouched => TakenRow(taking: taking, index: index, child: row),
-          _ => row,
-        },
-      );
-      final heading = widget.headings[index];
-      return heading == null
-          ? tappable
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(height: _headingHeight, child: SongHeading(heading)),
-                SizedBox(height: _rowHeight, child: tappable),
-              ],
-            );
-    },
+    semanticChildCount: _count,
+    slivers: [
+      if (widget.head != null) SliverToBoxAdapter(child: _head()),
+      SliverPadding(
+        padding: _padding,
+        // Measuring row by row would go through all of a long list, and only headings differ.
+        sliver: widget.headings.isEmpty
+            ? SliverFixedExtentList.builder(
+                itemExtent: _rowHeight,
+                addAutomaticKeepAlives: false,
+                itemCount: _count,
+                itemBuilder: _buildLine,
+              )
+            : SliverVariedExtentList.builder(
+                itemExtentBuilder: (index, _) => index < _count ? _extentOf(index) : null,
+                addAutomaticKeepAlives: false,
+                itemCount: _count,
+                itemBuilder: _buildLine,
+              ),
+      ),
+    ],
   );
+
+  Widget _buildLine(BuildContext context, int index) {
+    if (_isPulling && index == _index) {
+      return const SizedBox();
+    }
+
+    final row = _buildRow(index);
+    final tappable = Pressable(
+      onHighlight: ({required isPointed}) {
+        _pointed = isPointed ? index : null;
+        _highlight.value = index;
+      },
+      onPress: () => widget.onSelect(index),
+      onHold: () => widget.onHold(index),
+      child: switch (widget.taking) {
+        final RowTaking taking when _isTouched => TakenRow(taking: taking, index: index, child: row),
+        _ => row,
+      },
+    );
+    final heading = widget.headings[index];
+    return heading == null
+        ? tappable
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(height: _headingHeight, child: SongHeading(heading)),
+              SizedBox(height: _rowHeight, child: tappable),
+            ],
+          );
+  }
 
   /// The row under the finger lies on the others.
   Widget _withPulled(Widget list) => widget.pull == null

@@ -110,8 +110,18 @@ class Music {
   Future<int> findLetter(MusicQuery query, String letter) => placeOfLetter(
     letter,
     isAscending: query.order == SortOrder.ascending,
-    count: (names) async => (await _getPage(query, start: 0, limit: 1, names: names)).totalRecordCount ?? 0,
+    count: (names) => _count(query, names: names),
   );
+
+  /// [known] is how many there are now.
+  ChoiceCount choiceCount(MusicQuery query, {int? known}) => ChoiceCount(
+    known: known,
+    logger: _logger,
+    count: (choices) => _count(query.copyWith(choices: choices)),
+  );
+
+  Future<int> _count(MusicQuery query, {NameRange? names}) async =>
+      (await _getPage(query, start: 0, limit: 1, names: names)).totalRecordCount ?? 0;
 
   Future<BaseItemDtoQueryResult> _getPage(
     MusicQuery query, {

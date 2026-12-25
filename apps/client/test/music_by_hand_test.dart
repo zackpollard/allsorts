@@ -1,6 +1,10 @@
+import 'package:client/components/button_row.dart';
 import 'package:client/components/hand_button.dart';
+import 'package:client/components/letter_rail.dart';
+import 'package:client/components/pressable.dart';
 import 'package:client/components/reading_page.dart';
 import 'package:client/components/sheet.dart';
+import 'package:client/components/way_back.dart';
 import 'package:client/screens/music/album_screen.dart';
 import 'package:client/screens/music/artist_screen.dart';
 import 'package:client/screens/music/cover.dart';
@@ -8,6 +12,7 @@ import 'package:client/screens/music/music_list_view.dart';
 import 'package:client/screens/music/song_list.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/i18n.dart';
+import 'package:client/icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -228,6 +233,129 @@ void main() {
 
       expect(find.byType(AlbumScreen), findsOneWidget);
       expect(find.text(first).hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('a music library', () {
+    const library = {'Id': 'music', 'Name': 'Music', 'Type': 'CollectionFolder', 'CollectionType': 'music'};
+
+    /// Opens one of its tabs, which may be further along their row.
+    Future<TestContext> openTab(
+      WidgetTester tester,
+      String tab, {
+      Size phone = _phone,
+      EdgeInsets edges = _edges,
+      double textScale = 1,
+      int songs = 60,
+      int albums = 60,
+    }) async {
+      final ctx = TestContext(tester, MusicServer(songs: songs, albums: albums).all());
+      await ctx.start(phone: phone, edges: edges, textScale: textScale);
+      openItem(tester.element(find.byType(Navigator).first), BaseItemDto(library));
+      await ctx.settle();
+      final name = find.text(t(tab));
+      await tester.ensureVisible(name);
+      await ctx.settle();
+      await _tap(ctx, name);
+      return ctx;
+    }
+
+    for (final (name, size, edges, textScale) in [
+      ('a phone', _phone, _edges, 1.0),
+      ('a small phone with large texts', const Size(360, 640), const EdgeInsets.symmetric(vertical: 24), 2.0),
+      ('a phone on its side', const Size(844, 390), const EdgeInsets.fromLTRB(59, 0, 59, 21), 1.0),
+      ('a tablet', const Size(820, 1180), EdgeInsets.zero, 1.0),
+    ]) {
+      for (final tab in ['albums', 'songs', 'genres', 'suggestions']) {
+        testWidgets('has room for a finger on $name, with its $tab', (tester) async {
+          final ctx = await openTab(tester, tab, phone: size, edges: edges, textScale: textScale);
+
+          // One letter follows on the other, and a finger slides over them.
+          expectTargets(
+            tester,
+            except: find.descendant(of: find.byType(LetterRail), matching: find.byType(Pressable)),
+          );
+          await ctx.finish();
+        });
+      }
+    }
+
+    testWidgets('has its tools go up with the songs, and how many there are beside its name', (tester) async {
+      final ctx = await openTab(tester, 'songs');
+      final sort = find.byIcon(AppIcons.ascending);
+      final before = tester.getRect(sort);
+      expect(before.bottom, lessThan(tester.getRect(find.text('Song 1')).top));
+      expect(find.text('60'), findsOneWidget);
+
+      await _pullUp(ctx, find.text('Song 5'), by: 150);
+
+      expect(sort.hitTestable(), findsNothing);
+      expect(find.text('Song 5').hitTestable(), findsOneWidget);
+      await _tap(ctx, find.text('Song 5'));
+      expect(ctx.session.music.song.value?.id, 's5');
+      await ctx.finish();
+    });
+
+    testWidgets('has letters beside a long list, which say where that is', (tester) async {
+      final ctx = await openTab(tester, 'albums');
+
+      final rail = tester.widget<LetterRail>(find.byType(LetterRail));
+      expect(rail.isInOrder, isTrue);
+      expect(rail.here?.value, isNotNull);
+      expect(
+        tester.getRect(find.byType(LetterRail)).top,
+        greaterThan(tester.getRect(find.byIcon(AppIcons.filter)).top),
+      );
+      await ctx.finish();
+    });
+
+    testWidgets('leads from the first song to the tools with keys, and back', (tester) async {
+      final ctx = await openTab(tester, 'songs');
+      ctx.services.hands!.useKeys();
+      await ctx.settle();
+      await ctx.press([down, down]);
+      final song = focusedSong(tester);
+      expect(song, isNotNull);
+
+      while (focusedSong(tester) != null) {
+        await ctx.press([up]);
+      }
+      expect(
+        tester.widgetList<ButtonRow>(find.byType(ButtonRow)).any((row) => row.focusNode?.hasFocus ?? false),
+        isTrue,
+      );
+      expect(find.byIcon(AppIcons.ascending).hitTestable(), findsOneWidget);
+      await ctx.press([down]);
+
+      expect(focusedSong(tester), 'Song 1');
+      await ctx.finish();
+    });
+
+    testWidgets('says that nothing fits the filters below its tools', (tester) async {
+      final ctx = await openTab(tester, 'songs', songs: 0);
+
+      expect(find.byIcon(AppIcons.filter).hitTestable(), findsOneWidget);
+      expect(find.text(t('library_empty')), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says how many its filters leave', (tester) async {
+      final ctx = await openTab(tester, 'songs');
+
+      await _tap(ctx, find.byIcon(AppIcons.filter));
+
+      expect(find.text(plural('filter_show_titles', 60)).hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('names the artist of a list of songs beside the way back, and not on each line', (tester) async {
+      final ctx = await _open(tester, _artist, songs: 9);
+      await _tap(ctx, find.text(t('all_songs')));
+
+      final title = tester.getRect(find.text('Ada'));
+      expect(title.center.dy, closeTo(tester.getRect(find.byType(BackArrow)).center.dy, 14));
+      expect(find.text('9'), findsWidgets);
       await ctx.finish();
     });
   });

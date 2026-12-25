@@ -12,8 +12,12 @@ import '../../components/letter_rail.dart';
 import '../../components/observe.dart';
 import '../../components/pull_to_load.dart';
 import '../../components/room.dart';
+import '../../components/room_text.dart';
+import '../../components/tabbed_view.dart';
+import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -22,11 +26,12 @@ import '../filter_menu.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+import '../under_title.dart';
 import 'music_sort.dart';
 import 'song_list.dart';
 
 /// A list of music as a screen of its own.
-class MusicListScreen extends StatelessWidget {
+class MusicListScreen extends StatefulWidget {
   const MusicListScreen({super.key, required this.query, required this.title, this.whole});
 
   final MusicQuery query;
@@ -34,13 +39,39 @@ class MusicListScreen extends StatelessWidget {
   final BaseItemDto? whole;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Palette.background,
-    child: Padding(
-      padding: EdgeInsets.only(top: Room.of(context).titleTop),
-      child: MusicListView(query: query, title: title, whole: whole),
-    ),
-  );
+  State<MusicListScreen> createState() => _MusicListScreenState();
+}
+
+class _MusicListScreenState extends State<MusicListScreen> {
+  final _content = PageNode();
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  /// On a small page its name stands beside the way back, as that of a library does.
+  @override
+  Widget build(BuildContext context) {
+    final room = Room.of(context);
+    return ColoredBox(
+      color: Palette.background,
+      child: UnderTitle(
+        room.isTight ? widget.title : null,
+        node: _content,
+        child: Padding(
+          padding: EdgeInsets.only(top: room.isTight ? room.topBar : room.titleTop),
+          child: MusicListView(
+            query: widget.query,
+            title: room.isTight ? null : widget.title,
+            whole: widget.whole,
+            focusNode: _content,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Albums, artists, songs, playlists or genres, with ways to order and narrow them down above.
@@ -79,6 +110,9 @@ class _MusicListViewState extends State<MusicListView> {
   final _toolsNode = FocusNode();
   final _letterNode = FocusNode();
   final _grid = GlobalKey<ItemGridState>();
+
+  /// The letter that the names in sight begin with.
+  final _here = ValueNotifier<String?>(null);
   late MusicQuery _query = _kind.sorts.isEmpty
       ? widget.query.copyWith(choices: _choices?.value)
       : widget.query.copyWith(sort: _sort.value, isReversed: _isReversed.value, choices: _choices?.value);
@@ -108,6 +142,7 @@ class _MusicListViewState extends State<MusicListView> {
     _ownListNode.dispose();
     _toolsNode.dispose();
     _letterNode.dispose();
+    _here.dispose();
     super.dispose();
   }
 
@@ -121,6 +156,7 @@ class _MusicListViewState extends State<MusicListView> {
   void _show(MusicQuery query) => setState(() {
     _query = query;
     _items = _session.musicLibrary.list(query);
+    _here.value = null;
   });
 
   Future<void> _chooseSort() async {
@@ -147,6 +183,7 @@ class _MusicListViewState extends State<MusicListView> {
     groups: _kind.filterGroups,
     choices: _query.choices,
     options: _options,
+    count: _session.musicLibrary.choiceCount(_query, known: _items.total),
     onChanged: _filter,
   );
 
@@ -181,17 +218,29 @@ class _MusicListViewState extends State<MusicListView> {
     final hasSongs = (_items.total ?? 0) > 0;
     // Playing all of a genre is not what a narrowed list says.
     final isPlayable = _kind == MusicKind.songs || (widget.whole != null && !_isNarrowed);
-    final filters = _query.choices.count;
-    return [
-      if (hasSongs && isPlayable) RowAction(label: t('play'), icon: AppIcons.play, onSelect: _play),
+    final isTight = _areToolsInList;
+    final starts = [
+      if (hasSongs && isPlayable)
+        RowAction(label: t('play'), icon: AppIcons.play, isIconOnly: isTight, onSelect: _play),
       // Mixing all songs of the library is only what a list of albums says when all of them are there.
       if (hasSongs && (isPlayable || (_kind == MusicKind.albums && !_isNarrowed)))
-        RowAction(label: t('shuffle'), icon: AppIcons.shuffle, onSelect: _shuffle),
+        RowAction(label: t('shuffle'), icon: AppIcons.shuffle, isIconOnly: isTight, onSelect: _shuffle),
       if (hasSongs && widget.whole != null && !_isNarrowed)
-        RowAction(label: t('instant_mix'), icon: AppIcons.mix, onSelect: _playMix),
+        RowAction(label: t('instant_mix'), icon: AppIcons.mix, isIconOnly: isTight, onSelect: _playMix),
+    ];
+    // On a small page as in every other library.
+    return isTight ? [..._ways(), ...starts] : [...starts, ..._ways()];
+  }
+
+  /// How the list is ordered and narrowed down.
+  List<RowAction> _ways() {
+    final filters = _query.choices.count;
+    final order = describeMusicSort(_query.sort);
+    return [
       if (_kind.sorts.isNotEmpty)
         RowAction(
-          label: '${t('sort')}: ${describeMusicSort(_query.sort)}',
+          label: '${t('sort')}: $order',
+          word: _areToolsInList ? order : null,
           icon: _query.sort == MusicSort.random
               ? AppIcons.sort
               : (_query.order == SortOrder.ascending ? AppIcons.ascending : AppIcons.descending),
@@ -216,7 +265,8 @@ class _MusicListViewState extends State<MusicListView> {
       case RemoteKey.right when _listNode.hasFocus && _hasLetters:
         _letterNode.requestFocus();
       // The top of a long list can be far away.
-      case RemoteKey.left when _listNode.hasFocus && _kind == MusicKind.songs && _toolsNode.context != null:
+      case RemoteKey.left
+          when _listNode.hasFocus && _kind == MusicKind.songs && _toolsNode.context != null && !_areToolsInList:
         _toolsNode.requestFocus();
       case RemoteKey.left when _letterNode.hasFocus:
         _listNode.requestFocus();
@@ -238,13 +288,38 @@ class _MusicListViewState extends State<MusicListView> {
             padding: Room.marginsOf(context).copyWith(bottom: 16),
             child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-        Observe(_items.revision, builder: (_, _) => _bar()),
+        if (!_areToolsInList) Observe(_items.revision, builder: (_, _) => _bar()),
         Expanded(
           child: _withLetters(PullToLoad(onLoad: () => _items.renew(), child: _content())),
         ),
       ],
     ),
   );
+
+  /// On a small page the tools go up with the list.
+  bool get _areToolsInList => Room.of(context).isTight;
+
+  /// They need all of a narrow page. On a low one the letters need all of their height, and the tools do not.
+  bool get _hasToolsAboveLetters => _areToolsInList && Room.of(context).isNarrow;
+
+  Widget? _head() => _areToolsInList ? Observe(_items.revision, builder: (_, _) => _buildHead()) : null;
+
+  /// The number of titles is beside the title of the page, see [TitleCount].
+  Widget _buildHead() {
+    final tools = _tools();
+    if (tools.isEmpty) {
+      return const SizedBox();
+    }
+
+    final head = Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: ToolLine(
+        child: ButtonRow(focusNode: _toolsNode, inset: 12, actions: tools),
+      ),
+    );
+    // Above the letters it has the room that the cards leave for them.
+    return _hasToolsAboveLetters ? MediaQuery(data: MediaQuery.of(context), child: head) : head;
+  }
 
   Widget _bar() {
     final tools = _tools();
@@ -272,11 +347,21 @@ class _MusicListViewState extends State<MusicListView> {
 
   Widget _withLetters(Widget list) => Observe(
     _items.revision,
-    builder: (_, _) => WithLetters(
-      letters: _hasLetters
-          ? LetterRail(selected: _query.startsWith, focusNode: _letterNode, onSelect: _onLetter)
-          : null,
-      child: list,
+    builder: (_, _) => TitleCount(
+      _items.total,
+      child: WithLetters(
+        letters: _hasLetters
+            ? LetterRail(
+                selected: _query.startsWith,
+                focusNode: _letterNode,
+                here: _query.isInNameOrder && Hands.canTouch(context) ? _here : null,
+                isInOrder: _query.isInNameOrder,
+                onSelect: _onLetter,
+              )
+            : null,
+        top: _hasToolsAboveLetters ? fingerRoom * RoomText.growthOf(context) : 0,
+        child: list,
+      ),
     ),
   );
 
@@ -289,9 +374,12 @@ class _MusicListViewState extends State<MusicListView> {
         songs: _items,
         focusNode: _listNode,
         isAutofocused: true,
+        // Where both share a line, the one that all of these are by only takes room.
+        hasArtists: Room.of(context).isAmple || widget.query.artistId == null,
         hasAlbums: true,
         emptyMessage: emptyMessage,
         emptyAction: emptyAction,
+        head: _head(),
         onSelect: (index) => unawaited(_session.music.playFrom(_items, index)),
         onHold: _openMenu,
       );
@@ -312,6 +400,8 @@ class _MusicListViewState extends State<MusicListView> {
       onSelect: (item) => openItem(context, item),
       onHold: (item) => unawaited(showItemMenu(context, item)),
       onPlay: (item) => playWithKey(context, item),
+      onPlace: Hands.canTouch(context) ? (item) => _here.value = letterOf(item.name ?? '') : null,
+      head: _head(),
     );
   }
 

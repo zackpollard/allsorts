@@ -105,6 +105,20 @@ void main() {
       expect((query['parentId'], query['nameLessThan']), ('v1', 'B'));
     });
 
+    test('counts what other choices would leave of a list, without loading that', () async {
+      final (sut, server) = newSut({
+        'GET /Artists': {'Items': const <Object>[], 'TotalRecordCount': 7},
+      });
+      final count = sut.choiceCount(const MusicQuery(MusicKind.artists, parentId: 'v1'), known: 40);
+      expect(count.total.value, 40);
+
+      await count.ask(const FilterChoices().toggle(FilterGroup.liked, FilterChoice.liked.name));
+
+      expect(count.total.value, 7);
+      final query = server.requests.single.uri.queryParameters;
+      expect((query['parentId'], query['filters'], query['limit']), ('v1', 'IsFavorite', '1'));
+    });
+
     test('leaves out the playlists of films', () async {
       final (sut, server) = newSut({'GET /Items': newPage(const [])});
 
