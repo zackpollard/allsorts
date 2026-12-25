@@ -62,7 +62,7 @@ class HandControls extends StatelessWidget {
     required this.isShown,
     required this.isArriving,
     this.isDim = false,
-    this.isCovered = false,
+    this.cover,
     required this.caption,
     required this.player,
     required this.scrubber,
@@ -83,6 +83,9 @@ class HandControls extends StatelessWidget {
   /// What those at the head of a picture take.
   static const headHeight = 64.0;
 
+  /// The same for the arrow alone.
+  static const _arrowHeight = 56.0;
+
   /// What those at the foot of a page take that is all picture.
   static double footIn(BuildContext context) => _footMargin(context) + 2 * _lineHeight + _lineGap;
 
@@ -102,8 +105,8 @@ class HandControls extends StatelessWidget {
   /// Whether nobody has touched what is below the picture for a while, so that it does not shine beside it.
   final bool isDim;
 
-  /// Whether something stands on the picture that needs an answer first.
-  final bool isCovered;
+  /// Stands on the picture and needs an answer first.
+  final Widget? cover;
   final VideoCaption caption;
   final QueuePlayer player;
   final Scrubber scrubber;
@@ -138,39 +141,65 @@ class HandControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (stage.form) {
-    ControlsForm.below => Stack(
-      fit: StackFit.expand,
+    ControlsForm.below => Column(
       children: [
-        Positioned.fromRect(
-          rect: stage.picture,
-          child: IgnorePointer(
-            ignoring: isArriving,
-            child: Fading(isShown: isShown, child: _buildAbove(context)),
-          ),
-        ),
-        Positioned.fromRect(rect: stage.rest, child: _buildBelow(context)),
+        SizedBox(height: stage.picture.top),
+        cover == null
+            ? SizedBox(
+                height: stage.picture.height,
+                child: IgnorePointer(
+                  ignoring: isArriving,
+                  child: Fading(isShown: isShown, child: _buildAbove()),
+                ),
+              )
+            : _buildCovered(context),
+        SizedBox(height: stage.rest.top - stage.picture.bottom),
+        Expanded(child: _buildBelow(context)),
       ],
     ),
-    _ => IgnorePointer(
-      ignoring: isArriving,
-      child: Fading(
-        isShown: isShown,
-        child: _Over(controls: this),
-      ),
+    _ => Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          ignoring: isArriving,
+          child: Fading(
+            isShown: isShown,
+            child: _Over(controls: this),
+          ),
+        ),
+        ?cover,
+      ],
     ),
   };
 
-  Widget _buildAbove(BuildContext context) => Stack(
+  Widget _buildAbove() => Stack(
     children: [
       const Positioned(top: 0, left: 0, right: 0, height: 80, child: _Veil.above()),
-      Positioned(
-        top: 4,
-        left: 8,
-        right: 8,
-        child: Row(
-          children: [const BackArrow(isBare: true), const Spacer(), for (final tool in tools) HandButton.tool(tool)],
+      _buildHead(tools),
+    ],
+  );
+
+  Widget _buildHead(List<HandTool> tools) => Positioned(
+    top: 4,
+    left: 8,
+    right: 8,
+    child: Row(
+      children: [const BackArrow(isBare: true), const Spacer(), for (final tool in tools) HandButton.tool(tool)],
+    ),
+  );
+
+  /// Never cut off. What is below the picture makes room for as much as that needs.
+  Widget _buildCovered(BuildContext context) => Stack(
+    children: [
+      Container(
+        margin: const EdgeInsets.only(top: _arrowHeight),
+        constraints: BoxConstraints(minHeight: stage.picture.height - _arrowHeight),
+        child: RoomScope(
+          room: Room(step: Room.of(context).step, isLow: true),
+          child: cover!,
         ),
       ),
+      _buildHead(const []),
     ],
   );
 
@@ -333,7 +362,7 @@ class _Over extends StatelessWidget {
   Widget build(BuildContext context) => Observe(
     controls.scrubber.target,
     // Whoever looks for a place sees that, and where the line leads.
-    builder: (context, _) => _buildAll(context, isLooking: controls.scrubber.isHeld || controls.isCovered),
+    builder: (context, _) => _buildAll(context, isLooking: controls.scrubber.isHeld || controls.cover != null),
   );
 
   Widget _buildAll(BuildContext context, {required bool isLooking}) {

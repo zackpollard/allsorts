@@ -828,6 +828,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Everything before the picture.
   List<Widget> _buildFront(PlaybackState state, QueuePlayerState queue) {
     final stage = _stage;
+    // Whoever is on a channel that fails still has the others.
+    final hasHandControls = !stage.isBar && (!_isCovered || _live.isOn);
+    final cover = _isCovered ? _buildCover(state, queue) : null;
     return [
       _onPicture([
         if (_hands != null) _buildHand(),
@@ -841,7 +844,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             top: stage.isBar ? GroupBadge.usualTop : HandControls.headHeight,
           ),
       ]),
-      if (_isCovered) _overVideo(const ColoredBox(color: Palette.scrim)),
+      if (_isCovered) const Positioned.fill(child: ColoredBox(color: Palette.scrim)),
       // Whoever goes from channel to channel has to see which one it was that failed.
       if (queue.item case final BaseItemDto item when stage.isBar && (_isCovered ? _live.isOn : _hasControls))
         _live.isOn
@@ -861,15 +864,16 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 actions: _isReady ? _menu.actionsWith(const []) : const [],
                 isReady: _isReady,
               ),
-      if (!stage.isBar && (!_isCovered || _live.isOn)) _buildHandControls(queue.item),
-      if (_isCovered)
-        _overVideo(
-          Padding(
+      if (hasHandControls)
+        _buildHandControls(queue.item, cover: cover)
+      else if (cover != null)
+        Positioned.fill(
+          child: Padding(
             padding: EdgeInsets.only(bottom: stage.isBar && _live.isOn ? LiveControls.heightIn(Room.of(context)) : 0),
-            child: _buildCover(state, queue),
+            child: cover,
           ),
         ),
-      if (_hands case final Hands hands when stage.isBar || _isCovered) _buildArrow(hands),
+      if (_hands case final Hands hands when !hasHandControls) _buildArrow(hands),
       _onPicture([
         if (_isReady && !_isCovered && !_isScrubbing) _buildSubtitles(),
         if (_isOfferShown)
@@ -950,17 +954,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  /// Whoever is on a channel that fails still has the others below it.
-  Widget _overVideo(Widget child) => _stage.isBelow && _live.isOn
-      ? Positioned.fromRect(
-          rect: _stage.picture,
-          child: RoomScope(
-            room: Room(step: Room.of(context).step, isLow: true),
-            child: child,
-          ),
-        )
-      : Positioned.fill(child: child);
-
   /// Without one of the player it is the way back to live.
   Widget _buildOffer(Offer? offer) {
     void accept() => unawaited(_player.acceptOffer());
@@ -996,9 +989,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
-  Widget _buildHandControls(BaseItemDto? item) {
+  Widget _buildHandControls(BaseItemDto? item, {Widget? cover}) {
     if (!_live.isOn) {
       return _handControls(
+        cover: cover,
         caption: item == null ? const VideoCaption(title: '') : VideoCaption.of(item),
         actions: _menu.actionsForFingers(isBelow: _stage.isBelow),
         before: _toolOf(AppIcons.previous, t('previous'), _player.queue.state.value.before, _player.previous),
@@ -1013,6 +1007,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         final ChannelMoment(:programme, :times, :time) = moment;
         final (special, lesser) = _live.actionsForFingers(programme);
         return _handControls(
+          cover: cover,
           caption: VideoCaption.on(moment, _session.liveTv.settings),
           actions: _menu.actionsForFingers(special: special, lesser: lesser, isBelow: _stage.isBelow),
           before: HandTool(
@@ -1040,6 +1035,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       : HandTool(icon: icon, label: label, onPress: target == null ? null : () => unawaited(go()));
 
   Widget _handControls({
+    required Widget? cover,
     required VideoCaption caption,
     required List<RowAction> actions,
     required HandTool? before,
@@ -1056,7 +1052,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         isShown: _isCovered || _hasControls && !(_stage.isBelow && _scrubber.isHeld),
         isArriving: _arrival?.isActive ?? false,
         isDim: _isDim,
-        isCovered: _isCovered,
+        cover: cover,
         caption: caption,
         player: _player,
         scrubber: _scrubber,

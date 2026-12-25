@@ -560,6 +560,51 @@ void main() {
       expect(phase(ctx), PlaybackPhase.playing);
       await ctx.finish();
     });
+
+    for (final (phone, textScale) in const [
+      (_upright, 1.0),
+      (Size(360, 780), 1.3),
+      (_upright, 2.0),
+      (Size(360, 640), 2.0),
+      (Size(320, 640), 1.0),
+      (_lying, 1.0),
+      (_lying, 2.0),
+    ]) {
+      testWidgets('one that fails says so clear of everything else, on $phone with texts at $textScale', (
+        tester,
+      ) async {
+        final server = LiveTvServer(tester);
+        final ctx = server.context;
+        ctx.server.answers['POST /Items/c2/PlaybackInfo'] = 500;
+        final isUpright = phone.height > phone.width;
+        await ctx.start(
+          phone: phone,
+          textScale: textScale,
+          edges: isUpright ? _edges : const EdgeInsets.only(left: 47, bottom: 21),
+        );
+        await ctx.play(newChannel(2));
+        await ctx.settle();
+
+        final words = tester.getRect(find.text("This channel can't be opened"));
+        final ways = [
+          for (final way in const ['Try again', 'Play it another way', 'Send a report'])
+            tester.getRect(find.text(way).hitTestable()),
+        ];
+        expect(find.byType(BackArrow), findsOneWidget);
+        expect(words.top, greaterThanOrEqualTo(tester.getRect(find.byType(BackArrow)).bottom));
+        expect(find.byIcon(AppIcons.cast).hitTestable(), findsNothing);
+        if (isUpright) {
+          final channel = tester.getRect(find.textContaining('Channel 2').first);
+          expect(ways.map((way) => way.bottom), everyElement(lessThan(channel.top)));
+        }
+        expectTargets(tester);
+        await tap(ctx, find.byType(BackArrow));
+        await ctx.settleMessages();
+        await ctx.settle();
+        expect(find.byType(PlayerScreen), findsNothing);
+        await ctx.finish();
+      });
+    }
   });
 
   group('a recording that still runs', () {

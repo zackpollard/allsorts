@@ -1490,6 +1490,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - There is never more than one white button: Skip intro, Next episode or Go to live. It stands at the lower right of the picture, also while the controls are away.
 - A menu begins below the picture, so that it stays in sight while someone chooses. On a page that is low it comes from the side.
 - Subtitles are smaller on a small picture, but not by as much as it is, and they grow with the texts of the device. They are never under the controls or a button.
+- A channel that fails says so on its picture, with one arrow back above that and what else can be done below. With large texts the rest of the page makes room for it.
 - TVs, and windows that are used with a mouse, keep the bar they have.
 
 **Check:** play an episode upright, let it be until the lower part turns dim, and press −10: it goes back at once. Turn the phone ten times: the video never stops, and the controls are right each time. Do it with a menu open. Press the button for the whole screen, turn the phone along and back. Do it once more with turning switched off on the phone, and go back with the button. Do the same with a phone that opens, half open too, and with the app beside another one. Wait for "Skip intro" with the controls hidden and tap it. Take the largest texts of the device, and subtitles on. Open a channel, tap another one in the list, go back a minute and tap "Go to live".
