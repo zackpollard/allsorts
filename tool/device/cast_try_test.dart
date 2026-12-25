@@ -1,5 +1,5 @@
 /// Walks through a pretended Chromecast and a pretended server on this PC. tool/check.sh runs it with the packages of
-/// packages/cast.
+/// packages/core.
 @Timeout(Duration(minutes: 2))
 library;
 
@@ -9,16 +9,15 @@ import 'dart:io';
 
 import 'package:cast/cast.dart';
 import 'package:cast/io.dart';
+import 'package:jellyfin_api/io.dart';
 import 'package:test/test.dart';
 
-// The tool has no packages, and what it takes from a file is not the same to Dart.
-import '../../packages/cast/lib/cast.dart' as tool;
 import '../../packages/cast/test/pretended_device.dart';
+import '../../packages/cast/test/pretended_jellyfin_page.dart';
+import '../../packages/core/test/page_server.dart';
 import 'cast_try.dart';
 import 'cast_try/android_tv.dart';
 import 'cast_try/pace.dart';
-import 'cast_try/playing.dart';
-import 'cast_try/pretended_page.dart';
 import 'cast_try/pretended_server.dart';
 import 'cast_try/walk.dart';
 
@@ -36,7 +35,6 @@ const _pace = Pace(
   away: Duration(seconds: 1),
   watch: Duration(milliseconds: 200),
   settle: Duration(milliseconds: 20),
-  again: Duration(milliseconds: 500),
   moving: Duration(seconds: 3),
   step: Duration(seconds: 10),
 );
@@ -52,13 +50,13 @@ final _proof = base64.decode(
   'SH5ntL5ev4RbpcBKREqd4E7pMc5g==',
 );
 
-/// For what is going to hang.
-const _impatient = Pace(
+/// For what is going to hang, in a [step] or in a question before that ends.
+Pace _hurry({required int step}) => Pace(
   rest: Duration.zero,
-  watch: Duration(milliseconds: 200),
-  settle: Duration(milliseconds: 20),
-  moving: Duration(seconds: 2),
-  step: Duration(seconds: 4),
+  watch: const Duration(milliseconds: 200),
+  settle: const Duration(milliseconds: 20),
+  moving: const Duration(seconds: 2),
+  step: Duration(seconds: step),
 );
 
 final _titles = [
@@ -71,7 +69,6 @@ final _titles = [
   newTitle('long', video: 'av1', length: const Duration(minutes: 90)),
   for (var i = 1; i < 4; i++) newTitle('episode $i', type: 'Episode', group: 'season', video: 'vp8'),
   for (var i = 1; i < 4; i++) newTitle('song $i', type: 'Audio', group: 'album'),
-  newTitle('channel', type: 'TvChannel', length: Duration.zero),
 ];
 
 /// As much of android.sh as a walk asks for. Writes down what it was told, and says what is on the screen.
@@ -93,8 +90,18 @@ void main() {
   late Directory scratch;
   late PretendedDevice device;
   late PretendedServer server;
+  late IoTransport transport;
   late PretendedJellyfinPage Function() newPage;
   final told = <String>[];
+
+  /// It hears nothing until it [wakes], and with [isSlow] no film ever comes.
+  PretendedJellyfinPage makePage({Duration wakes = Duration.zero, bool isSlow = false}) => PretendedJellyfinPage(
+    open: ({required address, required token, required name}) =>
+        PageServer(address: address, token: token, name: name, transport: transport),
+    speed: _speed,
+    wakes: wakes,
+    isSlow: isSlow,
+  );
 
   Future<void> startServer(List<Json> titles, {String address = '127.0.0.1'}) async {
     server = await PretendedServer.start(titles, address: address);
@@ -108,7 +115,9 @@ void main() {
     scratch = Directory.systemTemp.createTempSync('cast-try');
     addTearDown(() => scratch.deleteSync(recursive: true));
     await startServer(_titles);
-    newPage = () => PretendedJellyfinPage(speed: _speed);
+    transport = IoTransport();
+    addTearDown(transport.close);
+    newPage = makePage;
     device = await PretendedDevice.start(
       address: _address,
       pages: {
@@ -150,7 +159,8 @@ void main() {
     final timer = Timer.periodic(const Duration(milliseconds: 5), (timer) {
       if (device.page case final PretendedPlayer page when page.state == 'PLAYING') {
         timer.cancel();
-        act(page);
+        // The walk has to have seen it move.
+        Timer(const Duration(milliseconds: 50), () => act(page));
       }
     });
     addTearDown(timer.cancel);
@@ -162,7 +172,7 @@ void main() {
   }
 
   test('goes through everything, and leaves the device and the server as they were', () async {
-    newPage = () => PretendedJellyfinPage(speed: _speed, deaf: 1);
+    newPage = () => makePage(wakes: const Duration(seconds: 5));
     device
       ..level = 0.3
       ..isMuted = true;
@@ -172,12 +182,11 @@ void main() {
     expect(await newWalk(only: parts).run(), isTrue, reason: '$told');
 
     final rows = readRows();
-    expect(rows, hasLength(27));
+    expect(rows, hasLength(26));
     expect([for (final row in rows.take(rows.length - 1)) row[1]], everyElement('ok'));
     expect(rows.last[1], 'not tried: only with --android');
     // It signed that, and nobody at Google vouches for it.
     expect(rows[1][2], allOf(startsWith('to us it is unknown; '), contains('Verified OK')));
-    expect(rows[4][2], contains(', told '));
     expect(rows[5][2], contains('from 10:'));
     expect((device.page, device.level, device.isMuted), (null, 0.3, true));
     expect(server.places.remove('aac'), before);
@@ -197,9 +206,9 @@ void main() {
   });
 
   test('goes on with a new page after a film that does not play', () async {
-    newPage = () => PretendedJellyfinPage(speed: _speed, isBroken: true);
+    newPage = () => makePage(isSlow: true);
 
-    const pace = Pace(rest: Duration.zero, again: Duration(milliseconds: 20));
+    const pace = Pace(rest: Duration.zero, settle: Duration.zero, moving: Duration(seconds: 2));
 
     expect(await newWalk(pace: pace).run(), isTrue);
 
@@ -209,18 +218,16 @@ void main() {
     ]);
   });
 
-  test('goes on after the device hung up', () async {
+  test('goes on after the device hung up, as the app comes back by itself', () async {
     expect(await walkUntilItMoves(newWalk(), (_) => device.cutLines()), isTrue);
 
-    final [first, ...rest] = readRows();
-    expect(first[1], startsWith('failed: '));
-    expect([for (final row in rest) row[1]], everyElement('ok'));
+    expect([for (final row in readRows()) row[1]], everyElement('ok'));
     expect(device.page, isNull);
   });
 
   test('ends by itself when the device hangs, and says what it could not do', () async {
     final watch = Stopwatch()..start();
-    expect(await walkUntilItMoves(newWalk(pace: _impatient), (_) => device.isStuck = true), isFalse);
+    expect(await walkUntilItMoves(newWalk(pace: _hurry(step: 30)), (_) => device.isStuck = true), isFalse);
 
     expect(watch.elapsed, lessThan(const Duration(seconds: 25)));
     expect(readRows().single[1], startsWith('failed: No answer'));
@@ -230,7 +237,7 @@ void main() {
   });
 
   test('ends by itself when a step hangs', () async {
-    expect(await walkUntilItMoves(newWalk(pace: _impatient), (_) => server.isStuck = true), isFalse);
+    expect(await walkUntilItMoves(newWalk(pace: _hurry(step: 5)), (_) => server.isStuck = true), isFalse);
 
     expect(readRows().single[1], 'hung');
     expect(readTable(), contains('**See for yourself whether** the server at'));
@@ -306,11 +313,25 @@ void main() {
   });
 
   group('as a command', () {
-    Future<Process> start({Map<String, String>? environment}) async {
+    late Directory made;
+
+    // Once for all of them, as it takes a while.
+    setUpAll(() async {
+      made = Directory.systemTemp.createTempSync('cast-try-command');
+      final result = await Process.run(Platform.resolvedExecutable, [
+        ...['compile', 'kernel', '--packages=.dart_tool/package_config.json', '-o', '${made.path}/cast_try.dill'],
+        '../../tool/device/cast_try.dart',
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+    });
+    tearDownAll(() => made.deleteSync(recursive: true));
+
+    Future<Process> start() async {
       final command = await Process.start(Platform.resolvedExecutable, [
-        ...['../../tool/device/cast_try.dart', _address.address, '${scratch.path}/found', scratch.path],
+        '${made.path}/cast_try.dill',
+        ...[_address.address, '${scratch.path}/found', scratch.path],
         ...['--only', 'films', '--port', '${device.port}'],
-      ], environment: environment);
+      ]);
       addTearDown(() => command.kill(ProcessSignal.sigkill));
       return command;
     }
@@ -324,16 +345,6 @@ void main() {
       expect(readTable(), contains('**Stopped before its end.** Told to'));
       expect(device.page, isNull);
       expect(server.tokens, isEmpty);
-    });
-
-    test('ends when this PC does not know where the device would find it', () async {
-      final ip = File('${scratch.path}/ip')..writeAsStringSync('#!/bin/sh\necho No way there >&2\nexit 2\n');
-      Process.runSync('chmod', ['+x', ip.path]);
-
-      expect(await (await start(environment: {'PATH': scratch.path})).exitCode, 1);
-
-      expect(readTable(), contains('No address of this PC that 127.0.0.2 can reach: No way there'));
-      expect(device.asked, isEmpty);
     });
 
     test('ends when it cannot write anything down', () async {
@@ -381,7 +392,7 @@ void main() {
   test('says what there is nothing for', () async {
     await startServer([]);
 
-    expect(await newWalk(only: ['google', 'films', 'tracks', 'away', 'channel']).run(), isTrue);
+    expect(await newWalk(only: ['google', 'films', 'tracks', 'away']).run(), isTrue);
 
     expect([for (final row in readRows()) row[1]], everyElement(startsWith('not tried: ')));
     expect(readOrders(), isEmpty);
@@ -393,7 +404,7 @@ void main() {
 
       expect(await newWalk().run(), isFalse);
 
-      expect(readTable(), contains('**Stopped before its end.** Server unreachable'));
+      expect(readTable(), contains('**Stopped before its end.** Only this PC gets to'));
       expect(readTable(), contains('knows what it knew'));
       expect(server.tokens, isEmpty);
     });
@@ -425,7 +436,7 @@ void main() {
 
     expect(await newWalk().run(), isTrue);
 
-    expect(readTable(), contains('no Quick Connect, so the device has our token'));
+    expect([for (final row in readRows()) row[1]], everyElement('ok'));
     expect(server.tokens, isEmpty);
   });
 
@@ -488,75 +499,6 @@ void main() {
       expect(device.asked, isEmpty);
       expect(File('${scratch.path}/told').readAsStringSync(), isNot(contains('sleep')));
     });
-  });
-
-  group('what plays', () {
-    late Playing sut;
-
-    void say(Json words, {String namespace = mediaNamespace}) =>
-        sut.hear(tool.CastMessage.words(source: 'page', target: '*', namespace: namespace, words: words));
-
-    setUp(() => sut = Playing());
-
-    test('is where the server began, and what the player played since', () {
-      say({
-        'type': 'MEDIA_STATUS',
-        'status': [
-          {
-            'playerState': 'PLAYING',
-            'currentTime': 1,
-            'media': {
-              'contentType': 'application/x-mpegURL',
-              'customData': {'itemId': 'film', 'canClientSeek': false, 'startPositionTicks': 600 * ticksPerSecond},
-            },
-          },
-        ],
-      });
-      expect((sut.item, sut.at, sut.isMoving), ('film', 601, true));
-
-      say({
-        'type': 'MEDIA_STATUS',
-        'status': [
-          {'playerState': 'PAUSED', 'currentTime': 5},
-        ],
-      });
-      expect((sut.at, sut.isPaused), (605, true));
-    });
-
-    test('is nothing when the player has nothing to say', () {
-      say({
-        'type': 'MEDIA_STATUS',
-        'status': [
-          {'playerState': 'PLAYING', 'currentTime': 1},
-        ],
-      });
-      say({'type': 'MEDIA_STATUS', 'status': <Object?>[]});
-
-      expect(sut.isIdle, isTrue);
-    });
-
-    test('keeps its place when the page says that nothing plays', () {
-      Json newState(String item, int seconds) => {
-        'type': 'playbackprogress',
-        'data': {
-          'PlayState': {'ItemId': item, 'PositionTicks': seconds * ticksPerSecond, 'AudioStreamIndex': 2},
-        },
-      };
-      say(newState('film', 7), namespace: jellyfinNamespace);
-      say(newState('', 0), namespace: jellyfinNamespace);
-
-      expect((sut.item, sut.at, sut.audio), ('film', 7, 2));
-    });
-
-    for (final (words, namespace) in [
-      ({'type': 'LOAD_FAILED'}, mediaNamespace),
-      ({'type': 'playbackerror', 'message': 'NoCompatibleStream'}, jellyfinNamespace),
-    ]) {
-      test('has gone wrong after a ${words['type']}', () {
-        say(words, namespace: namespace);
-        expect(sut.error, contains(words['type']));
-      });
-    }
   });
 
   group('reads its arguments', () {

@@ -2,24 +2,23 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import '../../../packages/cast/lib/cast.dart';
-import '../../../packages/jellyfin_api/lib/jellyfin_api.dart';
+import 'package:cast/cast.dart';
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import 'android_tv.dart';
 import 'notes.dart';
 import 'outcome.dart';
 import 'pace.dart';
-import 'playing.dart';
 import 'stage.dart';
 import 'test_server.dart';
 
-const parts = ['line', 'google', 'films', 'tracks', 'away', 'channel', 'app'];
+const parts = ['line', 'google', 'films', 'tracks', 'away', 'app'];
 
-/// The one that Jellyfin publishes. A server names it to everyone.
-const _jellyfinPage = 'F007D354';
 const _tenthMinute = Duration(minutes: 10);
 
 /// Devices begin at a picture that stands by itself, which can be some seconds away.
-const _near = 5;
+const _near = Duration(seconds: 5);
 
 typedef Said = ({String device, String server});
 
@@ -49,7 +48,7 @@ class Walk {
   final void Function(String) tell;
 
   late final _notes = Notes(folder);
-  late final _stage = Stage(address, port: port, pace: pace, notes: _notes, android: android);
+  late final _stage = Stage(address, port: port, pace: pace, notes: _notes, page: page, android: android);
   late final Future<List<Found>> _films = _list([BaseItemKind.movie, BaseItemKind.episode, BaseItemKind.video]);
   final _servers = <TestServer>[];
   final _stopped = Completer<Stopped>();
@@ -85,22 +84,25 @@ class Walk {
 
   Future<void> _walk() async {
     _notes.about.add('Chromecast at ${address.address}, ${DateTime.now().toString().substring(0, 16)}');
-    final here = await _findUs();
     await android?.begin();
+    try {
+      await _stage.checkFree();
+    } on CastUnreachable catch (error) {
+      throw Stopped('Nobody answers at ${address.address}: ${error.reason}');
+    }
+
     for (final folder in servers) {
       // Told to end, it is being left already.
       if (_stopped.isCompleted) {
         return;
       }
 
-      final server = TestServer(folder, here: here);
+      final server = TestServer(folder, notes: _notes);
       // Before anybody is signed in, so that nobody stays so whatever comes of it.
       _servers.add(server);
-      await server.enter(_notes);
-      _note('Server at ${server.about}');
+      await server.enter();
+      _note('Server at ${await _stage.findOutside(server)}');
     }
-    _stage.jellyfinPage = page ?? _servers.first.user.configuration?.castReceiverId ?? _jellyfinPage;
-    await _stage.checkFree();
     for (final part in only) {
       await switch (part) {
         'line' => _walkLine(),
@@ -108,7 +110,6 @@ class Walk {
         'films' => _walkFilms(),
         'tracks' => _walkTracks(),
         'away' => _walkAway(),
-        'channel' => _walkChannel(),
         _ => _walkApp(),
       };
     }
@@ -117,21 +118,6 @@ class Walk {
   void _note(String line) {
     _notes.about.add(line);
     tell(line);
-  }
-
-  /// What the device calls this PC. A socket does not say: its address is that of the other side.
-  Future<InternetAddress> _findUs() async {
-    try {
-      (await Socket.connect(address, port, timeout: openLimit)).destroy();
-    } on SocketException catch (error) {
-      throw Stopped('Nobody answers at ${address.address}: ${error.message}');
-    }
-
-    final route = await Process.run('ip', ['-json', 'route', 'get', address.address]);
-    return switch (route.exitCode == 0 ? jsonDecode('${route.stdout}') : null) {
-      [{'prefsrc': final String here}] => InternetAddress(here),
-      _ => throw Stopped('No address of this PC that ${address.address} can reach: ${route.stdout}${route.stderr}'),
-    };
   }
 
   /// One line of the table. Whatever goes wrong in it, the next one is tried all the same.
@@ -155,13 +141,10 @@ class Walk {
       write('hung');
       throw const Stopped('A step did not come to its end');
     } catch (error) {
-      final (film, now) = (_stage.film, _stage.now);
+      final (film, device) = (_stage.film, _stage.describe());
       await _stage.shoot();
       final server = film == null ? null : await _attempt('asking the server', film.server.describeTv);
-      write('failed: $error', (
-        device: film == null ? '' : '${now.state ?? 'nothing'} at ${clock(now.at)}, ${now.kind ?? 'no film'}',
-        server: server ?? '',
-      ));
+      write('failed: $error', (device: film == null ? '' : device, server: server ?? ''));
       await _startAfresh();
     }
   }
@@ -203,17 +186,20 @@ class Walk {
                 return true;
               }),
       for (final server in _servers)
-        'the server at ${server.outside.port} knows what it knew': await _attempt('leaving the server', () async {
-          await server.leave();
-          return true;
-        }),
+        'the server at ${server.client.baseUrl.port} knows what it knew': await _attempt(
+          'leaving the server',
+          () async {
+            await server.leave();
+            return true;
+          },
+        ),
       if (android != null && !isUsed)
         'our app is closed and it sleeps, if it did before': await _attempt('leaving Android', () async {
           await android!.leave();
           return true;
         }),
     };
-    _stage.cut();
+    _stage.end();
     final doubts = [
       for (final MapEntry(key: what, value: isSo) in done.entries)
         if (isSo == null) what,
@@ -228,11 +214,11 @@ class Walk {
       for (final item in await server.list(kinds)) (server: server, item: item),
   ];
 
-  double _length(Found film) => (film.item.runTimeTicks ?? 0) / ticksPerSecond;
+  Duration _length(Found film) => film.item.runtime ?? Duration.zero;
 
-  bool _hasTenthMinute(Found film) => _length(film) >= (_tenthMinute + pace.watch * 2).inSeconds;
+  bool _hasTenthMinute(Found film) => _length(film) >= _tenthMinute + pace.watch * 2;
 
-  double _findMiddle(Found film) => _hasTenthMinute(film) ? _tenthMinute.inSeconds.toDouble() : _length(film) / 2;
+  Duration _findMiddle(Found film) => _hasTenthMinute(film) ? _tenthMinute : _length(film) ~/ 2;
 
   /// One that has a tenth minute, if there is any. Otherwise the longest.
   Future<Found> _find(String what, bool Function(BaseItemDto item) fits) async {
@@ -333,33 +319,38 @@ class Walk {
     ].join('; ');
   }
 
+  bool _isPaused() => _stage.now.phase == CastPhase.paused;
+
+  bool _isAt(Duration place) => _stage.isMoving && ((_stage.now.place ?? Duration.zero) - place).abs() < _near;
+
   Future<void> _walkGoogle() => _step("Google's own page", () async {
     final film = await _find('H.264 and AAC in MP4', (item) {
       final (video, sound, container) = readKind(item);
       return video == 'h264' && sound == 'aac' && (container ?? '').contains('mp4');
     });
-    await _stage.put(googlePage);
-    final now = _stage.now;
+    final outside = await _stage.findOutside(film.server);
+    await _stage.putGoogle();
     final watch = Stopwatch()..start();
     await _stage.tellPlayer('LOAD', {
       'autoplay': true,
       'media': {
-        'contentId': '${film.server.tv.resolveWithToken('/Videos/${film.item.id}/stream.mp4', {'static': true})}',
+        'contentId':
+            '${film.server.client.resolveWithToken('/Videos/${film.item.id}/stream.mp4', {'static': true}).replace(host: outside.host)}',
         'contentType': 'video/mp4',
         'streamType': 'BUFFERED',
       },
     });
-    await _stage.until('A film that moves', () => now.isMoving);
+    await _stage.until('A film that moves', () => _stage.isMoving);
     final (moves, seen) = (took(watch), await _stage.watch());
-    await _stage.tellPlayer('PAUSE', {'mediaSessionId': now.session});
-    await _stage.until('A pause', () => now.isPaused);
+    await _stage.tellPlayer('PAUSE', {'mediaSessionId': _stage.now.session});
+    await _stage.until('A pause', _isPaused);
     final middle = _findMiddle(film);
     await _stage.tellPlayer('SEEK', {
-      'mediaSessionId': now.session,
-      'currentTime': middle,
+      'mediaSessionId': _stage.now.session,
+      'currentTime': middle.inSeconds,
       'resumeState': 'PLAYBACK_START',
     });
-    await _stage.until('The new place', () => now.isMoving && (now.at! - middle).abs() < _near);
+    await _stage.until('The new place', () => _isAt(middle));
     await _stage.drop();
     return (
       device: 'moves after $moves, $seen, pauses, jumps to ${clock(middle)}',
@@ -367,9 +358,9 @@ class Walk {
     );
   });
 
-  Future<Said> _tryFilm(Found film, {double from = 0, int? subtitles, int times = 1}) async {
-    final moves = await _stage.play(film, from: from, subtitles: subtitles);
-    final seen = await _stage.watch(times);
+  Future<Said> _tryFilm(Found film, {Duration from = Duration.zero}) async {
+    final moves = await _stage.play(film, from: from);
+    final seen = await _stage.watch();
     final server = await film.server.describeTv();
     return (device: '$moves, $seen', server: '${film.item.name}, $server, ${await _stage.stop()}');
   }
@@ -392,62 +383,61 @@ class Walk {
 
   Future<void> _walkTracks() async {
     /// What went wrong with the last step may have taken the film away.
-    Future<Found> begin() async {
+    Future<Found> begin({bool isText = true}) async {
       final film = await _find(
-        'two sounds and subtitles as text',
-        (item) => _streams(item, MediaStreamType.audio).length > 1 && _findSubtitles(item, isText: true) != null,
+        isText ? 'two sounds and subtitles as text' : 'subtitles as pictures',
+        (item) =>
+            _findSubtitles(item, isText: isText) != null &&
+            (!isText || _streams(item, MediaStreamType.audio).length > 1),
       );
-      if (_stage.film == null) {
-        await _stage.play(film, from: 30);
+      if (_stage.film?.item.id != film.item.id) {
+        await _stage.play(film, from: const Duration(seconds: 30));
       }
       return film;
     }
 
-    /// A stop, and a new start from there. What the page does by itself fails.
-    Future<Said> change({int? Function(BaseItemDto)? audio, int? Function(BaseItemDto)? subtitles}) async {
-      final film = await begin();
-      final (sound, text) = (audio?.call(film.item), subtitles?.call(film.item));
-      final moves = await _stage.play(film, from: await _stage.look(), audio: sound, subtitles: text, isNext: true);
-      final (seen, now) = (await _stage.watch(), _stage.now);
-      if ((sound ?? now.audio) != now.audio || (text ?? now.subtitles) != now.subtitles) {
-        throw Failed('Plays sound ${now.audio} and subtitles ${now.subtitles}, not ${sound ?? text}');
-      }
-
-      return (device: '$moves, $seen, with track ${sound ?? text}', server: await film.server.describeTv());
+    Future<Said> change(Found film, String what, int track, Future<void> Function(int track) select) async {
+      final watch = Stopwatch()..start();
+      await select(track);
+      final now = _stage.now;
+      await _stage.until(what, () => _stage.isMoving && (now.audioIndex == track || now.subtitleIndex == track));
+      final (moves, seen) = (took(watch), await _stage.watch());
+      return (device: 'track $track moves after $moves, $seen', server: await film.server.describeTv());
     }
 
     await _step('Pause and go on', () async {
       final film = await begin();
-      final now = _stage.now;
       final watch = Stopwatch()..start();
-      _stage.tellPage('Pause');
-      await _stage.until('A pause', () => now.isPaused);
+      await _stage.remote.pause();
+      await _stage.until('A pause', _isPaused);
       final paused = took(watch);
       await Future<void>.delayed(pace.settle);
       watch.reset();
-      _stage.tellPage('Unpause');
-      await _stage.until('A film that moves', () => now.isMoving);
+      await _stage.remote.unpause();
+      await _stage.until('A film that moves', () => _stage.isMoving);
       return (device: 'pauses after $paused, goes on after ${took(watch)}', server: await film.server.describeTv());
     });
     await _step('A jump', () async {
       final film = await begin();
-      final (now, place) = (_stage.now, (_length(film) / 2).floor());
+      final place = _length(film) ~/ 2;
       final watch = Stopwatch()..start();
-      _stage.tellPage('Seek', {'position': place});
-      await _stage.until('The new place', () => now.isMoving && ((now.at ?? 0) - place).abs() < _near);
-      final jumped = took(watch);
-      final seen = await _stage.watch();
-      return (device: 'at ${clock(place.toDouble())} after $jumped, $seen', server: await film.server.describeTv());
+      await _stage.remote.seekTo(place);
+      await _stage.until('The new place', () => _isAt(place));
+      final (jumped, seen) = (took(watch), await _stage.watch());
+      return (device: 'at ${clock(place)} after $jumped, $seen', server: await film.server.describeTv());
     });
-    await _step(
-      'Another sound',
-      () => change(audio: (item) => _streams(item, MediaStreamType.audio).elementAt(1).index),
-    );
-    await _step('Subtitles as text', () => change(subtitles: (item) => _findSubtitles(item, isText: true)));
-    await _step('Subtitles as pictures', () async {
-      final film = await _find('subtitles as pictures', (item) => _findSubtitles(item, isText: false) != null);
-      return _tryFilm(film, subtitles: _findSubtitles(film.item, isText: false));
+    await _step('Another sound', () async {
+      final film = await begin();
+      final sound = _streams(film.item, MediaStreamType.audio).elementAt(1).index!;
+      return change(film, 'The other sound', sound, _stage.remote.selectAudio);
     });
+    for (final isText in [true, false]) {
+      await _step('Subtitles as ${isText ? 'text' : 'pictures'}', () async {
+        final film = await begin(isText: isText);
+        final text = _findSubtitles(film.item, isText: isText)!;
+        return change(film, 'The subtitles', text, _stage.remote.selectSubtitle);
+      });
+    }
     await _walkQueue('episodes', BaseItemKind.episode, (item) => item.seasonId);
     await _walkQueue('songs', BaseItemKind.audio, (item) => item.albumId);
   }
@@ -470,15 +460,14 @@ class Walk {
       return (device: '$moves, ${await _stage.watch()}', server: await three.first.server.describeTv());
     });
 
-    Future<Said> goOn(int index, void Function() act) async {
-      if (_stage.film == null) {
+    Future<Said> goOn(int index, Future<void> Function() act) async {
+      if (three.isEmpty || _stage.film == null) {
         throw const Missing('nothing plays');
       }
 
-      final now = _stage.now;
       final watch = Stopwatch()..start();
-      act();
-      await _stage.until('The next one', () => now.item == three[index].item.id && now.isMoving);
+      await act();
+      await _stage.until('The next one', () => _stage.now.itemId == three[index].item.id && _stage.isMoving);
       final (moves, seen) = (took(watch), await _stage.watch());
       return (
         device: '${three[index].item.name} moves after $moves, $seen',
@@ -486,9 +475,9 @@ class Walk {
       );
     }
 
-    await _step('The next one, with a press', () => goOn(1, () => _stage.tellPage('NextTrack')));
+    await _step('The next one, with a press', () => goOn(1, () => _stage.remote.next()));
     await _step('The next one, at the end', () async {
-      final said = await goOn(2, () => _stage.tellPage('Seek', {'position': _length(three[1]).floor() - _near}));
+      final said = await goOn(2, () => _stage.remote.seekTo(_length(three[1]) - _near));
       await _stage.stop();
       return said;
     });
@@ -504,56 +493,43 @@ class Walk {
       return film;
     }
 
-    /// Finds the page again, as the app does when somebody comes back to it.
-    Future<String> comeBack(Found film, double from, Stopwatch away) async {
+    Future<String> comeBack(Found film, Duration from, Stopwatch away, Future<void> Function() join) async {
       final watch = Stopwatch()..start();
-      await _stage.put(_stage.jellyfinPage);
-      _stage.tellPage('Identify');
-      await _stage.until('A word of the page', () => _stage.now.item == film.item.id);
-      final (joined, at) = (took(watch), await _stage.look());
-      final wrong = from + away.elapsed.inMilliseconds / 1000 - at;
-      return 'joined after $joined, at ${clock(at)}, ${wrong.abs().toStringAsFixed(0)} s from where it should be';
+      await join();
+      final at = await _stage.look();
+      final joined = took(watch);
+      final wrong = (from + away.elapsed - at).abs();
+      return 'joined after $joined, at ${clock(at)}, ${wrong.inSeconds} s from where it should be';
     }
 
     await _step('The line cut, and joined again', () async {
       final film = await begin();
       final (from, away) = (await _stage.look(), Stopwatch()..start());
-      _stage.cut();
-      await Future<void>.delayed(pace.settle);
-      final back = await comeBack(film, from, away);
+      _stage.cutApp();
+      // Whoever has the app does nothing for that.
+      final back = await comeBack(film, from, away, () => Future.delayed(pace.settle));
       return (device: '$back, ${await _stage.watch()}', server: await film.server.describeTv());
     });
     await _step('${pace.away.inMinutes} minutes without us', more: pace.away, () async {
       final film = await begin();
       final (from, away) = (await _stage.look(), Stopwatch()..start());
-      if (_length(film) < from + (pace.away + pace.watch * 2).inSeconds) {
+      if (_length(film) < from + pace.away + pace.watch * 2) {
         throw const Missing('no film on these servers is that long');
       }
 
-      _stage.cut();
+      _stage.leaveAlone();
       final places = <String>[];
       while (away.elapsed < pace.away) {
         await Future<void>.delayed(pace.away ~/ 10);
         final session = await film.server.findTv();
         final ticks = session?.nowPlayingItem == null ? null : session?.playState?.positionTicks;
-        places.add(clock(ticks == null ? null : ticks / ticksPerSecond));
+        places.add(clock(ticks?.ticks));
       }
-      final back = await comeBack(film, from, away);
+      final back = await comeBack(film, from, away, _stage.comeBack);
       final seen = await _stage.watch();
       return (device: '$back, $seen', server: 'meanwhile at ${places.join(', ')}, ${await _stage.stop()}');
     });
   }
-
-  Future<void> _walkChannel() => _step('A channel', () async {
-    for (final server in _servers) {
-      final channels = await server.client.liveTv.getLiveTvChannels(userId: server.user.id, limit: 1);
-      if (channels.items.firstOrNull case final BaseItemDto channel) {
-        // They tend to stop after some seconds.
-        return _tryFilm((server: server, item: channel), times: 2);
-      }
-    }
-    throw const Missing('no channels on these servers');
-  });
 
   Future<void> _walkApp() => _step('Our own app was open', () async {
     final android = this.android ?? (throw const Missing('only with --android'));

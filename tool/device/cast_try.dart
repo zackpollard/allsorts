@@ -1,7 +1,7 @@
 /// Walks a Chromecast through all that the app would ask of it, in a good hour, and says how it went.
 ///
 ///     cast_try.sh <address of the device> <folder for what it finds> <folder with server.json>...
-///         --only line,google   only these parts: line google films tracks away channel app
+///         --only line,google   only these parts: line google films tracks away app
 ///         --away 30            minutes that it leaves a film alone
 ///         --rest 20            seconds of rest between two films
 ///         --android            the device lets adb in. Then there is a picture of every film, it only starts when nothing
@@ -14,9 +14,10 @@
 ///     films     Jellyfin's page with one film of each kind, from the start and from the tenth minute
 ///     tracks    pausing, a jump, another sound, subtitles as text and as pictures, the next episode, an album
 ///     away      the line cut and joined again, and a film left alone
-///     channel   live TV
 ///     app       our own app open on the device when all this begins, and what is there afterwards. Only with --android, and
 ///               with the app of `APP` on it
+///
+/// Films are played with what the app itself has for that, so what goes wrong here goes wrong there.
 ///
 /// Everything goes into the folder: table.md, all that the device said in said.txt, its proof, and the pictures.
 /// It searches for nothing and only speaks to this one address. All servers are test servers, which the device has to reach
@@ -27,7 +28,8 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import '../../packages/cast/lib/cast.dart';
+import 'package:cast/cast.dart';
+
 import 'cast_try/android_tv.dart';
 import 'cast_try/pace.dart';
 import 'cast_try/walk.dart';

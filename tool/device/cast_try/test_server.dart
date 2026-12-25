@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../../../packages/cast/lib/cast.dart';
-import '../../../packages/jellyfin_api/lib/io.dart';
-import '../../../packages/jellyfin_api/lib/jellyfin_api.dart';
+import 'package:core/core.dart';
+import 'package:jellyfin_api/io.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import 'notes.dart';
-import 'playing.dart';
+
+/// Such as 10:05. The server and the devices do not agree on more than that.
+String clock(Duration? place) => place == null
+    ? 'nowhere'
+    : '${place.inMinutes}:${'${place.inSeconds % Duration.secondsPerMinute}'.padLeft(2, '0')}';
 
 /// The codec with the kind of HDR, the sound and the container of a film, by which it is chosen.
 (String?, String?, String?) readKind(BaseItemDto item) {
@@ -25,82 +30,69 @@ const tvName = 'Cast try';
 /// A title and the server that has it.
 typedef Found = ({TestServer server, BaseItemDto item});
 
+/// What the app keeps, for as long as a walk takes.
+class _Store implements KeyValueStore {
+  final _values = <String, String>{};
+
+  @override
+  String? read(String key) => _values[key];
+
+  @override
+  Future<void> write(String key, String? value) async => value == null ? _values.remove(key) : _values[key] = value;
+
+  @override
+  Future<void> removeAll(String prefix) async => _values.removeWhere((key, _) => key.startsWith(prefix));
+
+  @override
+  Future<void> flush() async {}
+}
+
 /// A server that tool/test_server made, asked in the name of whoever made it.
 class TestServer {
-  TestServer._(this._state, this.client, this.outside, this._transport);
+  TestServer._(this._state, this.client, this._transport, this.notes);
 
-  factory TestServer(String folder, {required InternetAddress here}) {
-    final state = jsonDecode(File('$folder/server.json').readAsStringSync()) as Json;
-    final url = Uri.parse(state['url']! as String);
-    final isHere = InternetAddress.tryParse(url.host)?.isLoopback ?? url.host == 'localhost';
+  factory TestServer(String folder, {required Notes notes}) {
+    final state = jsonDecode(File('$folder/server.json').readAsStringSync()) as Map<String, Object?>;
     final transport = IoTransport();
     final client = JellyfinClient(
-      route: OneAddress(url),
+      route: OneAddress(Uri.parse(state['url']! as String)),
       identity: const ClientIdentity(client: 'cast_try', version: '1', device: 'cast_try', deviceId: 'cast-try'),
       transport: transport,
     );
-    return TestServer._(state, client, isHere ? url.replace(host: here.address) : url, transport);
+    return TestServer._(state, client, transport, notes);
   }
 
-  final Json _state;
+  final Map<String, Object?> _state;
+  final Notes notes;
 
   /// Has a token as soon as somebody is signed in.
   JellyfinClient client;
   late final UserDto user;
-
-  /// Where the device finds it.
-  final Uri outside;
+  late final account = Account(
+    serverId: user.serverId!,
+    serverName: '',
+    userId: user.id!,
+    userName: user.name ?? '',
+    token: client.token,
+  );
+  final store = _Store();
   final IoTransport _transport;
 
-  /// The sign-ins. They may still be on their way when the walk is told to end.
+  /// The sign-in. It may still be on its way when the walk is told to end.
   Future<void>? _entering;
-
-  /// With a token that only the device has, and at the address that it uses.
-  late final JellyfinClient tv;
-  bool _hasOwnToken = false;
 
   /// What the server knew about everything before it was played.
   final _before = <String, UserItemDataDto>{};
 
-  String get about =>
-      '${outside.host}:${outside.port}, ${_hasOwnToken ? 'the device has a token of its own' : 'no Quick Connect, so the device has our token'}';
+  Future<void> enter() => _entering = _enter();
 
-  Future<void> enter(Notes notes) => _entering = _enter(notes);
-
-  Future<void> _enter(Notes notes) async {
+  Future<void> _enter() async {
     final result = await client.authentication.authenticateUserByName(
       body: AuthenticateUserByName.of(username: _state['username']! as String, pw: _state['password']! as String),
     );
     notes.hide(result.accessToken!);
     client = client.withToken(result.accessToken);
     user = result.user!;
-    await _signInTheTv(notes);
-  }
-
-  Future<void> _signInTheTv(Notes notes) async {
-    final anonymous = JellyfinClient(
-      route: OneAddress(outside),
-      // The page makes this ID out of the name. Only with the same one does signing out end what the page began.
-      identity: ClientIdentity(
-        client: 'Chromecast',
-        version: '1',
-        device: tvName,
-        deviceId: base64.encode(utf8.encode(tvName)),
-      ),
-      transport: _transport,
-    );
-    try {
-      final asked = await anonymous.authentication.initiateQuickConnect();
-      await client.authentication.authorizeQuickConnect(code: asked.code!);
-      final result = await anonymous.authentication.authenticateWithQuickConnect(
-        body: QuickConnectDto.of(secret: asked.secret),
-      );
-      notes.hide(result.accessToken!);
-      tv = anonymous.withToken(result.accessToken);
-      _hasOwnToken = true;
-    } on RequestRejected {
-      tv = anonymous.withToken(client.token);
-    }
   }
 
   Future<List<BaseItemDto>> list(List<BaseItemKind> kinds) async {
@@ -131,7 +123,7 @@ class TestServer {
 
   Future<String> describePlace(String item) async {
     final ticks = (await _findPlace(item))?.playbackPositionTicks ?? 0;
-    return ticks == 0 ? 'keeps no place' : 'keeps ${clock(ticks / ticksPerSecond)}';
+    return ticks == 0 ? 'keeps no place' : 'keeps ${clock(ticks.ticks)}';
   }
 
   /// The device, as the page on it is signed in.
@@ -157,20 +149,20 @@ class TestServer {
         'video ${converted.isVideoDirect ?? false ? 'as it is' : 'to ${converted.videoCodec}'}, '
             'sound ${converted.isAudioDirect ?? false ? 'as it is' : 'to ${converted.audioCodec}'}, '
             '${converted.container}, ${converted.transcodeReasons.map((reason) => reason.value).join(' ')}',
-      'at ${clock((state?.positionTicks ?? 0) / ticksPerSecond)}',
+      'at ${clock((state?.positionTicks ?? 0).ticks)}',
     ].join(', ');
   }
 
-  /// Nobody has a token of ours any more, and the server knows what it knew before.
+  /// Nobody has our token any more, and the server knows what it knew before.
   Future<void> leave() async {
     try {
       await _entering;
     } on ApiException {
       // Whoever wanted to enter knows that already.
     }
-    if (_hasOwnToken) {
-      // First, so that the page changes nothing after this.
-      await tv.session.reportSessionEnded();
+    if (client.token != null) {
+      // First, so that the page changes nothing after this. It is there still when the device hangs.
+      await CastSignIn(client: client, account: account, store: store, logger: notes).end();
     }
     for (final MapEntry(key: item, value: known) in _before.entries) {
       if (known.lastPlayedDate == null) {

@@ -1,24 +1,22 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
-import '../../../packages/cast/lib/cast.dart';
-import '../../../packages/cast/lib/io.dart';
-import '../../../packages/jellyfin_api/lib/jellyfin_api.dart';
+import 'package:cast/cast.dart';
+import 'package:cast/io.dart';
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import '../../../apps/client/lib/platform/shared/system_ways.dart';
 import 'android_tv.dart';
 import 'notes.dart';
 import 'outcome.dart';
 import 'pace.dart';
-import 'playing.dart';
 import 'test_server.dart';
 
 const googlePage = 'CC1AD845';
 
-/// More than any test film has. Without a limit the page measures one by itself, and gets that wrong.
-const _mostBits = 100 * 1000 * 1000;
-
-/// A page that has just started does not hear the first words.
-const _mostTries = 8;
+/// How often to look whether something is so by now.
+const _glance = Duration(milliseconds: 10);
 
 /// People do not change it by less, and devices round it.
 const _louder = 0.01;
@@ -27,9 +25,10 @@ const _gone = Stopped('The page is gone without us. Somebody uses the device, or
 
 String took(Stopwatch watch) => '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s';
 
-/// The device with a page of ours on it, and a film on that.
+/// The device, and what the app does with it. It plays films there with what the app has for that, and hears by itself
+/// what comes of it.
 class Stage {
-  Stage(this._address, {required this.port, required this.pace, required this.notes, this.android});
+  Stage(this._address, {required this.port, required this.pace, required this.notes, this.page, this.android});
 
   final InternetAddress _address;
   final int port;
@@ -37,10 +36,17 @@ class Stage {
   final Notes notes;
   final AndroidTv? android;
 
-  /// The one that plays films from a Jellyfin server.
-  late final String jellyfinPage;
+  /// Plays films from a Jellyfin server, in place of the one that the server names.
+  final String? page;
 
+  final _watch = Stopwatch()..start();
+  late final _reach = (ways: const SystemWays(), open: (CastNeighbour _) => _openAsApp());
+
+  /// Our own line, for all that has nothing to do with a film.
   CastDevice? _device;
+
+  /// The line of the app.
+  CastLine? _appLine;
 
   /// How loud it was at first, and how loud it is now. We only change that for a moment.
   CastVolume? firstVolume, _volume;
@@ -48,26 +54,41 @@ class Stage {
   /// Whether we changed that and it is not back yet.
   bool isTurned = false;
 
-  /// What we put on the device, for as long as it is there.
-  CastPage? _page;
+  /// Google's page, when we have put that there. It may still be on its way.
+  Future<CastPage>? _google;
 
-  /// The last one that we asked for. It may still be on its way.
-  Future<void>? _coming;
-
-  /// Each time that we put one there.
+  /// What is on the device now that is from us or from the app, and all that ever was.
+  String? _on;
   final _ours = <String>{};
   bool _isGone = false;
   bool _isOver = false;
+  bool _isEnded = false;
   Stopwatch? _sinceFilm;
+
+  /// What the app would have for everyone who played something.
+  final _casts = <TestServer, Casts>{};
+  Casts? _cast;
+  CastLink? _link;
+  RemotePlayer? _remote;
 
   /// The film that is on. Null before the first one and after a stop.
   Found? film;
-  Playing now = Playing();
+
+  /// What plays, as the device says it.
+  CastPlaying now = CastPlaying();
+  String? kind;
+  String? _error;
 
   /// The name of the last one that was taken.
   String? picture;
 
-  // The line
+  RemotePlayer get remote => _remote!;
+
+  bool get isMoving => now.phase == CastPhase.playing;
+
+  String describe() => '${now.phase.name} at ${clock(now.place)}, ${kind ?? 'no film'}';
+
+  // The lines
 
   /// The device, on the line that is open or on a new one.
   Future<CastDevice> open() async => _isOver ? throw const Stopped('It is over') : await _connect();
@@ -77,16 +98,24 @@ class Stage {
       return open;
     }
 
-    final line = await openCastLine(_address, port: port);
+    final line = await _openLine();
     final device = _device = CastDevice(line);
-    line.heard.listen(_hear);
-    unawaited(
-      line.ended.then((end) {
-        notes.say('line', 'over: ${end.name}');
-        _device = _device == device ? null : _device;
-      }),
-    );
+    unawaited(line.ended.then((_) => _device = _device == device ? null : _device));
     return device;
+  }
+
+  Future<CastLine> _openAsApp() async => _appLine = await _openLine();
+
+  Future<CastLine> _openLine() async {
+    final line = await openCastLine(_address, port: port);
+    if (_isEnded) {
+      line.cut();
+      throw const CastUnreachable('It is over');
+    }
+
+    line.heard.listen(_hear);
+    unawaited(line.ended.then((end) => notes.say('line', 'over: ${end.name}')));
+    return line;
   }
 
   void cut() {
@@ -94,41 +123,62 @@ class Stage {
     _device = null;
   }
 
-  /// For what makes no sense on a new line, where nobody has greeted the page yet.
-  CastLine get _line => _device?.line ?? (throw const Failed('The line is over'));
+  /// As when the phone sleeps.
+  void cutApp() => _appLine!.cut();
+
+  /// Nobody speaks with the device any more, whatever is still under way.
+  void end() {
+    _isEnded = true;
+    cut();
+    _appLine?.cut();
+  }
 
   void _hear(CastMessage message) {
     notes.say(message.source, message.text ?? '${message.bytes!.length} bytes');
-    final page = _page;
-    if (page != null && message.source == page.address) {
-      now.hear(message);
-      _isGone |= message.namespace == connectionNamespace && message.words?['type'] == 'CLOSE';
+    now.hear(message);
+    switch (message.words) {
+      case {'status': [{'media': {'contentType': final String type}}]}:
+        kind = type;
+      case {'type': 'LOAD_FAILED' || 'LOAD_CANCELLED' || 'INVALID_REQUEST'} when _google != null:
+        _error = message.text;
     }
     if (CastStatus.read(message) case final CastStatus status) {
       _volume = status.volume ?? _volume;
       firstVolume ??= _volume;
-      _isGone |= page != null && (status.pages?.every((other) => other.session != page.session) ?? false);
+      _isGone |= _on != null && (status.pages?.every((page) => page.session != _on) ?? false);
     }
   }
 
   /// Waits for something that the device tells, unless something goes wrong before.
-  Future<void> until(String what, bool Function() isSo, {Duration? limit}) async {
-    bool isOver() => _isGone || now.error != null || isSo();
-    // What came a moment ago has to be heard first. Nobody would tell of it again.
-    await Future<void>.delayed(Duration.zero);
-    if (!isOver()) {
-      await _line.next(what, (_) => isOver() ? true : null, limit: limit ?? pace.moving);
+  Future<void> until(String what, bool Function() isSo, {Duration? limit}) async =>
+      await _comes(isSo, within: limit ?? pace.moving) ? null : throw Failed('$what did not come in time');
+
+  Future<bool> _comes(bool Function() isSo, {required Duration within}) async {
+    final watch = Stopwatch()..start();
+    while (!isSo()) {
+      _checkHere();
+      if (watch.elapsed > within) {
+        return false;
+      }
+
+      await Future<void>.delayed(_glance);
     }
     _checkHere();
-    if (now.error case final String error) {
-      throw Failed(error);
-    }
+    return true;
   }
 
   void _checkHere() {
-    if (_isGone) {
-      _page = null;
+    final trouble = _cast?.news.value?.trouble;
+    if (_isGone || trouble == CastTrouble.gone) {
       throw _gone;
+    }
+
+    if (_error ?? trouble?.name case final String why) {
+      throw Failed(why);
+    }
+
+    if (_google != null && now.end == CastEnd.failed) {
+      throw const Failed('The player gave up');
     }
   }
 
@@ -143,57 +193,53 @@ class Stage {
         : throw Stopped('${other.name} is on the device, so that is left alone', isUsed: true);
   }
 
-  Future<void> put(String id) async {
-    if (_page?.id != id) {
-      await drop();
-    } else if (_device != null) {
-      return;
-    }
-
+  Future<void> putGoogle() async {
+    await drop();
     await checkFree();
-    final device = await open();
-    now = Playing();
-    if (_page == null) {
-      await (_coming = _launch(device, id));
-    } else if (await device.join(id) == null) {
-      _page = null;
-      throw _gone;
-    }
+    final page = await (_google = (await open()).launch(googlePage));
+    _ours.add(_on = page.session);
   }
 
-  Future<void> _launch(CastDevice device, String id) async {
-    final page = _page = await device.launch(id);
-    _ours.add(page.session);
+  /// Asks Google's player in the page that we put there.
+  Future<void> tellPlayer(String type, [Json more = const {}]) async {
+    final (device, page) = (await open(), await _google!);
+    await device.line.ask(mediaNamespace, to: page.address, question: {'type': type, ...more}, limit: pace.moving);
   }
 
-  /// The device is free again.
+  /// The device is free again, and nobody plays anything there for anyone.
   Future<void> drop() async {
+    _sinceFilm = film == null ? _sinceFilm : (Stopwatch()..start());
+    film = _remote = _link = _cast = _on = null;
+    for (final casts in _casts.values) {
+      // A server that hangs does not keep the page there.
+      await casts.signOut().timeout(pace.moving ~/ 2, onTimeout: () {});
+    }
     try {
-      await _coming;
+      await _google;
     } on CastException {
       // Whoever asked for the page knows that already.
     }
-    _coming = null;
-    final page = _page;
-    film = null;
-    if (page != null) {
-      _sinceFilm = Stopwatch()..start();
-      try {
-        await (await _connect()).stop(page);
-      } on CastRefused {
-        // It is gone already.
+    _google = null;
+    if (_ours.isNotEmpty) {
+      final device = await _connect();
+      final pages = (await device.getStatus()).pages ?? const [];
+      for (final page in pages.where((page) => _ours.contains(page.session))) {
+        await device.stop(page);
       }
     }
-    if (_page == page) {
-      _page = null;
-      _isGone = false;
-    }
+    _isGone = false;
+    _forget();
   }
 
   /// The last thing on it. Whatever still wants something of the device after this gets nothing.
   Future<void> leave() async {
     _isOver = true;
     await drop();
+  }
+
+  void _forget() {
+    now = CastPlaying();
+    kind = _error = null;
   }
 
   /// Lets [change] make it louder or quieter, and turns it back whatever comes of that.
@@ -235,84 +281,90 @@ class Stage {
 
   // Films
 
-  /// Asks Google's player, which is in Jellyfin's page as well.
-  Future<void> tellPlayer(String type, [Json more = const {}]) async {
-    try {
-      await _line.ask(mediaNamespace, to: _page!.address, question: {'type': type, ...more}, limit: pace.moving);
-    } on CastUnanswered {
-      _checkHere();
-      rethrow;
+  CastAddress _newAddress(TestServer server) =>
+      CastAddress(ways: _reach.ways, check: ServerConnector(server.client.transport, notes).check);
+
+  /// Where the device finds [server].
+  Future<Uri> findOutside(TestServer server) async =>
+      await _newAddress(server)
+          .find(server.client.baseUrl, serverId: server.account.serverId, device: _address.address) ??
+      (throw Stopped('Only this PC gets to ${server.client.baseUrl}'));
+
+  /// What the app has for whoever is signed in there.
+  Casts _newCasts(TestServer server) => Casts(
+    client: server.client,
+    account: server.account,
+    signIn: CastSignIn(
+      client: server.client,
+      account: server.account,
+      store: server.store,
+      logger: notes,
+      onToken: notes.hide,
+    ),
+    address: _newAddress(server),
+    store: server.store,
+    open: _reach.open,
+    findBitrate: () async => null,
+    findPage: () => page ?? server.user.configuration?.castReceiverId,
+    check: (proof) => checkProof(proof, now: DateTime.now()),
+    steady: () => _watch.elapsed,
+    logger: notes,
+  );
+
+  /// Chooses the device as somebody with the app would.
+  Future<void> _choose(TestServer server) async {
+    final casts = _casts[server] ??= _newCasts(server);
+    if (_cast == casts) {
+      return;
     }
+
+    await drop();
+    await checkFree();
+    _cast = casts;
+    final link = await casts.open((
+      id: _address.address,
+      name: tvName,
+      model: '',
+      address: _address.address,
+      port: port,
+      hasPicture: true,
+    ), mayTrust: () async => true);
+    _checkHere();
+    await _control(link ?? (throw const Failed('It cannot be chosen')), server);
   }
 
-  void tellPage(String command, [Json options = const {}]) {
-    final server = film!.server;
-    final words = {
-      'command': command,
-      'options': options,
-      'userId': server.user.id,
-      'serverId': server.user.serverId,
-      'serverAddress': '${server.outside}',
-      'accessToken': server.tv.token,
-      'receiverName': tvName,
-      'maxBitrate': _mostBits,
-    };
-    notes.say('us', jsonEncode(words));
-    _line.say(jellyfinNamespace, to: _page!.address, words: words);
+  Future<void> _control(CastLink link, TestServer server) async {
+    // The device was free before the app had it.
+    final pages = (await (await open()).getStatus()).pages ?? const [];
+    _ours.addAll(pages.map((page) => page.session));
+    _on = pages.firstOrNull?.session;
+    _link = link;
+    _remote = RemotePlayer(
+      link: link,
+      library: Library(client: server.client, logger: notes),
+      session: link.session,
+      steady: () => _watch.elapsed,
+      logger: notes,
+      onStarted: () {},
+      onProblem: (problem) => notes.say('trouble', problem.name),
+    )..follow();
   }
 
-  /// Puts a film on the device and waits until it moves. Says how long that took. [isNext] is for one that goes on from
-  /// the last, as when somebody chooses another sound.
-  Future<String> play(
-    Found wanted, {
-    double from = 0,
-    int? audio,
-    int? subtitles,
-    List<BaseItemDto> queue = const [],
-    bool isNext = false,
-  }) async {
+  /// Plays a film there and waits until it moves. Says how long that took.
+  Future<String> play(Found wanted, {Duration from = Duration.zero, List<BaseItemDto> queue = const []}) async {
     await stop();
-    await Future<void>.delayed(isNext ? pace.settle : pace.rest - (_sinceFilm?.elapsed ?? pace.rest));
-    await put(jellyfinPage);
+    await Future<void>.delayed(pace.rest - (_sinceFilm?.elapsed ?? pace.rest));
+    await _choose(wanted.server);
     final items = queue.isEmpty ? [wanted.item] : queue;
     for (final item in items) {
       await wanted.server.remember(item.id!);
     }
     film = wanted;
-    now = Playing();
+    _forget();
     final watch = Stopwatch()..start();
-    final tries = await _tellUntilHeard('PlayNow', {
-      // The whole item of a long queue would not fit into a message.
-      'items': [for (final item in items) _shorten(item)],
-      'startIndex': 0,
-      'startPositionTicks': (from * ticksPerSecond).floor(),
-      'audioStreamIndex': ?audio,
-      'subtitleStreamIndex': ?subtitles,
-    });
-    await until('A film that moves', () => now.item == wanted.item.id && now.isMoving);
-    return 'moves after ${took(watch)}${tries == 1 ? '' : ', told $tries times'}';
-  }
-
-  Json _shorten(BaseItemDto item) => {
-    'Id': item.id,
-    'Name': item.name,
-    'Type': item.type?.value,
-    'MediaType': item.mediaType?.value,
-    'IsFolder': false,
-  };
-
-  Future<int> _tellUntilHeard(String command, Json options) async {
-    for (var tries = 1; ; tries++) {
-      tellPage(command, options);
-      try {
-        await until('An answer to $command', () => now.isAnswering, limit: pace.again);
-        return tries;
-      } on CastUnanswered {
-        if (tries == _mostTries) {
-          rethrow;
-        }
-      }
-    }
+    await remote.play(items, start: 0, from: from);
+    await until('A film that moves', () => now.itemId == wanted.item.id && isMoving);
+    return 'moves after ${took(watch)}';
   }
 
   /// Says what the server then knows about the place.
@@ -322,10 +374,8 @@ class Stage {
       return '';
     }
 
-    if (!now.isIdle) {
-      tellPage('Stop');
-      await until('A stop', () => now.isIdle);
-    }
+    await remote.stop();
+    await until('A stop', () => now.phase == CastPhase.idle);
     this.film = null;
     _sinceFilm = Stopwatch()..start();
     // The page tells the server first.
@@ -333,32 +383,51 @@ class Stage {
     return film.server.describePlace(film.item.id!);
   }
 
+  /// The app is gone, and what plays there plays on.
+  void leaveAlone() {
+    _cast!.leave();
+    cut();
+    _forget();
+  }
+
+  /// Somebody comes back to the app.
+  Future<void> comeBack() async => await _control(
+    await _cast!.rejoin() ?? (throw const Failed('The app does not find its film again')),
+    film!.server,
+  );
+
   /// Where it is right now. By itself a page only says that now and then.
-  Future<double> look() async {
-    await tellPlayer('GET_STATUS');
-    await until('A place', () => now.at != null);
-    return now.at!;
+  Future<Duration> look() async {
+    try {
+      await (_link?.look() ?? tellPlayer('GET_STATUS'));
+    } on CastException catch (error) {
+      _checkHere();
+      if (_link == null || error is! CastLineOver) {
+        rethrow;
+      }
+
+      // The app gets its line back by itself.
+      return look();
+    }
+    await until('A place', () => now.place != null);
+    return now.place!;
   }
 
   /// Lets the film play for a while, and takes a picture of it.
   Future<String> watch([int times = 1]) async {
     final span = pace.watch * times;
     final from = await look();
-    try {
-      await until('Trouble', () => false, limit: span);
-    } on CastUnanswered {
-      // There was none.
-    }
+    await _comes(() => false, within: span);
     final to = await look();
-    if (now.isPaused || _isTurnedByOthers) {
+    if (now.phase == CastPhase.paused || _isTurnedByOthers) {
       throw const Stopped('Somebody paused it, or changed how loud it is', isUsed: true);
     }
-    if (to - from < span.inMilliseconds / 2000) {
+    if (to - from < span ~/ 2) {
       throw Failed('Stands still between ${clock(from)} and ${clock(to)}');
     }
 
     await shoot();
-    return 'from ${clock(from)} to ${clock(to)} in ${span.inSeconds} s, ${now.kind}';
+    return 'from ${clock(from)} to ${clock(to)} in ${span.inSeconds} s, $kind';
   }
 
   Future<void> shoot() async {

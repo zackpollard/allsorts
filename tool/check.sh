@@ -70,8 +70,8 @@ run test-measure-android python3 "$root/tool/device/measure_android_test.py"
 run test-measure-ios python3 "$root/tool/device/measure_ios_test.py"
 run test-install-ios python3 "$root/tool/device/install_ios_test.py"
 # The walk through a Chromecast has no packages of its own.
-run analyze-cast-try "$dart" analyze --packages="$root/packages/cast/.dart_tool/package_config.json" "$root/tool/device"
-run test-cast-try bash -c "cd '$root/packages/cast' && '$dart' test ../../tool/device/cast_try_test.dart"
+run analyze-cast-try "$dart" analyze --packages="$root/packages/core/.dart_tool/package_config.json" "$root/tool/device"
+run test-cast-try bash -c "cd '$root/packages/core' && '$dart' test ../../tool/device/cast_try_test.dart"
 
 failed=0
 for name in $(printf '%s\n' "${!jobs[@]}" | sort); do

@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:core/core.dart';
+
 /// What goes into the folder. Written at once, so that it is there whatever happens next.
-class Notes {
+class Notes implements Logger {
   Notes(this.folder) {
     folder.createSync(recursive: true);
     _said.writeAsStringSync('');
@@ -21,6 +23,12 @@ class Notes {
     final text = _secrets.fold('$what', (text, secret) => text.replaceAll(secret, '(token)'));
     _said.writeAsStringSync('${_watch.elapsedMilliseconds}  $who  $text\n', mode: FileMode.append);
   }
+
+  @override
+  void debug(String message) => say('app', message);
+
+  @override
+  void error(String message, [Object? error, StackTrace? stack]) => say('app', '$message: $error');
 
   File keep(String name, List<int> data) => File('${folder.path}/$name')..writeAsBytesSync(data);
 

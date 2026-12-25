@@ -110,10 +110,19 @@ class PretendedServer {
         return done;
       case ('GET', ['Items']):
         return _list(request.uri.queryParametersAll['includeItemTypes'] ?? const []);
-      case ('GET', ['LiveTv', 'Channels']):
-        return _list(const ['TvChannel']);
       case ('GET', ['Items', final id]):
         return _titles[id];
+      case ('POST', ['Items', final id, 'PlaybackInfo']):
+        final tracks = {
+          for (final name in ['Audio', 'Subtitle'])
+            if (body['MediaSourceId'] != null) '${name}StreamIndex': '${body['${name}StreamIndex'] ?? ''}',
+        };
+        final stream = Uri(path: '/videos/$id/master.m3u8', queryParameters: {...tracks, 'ApiKey': token});
+        return {
+          'MediaSources': [
+            {'Id': id, 'TranscodingUrl': '$stream'},
+          ],
+        };
       case ('GET', ['UserItems', final id, 'UserData']):
         return places[id] ?? const {'PlaybackPositionTicks': 0, 'Played': false};
       case ('POST', ['UserItems', final id, 'UserData']):
@@ -128,6 +137,7 @@ class PretendedServer {
         _playing = {
           'Client': 'Chromecast',
           'DeviceName': 'Cast try',
+          'UserId': 'someone',
           'ApplicationVersion': '1.3.2',
           'PlayState': body,
           if (rest.firstOrNull != 'Stopped') 'NowPlayingItem': _titles[id],
