@@ -309,6 +309,25 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is read once someone has pulled its last strip to the end', (tester) async {
+      final ctx = await openComicBook(tester, phone: _phone, isStrip: true, count: 2, page: 1);
+      ctx.server.answers['POST /UserPlayedItems/c1'] = <String, Object?>{};
+      ComicStrip strip() => tester.widget<ComicStrip>(find.byType(ComicStrip).first);
+      expect(shownPages(tester), [1]);
+
+      for (var i = 0; i < 6 && strip().top < 1; i++) {
+        await ctx.fingers.pull(const Offset(195, 700), const Offset(195, 500));
+        await ctx.settle();
+      }
+      expect(strip().top, 1);
+      expect(find.text(t('book_end')), findsNothing);
+      await ctx.back();
+      await ctx.settle();
+
+      expect(ctx.server.to('/UserPlayedItems/c1'), hasLength(1));
+      await ctx.finish();
+    });
+
     testWidgets('shows two pages on a tablet on its side, until someone wants one', (tester) async {
       final ctx = await openComicBook(tester, phone: const Size(1180, 820), page: 2);
       expect(shownPages(tester), [1, 2]);

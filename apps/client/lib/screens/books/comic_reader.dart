@@ -288,6 +288,7 @@ class _ComicReaderState extends State<ComicReader> {
 
   double _slide(double by, {required bool isHeld}) {
     _isHeld = isHeld;
+    _isReadUpTo = _isReadUpTo || by > 0;
     return _reading.slide(by);
   }
 
