@@ -27,9 +27,11 @@ import 'music/music_view.dart';
 import 'photos/photo_list.dart';
 import 'photos/photo_viewer.dart';
 import 'photos/photos_view.dart';
+import 'libraries_view.dart';
 import 'library_view.dart';
 import 'requests/outside_list.dart';
 import 'requests/outside_screen.dart';
+import 'under_title.dart';
 
 /// Opens an item the way its kind asks for. A song on its own is where a mix starts. With [isReplacing], Back
 /// passes over the screen it was opened from.
@@ -70,8 +72,7 @@ Widget _screenFor(BuildContext context, BaseItemDto item) => switch (item.type) 
   BaseItemKind.season => SeasonScreen(card: item),
   BaseItemKind.person => PersonScreen(card: item),
   BaseItemKind.genre || BaseItemKind.studio => _ListScreen(title: item.name ?? '', query: ItemQuery.about(item)),
-  BaseItemKind.collectionFolder ||
-  BaseItemKind.userView => PlaceScreen(title: item.name ?? '', builder: (node) => tabFor(item, node)),
+  BaseItemKind.collectionFolder || BaseItemKind.userView => _LibraryScreen(view: item),
   _ when item.isContainer => _ListScreen(title: item.name ?? '', query: ItemQuery.inside(item)),
   BaseItemKind.photoAlbum => PhotoFolderScreen(folder: item),
   BaseItemKind.photo => PhotoViewer(first: item, load: () => SessionScope.of(context).photos.reelAround(item)),
@@ -104,9 +105,12 @@ Map<String, String> describeTabs(BaseItemDto view, Room room) => switch (view.co
 
 /// One of the places of the first screen as a page of its own, with its name where the navigation otherwise is.
 class PlaceScreen extends StatefulWidget {
-  const PlaceScreen({super.key, required this.title, required this.builder});
+  const PlaceScreen({super.key, required this.title, this.onTitle, required this.builder});
 
   final String title;
+
+  /// See [UnderTitle.onSelect].
+  final VoidCallback? onTitle;
 
   /// What it shows. Its first stop for the remote takes [node].
   final Widget Function(FocusNode node) builder;
@@ -117,7 +121,7 @@ class PlaceScreen extends StatefulWidget {
 
 class _PlaceScreenState extends State<PlaceScreen> {
   /// Focus waits here until what is there has loaded.
-  final _content = FocusNode()..requestFocus();
+  final _content = PageNode()..requestFocus();
 
   @override
   void dispose() {
@@ -128,11 +132,43 @@ class _PlaceScreenState extends State<PlaceScreen> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: UnderTitle(widget.title, child: widget.builder(_content)),
+    child: UnderTitle(widget.title, onSelect: widget.onTitle, node: _content, child: widget.builder(_content)),
   );
 }
 
-class _ListScreen extends StatelessWidget {
+/// A library as a page of its own. Its title leads straight to the others.
+class _LibraryScreen extends StatefulWidget {
+  const _LibraryScreen({required this.view});
+
+  final BaseItemDto view;
+
+  @override
+  State<_LibraryScreen> createState() => _LibraryScreenState();
+}
+
+class _LibraryScreenState extends State<_LibraryScreen> {
+  late final List<BaseItemDto> _views = SessionScope.of(context).home.keptViews ?? const [];
+  late BaseItemDto _view = widget.view;
+
+  bool get _isOneOfMany => _views.any((view) => view.id != _view.id);
+
+  Future<void> _change() async {
+    final next = await chooseLibrary(context, _views, open: _view.id);
+    if (next != null && mounted) {
+      setState(() => _view = _views.firstWhere((view) => view.id == next));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PlaceScreen(
+    key: ValueKey(_view.id),
+    title: _view.name ?? '',
+    onTitle: _isOneOfMany ? () => unawaited(_change()) : null,
+    builder: (node) => tabFor(_view, node),
+  );
+}
+
+class _ListScreen extends StatefulWidget {
   const _ListScreen({required this.title, required this.query, this.shape = CardShape.poster});
 
   final String title;
@@ -140,8 +176,35 @@ class _ListScreen extends StatelessWidget {
   final CardShape shape;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Palette.background,
-    child: ItemListView(query: query, title: title, shape: shape, top: Room.of(context).titleTop),
-  );
+  State<_ListScreen> createState() => _ListScreenState();
+}
+
+class _ListScreenState extends State<_ListScreen> {
+  final _content = PageNode();
+
+  @override
+  void dispose() {
+    _content.dispose();
+    super.dispose();
+  }
+
+  /// On a small page its name stands beside the arrow, as that of a library does.
+  @override
+  Widget build(BuildContext context) {
+    final room = Room.of(context);
+    return ColoredBox(
+      color: Palette.background,
+      child: UnderTitle(
+        room.isTight ? widget.title : null,
+        node: _content,
+        child: ItemListView(
+          query: widget.query,
+          title: room.isTight ? null : widget.title,
+          shape: widget.shape,
+          focusNode: _content,
+          top: room.isTight ? room.topBar : room.titleTop,
+        ),
+      ),
+    );
+  }
 }

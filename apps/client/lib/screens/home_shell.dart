@@ -43,6 +43,7 @@ import 'requests/discover_view.dart';
 import 'screen_corner.dart';
 import 'search_view.dart';
 import 'settings/settings_view.dart';
+import 'under_title.dart';
 import 'unnoted.dart';
 
 /// The first screen after signing in, with all places of the app: in a line above the open one, or in a bar at the edge of
@@ -475,6 +476,15 @@ class _TabsState extends State<_Tabs> {
     }
   }
 
+  bool _isOneOfMany(_Tab tab) => widget.views.length > 1 && widget.views.any((view) => view.id == tab.id);
+
+  Future<void> _changeLibrary(_Tab tab) async {
+    final next = await chooseLibrary(context, widget.views, open: tab.id);
+    if (next != null && mounted) {
+      _open(_indexOf(next));
+    }
+  }
+
   Widget _buildPage(_Tab tab) {
     final page = _pageOf(tab);
     final content = page.contentOf(tab);
@@ -482,7 +492,13 @@ class _TabsState extends State<_Tabs> {
       _ when !_hasBar => content,
       // Its name stands beside it.
       final Room room when room.isLow && _barTabs.contains(tab) => RoomScope(room: room.besidePlaces, child: content),
-      _ => tab.hasName ? UnderTitle(tab.label, child: content) : content,
+      _ when tab.hasName => UnderTitle(
+        tab.label,
+        node: page.node,
+        onSelect: _isOneOfMany(tab) ? () => unawaited(_changeLibrary(tab)) : null,
+        child: content,
+      ),
+      _ => content,
     };
     return _platform.isNear
         ? UnderTop(

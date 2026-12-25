@@ -1462,7 +1462,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The first tap on a page counts, however soon it comes. Only when it comes within 0.4 seconds, and in the very place of the tap that opened the page, it is the other half of that and does nothing.
 - A tap that stops a list opens nothing.
 - Whoever pulls a page down that is at its top loads all of it again, such as a series with its episodes. That goes for every list, also one with little in it, apart from the guide. A sign comes down with the finger and is bright once that is far enough. What was there stays until the new version is, and when none comes, a message says why. A menu or a panel does not load anything: pulling is for closing it.
-- Everything to press takes fingers on 48 points each way. Where less than that is drawn, the gaps around it belong to it, and what is closer to the finger counts. Nothing looks different or stands elsewhere for that. The letters beside a long list are the only things smaller than this.
+- Everything to press takes fingers on 48 points each way. Where less than that is drawn, the gaps around it belong to it, and what is closer to the finger counts. Nothing looks different or stands elsewhere for that. The letters beside a long list are the only things smaller than this: they are one strip, 48 wide, to slide along (PHN-25).
 - A row of buttons that is wider than the page stays where it was pulled when one of them is tapped.
 - At its ends a list gives way as others do on the same device. There is no bar at its side for a finger, and on a phone or a tablet no loudness of our own and no screensaver.
 
@@ -1657,6 +1657,18 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - With more room it is the menu at the side, as on a TV.
 
 **Check:** on a phone, hold a film on the first page, in a library, in a search and in a row on the page of another film. Mark it as watched and hold it again: the tick is on. Hold an episode that was begun: it says how much is left, and "Resume" plays from there. Open a series, a season and an episode, then "More" and "Home". Do it with the largest texts, and on a small phone: "Play" is in sight throughout.
+
+### PHN-25: a library in the hand
+
+- Above a library stand its name and how many titles there are. The name leads straight to the other libraries, on a sheet with all of them. With one library only it is just a name.
+- What is done with the list stands in one line that goes up with it: the order, the filters, shuffling, and all else behind the last button. On a tablet it stays above the list, as on a TV.
+- Three posters stand beside each other on a phone held upright, two with large texts, four on a tablet and six on one on its side.
+- A finger slides along the letters at the side. The one it is on shows large beside it, and the list goes there as soon as the finger rests a moment, without loading what is in between. The letter of what is in sight is lit. One that nobody has leads to the next title. Where the letters have no room for all, every second one is a dot and can still be chosen.
+- In an order other than that of names, a letter shows only its titles, once the finger is lifted.
+- The filters are a sheet, with a button at its foot that says how many titles there will be with what is chosen so far. It leads there from any depth. Going back does the same as ever.
+- Whoever turns the device in the middle of a list keeps the titles they were at in sight. Whoever comes back from a title finds the list where it was.
+
+**Check:** on a phone, open a library of thousands of titles, slide down the letters slowly and quickly, and lift the finger at N. Throw the list, stop it, turn the phone and turn it back. Open a title and go back. Tap the name and choose another library, there again, and go back. Open the filters, tick two genres and "Unwatched", and watch the number: it follows each tick, and an earlier one never comes back. Press it. Do it all on a small phone, on its side, and with the largest texts. The server is asked for the lists that were stayed at, and for none that were passed.
 
 ## On an iPhone or iPad
 

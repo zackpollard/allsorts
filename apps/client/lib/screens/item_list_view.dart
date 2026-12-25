@@ -14,7 +14,10 @@ import '../components/observe.dart';
 import '../components/option_menu.dart';
 import '../components/pull_to_load.dart';
 import '../components/room.dart';
+import '../components/room_text.dart';
 import '../components/setting_list.dart';
+import '../components/tabbed_view.dart';
+import '../constants.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -28,6 +31,7 @@ import 'item_menu.dart';
 import 'open_item.dart';
 import 'play_item.dart';
 import 'screen_corner.dart';
+import 'under_title.dart';
 
 /// A long list of items as a grid, with its orders and filters above and the alphabet beside it.
 class ItemListView extends StatefulWidget {
@@ -82,6 +86,9 @@ class _ItemListViewState extends State<ItemListView> {
   late final Observable<bool> _hasTitles = _settings?.hasTitles ?? Observable(true);
   late final List<void Function()> _stops;
   final _highlighted = ValueNotifier<BaseItemDto?>(null);
+
+  /// The letter that the names in sight begin with.
+  final _here = ValueNotifier<String?>(null);
   final _ownGridNode = FocusNode();
   final _barNode = FocusNode();
   final _letterNode = FocusNode();
@@ -148,6 +155,7 @@ class _ItemListViewState extends State<ItemListView> {
     }
     _gridNode.removeListener(_leaveEmptyGrid);
     _highlighted.dispose();
+    _here.dispose();
     _ownGridNode.dispose();
     _barNode.dispose();
     _letterNode.dispose();
@@ -171,6 +179,7 @@ class _ItemListViewState extends State<ItemListView> {
       _items = _library.list(query);
       _playFailure = null;
     });
+    _here.value = null;
     _stopItems = _listenToItems();
   }
 
@@ -230,6 +239,18 @@ class _ItemListViewState extends State<ItemListView> {
     count: _library.choiceCount(_query, known: _items.total),
     onChanged: _filter,
   );
+
+  /// What there is no room for beside the others.
+  Future<void> _chooseMore(List<RowAction> actions) async {
+    final chosen = await showOptions(
+      context,
+      title: t('more'),
+      options: [for (final action in actions) Option(value: action, label: action.label, icon: action.icon)],
+    );
+    if (mounted) {
+      chosen?.value.onSelect();
+    }
+  }
 
   Future<void> _chooseLook() => showPanel<void>(
     context,
@@ -319,53 +340,99 @@ class _ItemListViewState extends State<ItemListView> {
     return _query.filters.contains(ItemFilter.isFavorite) ? t('favorites_hint') : null;
   }
 
+  /// On a small page the tools go up with the list. They stay where what is highlighted has its name only beside them.
+  bool get _areToolsInList => Room.of(context).isTight && (_hasTitles.value || Hands.areFingers(context));
+
+  /// The tools need all of a narrow page. On a low one the letters need all of their height, and the tools do not.
+  bool get _hasToolsAboveLetters => _areToolsInList && Room.of(context).isNarrow;
+
   @override
-  Widget build(BuildContext context) => RemoteArea(
-    canFocus: false,
-    onPress: _onPress,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(height: widget.top),
-        Padding(
-          padding: Room.marginsOf(context),
-          child: Observe(_items.revision, builder: (_, _) => _bar()),
-        ),
-        const SizedBox(height: 14),
-        Expanded(
-          child: _withLetters(
-            PullToLoad(
-              onLoad: () => _items.renew(),
-              child: ItemGrid(
-                key: _grid,
-                items: _items,
-                shape: _shape,
-                hasTitles: _hasTitles.value,
-                focusNode: _gridNode,
-                isAutofocused: true,
-                emptyMessage: _emptyMessage,
-                emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
-                onHighlight: (item) => _highlighted.value = item,
-                onSelect: (item) => openItem(context, item),
-                onHold: (item) => unawaited(showItemMenu(context, item)),
-                onPlay: (item) => playWithKey(context, item),
+  Widget build(BuildContext context) {
+    final areToolsInList = _areToolsInList;
+    return RemoteArea(
+      canFocus: false,
+      onPress: _onPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(height: widget.top),
+          if (!areToolsInList) ...[
+            Padding(
+              padding: Room.marginsOf(context),
+              child: Observe(_items.revision, builder: (_, _) => _bar()),
+            ),
+            const SizedBox(height: 14),
+          ],
+          Expanded(
+            child: _withLetters(
+              PullToLoad(
+                onLoad: () => _items.renew(),
+                child: ItemGrid(
+                  key: _grid,
+                  items: _items,
+                  shape: _shape,
+                  hasTitles: _hasTitles.value,
+                  focusNode: _gridNode,
+                  isAutofocused: true,
+                  emptyMessage: _emptyMessage,
+                  emptyAction: _canReset ? RowAction(label: t('filter_reset'), onSelect: _reset) : null,
+                  onHighlight: (item) => _highlighted.value = item,
+                  onSelect: (item) => openItem(context, item),
+                  onHold: (item) => unawaited(showItemMenu(context, item)),
+                  onPlay: (item) => playWithKey(context, item),
+                  onPlace: !Hands.canTouch(context) ? null : (item) => _here.value = letterOf(item.name ?? ''),
+                  head: areToolsInList ? Observe(_items.revision, builder: (_, _) => _head()) : null,
+                ),
               ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _withLetters(Widget list) => Observe(
     _items.revision,
-    builder: (_, _) => WithLetters(
-      letters: _hasLetters
-          ? LetterRail(selected: _query.startsWith, focusNode: _letterNode, onSelect: _onLetter)
-          : null,
-      child: list,
+    builder: (_, _) => TitleCount(
+      _items.total,
+      child: WithLetters(
+        letters: _hasLetters
+            ? LetterRail(
+                selected: _query.startsWith,
+                focusNode: _letterNode,
+                here: _query.isInNameOrder && Hands.canTouch(context) ? _here : null,
+                isInOrder: _query.isInNameOrder,
+                onSelect: _onLetter,
+              )
+            : null,
+        top: _hasToolsAboveLetters ? fingerRoom * RoomText.growthOf(context) : 0,
+        child: list,
+      ),
     ),
   );
+
+  /// The tools on a small page, where the title of that has the number of items.
+  Widget _head() {
+    final head = Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          ToolLine(
+            child: ButtonRow(focusNode: _barNode, inset: 12, actions: _fewTools()),
+          ),
+          if (_failure case final Exception failure)
+            Padding(
+              padding: Room.marginsOf(context),
+              child: Text(describeError(failure), style: TextStyles.small),
+            ),
+        ],
+      ),
+    );
+    // Above the letters it has the room that the cards leave for them.
+    return _hasToolsAboveLetters ? MediaQuery(data: MediaQuery.of(context), child: head) : head;
+  }
 
   Widget _bar() {
     final hasTitles = _hasTitles.value;
@@ -402,50 +469,85 @@ class _ItemListViewState extends State<ItemListView> {
     );
   }
 
-  List<RowAction> _tools() {
-    final filters = _query.choices.count;
+  List<RowAction> _tools() => [
+    ?_sortTool(),
+    ?_filterTool(),
+    RowAction(label: t('view'), icon: AppIcons.look, isIconOnly: true, onSelect: () => unawaited(_chooseLook())),
+    if (_canPlay)
+      RowAction(
+        label: t('play_all'),
+        icon: AppIcons.play,
+        isIconOnly: true,
+        onSelect: () => unawaited(_play(isShuffled: false)),
+      ),
+    ?_shuffleTool(),
+    ?_surpriseTool(),
+    if (widget.onSearch case final VoidCallback onSearch)
+      RowAction(label: t('search'), icon: AppIcons.search, isIconOnly: true, onSelect: onSearch),
+  ];
+
+  /// As many as fit beside each other on a small page. The others are behind the last.
+  List<RowAction> _fewTools() {
+    final first = [?_sortTool(), ?_filterTool(), ?_shuffleTool() ?? _surpriseTool()];
+    final labels = {for (final action in first) action.label};
+    final others = [..._tools().where((action) => !labels.contains(action.label))];
     return [
-      if (_query.sorts.length > 1)
+      ...first,
+      if (others.length == 1)
+        others.single
+      else
         RowAction(
-          label: '${t('sort')}: ${t('sort_${keyOf(_query.sort)}')}',
-          icon: _query.sort == ItemSort.random
-              ? AppIcons.sort
-              : (_isAscending ? AppIcons.ascending : AppIcons.descending),
-          onSelect: () => unawaited(_chooseSort()),
-        ),
-      if (_query.filterGroups.isNotEmpty)
-        RowAction(
-          label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
-          icon: AppIcons.filter,
-          isOn: filters > 0,
-          onSelect: () => unawaited(_chooseFilters()),
-        ),
-      RowAction(label: t('view'), icon: AppIcons.look, isIconOnly: true, onSelect: () => unawaited(_chooseLook())),
-      if (_canPlay) ...[
-        RowAction(
-          label: t('play_all'),
-          icon: AppIcons.play,
+          label: t('more'),
+          icon: AppIcons.more,
           isIconOnly: true,
-          onSelect: () => unawaited(_play(isShuffled: false)),
+          onSelect: () => unawaited(_chooseMore(others)),
         ),
-        RowAction(
+    ];
+  }
+
+  RowAction? _sortTool() {
+    if (_query.sorts.length < 2) {
+      return null;
+    }
+
+    final order = t('sort_${keyOf(_query.sort)}');
+    return RowAction(
+      label: '${t('sort')}: $order',
+      word: Room.of(context).isTight ? order : null,
+      icon: _query.sort == ItemSort.random ? AppIcons.sort : (_isAscending ? AppIcons.ascending : AppIcons.descending),
+      onSelect: () => unawaited(_chooseSort()),
+    );
+  }
+
+  RowAction? _filterTool() {
+    final filters = _query.choices.count;
+    return _query.filterGroups.isEmpty
+        ? null
+        : RowAction(
+            label: filters == 0 ? t('filter') : t('filter_count', {'count': filters}),
+            icon: AppIcons.filter,
+            isOn: filters > 0,
+            onSelect: () => unawaited(_chooseFilters()),
+          );
+  }
+
+  RowAction? _shuffleTool() => _canPlay
+      ? RowAction(
           label: t('shuffle'),
           icon: AppIcons.shuffle,
           isIconOnly: true,
           onSelect: () => unawaited(_play(isShuffled: true)),
-        ),
-      ],
-      if (_query.canSurprise && (_items.total ?? 0) > 1)
-        RowAction(
+        )
+      : null;
+
+  RowAction? _surpriseTool() => _query.canSurprise && (_items.total ?? 0) > 1
+      ? RowAction(
           label: t('surprise_me'),
           icon: AppIcons.surprise,
           isIconOnly: true,
           onSelect: () => unawaited(_surprise()),
-        ),
-      if (widget.onSearch case final VoidCallback onSearch)
-        RowAction(label: t('search'), icon: AppIcons.search, isIconOnly: true, onSelect: onSearch),
-    ];
-  }
+        )
+      : null;
 
   /// Without titles under the cards, the one the remote is on is named here.
   Widget _highlightedName() => ValueListenableBuilder(
@@ -462,13 +564,14 @@ class _ItemListViewState extends State<ItemListView> {
     },
   );
 
-  String get _status {
-    final total = _items.total ?? 0;
-    // Where there is nothing at all, the grid says why.
-    if (_playFailure ?? (total == 0 ? null : _items.failure) case final Exception failure) {
-      return describeError(failure);
-    }
+  /// Where there is nothing at all, the grid says why.
+  Exception? get _failure => _playFailure ?? ((_items.total ?? 0) == 0 ? null : _items.failure);
 
-    return total == 0 ? '' : plural('items', total);
-  }
+  String get _status => switch (_failure) {
+    final Exception failure => describeError(failure),
+    null => switch (_items.total ?? 0) {
+      0 => '',
+      final total => plural('items', total),
+    },
+  };
 }

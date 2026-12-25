@@ -654,6 +654,14 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 - **On a low page the tabs of a view and its tools share a line** (`ToolLine`), and the name of the place is not said above it, because it stands beside it. With three lines above it, the guide had two channels in sight, now it has five.
 - **Running recordings are not cards on a small page.** There are two ways to watch one, and a card can be pressed for one thing only. Hiding the other behind holding would hide what people come for.
 
+### A library in the hand
+
+- **The letters are a strip, not 27 buttons** (`LetterRail`). A finger is told by its height alone, so a letter of 13 points is as good as one of 30. On a small page the strip takes 48 of the width and the cards give way for 40: a press on the edge of a card there goes to the letters, which are harder to hit.
+- **A list goes where the finger rests** (`letterDelay`), a tenth of a second. Each letter costs a question for its place and one for what is there, and a finger that slides from A to T would ask forty.
+- **Which letter is lit goes by the last title of the first row.** A letter begins somewhere in a row, and the first title there often still belongs to the one before.
+- **The tools are the head of the grid** (`ItemGrid.head`). They go up with the cards, and the cards take their height into account wherever the list has to be put in a place.
+- **The number in the filters is a question of its own** (`ChoiceCount`), and only where the sheet hides the list. Beside a menu at the side, the list says it.
+
 ### Signing in with a finger
 
 A page for a hand asks for one thing (`StepPage`): a title, what there is to choose or to type, and buttons over the whole line, in one column that scrolls as one. Choosing a server, its address, a password and every other line of text have that form (`form_screen.dart`). Everything about a server that somebody signs in to is in one place, for the page of a TV as well (`ServerDoor`): who is on it, their faces, the number, and why somebody was refused.

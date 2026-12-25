@@ -17,6 +17,7 @@ import 'highlight_scroll.dart';
 import 'item_card.dart';
 import 'kept_page.dart';
 import 'load_view.dart';
+import 'measured.dart';
 import 'message_panel.dart';
 import 'picture_card.dart';
 import 'pressable.dart';
@@ -39,6 +40,8 @@ class ItemGrid extends StatefulWidget {
     this.emptyMessage,
     this.emptyAction,
     this.onHighlight,
+    this.onPlace,
+    this.head,
   });
 
   final PagedList<BaseItemDto> items;
@@ -59,6 +62,13 @@ class ItemGrid extends StatefulWidget {
   /// Something to do about that, for select.
   final RowAction? emptyAction;
   final ValueChanged<BaseItemDto>? onHighlight;
+
+  /// Told what the first row in sight ends with, for whoever says how far the list is. A place that someone went to can be
+  /// anywhere in that row.
+  final ValueChanged<BaseItemDto>? onPlace;
+
+  /// Stands above the cards and scrolls away with them. The remote gets there through whoever shows it.
+  final Widget? head;
 
   /// How much room [count] cards with titles take.
   static double heightFor(BuildContext context, {required int count, required CardShape shape}) {
@@ -83,7 +93,7 @@ class ItemGridState extends State<ItemGrid> {
   static const _pageRows = 2;
 
   late final _scroll = HighlightScroll(
-    (_) => _index ~/ _columns * _rowExtent,
+    (_) => _offsetOf(_index ~/ _columns),
     extentOf: () => _rowExtent,
     onHand: Hands.follow(context, _stayInSight),
   );
@@ -93,6 +103,14 @@ class ItemGridState extends State<ItemGrid> {
   int _columns = 1;
   Size _card = Size.zero;
   double _labelHeight = 0;
+  final _headNode = FocusNode(canRequestFocus: false, skipTraversal: true);
+  final _headKey = GlobalKey();
+
+  /// Of what stands above the cards, once that was laid out.
+  double _headHeight = 0;
+
+  /// What was told last, see [ItemGrid.onPlace].
+  String? _told;
 
   /// The highlighted item, to find it again when the list changes around it.
   String? _id;
@@ -107,10 +125,16 @@ class ItemGridState extends State<ItemGrid> {
 
   double get _rowExtent => _cardExtent + _rowGap;
 
+  /// What stands above the first row is in sight with that.
+  double _offsetOf(int row) => row == 0 ? 0 : _headHeight + row * _rowExtent;
+
   @override
   void initState() {
     super.initState();
     _listen();
+    if (widget.onPlace != null) {
+      _scroll.addListener(_tellPlace);
+    }
   }
 
   @override
@@ -141,7 +165,7 @@ class ItemGridState extends State<ItemGrid> {
       // One that has loaded is a new version of what was here. Any other starts at its top.
       if (widget.items.total == null) {
         _index = 0;
-        _id = null;
+        _id = _told = null;
         _listKey = UniqueKey();
       }
       _listen();
@@ -152,6 +176,7 @@ class ItemGridState extends State<ItemGrid> {
   @override
   void dispose() {
     _stop();
+    _headNode.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -163,6 +188,7 @@ class ItemGridState extends State<ItemGrid> {
 
   void _onItems() {
     setState(_follow);
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _tellPlace() : null);
     // A list without cards has nothing else that would ask.
     unawaited(widget.items.ensure(_index));
   }
@@ -186,6 +212,20 @@ class ItemGridState extends State<ItemGrid> {
     if (_id != widget.items[_index]?.id) {
       _id = widget.items[_index]?.id;
       WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
+    }
+  }
+
+  /// Once the cards there have come as well, because a list can be scrolled to where it has none yet.
+  void _tellPlace() {
+    if (widget.onPlace == null || !_scroll.hasClients || !_scroll.position.hasPixels) {
+      return;
+    }
+
+    final row = max(0, ((_scroll.offset - _headHeight) / _rowExtent).round());
+    final item = widget.items[min((row + 1) * _columns, _total) - 1];
+    if (item != null && item.id != _told) {
+      _told = item.id;
+      widget.onPlace!(item);
     }
   }
 
@@ -288,7 +328,7 @@ class ItemGridState extends State<ItemGrid> {
   }
 
   void _stayInSight() {
-    final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _top);
+    final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _headHeight + _top);
     _highlight(min(row * _columns + _index % _columns, max(0, _total - 1)), isPointed: true);
   }
 
@@ -307,6 +347,19 @@ class ItemGridState extends State<ItemGrid> {
       return _grid();
     }
 
+    return widget.head == null
+        ? _instead()
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _head(),
+              Expanded(child: _instead()),
+            ],
+          );
+  }
+
+  /// What is there while there are no cards.
+  Widget _instead() {
     if (widget.items.failure case final Exception failure) {
       return MessagePanel(
         icon: AppIcons.error,
@@ -325,41 +378,69 @@ class ItemGridState extends State<ItemGrid> {
           );
   }
 
-  Widget _grid() => GridView.builder(
+  /// It is the same one with and without cards. What has the remote there does not have it on them.
+  Widget _head() => Focus(
+    focusNode: _headNode,
+    parentNode: Focus.maybeOf(context, createDependency: false),
+    child: Measured(key: _headKey, onHeight: _onHeadHeight, child: widget.head!),
+  );
+
+  void _onHeadHeight(double height) {
+    if (height == _headHeight) {
+      return;
+    }
+
+    _headHeight = height;
+    if (_index >= _columns) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
+    }
+  }
+
+  Widget _grid() => CustomScrollView(
     key: _listKey,
     controller: _scroll,
-    padding: Room.marginsOf(context).copyWith(top: _top, bottom: _bottom + _scroll.lower),
-    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: _columns,
-      mainAxisExtent: _cardExtent,
-      mainAxisSpacing: _rowGap,
-      crossAxisSpacing: Room.of(context).cardGap,
-    ),
-    itemCount: _total,
-    itemBuilder: (context, index) {
-      unawaited(widget.items.ensure(index));
-      final item = widget.items[index];
-      if (item != null) {
-        markCards(_listKey);
-      }
-      return Align(
-        alignment: AlignmentDirectional.topStart,
-        child: item == null
-            ? EmptyCard(shape: widget.shape, size: _card, isFocused: _hasFocus && index == _index)
-            : Pressable(
-                onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
-                onPress: () => widget.onSelect(item),
-                onHold: widget.onHold == null ? null : () => widget.onHold!(item),
-                child: ItemCard(
-                  item: item,
-                  shape: widget.shape,
-                  size: _card,
-                  isFocused: _hasFocus && index == _index,
-                  hasTitle: widget.hasTitles,
-                  caption: widget.caption,
-                ),
-              ),
-      );
-    },
+    semanticChildCount: _total,
+    slivers: [
+      if (widget.head != null) SliverToBoxAdapter(child: _head()),
+      SliverPadding(
+        padding: Room.marginsOf(context).copyWith(top: _top, bottom: _bottom + _scroll.lower),
+        sliver: SliverGrid.builder(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: _columns,
+            mainAxisExtent: _cardExtent,
+            mainAxisSpacing: _rowGap,
+            crossAxisSpacing: Room.of(context).cardGap,
+          ),
+          itemCount: _total,
+          itemBuilder: _buildCard,
+        ),
+      ),
+    ],
   );
+
+  Widget _buildCard(BuildContext context, int index) {
+    unawaited(widget.items.ensure(index));
+    final item = widget.items[index];
+    if (item != null) {
+      markCards(_listKey);
+    }
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: item == null
+          ? EmptyCard(shape: widget.shape, size: _card, isFocused: _hasFocus && index == _index)
+          : Pressable(
+              onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+              onPress: () => widget.onSelect(item),
+              onHold: widget.onHold == null ? null : () => widget.onHold!(item),
+              child: ItemCard(
+                item: item,
+                shape: widget.shape,
+                size: _card,
+                isFocused: _hasFocus && index == _index,
+                hasTitle: widget.hasTitles,
+                caption: widget.caption,
+              ),
+            ),
+    );
+  }
 }

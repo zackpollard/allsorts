@@ -31,16 +31,29 @@ import 'requests/discover_view.dart';
 /// Asks which of these libraries has a place of its own in the bar.
 Future<void> chooseThirdPlace(BuildContext context, List<BaseItemDto> views) async {
   final Session(:home, :preferences) = SessionScope.of(context);
-  final chosen = await showOptions(
-    context,
-    title: t('bar_library'),
-    selected: home.thirdPlaceIn(views)?.id,
-    options: [for (final view in views) Option(value: view.id, label: view.name ?? '', icon: iconOf(view))],
-  );
+  final chosen = await _choose(context, views, title: t('bar_library'), selected: home.thirdPlaceIn(views)?.id);
   if (chosen != null) {
-    preferences.thirdPlace.value = chosen.value;
+    preferences.thirdPlace.value = chosen;
   }
 }
+
+/// Asks for another of these libraries than the one that is [open]. Null when it stays that one.
+Future<String?> chooseLibrary(BuildContext context, List<BaseItemDto> views, {required String? open}) async {
+  final chosen = await _choose(context, views, title: t('libraries'), selected: open);
+  return chosen == open ? null : chosen;
+}
+
+Future<String?> _choose(
+  BuildContext context,
+  List<BaseItemDto> views, {
+  required String title,
+  required String? selected,
+}) async => (await showOptions(
+  context,
+  title: title,
+  selected: selected,
+  options: [for (final view in views) Option(value: view.id, label: view.name ?? '', icon: iconOf(view))],
+))?.value;
 
 /// Where a small screen has all the places that its bar has no room for.
 class LibrariesView extends StatefulWidget {

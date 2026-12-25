@@ -13,6 +13,7 @@ import 'package:client/screens/library_view.dart';
 import 'package:client/screens/music/music_view.dart';
 import 'package:client/screens/search_view.dart';
 import 'package:client/screens/settings/settings_view.dart';
+import 'package:client/screens/under_title.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';

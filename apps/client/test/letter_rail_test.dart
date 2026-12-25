@@ -28,6 +28,12 @@ void main() {
 
   Rect letters(TestContext ctx) => ctx.placeOf(find.byType(LetterRail));
 
+  /// Where they are to be seen.
+  Rect seen(TestContext ctx) => [
+    for (final letter in find.descendant(of: find.byType(LetterRail), matching: find.byType(Text)).evaluate())
+      ctx.placeOf(find.byElementPredicate((element) => element == letter)),
+  ].reduce((all, letter) => all.expandToInclude(letter));
+
   List<Rect> cards(TestContext ctx) => [
     for (final card in find.byType(ItemCard).evaluate())
       ctx.placeOf(find.byElementPredicate((element) => element == card)),
@@ -49,7 +55,7 @@ void main() {
       expect(place.right, lessThanOrEqualTo(phone.width - edges.right));
       expect(place.bottom, lessThanOrEqualTo(phone.height - edges.bottom));
       for (final card in cards(ctx)) {
-        expect(card.right, lessThan(place.left + 0.01));
+        expect(card.right, lessThan(seen(ctx).left));
       }
       await ctx.finish();
     });

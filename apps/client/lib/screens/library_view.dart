@@ -40,6 +40,7 @@ class LibraryView extends StatelessWidget {
             ViewTab(
               id: section.stored,
               label: describeSection(section, view),
+              hasTools: section.queryFor(view) != null,
               builder: (node) => _SectionView(view: view, section: section, focusNode: node),
             ),
         ],

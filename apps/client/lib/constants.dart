@@ -63,6 +63,9 @@ const pictureLimit = Duration(seconds: 30);
 const programmeTick = Duration(minutes: 1);
 const searchDelay = Duration(milliseconds: 400);
 
+/// How long a finger that slides over the letters beside a list rests on one until the list goes there.
+const letterDelay = Duration(milliseconds: 100);
+
 /// How long after a search for servers at home that found none the next one begins.
 const searchAgainDelay = Duration(seconds: 2);
 const playbackTick = Duration(milliseconds: 500);
