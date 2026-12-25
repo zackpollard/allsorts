@@ -24,6 +24,9 @@ class RemoteLinkFailed implements Exception {
   String toString() => reason;
 }
 
+/// Hears how a device is. It [isHeld] while what it has on does not move yet, such as when the server still converts it.
+typedef RemoteListener = void Function(SessionInfoDto session, {bool isHeld});
+
 /// The way to the player of another device.
 ///
 /// Whatever is asked for here is done as soon as the device was told, which is not to say that it does it. Throws a
@@ -31,10 +34,7 @@ class RemoteLinkFailed implements Exception {
 abstract interface class RemoteLink {
   /// From now on [onTold] hears how the device is, each time that something is said about it, and [onProblem] what goes
   /// wrong there by itself.
-  void follow({
-    required void Function(SessionInfoDto session) onTold,
-    required void Function(RemotePlayerProblem problem) onProblem,
-  });
+  void follow({required RemoteListener onTold, required void Function(RemotePlayerProblem problem) onProblem});
 
   /// Lets go of the device, whether or not it was followed.
   void close();

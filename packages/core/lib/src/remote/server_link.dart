@@ -36,7 +36,7 @@ class ServerLink implements RemoteLink {
 
   /// The app, as the server described it last.
   SessionInfoDto _session;
-  late final void Function(SessionInfoDto session) _onTold;
+  late final RemoteListener _onTold;
   late final void Function(RemotePlayerProblem problem) _onProblem;
   List<void Function()> _stops = const [];
 
@@ -48,10 +48,7 @@ class ServerLink implements RemoteLink {
   bool get _isOpen => _stops.isNotEmpty;
 
   @override
-  void follow({
-    required void Function(SessionInfoDto session) onTold,
-    required void Function(RemotePlayerProblem problem) onProblem,
-  }) {
+  void follow({required RemoteListener onTold, required void Function(RemotePlayerProblem problem) onProblem}) {
     _onTold = onTold;
     _onProblem = onProblem;
     final sessions = _events.on(SessionMessageType.sessions).listen(_onSessions);

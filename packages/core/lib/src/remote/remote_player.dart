@@ -23,6 +23,9 @@ class RemoteQueue {
   final int index;
 }
 
+/// What a device has on, and how far it has got with it.
+typedef RemotePlace = ({RemoteQueue queue, Duration position, TrackChoice tracks});
+
 /// Something asked for that the device has not confirmed yet.
 class _Wish {
   const _Wish(this.value, this.until);
@@ -100,10 +103,15 @@ class RemotePlayer implements PlaybackDirector {
   /// What the server said last, and when.
   late SessionInfoDto _told = session.value;
   Duration _toldAt = Duration.zero;
+  bool _isHeld = false;
   Timer? _gap;
 
   /// Running while something was asked for. The server says nothing when the device does nothing.
   Timer? _silence;
+
+  /// Counts what it was told to play, or to stop. Only the last of that is to be shown.
+  int _requests = 0;
+  RemotePlace? _lastPlace;
 
   String get name => session.value.deviceName ?? '';
 
@@ -119,7 +127,7 @@ class RemotePlayer implements PlaybackDirector {
 
   /// Moves by itself between two messages of the server.
   Duration get position {
-    final place = isPlaying && _start == null ? _place + _steady() - _placedAt : _place;
+    final place = isPlaying && _start == null && !_isHeld ? _place + _steady() - _placedAt : _place;
     return duration > Duration.zero && place > duration ? duration : place;
   }
 
@@ -128,6 +136,11 @@ class RemotePlayer implements PlaybackDirector {
     audioIndex: playState.audioStreamIndex,
     subtitleIndex: playState.subtitleStreamIndex,
   );
+
+  /// What is on, or what was before the device gave it up. Null when nothing ever was. A channel is only ever where it is.
+  RemotePlace? get place => item == null
+      ? _lastPlace
+      : (queue: queue.value, position: duration == Duration.zero ? Duration.zero : position, tracks: tracks);
 
   bool can(GeneralCommandType command) => session.value.supportedCommands.contains(command);
 
@@ -140,7 +153,10 @@ class RemotePlayer implements PlaybackDirector {
   /// Hears from now on what the device does.
   void follow() => _link.follow(onTold: receive, onProblem: _onProblem);
 
-  void receive(SessionInfoDto fresh) {
+  void receive(SessionInfoDto fresh, {bool isHeld = false}) {
+    // What moved until now has got this far.
+    _put(position);
+    _isHeld = isHeld || fresh.nowPlayingItem == null;
     _told = fresh;
     _toldAt = _steady();
     _review();
@@ -179,6 +195,7 @@ class RemotePlayer implements PlaybackDirector {
     _gap?.cancel();
     _gap = null;
     _start = null;
+    _lastPlace = this.place;
     final play = _told.playState?.json ?? const <String, Object?>{};
     if (_told.nowPlayingItem?.id != item?.id) {
       _wishes.clear();
@@ -186,7 +203,7 @@ class RemotePlayer implements PlaybackDirector {
     }
     _wishes.removeWhere((field, wish) => wish.until <= now || play[field] == wish.value);
 
-    final isRunning = _told.nowPlayingItem != null && !(_told.playState?.isPaused ?? false);
+    final isRunning = _told.nowPlayingItem != null && !(_told.playState?.isPaused ?? false) && !_isHeld;
     final place = (_told.playState?.positionTicks ?? 0).ticks + (isRunning ? now - _toldAt : Duration.zero);
     final isUnderway = _seekUntil != null && now < _seekUntil! && (place - position).abs() > remoteSeekTolerance;
     if (!isUnderway) {
@@ -240,13 +257,23 @@ class RemotePlayer implements PlaybackDirector {
             0,
           )
         : takeAround(items, start, limit: remoteQueueLimit);
-    final isTaken = await _ask(() => _link.play(part, start: index, from: from, tracks: tracks));
+    final request = ++_requests;
+    _learn(part);
+    final isTaken =
+        await _ask(() => _link.play(part, start: index, from: from, tracks: tracks)) && request == _requests;
     if (isTaken) {
       _sent = part;
       _showStart(part[index], from);
       _onStarted();
     }
     return isTaken;
+  }
+
+  void _learn(List<BaseItemDto> items) {
+    for (final item in items) {
+      _known[item.id] = item;
+      _asked.add(item.id!);
+    }
   }
 
   void _showStart(BaseItemDto? item, Duration from) {
@@ -280,6 +307,7 @@ class RemotePlayer implements PlaybackDirector {
   Future<void> togglePause() => isPlaying ? pause() : unpause();
 
   Future<void> stop() {
+    _requests++;
     final request = _control(PlaystateCommand.stop);
     _showStart(null, Duration.zero);
     return request;
@@ -366,6 +394,7 @@ class RemotePlayer implements PlaybackDirector {
     }
 
     final part = [...items.take(remoteQueueLimit)];
+    _learn(part);
     final isTaken = await _ask(() => _link.add(part, isNext: isNext));
     if (isTaken && _sent.isNotEmpty) {
       _sent = [..._sent]..insertAll(isNext ? queue.value.index + 1 : _sent.length, part);
