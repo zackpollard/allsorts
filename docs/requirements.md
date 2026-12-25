@@ -1455,33 +1455,33 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Without anything begun that is the next episode, and without one the newest film. Someone who has none of them has only the rows.
 - The row that it comes from begins with the second. Its picture goes up with the page.
 - It says the same however far someone scrolls and whatever is highlighted. All of the page is one list, which can be pulled down from anywhere to load it again. While it is still on its way, its place is kept free, so that nothing moves when it comes.
-- On a phone on its side there are only the rows.
+- On a phone on its side there are only the rows. Whoever turns it stays at the row they were on.
 - With a remote, or a keyboard and a mouse in a large window, what is highlighted is described above the rows, as ever.
 
-**Check:** on a phone, watch part of a film, close the app and open it: one press on "Resume" goes on with it. Scroll down and up: the head is the same. Turn the phone: the rows alone. Watch all that was begun to its end: the next episode stands there. Do it on a tablet, held both ways, and in a small window of a computer with the keys: the first press on OK plays. On a TV nothing has changed.
+**Check:** on a phone, watch part of a film, close the app and open it: one press on "Resume" goes on with it. Scroll down and up: the head is the same. Turn the phone: the rows alone, and the same one in sight, also after turning it back. Watch all that was begun to its end: the next episode stands there. Do it on a tablet, held both ways, and in a small window of a computer with the keys: the first press on OK plays. On a TV nothing has changed.
 
 ### PHN-14: the places of the app
 
 - A narrow page has the places in a bar at its foot, and one that is low down its side: Home, Libraries, one that everybody chooses for themselves, Search, and the face of who is watching with their name. Everywhere else they are in the line at the top, all of them, as on a TV.
 - The one to choose is any library. It is what is on TV until then, without that the music, and without both the first library. It is changed by holding it, or in the settings of home, and is the same on every device of a person. Once that library is gone it is as if nobody had chosen.
 - Libraries has all of them in the order that a person gave them, with their pictures and how much is in each, and below them the favourites and what else there is to discover, with how many requests wait. A library opens as a page of its own with an arrow. Libraries is lit for everything that is in there.
-- Each place of the bar stays as it was left: how far it was scrolled, which part of it was open, what was searched for. One that nobody sees asks the server for nothing.
-- Pressing the place one is in leads to its top. From there it loads what is new, and Search begins with an empty field.
+- Each place of the bar stays as it was left: how far it was scrolled, which part of it was open, what was searched for. One that nobody sees asks the server for nothing, however long, and loads once what has changed when it is opened again. Only home hears at once of what was watched or added, so that it is right when someone comes back.
+- Pressing the place one is in leads to its top, which is now and the first channel in the guide. From there it loads what is new, and Search begins with an empty field.
 - With the keys, up from the top of a page leads to the places in every form. In a bar, down from its end does too.
 - The strip with what plays stands above the bar, or beside the places at the side.
 - A small sign at the face says that nothing is noted (PPL-8), or that this person watches together with others (DEV-3).
 
-**Check:** on a phone, scroll home, go to Libraries, to Live TV and back: home is where it was. Press Home: it goes to its top. Press it again: the sign for loading comes. Search for something, look at home, and come back: it is still there. Hold the third place and choose another library. Open Libraries, one of them, and go back. Turn the phone in each place. Do it with music on. In a window of a computer, make it narrower and wider in one of the places: it stays open.
+**Check:** on a phone, scroll home, go to Libraries, to Live TV and back: home is where it was. Press Home: it goes to its top. Press it again: the sign for loading comes. Do the same with the guide pulled to the evening and some channels down. Search for something, look at home, and come back: it is still there. Hold the third place and choose another library. Open Libraries, one of them, and go back. Turn the phone in each place, scrolled a little and scrolled far, and turn it back: what was in sight still is. Leave live TV open at each of its parts, go home for some minutes and look at what the server is asked for: nothing. Do it with music on. In a window of a computer, make it narrower and wider in one of the places: it stays open.
 
 ### PHN-15: another person in two taps
 
-- The face in the bar, in the line at the top and in the corner of a page opens what is about that person: play on another device, watch together, sign in a TV with the digits it shows, note nothing of what is watched, and the settings. Below it, nearest to the thumb and always in sight, is everyone who is signed in here. Who is there has a ring, and whoever has a PIN a lock. With one person alone there is only the way to add another.
+- The face in the bar, in the line at the top and in the corner of a page opens what is about that person: play on another device, watch together, sign in a TV with the digits it shows, note nothing of what is watched, and the settings. Below it, nearest to the thumb and always in sight, is everyone who is signed in here. Who is there has a ring, and whoever has a PIN a lock. With one person alone there is only the way to add another. Where a page is low, or texts are so large that there would be no room above them, everyone comes first instead, and all of it scrolls as one.
 - A tap on somebody changes to them at once, from every page. The face in the bar says so. Whoever has a PIN is asked for it in the same place, and a wrong one or going back leaves everything as it was, also the music. When it is right, what the person before them played ends, and none of their pages is left to go back to.
 - Whoever is there already is not asked again. Whoever the server has signed out signs in again first.
 - What is said about being asked after a while (PHN-4) goes before all of it: then neither the faces nor the PIN of somebody else are there, only the question.
 - With the keys it begins at the next person, so two presses are enough there as well.
 
-**Check:** with three people of whom one has a PIN: from home, from a library and with music on, change to the one without in two taps. Change to the one with, type a wrong PIN, go back with the arrow, by pulling and with a tap beside it: the same person is there, and the music goes on. Then the right one: home of that person, no music, and Back leaves the app. With seven people, all of them can be reached. Put the phone away for a while in the middle of typing, with "Always show who's watching" switched on: the question is there and nothing else. On a TV the menu under the face is as it was.
+**Check:** with three people of whom one has a PIN: from home, from a library and with music on, change to the one without in two taps. Change to the one with, type a wrong PIN, go back with the arrow, by pulling and with a tap beside it: the same person is there, and the music goes on. Then the right one: home of that person, no music, and Back leaves the app. With seven people, all of them can be reached. On a phone on its side, with the largest texts too, everything in the sheet can be scrolled to. With the server switched off, start the app and open the sheet before the message comes: the settings open from it all the same. Put the phone away for a while in the middle of typing, with "Always show who's watching" switched on: the question is there and nothing else. On a TV the menu under the face is as it was.
 
 ### PHN-18: a video, upright and lying
 
