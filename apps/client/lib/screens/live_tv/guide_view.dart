@@ -912,7 +912,11 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
       };
       final boxes = size.height ~/ GuideMetrics.rowHeight * (span.inMinutes / guideStep.inMinutes).ceil();
       _texts!.most = max(GuideTexts.least, _textsPerBox * boxes);
-      _cursor.fit(rows: size.height / GuideMetrics.rowHeight - _rowsBelow, span: span);
+      _cursor.fit(
+        rows: size.height / GuideMetrics.rowHeight - _rowsBelow,
+        span: span,
+        isHighlit: !(Hands.of(context)?.hasFinger ?? false),
+      );
       _arrange();
     });
   }

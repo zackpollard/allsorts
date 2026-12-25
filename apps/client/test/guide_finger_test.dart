@@ -105,6 +105,41 @@ void main() {
     await ctx.finish();
   });
 
+  group('when the phone is turned', () {
+    Future<void> turn(TestContext ctx, Size phone) async {
+      ctx.tester.view.physicalSize = phone * ctx.tester.view.devicePixelRatio;
+      await ctx.settle();
+    }
+
+    testWidgets('the guide begins at the same time and channel, wherever a finger has been', (tester) async {
+      final ctx = await _open(LiveTvServer(tester, channels: 200), phone: _lying);
+      await ctx.fingers.pull(const Offset(780, 350), const Offset(780, 200));
+      await ctx.settle();
+      final before = GuideOnScreen(tester).view;
+      expect(before.row, greaterThan(0));
+
+      await turn(ctx, _phone);
+      expect(GuideOnScreen(tester).view, before);
+      await ctx.finish();
+    });
+
+    testWidgets('it keeps the first channel when the finger was on one that has no room any more', (tester) async {
+      final ctx = await _open(LiveTvServer(tester, channels: 200));
+      await ctx.fingers.pull(const Offset(120, 400), const Offset(120, 300));
+      await ctx.settle();
+      final before = GuideOnScreen(tester).view;
+      await ctx.fingers.tap(Offset(200, GuideOnScreen(tester).place.top + 9.5 * GuideMetrics.rowHeight));
+      await ctx.settle();
+      await ctx.back();
+
+      await turn(ctx, _lying);
+      expect(GuideOnScreen(tester).view, before);
+      await turn(ctx, _phone);
+      expect(GuideOnScreen(tester).view, before);
+      await ctx.finish();
+    });
+  });
+
   group('a pull', () {
     testWidgets('through time stays on its channels, however crooked it is', (tester) async {
       final ctx = await _open(LiveTvServer(tester, channels: 200));

@@ -88,18 +88,20 @@ class GuideCursor {
 
   int get _total => _guide.channels.value.total ?? 0;
 
-  /// Another size of the screen, or of what is on it.
-  void fit({required double rows, Duration span = guideSpan}) {
+  /// Another size of the screen, or of what is on it. What someone is on stays in view, unless nobody sees that there is a
+  /// highlight: then what is in view stays, and the highlight comes along.
+  void fit({required double rows, Duration span = guideSpan, bool isHighlit = true}) {
     final hasOtherRows = rows != _rows;
     _rows = rows;
-    if (hasOtherRows && place.value.top != null && !_isInView(place.value.row)) {
-      place.value = place.value.copyWith(top: () => null);
+    final GuidePlace(:top, :row) = place.value;
+    if (hasOtherRows && top != null && !_isInView(row)) {
+      isHighlit ? place.value = place.value.copyWith(top: () => null) : moveView(top: top);
     }
     if (span != _span) {
       _span = span;
       final GuidePlace(start: old, :isOnChannel) = place.value;
       final highlit = isOnChannel ? null : cell?.start;
-      final isPast = highlit != null && !highlit.isBefore(limit(old).add(span));
+      final isPast = isHighlit && highlit != null && !highlit.isBefore(limit(old).add(span));
       final start = limit(isPast ? _floor(highlit).subtract(guideStep) : old);
       place.value = place.value.copyWith(start: start, time: () => _timeInView(channelId, start));
     }

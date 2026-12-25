@@ -364,6 +364,32 @@ void main() {
 
       expect(sut.place.value.start, at(14), reason: 'the channel itself is always in view');
     });
+
+    test('stays when it has another size, and takes a highlight along that nobody sees', () async {
+      final sut = await openMany();
+      sut
+        ..moveView(top: 4)
+        ..point(8, time: at(13, 30))
+        ..fit(rows: 3.5, span: const Duration(hours: 1), isHighlit: false);
+      expect((sut.top, sut.place.value.start), (4, at(12)));
+      expect((sut.place.value.row, sut.time.isBefore(at(13))), (6, true));
+
+      sut.fit(rows: 6.5, span: guideSpan, isHighlit: false);
+
+      expect((sut.top, sut.place.value.start), (4, at(12)));
+    });
+
+    test('keeps the channel in the middle that no hand has moved away from there', () async {
+      final sut = await openMany();
+      sut
+        ..goToRow(10)
+        ..fit(rows: 3.5, isHighlit: false);
+      expect(sut.top, 9);
+
+      sut.fit(rows: 6.5, isHighlit: false);
+
+      expect(sut.top, 7);
+    });
   });
 
   group('a hand', () {
