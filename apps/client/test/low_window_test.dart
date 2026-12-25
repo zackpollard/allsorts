@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:client/app.dart';
 import 'package:client/components/button_row.dart';
+import 'package:client/components/button_tiles.dart';
 import 'package:client/components/desk_field.dart';
+import 'package:client/components/face.dart';
 import 'package:client/components/digit_pad.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/load_view.dart';
@@ -17,6 +19,7 @@ import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/player/cover.dart';
 import 'package:client/screens/remote/remote_pad.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
+import 'package:client/screens/sign_in_by_hand.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -233,7 +236,7 @@ void main() {
   }
 
   for (final window in {for (final (window, _) in _looks) window}) {
-    testWidgets('signing in with a code is whole at $window', (tester) async {
+    testWidgets('signing in is whole at $window', (tester) async {
       final ctx = TestContext(tester, {
         'GET /System/Info/Public': {
           'Id': 's1',
@@ -255,6 +258,16 @@ void main() {
       await ctx.enter('films');
 
       await ctx.shoot('sign_in-${window.width.round()}');
+      if (find.byType(SignInByHand).evaluate().isNotEmpty) {
+        // The smallest has the pages of a phone, where the code is behind a button.
+        expectWhole(tester, find.byType(SignInByHand), find.byType(Face));
+        await ctx.press([down, select]);
+        await ctx.shoot('sign_in_form-${window.width.round()}');
+        expectWhole(tester, find.byType(AutofillGroup), find.byType(DeskField));
+        expect(find.widgetWithText(BroadButton, 'Sign in').hitTestable(), findsOneWidget);
+        return ctx.finish();
+      }
+
       final code = tester.widget<RichText>(find.descendant(of: find.text('482 913'), matching: find.byType(RichText)));
       expect(
         tester.getSize(find.text('482 913')).height,

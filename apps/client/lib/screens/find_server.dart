@@ -4,9 +4,11 @@ import 'package:flutter/widgets.dart';
 import '../app.dart';
 import '../components/dialog.dart';
 import '../components/question.dart';
+import '../components/step_page.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../scope.dart';
+import 'form_screen.dart';
 import 'sign_in_screen.dart';
 import 'text_entry_screen.dart';
 
@@ -27,20 +29,52 @@ Future<String?> enterAddress(
   detail: detail,
   initial: initial,
   shortcuts: ['https://', '192.168.', '.com', '.net', '.org', ':$port'],
+  keyboard: TextInputType.url,
 );
 
+/// Asks for the address of a server on one page until one answers there and [onFound] finds nothing wrong with it. For a
+/// device in a hand.
+Future<void> enterServer(
+  BuildContext context, {
+  String initial = '',
+  required Future<FormProblem?> Function(ServerInfo server) onFound,
+}) {
+  final connector = ServicesScope.of(context).connector;
+  return fillIn(
+    context,
+    title: t('server_address'),
+    done: t('connect'),
+    lines: [
+      FormLine(
+        label: t('server_address'),
+        initial: initial,
+        hint: t('server_address_hint'),
+        keyboard: TextInputType.url,
+      ),
+    ],
+    check: (typed) async {
+      try {
+        return await onFound(await connector.connect(typed.single));
+      } on ConnectException catch (error) {
+        return FormProblem(describeConnectFailure(error.failure));
+      }
+    },
+  );
+}
+
 /// Finds the server of [account] where it answers now. Servers move, because routers hand out new
-/// addresses, so everyone on it moves along once someone here agrees. Returns null when they give up.
-Future<ServerInfo?> findServer(BuildContext context, Account account) async {
+/// addresses, so everyone on it moves along once someone here agrees. Returns null when they give up. A quiet look leaves
+/// the page to them until there is something to say.
+Future<ServerInfo?> findServer(BuildContext context, Account account, {bool isQuiet = false}) async {
   final addresses = addressesOf(context, account);
+  var isSeen = !isQuiet;
   final names = {'server': account.serverName, 'address': '${addresses.address}'};
   while (context.mounted) {
-    final look = await holdWhile<_Look?>(
-      context,
-      _look(context, account),
-      text: t('server_looking', names),
-      onBack: () => null,
-    );
+    final looking = _look(context, account);
+    final look = isSeen
+        ? await holdWhile<_Look?>(context, looking, text: t('server_looking', names), onBack: () => null)
+        : await looking;
+    isSeen = true;
     if (look == null || !context.mounted) {
       return null;
     }
@@ -104,6 +138,19 @@ KnownAddresses addressesOf(BuildContext context, Account account) =>
 Future<ServerInfo?> askWhere(BuildContext context, Account account, {String? initial}) async {
   final connector = ServicesScope.of(context).connector;
   var typed = initial ?? '${addressesOf(context, account).address}';
+  if (StepPage.suits(context)) {
+    ServerInfo? found;
+    await enterServer(
+      context,
+      initial: typed,
+      onFound: (server) async {
+        found = server.id == account.serverId ? server : null;
+        return found == null ? FormProblem(_describeOther(server, account)) : null;
+      },
+    );
+    return found;
+  }
+
   var detail = '';
   while (context.mounted) {
     final entered = await enterAddress(context, initial: typed, detail: detail);
@@ -122,7 +169,7 @@ Future<ServerInfo?> askWhere(BuildContext context, Account account, {String? ini
         return server;
       }
 
-      detail = t('server_not_this_one', {'server': account.serverName, 'other': server.name});
+      detail = _describeOther(server, account);
     } on ConnectException catch (error) {
       detail = describeConnectFailure(error.failure);
     }
@@ -130,16 +177,45 @@ Future<ServerInfo?> askWhere(BuildContext context, Account account, {String? ini
   return null;
 }
 
-/// Lets someone sign in on the server of [account], wherever that is now. [person] comes first there.
-Future<void> signInOnServerOf(BuildContext context, Account account, {Account? person}) async {
+String _describeOther(ServerInfo server, Account account) =>
+    t('server_not_this_one', {'server': account.serverName, 'other': server.name});
+
+/// Lets someone sign in on the server of [account], wherever that is now. [person] comes first there. In a hand the page
+/// is there at once and looks for the server itself. See [SignInByHand.onOtherServer].
+Future<void> signInOnServerOf(
+  BuildContext context,
+  Account account, {
+  Account? person,
+  VoidCallback? onOtherServer,
+}) async {
+  if (StepPage.suits(context)) {
+    final server = ServerInfo(
+      id: account.serverId,
+      name: account.serverName,
+      version: '',
+      baseUrl: addressesOf(context, account).address,
+    );
+    return openSignIn(context, server, person: person, known: account, onOtherServer: onOtherServer);
+  }
+
   final server = await findServer(context, account);
   if (server != null && context.mounted) {
     await openSignIn(context, server, person: person);
   }
 }
 
-Future<void> openSignIn(BuildContext context, ServerInfo server, {Account? person}) =>
-    Navigator.of(context).push(screenRoute<void>(SignInScreen(server: server, person: person), hasPerson: false));
+Future<void> openSignIn(
+  BuildContext context,
+  ServerInfo server, {
+  Account? person,
+  Account? known,
+  VoidCallback? onOtherServer,
+}) => Navigator.of(context).push(
+  screenRoute<void>(
+    SignInScreen(server: server, person: person, known: known, onOtherServer: onOtherServer),
+    hasPerson: false,
+  ),
+);
 
 String describeConnectFailure(ConnectFailure failure) => switch (failure) {
   ConnectFailure.invalidAddress => t('connect_error_invalid_address'),

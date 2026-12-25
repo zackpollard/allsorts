@@ -83,7 +83,12 @@ void main() {
     ], window: window);
 
     expect(tester.getRect(find.text("Who's watching?")).top, greaterThanOrEqualTo(0));
-    expect(tester.getRect(find.byIcon(AppIcons.more)).bottom, lessThan(window.height));
+    expect(tester.getRect(find.text('Ann')).bottom, lessThan(window.height));
+
+    await tester.tap(find.text('Ann'), buttons: kSecondaryButton);
+    await ctx.settle();
+
+    expect(find.text('Set a PIN').hitTestable(), findsOneWidget);
     await ctx.finish();
   });
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
@@ -9,11 +10,14 @@ import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/card_row.dart';
 import '../components/dialog.dart';
+import '../components/face.dart';
+import '../components/face_grid.dart';
 import '../components/focus_frame.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
 import '../components/pressable.dart';
 import '../components/room.dart';
+import '../components/step_page.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/hands.dart';
@@ -81,20 +85,31 @@ Future<void> switchTo(BuildContext context, Account account) async {
 }
 
 /// Shows everyone. That looks like the question at the start, so whoever has a PIN is out until they enter it again.
-/// Anyone else can go back to where they were.
+/// Anyone else can go back to where they were. In a hand it does not look like that question, and nobody has to be out.
 Future<void> managePeople(BuildContext context) {
   final accounts = ServicesScope.of(context).accounts;
-  return accounts.active.value?.pin == null
-      ? Navigator.of(context).push(screenRoute<void>(const PeopleScreen(), hasPerson: false))
+  return accounts.active.value?.pin == null || StepPage.suits(context)
+      ? Navigator.of(context).push(screenRoute<void>(const PeopleScreen(isManaging: true), hasPerson: false))
       : accounts.activate(null);
 }
 
-void addPerson(BuildContext context) =>
-    unawaited(Navigator.of(context).push(screenRoute<void>(const ConnectScreen(), hasPerson: false)));
+/// In a hand this is about the server that everyone here is on, if there is only one. The way to another one is there.
+void addPerson(BuildContext context) {
+  final servers = {for (final account in ServicesScope.of(context).accounts.all.value) account.serverId: account};
+  unawaited(
+    StepPage.suits(context) && servers.length == 1
+        ? signInOnServerOf(context, servers.values.single)
+        : Navigator.of(context).push(screenRoute<void>(const ConnectScreen(), hasPerson: false)),
+  );
+}
 
 /// Asks who is watching, and is the place to add, protect and remove people.
 class PeopleScreen extends StatefulWidget {
-  const PeopleScreen({super.key});
+  const PeopleScreen({super.key, this.isManaging = false});
+
+  /// Whether someone came here for that. In a hand a press on a face then opens what can be done with them, and does not
+  /// let them in.
+  final bool isManaging;
 
   @override
   State<PeopleScreen> createState() => _PeopleScreenState();
@@ -274,54 +289,97 @@ class _PeopleScreenState extends State<PeopleScreen> {
   @override
   Widget build(BuildContext context) => Observe(
     _accounts.all,
-    builder: (context, accounts) {
-      final index = _index.clamp(0, accounts.length);
-      final person = accounts.elementAtOrNull(index);
-      final faceSize = _PersonCard.sizeIn(Room.of(context));
-      return ColoredBox(
-        color: Palette.background,
-        child: RemoteArea(
-          canFocus: false,
-          onPress: _onPress,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(t('people_title'), style: TextStyles.display),
-              const Flexible(child: SizedBox(height: 54)),
-              CardRow(
-                count: accounts.length + 1,
-                extent: faceSize + _PersonCard.gap,
-                height: faceSize + _PersonCard.wordsHeight + (_hasMenus ? _MoreButton.height : 0),
-                initialIndex: index,
-                restartOn: _tabs,
-                isCentred: true,
-                isAutofocused: true,
-                focusNode: _people,
-                onHighlight: _highlight,
-                onTab: _onTab,
-                onSelect: (index) => _select(accounts.elementAtOrNull(index)),
-                onHold: _hasMenus ? (index) => _hold(accounts.elementAtOrNull(index)) : null,
-                builder: (context, index, {required isFocused}) => _card(accounts, index, isFocused: isFocused),
-              ),
-              if (!_hasMenus) ...[
-                const SizedBox(height: 40),
-                SizedBox(
-                  height: 48,
-                  child: person == null ? null : ButtonRow(focusNode: _actions, actions: _actionsFor(person)),
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-    },
+    builder: (context, accounts) => StepPage.suits(context) ? _buildByHand(accounts) : _buildRow(accounts),
   );
+
+  Widget _buildByHand(List<Account> accounts) {
+    final hasServers = _hasServers(accounts);
+    return StepPage(
+      title: t(widget.isManaging ? 'manage_people' : 'people_title'),
+      width: StepPage.widthOfFaces,
+      isInMiddle: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 28,
+        children: [
+          FaceGrid(
+            count: accounts.length,
+            initialIndex: max(0, _index),
+            isAutofocused: true,
+            onSelect: (index) =>
+                unawaited(widget.isManaging ? _openMenu(accounts[index]) : switchTo(context, accounts[index])),
+            onHold: (index) => unawaited(_openMenu(accounts[index])),
+            builder: (index, {required size, required isFocused}) => Face(
+              size: size,
+              name: accounts[index].userName,
+              detail: _detailOf(accounts[index], hasServers: hasServers),
+              sign: widget.isManaging ? AppIcons.more : null,
+              isLocked: accounts[index].pin != null,
+              isFocused: isFocused,
+              picture: Avatar(account: accounts[index], size: size),
+            ),
+          ),
+          ButtonRow(
+            kind: RowKind.steps,
+            actions: [RowAction(label: t('add_person'), icon: AppIcons.add, onSelect: () => addPerson(context))],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static bool _hasServers(List<Account> accounts) => accounts.map((account) => account.serverId).toSet().length > 1;
+
+  static String? _detailOf(Account? account, {required bool hasServers}) =>
+      (account?.isSignedOut ?? false) ? t('signed_out') : (hasServers ? account?.serverName : null);
+
+  Widget _buildRow(List<Account> accounts) {
+    final index = _index.clamp(0, accounts.length);
+    final person = accounts.elementAtOrNull(index);
+    final faceSize = _PersonCard.sizeIn(Room.of(context));
+    return ColoredBox(
+      color: Palette.background,
+      child: RemoteArea(
+        canFocus: false,
+        onPress: _onPress,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(t('people_title'), style: TextStyles.display),
+            const Flexible(child: SizedBox(height: 54)),
+            CardRow(
+              count: accounts.length + 1,
+              extent: faceSize + _PersonCard.gap,
+              height: faceSize + _PersonCard.wordsHeight + (_hasMenus ? _MoreButton.height : 0),
+              initialIndex: index,
+              restartOn: _tabs,
+              isCentred: true,
+              isAutofocused: true,
+              focusNode: _people,
+              onHighlight: _highlight,
+              onTab: _onTab,
+              onSelect: (index) => _select(accounts.elementAtOrNull(index)),
+              onHold: _hasMenus ? (index) => _hold(accounts.elementAtOrNull(index)) : null,
+              builder: (context, index, {required isFocused}) => _card(accounts, index, isFocused: isFocused),
+            ),
+            if (!_hasMenus) ...[
+              const SizedBox(height: 40),
+              SizedBox(
+                height: 48,
+                child: person == null ? null : ButtonRow(focusNode: _actions, actions: _actionsFor(person)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _card(List<Account> accounts, int index, {required bool isFocused}) {
     final account = accounts.elementAtOrNull(index);
     final card = _PersonCard(
       account: account,
-      hasServer: accounts.map((account) => account.serverId).toSet().length > 1,
+      detail: _detailOf(account, hasServers: _hasServers(accounts)),
       isFocused: isFocused && !_isOnMore,
     );
     if (!_hasMenus) {
@@ -379,13 +437,13 @@ class _MoreButton extends StatelessWidget {
 
 /// Without an account, the card for adding someone.
 class _PersonCard extends StatelessWidget {
-  const _PersonCard({required this.account, required this.hasServer, required this.isFocused});
+  const _PersonCard({required this.account, required this.detail, required this.isFocused});
 
   static const gap = 44.0;
   static const wordsHeight = 80.0;
 
   final Account? account;
-  final bool hasServer;
+  final String? detail;
   final bool isFocused;
 
   static double sizeIn(Room room) => room.isLow ? 120 : 150;
@@ -394,7 +452,6 @@ class _PersonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = sizeIn(Room.of(context));
     final account = this.account;
-    final detail = (account?.isSignedOut ?? false) ? t('signed_out') : (hasServer ? account?.serverName : null);
     return Semantics(
       button: true,
       child: SizedBox(
@@ -424,7 +481,8 @@ class _PersonCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (detail != null) Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+            if (detail case final String detail)
+              Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small),
           ],
         ),
       ),

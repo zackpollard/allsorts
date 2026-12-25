@@ -9,11 +9,11 @@ import 'package:client/components/playing_strip.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/icons.dart';
-import 'package:client/screens/connect_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
 import 'package:client/screens/settings/settings_view.dart';
+import 'package:client/screens/sign_in_by_hand.dart';
 import 'package:client/screens/sign_in_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -108,7 +108,7 @@ void main() {
       expectTargets(tester);
       await tap(ctx, onSheet('Add someone'));
 
-      expect(find.byType(ConnectScreen), findsOneWidget);
+      expect(find.byType(SignInByHand), findsOneWidget);
       await ctx.finish();
     });
 
@@ -117,12 +117,20 @@ void main() {
       final kept = {...ctx.platform.store.values};
       await ctx.finish();
       for (final (choose, page) in [
-        ((TestContext ctx) => tap(ctx, face('Add')), ConnectScreen),
+        ((TestContext ctx) => tap(ctx, face('Add')), SignInByHand),
         ((ctx) => tap(ctx, find.descendant(of: sheet, matching: find.byIcon(AppIcons.settings))), SettingsView),
         ((ctx) => tap(ctx, onSheet('Manage')), PeopleScreen),
       ]) {
         final views = Completer<Object?>();
-        final away = TestContext(tester, {'GET /UserViews': (ApiRequest _) => views.future});
+        final away = TestContext(tester, {
+          'GET /UserViews': (ApiRequest _) => views.future,
+          'GET /System/Info/Public': {
+            'Id': 's1',
+            'ServerName': 'Home',
+            'Version': '12.4.0',
+            'StartupWizardCompleted': true,
+          },
+        });
         away.platform.store.values.addAll(kept);
         await away.start(isSignedIn: false, phone: _phone);
         await openSheet(away);
@@ -309,16 +317,16 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('leads to all people, and asks whoever has a PIN for it before they are back', (tester) async {
+    testWidgets('leads to all people and back, and whoever has a PIN stays signed in for it', (tester) async {
       for (final pin in [null, '1234']) {
         final ctx = await open(tester, others: [_amy], ownPin: pin);
         await openSheet(ctx);
         await tap(ctx, onSheet('Manage'));
 
         expect(find.byType(PeopleScreen), findsOneWidget);
-        expect(ctx.services.accounts.active.value?.userName, pin == null ? 'Zed' : null);
+        expect(ctx.services.accounts.active.value?.userName, 'Zed');
         await ctx.back();
-        expect(find.byType(HomeShell), pin == null ? findsOneWidget : findsNothing);
+        expect(find.byType(HomeShell), findsOneWidget);
         await ctx.finish();
       }
     });

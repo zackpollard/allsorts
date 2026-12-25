@@ -14,6 +14,7 @@ import '../components/qr_view.dart';
 import '../components/room.dart';
 import '../components/spinner.dart';
 import '../components/stay_awake.dart';
+import '../components/step_page.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -21,51 +22,62 @@ import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'form_screen.dart';
+import 'server_door.dart';
+import 'sign_in_by_hand.dart';
 import 'text_entry_screen.dart';
 
-/// Quick Connect first, because typing a password with a remote is miserable.
-class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.server, this.person});
+class SignInScreen extends StatelessWidget {
+  const SignInScreen({super.key, required this.server, this.person, this.known, this.onOtherServer});
 
   final ServerInfo server;
 
   /// Who has been here before, and comes first now.
   final Account? person;
 
+  /// See [SignInByHand.known].
+  final Account? known;
+
+  /// See [SignInByHand.onOtherServer].
+  final VoidCallback? onOtherServer;
+
   @override
-  State<SignInScreen> createState() => _SignInScreenState();
+  Widget build(BuildContext context) => StepPage.suits(context)
+      ? SignInByHand(server: server, person: person, known: known, onOtherServer: onOtherServer)
+      : _SignInFromAfar(server: server, person: person);
 }
 
-class _SignInScreenState extends State<SignInScreen> {
+/// Quick Connect first, because typing a password with a remote is miserable.
+class _SignInFromAfar extends StatefulWidget {
+  const _SignInFromAfar({required this.server, required this.person});
+
+  final ServerInfo server;
+  final Account? person;
+
+  @override
+  State<_SignInFromAfar> createState() => _SignInFromAfarState();
+}
+
+class _SignInFromAfarState extends State<_SignInFromAfar> {
   static const _helpWidth = 540.0;
 
   /// Where there is less room for the picture of the code, the button for the browser is of more use.
   static const _leastPicture = 150.0;
 
   late final Services _services = ServicesScope.of(context);
-  late final _route = OneAddress(widget.server.baseUrl);
-  late final SignIn _signIn = SignIn(
-    server: widget.server,
-    client: _services.createClient(_route),
-    accounts: _services.accounts,
-  );
+  late final _door = ServerDoor(_services, widget.server, person: widget.person);
+  late final SignIn _signIn = _door.newSignIn();
 
   /// Null where people have no browser at hand.
   late final OtherApps? _browser = _services.platform.isNear ? _services.platform.otherApps : null;
   final _browserButton = FocusNode();
   final _list = FocusNode();
-  late List<UserDto> _people = [?_returning];
+  late List<UserDto> _people = [?_door.returning];
   String? _code;
   bool _hasCode = true;
   bool _isBusy = false;
   String? _message;
   String _notice = '';
   String _typedName = '';
-
-  UserDto? get _returning => switch (widget.person) {
-    final Account person => UserDto.of(id: person.userId, name: person.userName, primaryImageTag: person.imageTag),
-    null => null,
-  };
 
   @override
   void initState() {
@@ -80,10 +92,7 @@ class _SignInScreenState extends State<SignInScreen> {
     _signIn.cancel();
     _browserButton.dispose();
     _list.dispose();
-    // Nothing of a server that nobody here is on stays on the device, not even who is on it.
-    if (_services.accounts.addressesOf(widget.server.id) == null) {
-      unawaited(_services.pictures.removeServer(widget.server.id));
-    }
+    _door.close();
     super.dispose();
   }
 
@@ -115,32 +124,17 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
-  /// Servers may keep this list private, so an empty one is normal.
   Future<void> _loadPeople() async {
-    try {
-      final people = await _signIn.getPublicUsers();
-      final id = widget.person?.userId;
-      if (mounted) {
-        setState(
-          () => _people = [
-            ?people.where((person) => person.id == id).firstOrNull ?? _returning,
-            ...people.where((person) => person.id != id),
-          ],
-        );
-      }
-    } on Exception catch (error) {
-      _services.logger.debug('No public users: $error');
+    final people = await _door.getPeople();
+    if (people != null && mounted) {
+      setState(() => _people = people);
     }
   }
 
   Future<void> _loadNotice() async {
-    try {
-      final notice = await _signIn.getMessage();
-      if (mounted) {
-        setState(() => _notice = notice);
-      }
-    } on Exception catch (error) {
-      _services.logger.debug('No message from the server: $error');
+    final notice = await _door.getNotice();
+    if (mounted) {
+      setState(() => _notice = notice);
     }
   }
 
@@ -217,21 +211,11 @@ class _SignInScreenState extends State<SignInScreen> {
       if (mounted) {
         setState(() {
           _isBusy = false;
-          _message = _describe(error, name.trim());
+          _message = _door.describeRefusal(error, name: _services.platform.hasTextInput ? name.trim() : null);
         });
       }
     }
   }
-
-  String _describe(Exception error, String name) => switch (error) {
-    RequestRejected(isUnauthorized: true) when _services.platform.hasTextInput => t('sign_in_error_check', {
-      'server': widget.server.name,
-      'name': name,
-    }),
-    RequestRejected(isUnauthorized: true) => t('sign_in_error_password'),
-    RequestRejected(statusCode: 403) => t('sign_in_error_refused'),
-    _ => describeError(error),
-  };
 
   Future<void> _resetPassword() async {
     final name = await enterText(context, title: t('username'), initial: widget.person?.userName ?? '');
@@ -240,43 +224,15 @@ class _SignInScreenState extends State<SignInScreen> {
     }
 
     try {
-      final start = await holdWhile(context, _signIn.forgotPassword(name));
-      if (!mounted) {
-        return;
+      final password = await resetPassword(context, _signIn, name);
+      if (password != null && mounted) {
+        await _submit(name, password);
       }
-
-      return switch (start.action) {
-        ForgotPasswordAction.pinCode => await _enterResetPin(name, file: start.pinFile ?? ''),
-        ForgotPasswordAction.inNetworkRequired => await tell(context, title: t('reset_at_home')),
-        _ => await tell(context, title: t('reset_ask'), detail: t('reset_ask_detail')),
-      };
     } on Exception catch (error, stack) {
       _services.logger.error('Could not reset the password', error, stack);
       if (mounted) {
         setState(() => _message = describeError(error));
       }
-    }
-  }
-
-  Future<void> _enterResetPin(String name, {required String file}) async {
-    var detail = t('reset_pin_detail', {'file': file});
-    while (mounted) {
-      final typed = await enterText(context, title: t('reset_pin'), detail: detail);
-      if (typed == null || !mounted) {
-        return;
-      }
-
-      final password = await holdWhile(context, _signIn.redeemPin(typed));
-      if (!mounted) {
-        return;
-      }
-
-      if (password != null) {
-        await tell(context, title: t('reset_done', {'password': password}), detail: t('reset_done_detail'));
-        return mounted ? _submit(name, password) : null;
-      }
-
-      detail = t('reset_pin_wrong', {'file': file});
     }
   }
 
@@ -347,7 +303,7 @@ class _SignInScreenState extends State<SignInScreen> {
       Text(t('sign_in_code_title'), style: TextStyles.heading),
       _gap,
       if (_code case final String code) ...[
-        Text(_group(code), style: TextStyles.code.copyWith(color: Palette.accent)),
+        Text(groupCode(code), style: TextStyles.code.copyWith(color: Palette.accent)),
         _gap,
         if (_browser != null) ...[
           ButtonRow(
@@ -393,9 +349,6 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Widget get _gap => SizedBox(height: _isTight ? 12 : 26);
 
-  /// `123456` as `123 456`, which is easier to carry over to a phone.
-  static String _group(String code) => code.replaceAllMapped(RegExp('...(?=.)'), (part) => '${part[0]} ');
-
   Widget _peoplePanel() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -426,7 +379,7 @@ class _SignInScreenState extends State<SignInScreen> {
               Option(
                 value: () => _signInAs(person),
                 label: person.name ?? '',
-                picture: Avatar(account: _signIn.accountOf(person), size: Avatar.inList, route: _route),
+                picture: _door.faceOf(person, size: Avatar.inList),
               ),
             Option(value: () => _signInAs(null), label: t('another_person'), icon: AppIcons.add),
             Option(value: _resetPassword, label: t('password_forgotten'), icon: AppIcons.password),
