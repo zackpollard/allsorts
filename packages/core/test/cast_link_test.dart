@@ -581,6 +581,30 @@ void main() {
       expect(ctx.news.last, 'outOfReach!');
     });
 
+    check('that is too long for one message goes there around what is on', (ctx) async {
+      List<String> ids(int from, int count) => [for (var i = from; i < from + count; i++) '$i'.padLeft(32, '0')];
+      await ctx.cast();
+      await ctx.play(ids(0, remoteQueueLimit), start: 100);
+      for (var times = 1; times <= 5; times++) {
+        unawaited(
+          ctx.remote.add([
+            for (final id in ids(times * remoteQueueLimit, remoteQueueLimit)) BaseItemDto(newFilm(id)),
+          ], isNext: false),
+        );
+        await ctx.time.pass(second);
+      }
+      expect(ctx.remote.queue.value.items, hasLength(6 * remoteQueueLimit));
+
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.page.itemId, ids(100, 1).single);
+      expect(ctx.page.stream!.audio, 2);
+      expect(ctx.last!.step, CastStep.ready);
+      expect(ctx.remote.queue.value.items, hasLength(castQueueLimit));
+      expect(ctx.remote.queue.value.items[ctx.remote.queue.value.index].id, ctx.page.itemId);
+    });
+
     check('may go on with what only the page knows', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], from: minute * 39);

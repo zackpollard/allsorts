@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../library/item_facts.dart';
+import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
 import '../ports.dart';
@@ -516,7 +517,7 @@ class CastLink implements RemoteLink {
     }
   }
 
-  /// Whoever waits for it does so [since] then, or from now on.
+  /// Whoever waits for it does so [since] then, or from now on. A queue that is too long goes there in part.
   Future<void> _begin(
     List<BaseItemDto> items,
     int index, {
@@ -524,9 +525,10 @@ class CastLink implements RemoteLink {
     TrackChoice tracks = const TrackChoice(),
     Duration? since,
   }) {
-    final film = _film = _Film(index, from: from, tracks: tracks, since: since ?? askedAt ?? _steady());
-    _items = items;
-    _index = index;
+    final (part, start) = takeAround(items, index, limit: castQueueLimit);
+    final film = _film = _Film(start, from: from, tracks: tracks, since: since ?? askedAt ?? _steady());
+    _items = part;
+    _index = start;
     _unwanted = askedAt = null;
     since == null ? _onStep(CastStep.starting) : null;
     final work = _send(film);

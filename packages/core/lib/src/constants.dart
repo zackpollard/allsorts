@@ -695,6 +695,9 @@ const castTries = 8;
 /// anew each time.
 const castInsistDelay = Duration(seconds: 8);
 
+/// As many titles as fit into one message to a device, with room to spare.
+const castQueueLimit = 500;
+
 /// After this long people should hear that nothing has come yet.
 const castPatience = Duration(seconds: 25);
 
