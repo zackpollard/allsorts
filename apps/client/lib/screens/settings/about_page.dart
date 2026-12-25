@@ -26,38 +26,14 @@ import 'settings_page.dart';
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
 
-  @override
-  State<AboutPage> createState() => _AboutPageState();
-}
-
-class _AboutPageState extends State<AboutPage> {
-  late final Services _services = ServicesScope.of(context);
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_services.versions?.open());
-  }
-
-  @override
-  Widget build(BuildContext context) => switch (_services.versions) {
-    final NewVersions versions => Observe(
-      versions.state,
-      builder: (context, state) => _buildPage([if (state.way != null) ..._newVersionRows(versions, state)]),
-    ),
-    null => _buildPage(const []),
-  };
-
   /// Nobody can point the camera of a phone at its own screen.
-  bool get _opensCode => StepPage.suits(context) && _services.platform.otherApps != null;
+  static bool _opensCode(BuildContext context) =>
+      StepPage.suits(context) && ServicesScope.of(context).platform.otherApps != null;
 
-  Widget _buildPage(List<SettingRow> newVersionRows) => SettingsPage(
-    title: appName,
-    detail: _describeDevice(_services),
-    text: t('about_text', {'app': appName, 'address': sourceAddress}),
-    aside: _opensCode ? null : const QrView('https://$sourceAddress', size: 180),
-    rows: [
-      ...newVersionRows,
+  static List<SettingRow> rowsIn(BuildContext context) {
+    final Services(:versions) = ServicesScope.of(context);
+    return [
+      if (versions != null && versions.state.value.way != null) ..._newVersionRows(versions, versions.state.value),
       SettingRow(
         label: t('report_send'),
         detail: () => t('report_send_detail'),
@@ -70,15 +46,15 @@ class _AboutPageState extends State<AboutPage> {
         icon: AppIcons.book,
         onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _LicencesPage())),
       ),
-      if (_opensCode)
+      if (_opensCode(context))
         SettingRow(
           label: t('source_code'),
           detail: () => sourceAddress,
           icon: AppIcons.world,
           onSelect: (context) => openPage(context, Uri.parse('https://$sourceAddress')),
         ),
-    ],
-  );
+    ];
+  }
 
   static List<SettingRow> _newVersionRows(NewVersions versions, VersionState state) => [
     SettingRow(
@@ -108,6 +84,30 @@ class _AboutPageState extends State<AboutPage> {
       'time': formatDateTime(lookedAt.toLocal()),
     }),
   };
+
+  @override
+  State<AboutPage> createState() => _AboutPageState();
+}
+
+class _AboutPageState extends State<AboutPage> {
+  late final Services _services = ServicesScope.of(context);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_services.versions?.open());
+  }
+
+  @override
+  Widget build(BuildContext context) => ObserveAll([?_services.versions?.state], builder: _buildPage);
+
+  Widget _buildPage(BuildContext context) => SettingsPage(
+    title: appName,
+    detail: _describeDevice(_services),
+    text: t('about_text', {'app': appName, 'address': sourceAddress}),
+    aside: AboutPage._opensCode(context) ? null : const QrView('https://$sourceAddress', size: 180),
+    rows: AboutPage.rowsIn(context),
+  );
 }
 
 /// Which version runs on which device, and that there is a newer one. More than that is said to nobody who did not ask.

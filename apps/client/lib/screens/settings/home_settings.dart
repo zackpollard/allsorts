@@ -28,55 +28,54 @@ class HomeSettings extends StatelessWidget {
   static const _nextUpDays = [30, 90, 180, 365, 0];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => SettingsPage(title: t('home'), rows: rowsIn(context));
+
+  static List<SettingRow> rowsIn(BuildContext context) {
     final Session(:home, :profile, :preferences) = SessionScope.of(context);
     final views = home.keptViews ?? const [];
-    return SettingsPage(
-      title: t('home'),
-      rows: [
+    return [
+      SettingRow(
+        label: t('home_rows'),
+        icon: AppIcons.look,
+        onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _RowsPage())),
+      ),
+      SettingRow(
+        label: t('libraries'),
+        detail: () => t('libraries_detail'),
+        icon: AppIcons.folder,
+        onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const LibrariesPage())),
+      ),
+      if (HomeShell.hasBar(context) && views.isNotEmpty)
         SettingRow(
-          label: t('home_rows'),
-          icon: AppIcons.look,
-          onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _RowsPage())),
+          label: t('bar_library'),
+          icon: AppIcons.libraries,
+          setting: preferences.thirdPlace,
+          detail: () => home.thirdPlaceIn(views)?.name ?? '',
+          onSelect: (context) => unawaited(chooseThirdPlace(context, views)),
+        ),
+      SettingRow.choice(
+        preferences.nextUpDays,
+        label: t('next_up_days'),
+        icon: AppIcons.next,
+        choices: _nextUpDays,
+        describe: (days) => days == 0 ? t('next_up_always') : t('next_up_within', {'time': plural('days', days)}),
+      ),
+      SettingRow.flag(preferences.isNextUpMerged, label: t('home_merged'), icon: AppIcons.collection),
+      SettingRow.flag(preferences.hasSuggestions, label: t('home_suggestions'), icon: AppIcons.star),
+      SettingRow.flag(preferences.isRewatching, label: t('next_up_rewatching'), icon: AppIcons.replay),
+      if (profile.canChange) ...[
+        SettingRow.flag(
+          profile.configured('HidePlayedInLatest', initial: true),
+          label: t('latest_hides_watched'),
+          icon: AppIcons.watched,
         ),
         SettingRow(
-          label: t('libraries'),
-          detail: () => t('libraries_detail'),
-          icon: AppIcons.folder,
-          onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const LibrariesPage())),
+          label: t('libraries_combine'),
+          icon: AppIcons.collection,
+          onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _CombinePage())),
         ),
-        if (HomeShell.hasBar(context) && views.isNotEmpty)
-          SettingRow(
-            label: t('bar_library'),
-            icon: AppIcons.libraries,
-            setting: preferences.thirdPlace,
-            detail: () => home.thirdPlaceIn(views)?.name ?? '',
-            onSelect: (context) => unawaited(chooseThirdPlace(context, views)),
-          ),
-        SettingRow.choice(
-          preferences.nextUpDays,
-          label: t('next_up_days'),
-          icon: AppIcons.next,
-          choices: _nextUpDays,
-          describe: (days) => days == 0 ? t('next_up_always') : t('next_up_within', {'time': plural('days', days)}),
-        ),
-        SettingRow.flag(preferences.isNextUpMerged, label: t('home_merged'), icon: AppIcons.collection),
-        SettingRow.flag(preferences.hasSuggestions, label: t('home_suggestions'), icon: AppIcons.star),
-        SettingRow.flag(preferences.isRewatching, label: t('next_up_rewatching'), icon: AppIcons.replay),
-        if (profile.canChange) ...[
-          SettingRow.flag(
-            profile.configured('HidePlayedInLatest', initial: true),
-            label: t('latest_hides_watched'),
-            icon: AppIcons.watched,
-          ),
-          SettingRow(
-            label: t('libraries_combine'),
-            icon: AppIcons.collection,
-            onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _CombinePage())),
-          ),
-        ],
       ],
-    );
+    ];
   }
 }
 

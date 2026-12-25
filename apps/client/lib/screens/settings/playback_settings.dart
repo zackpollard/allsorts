@@ -22,88 +22,91 @@ class PlaybackSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Services(:platform, preferences: device) = ServicesScope.of(context);
     final Session(:profile, preferences: person) = SessionScope.of(context);
-    final canConvert = profile.policy?.enableVideoPlaybackTranscoding != false;
     return LanguageNames(
       settings: [profile.audioLanguage, ...person.otherAudioLanguages],
-      builder: (context, names) => SettingsPage(
-        title: t('playback'),
-        rows: [
-          if (canConvert) ...[
-            // Only what can be on mobile data has a Wi-Fi that is worth a word.
-            if (platform.network == null) ...[
-              qualityRow(device.quality, label: t('quality_home')),
-              qualityRow(device.qualityAway, label: t('quality_away')),
-            ] else ...[
-              qualityRow(device.quality, label: t('quality_home_wifi')),
-              qualityRow(device.qualityAway, label: t('quality_away_wifi')),
-              qualityRow(device.qualityCostly, label: t('quality_costly'), mostByItself: mostCostlyBitrate),
-            ],
-            SettingRow(label: t('converting'), icon: AppIcons.settings, onSelect: _openConverting),
-          ],
-          if (profile.canChange) SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
-          SettingRow.flag(person.isNextOffered, label: t('offer_next'), icon: AppIcons.next),
-          SettingRow.choice(
-            person.stillWatching,
-            label: t('ask_still_watching'),
-            icon: AppIcons.visibility,
-            choices: StillWatchingLimit.values,
-            describe: (limit) => limit == StillWatchingLimit.never
-                ? t('never')
-                : t('after_time', {'time': plural('minutes', limit.duration.inMinutes)}),
-          ),
-          SettingRow.flag(person.isCinemaModeOn, label: t('cinema_mode'), icon: AppIcons.movie),
-          SettingRow(label: t('skipping'), icon: AppIcons.schedule, onSelect: _openSkipping),
-          if (profile.canChange)
-            languageRow(
-              profile.audioLanguage,
-              names,
-              label: t('audio_language'),
-              others: [Option(value: originalLanguage, label: t('original_language'))],
-            ),
-          ?otherLanguagesRow(
-            profile.audioLanguage.value,
-            person.otherAudioLanguages,
-            names,
-            label: t('other_audio_languages'),
-            explain: (language) => t('other_audio_languages_text', {'language': language}),
-          ),
-          if (profile.canChange) ...[
-            SettingRow.flag(profile.isDefaultAudioPlayed, label: t('play_default_audio'), icon: AppIcons.audio),
-            SettingRow.flag(profile.isAudioRemembered, label: t('remember_audio'), icon: AppIcons.audio),
-          ],
-          _skipRow(profile.skipBackSetting, label: t('skip_back')),
-          _skipRow(profile.skipForwardSetting, label: t('skip_forward')),
-          SettingRow.choice(
-            person.resumeStepBack,
-            label: t('resume_step_back'),
-            icon: AppIcons.replay,
-            choices: const [0, 5, 10, 30],
-            describe: (seconds) => seconds == 0 ? t('off') : plural('seconds', seconds),
-          ),
-          if (platform.capabilities.hasScreenRates)
-            SettingRow.flag(
-              device.isScreenFollowing,
-              label: t('screen_follows'),
-              icon: AppIcons.display,
-              about: t('screen_follows_about'),
-            ),
-          if (platform.smallWindow != null)
-            SettingRow.flag(device.isGoingSmall, label: t('small_window_auto'), icon: AppIcons.smallWindow),
-          if (platform.screenCare case final ScreenCare care)
-            SettingRow.flag(
-              device.hasLevelPulls,
-              label: t(care.volume == null ? 'level_pulls_light' : 'level_pulls'),
-              icon: AppIcons.brightness,
-            ),
-          SettingRow(label: t('device_formats'), icon: AppIcons.display, onSelect: openDeviceFormats),
-        ],
-      ),
+      builder: (context, names) => SettingsPage(title: t('playback'), rows: rowsIn(context, names)),
     );
   }
 
-  SettingRow _skipRow(Observable<String> setting, {required String label}) => SettingRow.choice(
+  static bool _canConvert(Profile profile) => profile.policy?.enableVideoPlaybackTranscoding != false;
+
+  static List<SettingRow> rowsIn(BuildContext context, Map<String, String> names) {
+    final Services(:platform, preferences: device) = ServicesScope.of(context);
+    final Session(:profile, preferences: person) = SessionScope.of(context);
+    return [
+      if (_canConvert(profile)) ...[
+        // Only what can be on mobile data has a Wi-Fi that is worth a word.
+        if (platform.network == null) ...[
+          qualityRow(device.quality, label: t('quality_home')),
+          qualityRow(device.qualityAway, label: t('quality_away')),
+        ] else ...[
+          qualityRow(device.quality, label: t('quality_home_wifi')),
+          qualityRow(device.qualityAway, label: t('quality_away_wifi')),
+          qualityRow(device.qualityCostly, label: t('quality_costly'), mostByItself: mostCostlyBitrate),
+        ],
+        SettingRow(label: t('converting'), icon: AppIcons.settings, onSelect: _openConverting),
+      ],
+      if (profile.canChange) SettingRow.flag(profile.isAutoplayOn, label: t('autoplay'), icon: AppIcons.play),
+      SettingRow.flag(person.isNextOffered, label: t('offer_next'), icon: AppIcons.next),
+      SettingRow.choice(
+        person.stillWatching,
+        label: t('ask_still_watching'),
+        icon: AppIcons.visibility,
+        choices: StillWatchingLimit.values,
+        describe: (limit) => limit == StillWatchingLimit.never
+            ? t('never')
+            : t('after_time', {'time': plural('minutes', limit.duration.inMinutes)}),
+      ),
+      SettingRow.flag(person.isCinemaModeOn, label: t('cinema_mode'), icon: AppIcons.movie),
+      SettingRow(label: t('skipping'), icon: AppIcons.schedule, onSelect: _openSkipping),
+      if (profile.canChange)
+        languageRow(
+          profile.audioLanguage,
+          names,
+          label: t('audio_language'),
+          others: [Option(value: originalLanguage, label: t('original_language'))],
+        ),
+      ?otherLanguagesRow(
+        profile.audioLanguage.value,
+        person.otherAudioLanguages,
+        names,
+        label: t('other_audio_languages'),
+        explain: (language) => t('other_audio_languages_text', {'language': language}),
+      ),
+      if (profile.canChange) ...[
+        SettingRow.flag(profile.isDefaultAudioPlayed, label: t('play_default_audio'), icon: AppIcons.audio),
+        SettingRow.flag(profile.isAudioRemembered, label: t('remember_audio'), icon: AppIcons.audio),
+      ],
+      _skipRow(profile.skipBackSetting, label: t('skip_back')),
+      _skipRow(profile.skipForwardSetting, label: t('skip_forward')),
+      SettingRow.choice(
+        person.resumeStepBack,
+        label: t('resume_step_back'),
+        icon: AppIcons.replay,
+        choices: const [0, 5, 10, 30],
+        describe: (seconds) => seconds == 0 ? t('off') : plural('seconds', seconds),
+      ),
+      if (platform.capabilities.hasScreenRates)
+        SettingRow.flag(
+          device.isScreenFollowing,
+          label: t('screen_follows'),
+          icon: AppIcons.display,
+          about: t('screen_follows_about'),
+        ),
+      if (platform.smallWindow != null)
+        SettingRow.flag(device.isGoingSmall, label: t('small_window_auto'), icon: AppIcons.smallWindow),
+      if (platform.screenCare case final ScreenCare care)
+        SettingRow.flag(
+          device.hasLevelPulls,
+          label: t(care.volume == null ? 'level_pulls_light' : 'level_pulls'),
+          icon: AppIcons.brightness,
+        ),
+      SettingRow(label: t('device_formats'), icon: AppIcons.display, onSelect: openDeviceFormats),
+    ];
+  }
+
+  static SettingRow _skipRow(Observable<String> setting, {required String label}) => SettingRow.choice(
     setting,
     label: label,
     icon: AppIcons.schedule,
@@ -111,25 +114,24 @@ class PlaybackSettings extends StatelessWidget {
     describe: (length) => plural('seconds', (int.tryParse(length) ?? 0) ~/ 1000),
   );
 
-  void _openSkipping(BuildContext context) {
+  static void _openSkipping(BuildContext context) =>
+      openSettings(context, title: t('skipping'), rows: skippingRowsIn(context));
+
+  static List<SettingRow> skippingRowsIn(BuildContext context) {
     final person = SessionScope.of(context).preferences;
-    openSettings(
-      context,
-      title: t('skipping'),
-      rows: [
-        for (final type in PersonPreferences.segmentTypes)
-          SettingRow.choice(
-            person.segmentAction(type),
-            label: _describeSegment(type),
-            choices: const [SegmentAction.ask, SegmentAction.skip, SegmentAction.none],
-            describe: (action) => switch (action) {
-              SegmentAction.ask => t('segment_ask'),
-              SegmentAction.skip => t('segment_skip'),
-              SegmentAction.none => t('segment_nothing'),
-            },
-          ),
-      ],
-    );
+    return [
+      for (final type in PersonPreferences.segmentTypes)
+        SettingRow.choice(
+          person.segmentAction(type),
+          label: _describeSegment(type),
+          choices: const [SegmentAction.ask, SegmentAction.skip, SegmentAction.none],
+          describe: (action) => switch (action) {
+            SegmentAction.ask => t('segment_ask'),
+            SegmentAction.skip => t('segment_skip'),
+            SegmentAction.none => t('segment_nothing'),
+          },
+        ),
+    ];
   }
 
   static String _describeSegment(MediaSegmentType type) => switch (type) {
@@ -140,7 +142,15 @@ class PlaybackSettings extends StatelessWidget {
     _ => t('segment_commercial'),
   };
 
-  void _openConverting(BuildContext context) {
+  static void _openConverting(BuildContext context) =>
+      openSettings(context, title: t('converting'), rows: convertingRowsIn(context));
+
+  /// None for those the server converts nothing for.
+  static List<SettingRow> convertingRowsIn(BuildContext context) {
+    if (!_canConvert(SessionScope.of(context).profile)) {
+      return const [];
+    }
+
     final services = ServicesScope.of(context);
     final device = services.preferences;
     final capabilities = services.platform.capabilities;
@@ -151,37 +161,33 @@ class PlaybackSettings extends StatelessWidget {
       describe: (codec) => codec.isEmpty ? t('automatic') : formatCodec(codec),
     );
 
-    openSettings(
-      context,
-      title: t('converting'),
-      rows: [
-        SettingRow.choice(
-          device.maxConvertedWidth,
-          label: t('max_width'),
-          choices: const [null, 3840, 1920, 1280, 854, 640],
-          describe: (width) => switch (width) {
-            null => t('as_the_file'),
-            3840 => '4K',
-            final int width => '${width * 9 ~/ 16}p',
-          },
-        ),
-        SettingRow.flag(device.isWidthForAll, label: t('max_width_for_all')),
-        SettingRow.choice(
-          device.maxAudioChannels,
-          label: t('audio_channels'),
-          choices: const [null, 1, 2, 6, 8],
-          describe: (channels) => switch (channels) {
-            null => t('as_the_file'),
-            1 => t('mono'),
-            2 => t('stereo'),
-            final int channels => '${channels - 1}.1',
-          },
-        ),
-        SettingRow.flag(device.areChannelsForAll, label: t('audio_channels_for_all')),
-        codecRow(device.convertedVideoCodec, capabilities.segmentVideoCodecs, label: t('converted_video')),
-        codecRow(device.convertedAudioCodec, capabilities.segmentAudioCodecs, label: t('converted_audio')),
-      ],
-    );
+    return [
+      SettingRow.choice(
+        device.maxConvertedWidth,
+        label: t('max_width'),
+        choices: const [null, 3840, 1920, 1280, 854, 640],
+        describe: (width) => switch (width) {
+          null => t('as_the_file'),
+          3840 => '4K',
+          final int width => '${width * 9 ~/ 16}p',
+        },
+      ),
+      SettingRow.flag(device.isWidthForAll, label: t('max_width_for_all')),
+      SettingRow.choice(
+        device.maxAudioChannels,
+        label: t('audio_channels'),
+        choices: const [null, 1, 2, 6, 8],
+        describe: (channels) => switch (channels) {
+          null => t('as_the_file'),
+          1 => t('mono'),
+          2 => t('stereo'),
+          final int channels => '${channels - 1}.1',
+        },
+      ),
+      SettingRow.flag(device.areChannelsForAll, label: t('audio_channels_for_all')),
+      codecRow(device.convertedVideoCodec, capabilities.segmentVideoCodecs, label: t('converted_video')),
+      codecRow(device.convertedAudioCodec, capabilities.segmentAudioCodecs, label: t('converted_audio')),
+    ];
   }
 }
 
