@@ -1620,7 +1620,14 @@ class Playback {
 
     _isChangingQuality = true;
     try {
-      await _changeQuality(next, session: session, judge: judge, before: plan);
+      final other = await _prepareQuality(next, session: session, judge: judge);
+      if (other == null) {
+        return judge.noteGivenUp();
+      }
+
+      judge.noteChange();
+      _logger.debug('The line carries ${judge.speed?.usable} bits a second, so on with $next');
+      await _changeQuality(next, to: other, before: plan);
     } finally {
       if (session == _session) {
         _isChangingQuality = false;
@@ -1628,32 +1635,30 @@ class Playback {
     }
   }
 
-  /// Has everything ready for another quality while what is on still plays.
-  Future<void> _changeQuality(
-    int bitrate, {
-    required PlayerSession session,
-    required LineJudge judge,
-    required PlaybackPlan before,
-  }) async {
-    if (bitrate > _neededRate && !await _isServerAhead()) {
-      return;
+  /// Whether the player goes over to it by itself.
+  bool _isInPlace(PlaybackPlan plan, int bitrate) =>
+      (_qualities?.containsKey(bitrate) ?? false) && plan.method == PlayMethod.transcode;
+
+  /// Has everything ready for another quality while what is on still plays. Null where nothing comes of it.
+  Future<PlaybackPlan?> _prepareQuality(int bitrate, {required PlayerSession session, required LineJudge judge}) async {
+    final isLess = bitrate < _neededRate;
+    if (!isLess && !await _isServerAhead()) {
+      return null;
     }
 
     final PlaybackPlan plan;
-    final qualities = _qualities;
     final askedAt = _now();
     try {
-      plan = qualities?[bitrate] ?? await _planner.plan(_describe(bitrate));
+      plan = _qualities?[bitrate] ?? await _planner.plan(_describe(bitrate));
     } on Exception catch (error) {
       _logger.debug('No other quality: $error');
       _canLowerQuality = error is! NoPlayableStream && _canLowerQuality;
-      return;
+      return null;
     }
 
-    final isInPlace = qualities != null && qualities.containsKey(bitrate) && plan.method == PlayMethod.transcode;
+    final isInPlace = _isInPlace(plan, bitrate);
     // Another line has another judge.
     bool isStale() => session != _session || judge != _judge || (!isInPlace && isSeeking.value);
-    final isLess = bitrate < _neededRate;
     final (waiting, list) = (_leastWaiting, _list);
     if (!isInPlace && !isStale()) {
       final isMade = await _warmUp(plan, from: position.value);
@@ -1675,20 +1680,23 @@ class Playback {
         _dropNext();
         _list = list;
       }
-      return _reporter.abandon(plan);
+      await _reporter.abandon(plan);
+      return null;
     }
+    return plan;
+  }
 
-    _logger.debug('The line carries ${judge.speed?.usable} bits a second, so on with $bitrate');
+  Future<void> _changeQuality(int bitrate, {required PlaybackPlan to, required PlaybackPlan before}) async {
     _foundBitrate = bitrate;
-    if (!isInPlace) {
+    if (!_isInPlace(to, bitrate)) {
       // The picture goes on where the pieces that are here begin.
       position.value = _next?.findStart(position.value) ?? position.value;
-      return _open(given: plan);
+      return _open(given: to);
     }
 
     // It has the time that the piece on its way still takes.
-    unawaited(_warmUp(plan, from: liveStats.samples.value.lastOrNull?.loaded ?? position.value));
-    qualities[bitrate] = _plan = plan;
+    unawaited(_warmUp(to, from: liveStats.samples.value.lastOrNull?.loaded ?? position.value));
+    _qualities![bitrate] = _plan = to;
     _leaveQuality(isAtOnce: true);
     _left = (plan: before, at: _now());
     await _command((session) => session.setBitrate(bitrate));
