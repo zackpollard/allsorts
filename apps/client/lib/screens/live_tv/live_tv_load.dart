@@ -1,9 +1,8 @@
-import 'dart:async';
-
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/load_view.dart';
+import '../../components/while_in_front.dart';
 import '../../constants.dart';
 import '../../scope.dart';
 
@@ -26,19 +25,17 @@ class _LiveTvLoadState<T> extends State<LiveTvLoad<T>> {
   late final Session _session = SessionScope.of(context);
   final _reload = Observable(0);
   late final List<void Function()> _stops;
-  late final Timer _often;
 
   @override
   void initState() {
     super.initState();
-    void reload(Object? _) => _reload.value++;
-    _stops = [_session.liveTv.revision.listen(reload), _session.library.revision.listen(reload)];
-    _often = Timer.periodic(liveTvRefresh, reload);
+    _stops = [_session.liveTv.revision.listen(_again), _session.library.revision.listen(_again)];
   }
+
+  void _again(Object? _) => _reload.value++;
 
   @override
   void dispose() {
-    _often.cancel();
     for (final stop in _stops) {
       stop();
     }
@@ -46,10 +43,15 @@ class _LiveTvLoadState<T> extends State<LiveTvLoad<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => LoadView(
-    load: () => widget.load(_session.liveTv),
-    reloadOn: _reload,
-    focusNode: widget.focusNode,
-    builder: widget.builder,
+  Widget build(BuildContext context) => WhileInFront(
+    every: liveTvRefresh,
+    catchesUp: true,
+    onTurn: () => _again(null),
+    child: LoadView(
+      load: () => widget.load(_session.liveTv),
+      reloadOn: _reload,
+      focusNode: widget.focusNode,
+      builder: widget.builder,
+    ),
   );
 }

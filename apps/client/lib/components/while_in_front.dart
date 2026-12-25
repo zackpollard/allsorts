@@ -7,10 +7,19 @@ import 'package:flutter/widgets.dart';
 ///
 /// Whoever asks which page is in front is built again each time that changes. Here that ends at [child].
 class WhileInFront extends StatefulWidget {
-  const WhileInFront({super.key, required this.every, required this.onTurn, required this.child});
+  const WhileInFront({
+    super.key,
+    required this.every,
+    required this.onTurn,
+    this.catchesUp = false,
+    required this.child,
+  });
 
   final Duration every;
   final VoidCallback onTurn;
+
+  /// Whether what came due behind another page is done once as soon as someone is back, and not only with the next turn.
+  final bool catchesUp;
   final Widget child;
 
   @override
@@ -21,16 +30,30 @@ class _WhileInFrontState extends State<WhileInFront> {
   late final Timer _turns;
   bool _isInFront = true;
 
+  /// Whether a turn has come while something else was in front.
+  bool _isDue = false;
+
   @override
   void initState() {
     super.initState();
-    _turns = Timer.periodic(widget.every, (_) => _isInFront ? widget.onTurn() : null);
+    _turns = Timer.periodic(widget.every, (_) => _turn());
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _isInFront = (ModalRoute.isCurrentOf(context) ?? true) && TickerMode.valuesOf(context).enabled;
+    if (_isInFront && _isDue) {
+      // What it changes may be built right now.
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _turn() : null);
+    }
+  }
+
+  void _turn() {
+    _isDue = !_isInFront && widget.catchesUp;
+    if (_isInFront) {
+      widget.onTurn();
+    }
   }
 
   @override

@@ -237,6 +237,20 @@ class LiveTvServer {
     await context.settle();
   }
 
+  /// Lets [time] go by, with the line to the server alive. After a break everything would load again.
+  Future<void> pass(Duration time) async {
+    for (var gone = Duration.zero; gone < time; gone += keepAliveInterval) {
+      context.socket.emit(SessionMessageType.keepAlive);
+      await context.tester.pump(keepAliveInterval);
+    }
+  }
+
+  /// What was asked about live TV since there were [before] requests.
+  List<String> askedSince(int before) => [
+    for (final ApiRequest(:method, :uri) in context.server.requests.skip(before))
+      if (uri.path.startsWith('/LiveTv/')) '$method ${uri.path}',
+  ];
+
   Iterable<Object?> bodies(String method, String path) =>
       context.server.requests.where((it) => it.method == method && it.uri.path == path).map((it) => it.body);
 }

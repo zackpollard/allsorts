@@ -12,6 +12,7 @@ import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
+import '../../components/while_in_front.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -51,7 +52,6 @@ class _RowsAbove extends StatefulWidget {
 class _RowsAboveState extends State<_RowsAbove> {
   late final Session _session = SessionScope.of(context);
   late final List<void Function()> _stops;
-  late final Timer _clock;
   List<TimerInfoDto> _running = const [];
 
   @override
@@ -61,13 +61,11 @@ class _RowsAboveState extends State<_RowsAbove> {
       _session.liveTv.revision.listen((_) => unawaited(_load())),
       _session.library.revision.listen((_) => unawaited(_load())),
     ];
-    _clock = Timer.periodic(programmeTick, (_) => _renew());
     unawaited(_load());
   }
 
   @override
   void dispose() {
-    _clock.cancel();
     for (final stop in _stops) {
       stop();
     }
@@ -96,25 +94,30 @@ class _RowsAboveState extends State<_RowsAbove> {
   }
 
   @override
-  Widget build(BuildContext context) => LiveShelves(
-    list: (liveTv) => [
-      for (final shelf in liveTv.getRecordingShelves())
-        if (shelf.kind != ShelfKind.recordings) shelf,
-    ],
-    emptyMessage: t('recordings_empty'),
-    focusNode: widget.focusNode,
-    above: [
-      for (final (index, timer) in _running.indexed)
-        Section.flowing(
-          id: timer.id,
-          builder: (node, {required isAutofocused}) => _RunningRecording(
-            timer: timer,
-            title: index == 0 ? t('recording_now') : null,
-            focusNode: node,
-            isAutofocused: isAutofocused,
+  Widget build(BuildContext context) => WhileInFront(
+    every: programmeTick,
+    catchesUp: true,
+    onTurn: _renew,
+    child: LiveShelves(
+      list: (liveTv) => [
+        for (final shelf in liveTv.getRecordingShelves())
+          if (shelf.kind != ShelfKind.recordings) shelf,
+      ],
+      emptyMessage: t('recordings_empty'),
+      focusNode: widget.focusNode,
+      above: [
+        for (final (index, timer) in _running.indexed)
+          Section.flowing(
+            id: timer.id,
+            builder: (node, {required isAutofocused}) => _RunningRecording(
+              timer: timer,
+              title: index == 0 ? t('recording_now') : null,
+              focusNode: node,
+              isAutofocused: isAutofocused,
+            ),
           ),
-        ),
-    ],
+      ],
+    ),
   );
 }
 

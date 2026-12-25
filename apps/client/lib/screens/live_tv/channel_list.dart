@@ -14,6 +14,8 @@ import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/row_list.dart';
+import '../../components/while_in_front.dart';
+import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -77,6 +79,13 @@ class ChannelListState extends State<ChannelList> {
     }
   }
 
+  /// How much is in sight goes by the page.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _load();
+  }
+
   @override
   void dispose() {
     _cursor.dispose();
@@ -92,10 +101,17 @@ class ChannelListState extends State<ChannelList> {
     _stopChannels = _channels.revision.listen((_) => _refresh());
   }
 
-  void _refresh() => setState(() {});
+  void _refresh() {
+    setState(() {});
+    _load();
+  }
+
+  /// As much as fits beside each other on a TV takes two lines elsewhere.
+  double get _extent => Room.of(context).isAmple ? _ChannelRow.extent : _ChannelLines.extent;
 
   /// Everything in sight. A hand can move the list so that the highlight is at either end of it.
-  void _load({required double rowHeight}) {
+  void _load() {
+    final rowHeight = _extent * RoomText.growthOf(context);
     final isByHand = Hands.of(context) != null;
     final reach = isByHand ? max(_page, MediaQuery.heightOf(context) ~/ rowHeight + 1) : _page;
     final ids = <String>[];
@@ -148,7 +164,12 @@ class ChannelListState extends State<ChannelList> {
     onPress: _onPress,
     onNumber: (character) => unawaited(dial(character)),
     canBeginWithDash: !ServicesScope.of(context).platform.hasVolume,
-    child: EveryMinute(builder: (context, _) => _content()),
+    child: WhileInFront(
+      every: programmeTick,
+      catchesUp: true,
+      onTurn: _load,
+      child: EveryMinute(builder: (context, _) => _content()),
+    ),
   );
 
   Widget _content() {
@@ -172,16 +193,13 @@ class ChannelListState extends State<ChannelList> {
       );
     }
 
-    // As much as fits beside each other on a TV takes two lines elsewhere.
     final isAmple = Room.of(context).isAmple;
-    final extent = isAmple ? _ChannelRow.extent : _ChannelLines.extent;
-    _load(rowHeight: extent * RoomText.growthOf(context));
     return PullToLoad(
       onLoad: () => _channels.renew(),
       child: RowList(
         count: total,
         index: _row,
-        extent: extent,
+        extent: _extent,
         focusNode: widget.focusNode,
         isAutofocused: true,
         top: Sizes.listTop,

@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/section_column.dart';
+import '../../components/while_in_front.dart';
 import '../../constants.dart';
 import '../../scope.dart';
 import '../shelves_view.dart';
@@ -34,7 +35,6 @@ class _LiveShelvesState extends State<LiveShelves> {
   late final Session _session = SessionScope.of(context);
   final _shelves = Shelves();
   late final List<void Function()> _stops;
-  late final Timer _clock;
 
   @override
   void initState() {
@@ -45,12 +45,10 @@ class _LiveShelvesState extends State<LiveShelves> {
       liveTv.revision.listen((_) => unawaited(_shelves.load())),
       library.revision.listen((_) => unawaited(_shelves.refresh(library.change))),
     ];
-    _clock = Timer.periodic(programmeTick, (_) => unawaited(_shelves.renewProgrammes(liveTv.now())));
   }
 
   @override
   void dispose() {
-    _clock.cancel();
     for (final stop in _stops) {
       stop();
     }
@@ -59,10 +57,15 @@ class _LiveShelvesState extends State<LiveShelves> {
   }
 
   @override
-  Widget build(BuildContext context) => ShelvesView(
-    shelves: _shelves,
-    emptyMessage: widget.emptyMessage,
-    focusNode: widget.focusNode,
-    above: widget.above,
+  Widget build(BuildContext context) => WhileInFront(
+    every: programmeTick,
+    catchesUp: true,
+    onTurn: () => unawaited(_shelves.renewProgrammes(_session.liveTv.now())),
+    child: ShelvesView(
+      shelves: _shelves,
+      emptyMessage: widget.emptyMessage,
+      focusNode: widget.focusNode,
+      above: widget.above,
+    ),
   );
 }

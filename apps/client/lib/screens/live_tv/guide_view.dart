@@ -17,6 +17,7 @@ import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../components/spinner.dart';
 import '../../components/tabbed_view.dart';
+import '../../components/while_in_front.dart';
 import '../../constants.dart';
 import '../../dev/timing.dart';
 import '../../format.dart';
@@ -81,7 +82,6 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   late GuideWindow _thrownTo;
   late final Animation<double> _progress = CurvedAnimation(parent: _motion, curve: Curves.easeOutCubic);
   late final List<void Function()> _stops;
-  late final Timer _tick;
   late void Function() _stopChannels;
   final _ownNode = FocusNode();
   final _bar = FocusNode();
@@ -131,13 +131,6 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
       _session.watch.channel.listen((channel) => channel == null ? null : unawaited(_cursor.goToChannel(channel.id!))),
       for (final setting in _liveTv.settings.lookSettings) setting.listen((_) => _arrange()),
     ];
-    _tick = Timer.periodic(guideTick, (_) {
-      _cursor.tick();
-      _arrange();
-      if (_cursor.end == null) {
-        unawaited(_loadEnd());
-      }
-    });
     unawaited(_loadEnd());
     if (_session.watch.last case final BaseItemDto last) {
       unawaited(_cursor.goToChannel(last.id!));
@@ -160,7 +153,6 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _tick.cancel();
     _cursor.dispose();
     _stopChannels();
     for (final stop in _stops) {
@@ -185,6 +177,15 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     _stopChannels();
     _listenToChannels();
     _arrange();
+  }
+
+  /// Time goes by.
+  void _tick() {
+    _cursor.tick();
+    _arrange();
+    if (_cursor.end == null) {
+      unawaited(_loadEnd());
+    }
   }
 
   /// Until then the guide just ends sooner.
@@ -618,24 +619,29 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
           _onLetGo(by);
           _pointUnder(place);
         },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _head(),
-            Expanded(
-              child: RemoteArea(
-                focusNode: _grid,
-                isAutofocused: true,
-                onPress: _onPress,
-                onHold: _onHold,
-                onFocusChange: (hasFocus) {
-                  setState(() => _hasFocus = hasFocus);
-                  _mark.value = _findMark();
-                },
-                child: _content(),
+        child: WhileInFront(
+          every: guideTick,
+          catchesUp: true,
+          onTurn: _tick,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _head(),
+              Expanded(
+                child: RemoteArea(
+                  focusNode: _grid,
+                  isAutofocused: true,
+                  onPress: _onPress,
+                  onHold: _onHold,
+                  onFocusChange: (hasFocus) {
+                    setState(() => _hasFocus = hasFocus);
+                    _mark.value = _findMark();
+                  },
+                  child: _content(),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
