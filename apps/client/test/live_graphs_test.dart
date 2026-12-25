@@ -63,6 +63,11 @@ void main() {
   });
 
   group('the overlay', () {
+    Future<void> switchInfo(TestContext ctx) async {
+      await ctx.press([down, right, right, right, right, right, right, select]);
+      await ctx.choose('Playback information');
+    }
+
     Future<TestContext> open(
       WidgetTester tester, {
       PlaylistRelay? relay,
@@ -89,8 +94,7 @@ void main() {
       });
       await ctx.settle();
       ctx.platform.player.sessions.last.position = position;
-      await ctx.press([down, right, right, right, right, right, right, select]);
-      await ctx.choose('Playback information');
+      await switchInfo(ctx);
       expect(find.byType(PlaybackInfo), findsOneWidget);
       return ctx;
     }
@@ -228,21 +232,28 @@ void main() {
 
     testWidgets('asks the server for nothing more once it is closed', (tester) async {
       final relay = FakeRelay();
-      final ctx = await open(tester, relay: relay);
-      await ctx.settle(const Duration(seconds: 10));
-      final looks = ctx.session.player.playback.liveStats.samples.value.length;
-      expect(looks, greaterThan(8));
+      final ctx = await open(tester, relay: relay, position: const Duration(seconds: 100));
+      Future<void> goOn(int seconds) async {
+        for (var second = 1; second <= seconds; second++) {
+          relay.pieces += second % 3 == 0 ? 1 : 0;
+          await pass(ctx, bytes: 1000000, buffered: 5);
+        }
+      }
 
-      await ctx.back();
+      final before = relay.requests;
+      await goOn(20);
+      expect(relay.requests - before, greaterThan(10));
+
+      // The controls are gone by now. Down would lead to the other channels.
+      await ctx.press([select]);
+      await switchInfo(ctx);
       expect(find.byType(PlaybackInfo), findsNothing);
       expect(find.byType(PlayerScreen), findsOneWidget);
       final requests = relay.requests;
-      await ctx.settle(const Duration(seconds: 20));
+      await goOn(20);
 
-      expect(ctx.session.player.playback.liveStats.samples.value.length, lessThanOrEqualTo(looks + 2));
-      // The timeline has the list read every ten seconds, and the channel, which never moves here, is opened once more. An
-      // overlay that goes on asks about thirty times.
-      expect(relay.requests - requests, lessThanOrEqualTo(6));
+      // The timeline has the list read every ten seconds.
+      expect(relay.requests - requests, lessThanOrEqualTo(4));
       await ctx.finish();
     });
 
