@@ -627,7 +627,7 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 ### Chromecasts
 
-The app does not cast yet. There is the line to a device, a walk that shows what a real one makes of it, and what a device needs to get at the server.
+No page of the app offers them yet. All that is behind such a page is there: finding them, playing on one, and going on with that later.
 
 `packages/cast` speaks with Chromecasts by itself, without Google's code. So nothing of Google's runs in the app, and the same line serves every platform. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`).
 
@@ -635,13 +635,13 @@ The app does not cast yet. There is the line to a device, a walk that shows what
 - **Whatever happens to it ends the line and never the app**: a message that nobody can read or that is longer than 64 KB, a cut in the middle of writing, a device that says nothing for 10 to 15 seconds. We give a sign of life every 5 seconds. Every question has a limit.
 - **Leaving is only a cut.** A goodbye to the page would end it, and what plays there is to play on.
 - **A status without a list of pages** says nothing about them. Devices leave it out while a page is on its way.
-- **The certificate of the line proves nothing**, because every device makes its own. `askForProof` asks for something signed over that certificate and a question of ours, and `checkProof` follows it to one of the two roots that Google has published. Nothing in the app depends on it yet.
+- **The certificate of the line proves nothing**, because every device makes its own. `askForProof` asks for something signed over that certificate and a question of ours, and `checkProof` follows it to one of the two roots that Google has published. Whoever is neither `genuine` nor `outdated` gets nothing before the person has said so.
   - The rules are those of Open Screen, [Google's own code for casting](https://chromium.googlesource.com/openscreen/+/refs/heads/main/cast/common/certificate). The chains and signatures it is tested with come from there too ([third_party](../third_party/README.md)).
   - All of it is plain Dart, which has neither the fingerprints nor certificates without a package. What may be written in one way only is refused in any other. For a signature the whole of what has to come out is put together and compared, because those who only looked for the fingerprint in it have been deceived.
   - `outdated` is no `unknown`: in March 2025 the certificates of millions of real devices ran out, and since then Open Screen goes on for 15 years with those that were made to last for more than 5. So does the app, by the same dates.
   - Every other wrong date is `untimely`. Two of the published chains are from televisions whose certificate lasts for a year, and one that has run out says nothing about who has its key by now.
   - Not looked at: the list of certificates that Google has called back, since a device may leave it out and Open Screen goes on without it, and whether a certificate is only for sound. Keys that are not RSA and SHA-384 or SHA-512 are not known here, and no published chain has them. A device with one would be `unknown`.
-  - Every single bit of three published chains was turned once, 53 672 times, and none was taken. A check takes about a millisecond on a PC, and 12 to 23 for the worst that a fake device can send: no two certificates are compared twice. On a phone and with a real device it has not been tried.
+  - Every single bit of three published chains was turned once, 53 672 times, and none was taken. A check takes about a millisecond on a PC, and 12 to 23 for the worst that a fake device can send: no two certificates are compared twice. A television with a Chromecast in it is `genuine` (24 December 2026). On a phone it has not been tried.
 - **Where the server is** (`CastAddress`): a name with a certificate stays. Any other name goes out as numbers, because Chromecasts ask Google for names, which knows none of those at home. What means this computer itself becomes the address that this computer has towards the device.
   - Of several, such as those of Docker and of a tunnel, the system says which one leads there: `SystemWays` names the device for a socket, sends nothing, and reads where the system put its own end. Dart does not tell that end. Where the device is only known by an address of its own network (`fe80::`), the way out to the internet has to do.
   - No address goes out before the server with the right ID has answered at it. Where none answers, the name stays, because what stands before the server may listen to nothing else.
@@ -651,6 +651,21 @@ The app does not cast yet. There is the line to a device, a walk that shows what
   - The server makes it at the moment it lets the device in, and ends the last one with that. When its answer is lost, there is one that nobody here knows. The app can ask for its token for 10 more minutes, and does so to end it.
   - Where the server makes none, the device gets that of the person, as in the official app: Quick Connect is off (401 when asking for a code), or they may not have another device or session (403 when letting it in). A 401 when letting it in means that their own sign-in has ended.
   - Whoever joins what plays already uses the token that is there. A new one would stop the film.
+
+**Playing on one** is playing on another device. `CastLink` is a `RemoteLink` like the one to other Jellyfin apps, and makes of what the page and Google's player in it say what the server would say of an app (`SessionInfoDto`). So the wishes, the queue and the page with the buttons know no difference. Below it, `CastStage` has the line and the page on the device, and makes the line again when it is cut. `Casts` belongs to a person, has the one device in use, and keeps what was sent there, so that the app can go on with it after it was gone. `RemoteDevices.cast` chooses a device, and `casting` says how it goes and what went wrong.
+
+- **One after the other:** the line, the proof, the address of the server, a token, the film. The page needs some seconds to come up and does so meanwhile. It learns nothing before there is a token for it.
+- **What the page does wrong** was seen on a television with its version 1.3.2, and the pretended page in `packages/cast/test` does the same.
+  - It misses what is said right after its start. So `PlayNow` is said again every 2 seconds until the page says anything at all, and at most 8 times. A page that has spoken is told only once more, after 8 seconds, because every `PlayNow` begins the film anew.
+  - It has words for other tracks and other places in the queue, and sends the server numbers with them that this does not take. So everything begins once more, from the place where it was: stop, wait until the page says that nothing is on, one second more, play. The screen shows what was asked for from the first moment on. Only the next title and the one before go by a word of the page, which is quicker.
+  - It lays "Ready to cast" over a film when it hears a stop or `Identify` while that is on its way, and never takes it away again. That is what the second more is for, and why whoever comes back only says `Identify` when the film moves.
+  - It plays whatever it does not understand, so it is told nothing but what `CastCommand` lists.
+- **Late is not the same as failed.** `waiting` comes 25 seconds after somebody asked for a film of which there is nothing yet. The player in the page goes on for 42 seconds and then gives up (`gaveUp`). A page that has not even begun with the film by then does not get to the server (`outOfReach`): it asks for the title first, and says nothing when no answer comes.
+- **The limit for the quality is ours in every message.** Without one the page measures, and that gave 1.5 Mbit/s at home.
+  - A film with more than 10 Mbit/s of which nothing has come for 12 seconds is asked for once more with that as the limit. The television in the trial plays HDR10, but the browser in it says that its screen does not, so Google's player takes the H.264 that the server offers as the second choice. A server that is too slow to make that in 4K hands out nothing at all. The first piece took 28 seconds on a busy PC, and 11.5 in 1080p.
+  - A fixed limit for all films in HDR would have been simpler. It would take HDR away from every Chromecast that does show it, and 4K from everybody whose server is quick enough.
+- **The page tells us first that it has stopped, and the server afterwards.** So the token ends when the server does not list the title there any more, or after 5 seconds.
+- **Leaving** is a cut when something plays, and ends the page when nothing does. Whoever comes back joins and starts nothing. When nothing plays there for the person as far as the server knows either, the app forgets it and ends the token. A device that does not answer, or another one at its address, changes nothing: they may only be in another network.
 
 **Finding them** is a port as well (`CastSearch`), null on TVs. It looks for exactly as long as somebody listens, and then nothing is left: no socket, no timer. What devices say about themselves comes from strangers, so whatever is damaged, makes no sense, or is only made to keep the app busy counts as not said (`Mdns`, `CastNotices`).
 
@@ -664,7 +679,7 @@ The app does not cast yet. There is the line to a device, a walk that shows what
   - A device that vanishes without a word stays until the time that it gave for its address is over. That is two minutes for most.
 - **A development version for a computer, an iPhone or an iPad looks on that device only**, and leaves everybody at home alone. A simulated one looks on the Mac around it.
 
-`tool/device/cast_try.sh` walks one device through what the app would ask of it, with the films of test servers, and writes a table of what the device and the servers said. It gives up on whatever hangs, stops when somebody uses the device, and leaves it as it was. It has only been through pretended devices on this PC, one of which reads and writes with Google's own library. No real device has seen it yet.
+`tool/device/cast_try.sh` walks one device through what the app would ask of it, with the films of test servers, and writes a table of what the device and the servers said. It gives up on whatever hangs, stops when somebody uses the device, and leaves it as it was. The films play with `Casts` and `CastLink`, as in the app. It went over a real television on 24 December 2026, still with words of its own for the page. Since then only pretended devices have seen it.
 
 ## Server support
 
