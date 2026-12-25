@@ -68,11 +68,7 @@ Future<void> switchTo(BuildContext context, Account account) async {
   }
 
   final accounts = ServicesScope.of(context).accounts;
-  final pin = account.pin;
-  final entered = pin == null
-      ? null
-      : await enterPin(context, title: t('pin_for', {'name': account.userName}), accepts: (typed) => typed == pin);
-  if (pin != entered) {
+  if (!await checkPin(context, account)) {
     return;
   }
 
@@ -150,24 +146,8 @@ class _PeopleScreenState extends State<PeopleScreen> {
     super.dispose();
   }
 
-  Future<void> _setPin(Account account) async {
-    if (!await _isAllowed(account) || !mounted) {
-      return;
-    }
-
-    final pin = await enterPin(context, title: t('pin_choose', {'name': account.userName}));
-    if (pin == null || !mounted) {
-      return;
-    }
-
-    final repeated = await enterPin(context, title: t('pin_repeat'), accepts: (typed) => typed == pin);
-    if (repeated != null) {
-      await _accounts.update(account, (known) => known.copyWith(pin: () => pin));
-    }
-  }
-
   Future<void> _clearPin(Account account) async {
-    if (await _isAllowed(account)) {
+    if (await checkPin(context, account)) {
       _people.requestFocus();
       await _accounts.update(account, (known) => known.copyWith(pin: () => null));
     }
@@ -178,7 +158,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
   Future<void> _remove(Account account) async {
     final isSure = account.pin == null || account.isSignedOut
         ? await confirm(context, question: t('remove_question', {'name': account.userName}), yes: t('remove'))
-        : await _isAllowed(account);
+        : await checkPin(context, account);
     if (isSure && mounted) {
       _people.requestFocus();
       final session = SessionScope.maybeOf(context);
@@ -186,20 +166,11 @@ class _PeopleScreenState extends State<PeopleScreen> {
     }
   }
 
-  Future<bool> _isAllowed(Account account) async =>
-      account.pin == null ||
-      await enterPin(
-            context,
-            title: t('pin_for', {'name': account.userName}),
-            accepts: (typed) => typed == account.pin,
-          ) !=
-          null;
-
   List<RowAction> _actionsFor(Account account) => [
     RowAction(
       label: t(account.pin == null ? 'pin_set' : 'pin_change'),
       icon: AppIcons.lock,
-      onSelect: () => unawaited(_setPin(account)),
+      onSelect: () => unawaited(choosePin(context, account)),
     ),
     if (account.pin != null)
       RowAction(

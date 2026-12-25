@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
@@ -7,6 +8,7 @@ import '../components/room.dart';
 import '../components/sheet.dart';
 import '../constants.dart';
 import '../i18n.dart';
+import '../scope.dart';
 import '../theme.dart';
 
 /// Asks for a PIN until [accepts] agrees. Returns null when left with Back. In a menu it takes the place of that, with the
@@ -24,6 +26,30 @@ Future<String?> enterPin(BuildContext context, {required String title, bool Func
           ),
         )
       : Navigator.of(context).push(screenRoute(PinScreen(title: title, accepts: isRight), hasPerson: false));
+}
+
+/// Whether it is [account] who wants something: asks for their PIN, if they have one.
+Future<bool> checkPin(BuildContext context, Account account) async {
+  final pin = account.pin;
+  final title = t('pin_for', {'name': account.userName});
+  return pin == null || await enterPin(context, title: title, accepts: (typed) => typed == pin) != null;
+}
+
+/// Has [account] choose a PIN, once it is clear that it is them. Leaves everything as it is when they go back.
+Future<void> choosePin(BuildContext context, Account account) async {
+  if (!await checkPin(context, account) || !context.mounted) {
+    return;
+  }
+
+  final pin = await enterPin(context, title: t('pin_choose', {'name': account.userName}));
+  if (pin == null || !context.mounted) {
+    return;
+  }
+
+  final repeated = await enterPin(context, title: t('pin_repeat'), accepts: (typed) => typed == pin);
+  if (repeated != null && context.mounted) {
+    await ServicesScope.of(context).accounts.update(account, (known) => known.copyWith(pin: () => pin));
+  }
 }
 
 class PinScreen extends StatelessWidget {

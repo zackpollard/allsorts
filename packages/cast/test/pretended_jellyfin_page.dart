@@ -132,8 +132,11 @@ abstract interface class PretendedJellyfin {
 }
 
 /// Who the page is to the server.
-typedef PretendedJellyfinOpener =
-    PretendedJellyfin Function({required Uri address, required String token, required String name});
+typedef PretendedJellyfinOpener = PretendedJellyfin Function({
+  required Uri address,
+  required String token,
+  required String name,
+});
 
 /// Jellyfin's page, version 1.3.2, as far as somebody who speaks with it can tell. Says what it said on a real television
 /// on 24 and 25 December 2026, in the same order and with the same pauses, faults included.
