@@ -263,7 +263,7 @@ void main() {
       ];
       return LiveTvServer(
         tester,
-        ahead: at(20, 40).difference(tester.binding.clock.now()),
+        ahead: at(20, 40).difference(testNow(tester)),
         answers: {'POST $guidePath': newPage(shows), for (final show in shows) 'GET $guidePath/${show['Id']}': show},
       );
     }

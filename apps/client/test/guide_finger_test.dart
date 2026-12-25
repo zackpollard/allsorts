@@ -60,7 +60,7 @@ void main() {
 
   testWidgets('a small guide says the day above its channels once it begins on another one', (tester) async {
     // Half past four on a Saturday.
-    final now = tester.binding.clock.now();
+    final now = testNow(tester);
     final ahead = DateTime(now.year, now.month, now.day + DateTime.saturday - now.weekday, 16, 30).difference(now);
     final ctx = await _open(LiveTvServer(tester, ahead: ahead));
     for (final (day, word) in [(1, 'Tomorrow'), (2, 'Monday')]) {
@@ -284,7 +284,7 @@ void main() {
       (23, <String>[]),
     ]) {
       testWidgets('has what is left of today at $hour, and the days after it', (tester) async {
-        final now = tester.binding.clock.now();
+        final now = testNow(tester);
         final ahead = DateTime(now.year, now.month, now.day, hour, 10).difference(now);
         final ctx = await _open(LiveTvServer(tester, ahead: ahead));
 

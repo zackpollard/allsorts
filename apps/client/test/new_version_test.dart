@@ -388,9 +388,9 @@ void main() {
     testWidgets('soon after somebody opens the app again, which the system has ended for allowing it', (tester) async {
       final ctx = await open(tester);
       ctx.platform.store.values['new_version'] = jsonEncode({
-        'askedAt': tester.binding.clock.now().toUtc().toIso8601String(),
+        'askedAt': testNow(tester).toUtc().toIso8601String(),
         'newest': ctx.releases!.newest!.toJson(),
-        'wish': {'permitAskedAt': tester.binding.clock.now().toUtc().toIso8601String()},
+        'wish': {'permitAskedAt': testNow(tester).toUtc().toIso8601String()},
       });
       final end = holdFile(ctx);
 

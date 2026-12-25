@@ -15,7 +15,7 @@ import 'outside.dart';
 import 'seerr_server.dart';
 
 /// The day tests begin.
-const _now = '2015-01-01T00:00:00.000Z';
+final _now = DateTime(2015).toUtc().toIso8601String();
 
 /// What the service says about the state of a title. [status] is one of its numbers.
 Map<String, Object?> newMedia(

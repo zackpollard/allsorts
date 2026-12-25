@@ -105,7 +105,7 @@ void main() {
   });
 
   testWidgets('what comes on another day says which', (tester) async {
-    final now = tester.binding.clock.now();
+    final now = testNow(tester);
     final ahead = DateTime(now.year, now.month, now.day, 23, 30).difference(now);
     await read(tester, LiveTvServer(tester, ahead: ahead), (_) async {
       expect(spoken('Show 2-0, Channel 2, 23:20 – 00:20'), findsOne);

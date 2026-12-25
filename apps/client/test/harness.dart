@@ -755,7 +755,7 @@ class TestContext {
 
   TestContext(this.tester, Map<String, Object?> answers, {List<DiscoveredServer> nearby = const []})
     : server = FakeServer({...defaultAnswers, ...answers}),
-      platform = FakePlatform(nearby: nearby, now: tester.binding.clock.now);
+      platform = FakePlatform(nearby: nearby, now: () => testNow(tester));
 
   final WidgetTester tester;
   final FakeServer server;
@@ -1128,6 +1128,10 @@ Future<int> countBuilt<T extends Widget>(Future<void> Function() act, {bool Func
   }
   return count;
 }
+
+/// The time in a test. It begins with the first of January 2015 wherever the test runs, and not only in Greenwich as the
+/// clock of Flutter does.
+DateTime testNow(WidgetTester tester) => tester.binding.clock.now().add(DateTime(2015).difference(DateTime.utc(2015)));
 
 /// The same steps a device goes through.
 void hideApp(WidgetTester tester) => [

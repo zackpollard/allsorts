@@ -109,7 +109,7 @@ class LiveTvServer {
     /// How far the clock of this device is behind.
     Duration ahead = Duration.zero,
     Map<String, Object?> answers = const {},
-  }) : start = tester.binding.clock.now().add(ahead) {
+  }) : start = testNow(tester).add(ahead) {
     context = TestContext(tester, {
       'GET /UserViews': newPage([
         {'Id': 'tv', 'Name': 'Live TV', 'Type': 'UserView', 'CollectionType': 'livetv'},

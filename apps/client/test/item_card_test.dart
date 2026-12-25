@@ -139,7 +139,7 @@ void main() {
   });
 
   testWidgets('an episode that has aired meanwhile no longer says that it has not', (tester) async {
-    final airs = tester.binding.clock.now().add(const Duration(minutes: 1)).toUtc();
+    final airs = testNow(tester).add(const Duration(minutes: 1)).toUtc();
     final ctx = TestContext(tester, {
       'GET /Items': newPage([
         newFilm(1),

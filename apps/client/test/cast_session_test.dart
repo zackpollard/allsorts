@@ -51,7 +51,7 @@ Future<(TestContext, PretendedDevice)> _start(WidgetTester tester) async {
     pages: {
       jellyfinCastPage: () => PretendedJellyfinPage(
         open: ({required address, required token, required name}) => _Shelf(),
-        now: tester.binding.clock.now,
+        now: () => testNow(tester),
       ),
     },
   )..proof = hex(_proof);

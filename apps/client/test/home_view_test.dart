@@ -244,7 +244,7 @@ void main() {
   });
 
   testWidgets('shows what is on now, how far it is, and what follows', (tester) async {
-    final now = tester.binding.clock.now().toUtc();
+    final now = testNow(tester).toUtc();
     Map<String, Object?> newProgramme(String name, {required int start, required int end}) => {
       'Id': name,
       'Name': name,
@@ -283,7 +283,7 @@ void main() {
   });
 
   testWidgets('shows how far a programme is by the clock of the server', (tester) async {
-    final ahead = tester.binding.clock.now().add(const Duration(hours: 1));
+    final ahead = testNow(tester).add(const Duration(hours: 1));
     String at(int minutes) => ahead.add(Duration(minutes: minutes)).toUtc().toIso8601String();
     final ctx = TestContext(tester, {
       _settings: newSections(const ['livetv']),

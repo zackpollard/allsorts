@@ -249,7 +249,7 @@ void main() {
   });
 
   testWidgets('upcoming episodes stand under their day', (tester) async {
-    final today = tester.binding.clock.now().toUtc();
+    final today = testNow(tester).toLocal();
     String date(int days) => DateTime.utc(today.year, today.month, today.day + days).toIso8601String();
     Map<String, Object?> newEpisode(String name, int days) => {
       'Id': name,

@@ -22,7 +22,7 @@ class Wish {
   final bool is4k;
 
   /// As the test begins, on the first of January 2015.
-  static final _askedAt = DateTime.utc(2014, 12, 30, 12);
+  static final _askedAt = DateTime(2014, 12, 30, 12).toUtc();
 
   bool get isFilm => seasons.isEmpty;
 

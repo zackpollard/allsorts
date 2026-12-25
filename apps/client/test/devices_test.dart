@@ -373,7 +373,7 @@ void main() {
 
     testWidgets('follow the programmes of a channel, and go to the next channel', (tester) async {
       final ctx = await newContext(tester);
-      final now = tester.binding.clock.now();
+      final now = testNow(tester);
       Map<String, Object?> newChannel(String programme, Duration left) => {
         'Id': 'c1',
         'Name': 'Harbour One',
@@ -412,7 +412,7 @@ void main() {
     testWidgets('go by the clock of the server for what is on', (tester) async {
       final ctx = await newContext(tester);
       const behind = Duration(minutes: 10);
-      final now = tester.binding.clock.now().add(behind);
+      final now = testNow(tester).add(behind);
       Map<String, Object?> newChannel(String programme) => {
         'Id': 'c1',
         'Type': 'TvChannel',

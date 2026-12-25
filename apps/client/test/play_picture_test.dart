@@ -187,7 +187,7 @@ void main() {
   });
 
   testWidgets('the picture of what is on now leads to its channel, and not that of what is over', (tester) async {
-    final now = tester.binding.clock.now();
+    final now = testNow(tester);
     String at(int minutes) => now.add(Duration(minutes: minutes)).toUtc().toIso8601String();
     final ctx = await openHome(
       tester,

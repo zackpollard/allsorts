@@ -46,7 +46,7 @@ void main() {
   });
 
   testWidgets('only the row with what is on follows the clock', (tester) async {
-    final now = tester.binding.clock.now();
+    final now = testNow(tester);
     String at(int minutes) => now.add(Duration(minutes: minutes)).toUtc().toIso8601String();
     final ctx = TestContext(tester, {
       ...newLibraries(3),

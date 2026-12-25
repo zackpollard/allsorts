@@ -28,7 +28,7 @@ void main() {
     });
     ctx.platform.relay = relay;
     await ctx.start();
-    final start = tester.binding.clock.now().subtract(const Duration(minutes: 2));
+    final start = testNow(tester).subtract(const Duration(minutes: 2));
     await ctx.play({
       'Id': 'live',
       'Name': 'The Evening Show',
@@ -128,7 +128,7 @@ void main() {
     ctx.platform.player.sessions.last.position = const Duration(minutes: 2);
     await ctx.settle();
     final session = ctx.session;
-    final now = tester.binding.clock.now();
+    final now = testNow(tester);
     final scrubber = Scrubber(player: session.player, profile: session.profile);
     final focus = FocusNode();
     addTearDown(focus.dispose);

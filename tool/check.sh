@@ -43,7 +43,8 @@ if [ -x "$flutter" ]; then
   copy=$root/.toolchain/check
   official_dart=$OFFICIAL_FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart
   if copy_code "$copy" && get_packages "$copy" "$official_dart" "$flutter" >"$logs/copy.log" 2>&1; then
-    run "test-client-$flutter_version" bash -c "cd '$copy/apps/client' && '$flutter' test --no-pub"
+    # Far from Greenwich, where the other run may well be.
+    run "test-client-$flutter_version" bash -c "cd '$copy/apps/client' && TZ=America/Los_Angeles '$flutter' test --no-pub"
     run "analyze-$flutter_version" "$official_dart" analyze "$copy/packages" "$copy/apps"
   else
     run "packages-$flutter_version" bash -c "cat '$logs/copy.log'; false"
