@@ -93,15 +93,18 @@ class LettingIn {
   /// Lets in [people], no more than there are [places]. The first of them is the one who watches there. Returns why somebody
   /// is not in, for each of those who are not.
   ///
-  /// The device takes the first number as a sign that everybody is in, so whoever has that one comes last.
+  /// The device takes the first number as a sign that everybody is in, so whoever has that one comes last. The others are
+  /// used in their order and none is left out, because it looks only at the first two that nobody has used.
   Future<Map<Account, Exception>> letIn(List<Account> people) async {
     final failures = <Account, Exception>{};
-    // Somebody else may have used some of the numbers, with the same QR code.
-    final spare = request.codes.skip(people.length).toList();
-    final [first, ...others] = people.indexed.toList();
-    for (final (index, account) in [...others, first]) {
+    final left = request.codes.skip(1).toList();
+    final [first, ...others] = people;
+    for (final account in [...others, first]) {
+      if (account == first) {
+        left.insert(0, request.codes.first);
+      }
       try {
-        await _letIn(account, [request.codes[index], ...spare], onUsed: spare.remove);
+        await _letIn(account, left);
       } on Exception catch (error) {
         failures[account] = error;
       }
@@ -109,12 +112,14 @@ class LettingIn {
     return failures;
   }
 
-  Future<void> _letIn(Account account, List<String> codes, {required void Function(String code) onUsed}) async {
+  /// Takes the number that it uses out of those that are [left], and those that somebody else has used with the same QR code.
+  Future<void> _letIn(Account account, List<String> left) async {
     // Whoever has no sign-in here goes by the word of the administrator.
     final own = OwnAccount(client: _clientOf(account.isSignedOut ? _administrator! : account), userId: account.userId);
-    for (final code in codes) {
-      onUsed(code);
-      if (await own.approveDevice(code) == CodeAnswer.approved) {
+    while (left.isNotEmpty) {
+      final answer = await own.approveDevice(left.first);
+      left.removeAt(0);
+      if (answer == CodeAnswer.approved) {
         return;
       }
     }

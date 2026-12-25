@@ -234,6 +234,19 @@ void main() {
       expect(ctx.door.approved.values, ['cat', 'amy']);
     });
 
+    test('gives the next one the number of somebody who is not in, because the device asks about two', () async {
+      final ctx = _Context(['amy', 'ben', 'cat']);
+      await ctx.start();
+      final answer = ctx.door.answers['POST /QuickConnect/Authorize']! as Object Function(ApiRequest);
+      ctx.server.answers['POST /QuickConnect/Authorize'] = (ApiRequest request) =>
+          request.uri.queryParameters['userId'] == 'cat' ? answer(request) : const ApiResponse(403);
+
+      final failures = await ctx.sut.letIn([ctx.person('amy'), ctx.person('ben'), ctx.person('cat')]);
+
+      expect(failures.keys.map((account) => account.userId), ['ben', 'amy']);
+      expect(ctx.door.approved, {ctx.codes[1]: 'cat'});
+    });
+
     test('says so when the server is gone in the middle', () async {
       final ctx = _Context(['amy', 'ben']);
       await ctx.start();
