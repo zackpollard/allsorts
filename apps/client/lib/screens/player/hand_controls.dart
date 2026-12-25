@@ -9,6 +9,7 @@ import '../../components/button_row.dart';
 import '../../components/button_tiles.dart';
 import '../../components/channel_logo.dart';
 import '../../components/edges.dart';
+import '../../components/hand_button.dart';
 import '../../components/observe.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';

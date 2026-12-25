@@ -1,8 +1,8 @@
+import 'package:client/components/hand_button.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/icons.dart';
 import 'package:client/platform/platform.dart';
-import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/player/seek_bubble.dart';
 import 'package:client/screens/player/timeline.dart';
 import 'package:client/screens/player/video_hand.dart';

@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/artwork_image.dart';
 import '../../components/clock.dart';
+import '../../components/hand_button.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../format.dart';
@@ -16,7 +17,6 @@ import '../../theme.dart';
 import '../item_menu.dart';
 import '../live_tv/channel_line.dart';
 import '../live_tv/live_tv_actions.dart';
-import 'hand_buttons.dart';
 
 /// Below the controls of a video: what comes after it. A tap goes there, and more can be done with each.
 class QueueBelow extends StatefulWidget {

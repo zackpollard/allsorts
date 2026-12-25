@@ -1,3 +1,4 @@
+import 'package:client/components/hand_button.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/components/item_heading.dart';
 import 'package:client/components/picture_card.dart';
@@ -8,7 +9,6 @@ import 'package:client/input/hands.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/item_list_view.dart';
-import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';

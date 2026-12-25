@@ -9,6 +9,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
 import '../components/edges.dart';
+import '../components/hand_button.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/panel.dart';
