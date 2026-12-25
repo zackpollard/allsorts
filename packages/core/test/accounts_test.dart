@@ -694,6 +694,50 @@ void main() {
         expect(open(store).question.value, isNull, reason: 'now they were');
       });
 
+      test('whoever was here goes on behind a question, and whoever never was only after it', () async {
+        final known = open(await newStore(hasPin: true, isPinAlwaysAsked: true));
+        expect((known.question.value, known.present?.userId), (pin, 'u1'));
+
+        final store = await newStore(people: 2, hasPin: true);
+        final before = open(store);
+        await before.activate(before.find('s1/u1'));
+        await before.remove(before.active.value!);
+        final sut = open(store);
+        expect((sut.question.value, sut.present), (pin, null));
+        final heard = <String?>[];
+        sut.question.listen((_) => heard.add(sut.present?.userId));
+        await sut.activate(sut.active.value);
+
+        expect(heard, ['u2']);
+      });
+
+      test('the only one left who has no PIN is here from then on, also once they have one', () async {
+        final store = await newStore(people: 2);
+        final before = open(store);
+        await before.remove(before.find('s1/u2')!);
+        final sut = open(store);
+        final person = sut.active.value!;
+
+        await sut.update(person, (known) => known.copyWith(pin: () => '1234'));
+        sut.leave(Absence.outOfSight);
+        now = now.add(visit);
+
+        expect(sut.comeBack(Absence.outOfSight), isFalse);
+        final next = open(store);
+        expect((next.question.value, next.present?.userId), (null, 'u1'));
+      });
+
+      test('somebody else is here as soon as anybody hears of them', () async {
+        final sut = await openStrict();
+        final heard = <String?>[];
+        sut.active.listen((_) => heard.add(sut.present?.userId));
+
+        await sut.activate(sut.find('s1/u1'));
+        await sut.signIn(newAccount(userId: 'u3'), address: _home);
+
+        expect(heard, ['u1', 'u3']);
+      });
+
       test('a PIN that is new is the one that is asked for', () async {
         final sut = open(await newStore());
         await sut.update(sut.active.value!, (known) => known.copyWith(pin: () => '1234', isPinAlwaysAsked: true));

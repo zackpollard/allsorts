@@ -26,7 +26,7 @@ class MediaTreeLink implements MediaTreeAnswers {
   StreamSubscription<String>? _changes;
 
   /// Whoever used the device last, also while a PIN is to be asked for on it: nobody can enter one while they drive.
-  /// Whoever does not want that anywhere throws [MediaProblem.signedOut] here.
+  /// Somebody who was never let in on it has no session yet. Whoever does not want that anywhere throws [MediaProblem.signedOut] here.
   Session get _here => _session.value ?? (throw const MediaException(MediaProblem.signedOut));
 
   void close() {

@@ -21,7 +21,7 @@ class Running with WidgetsBindingObserver {
     _enter();
     _stops = [
       services.accounts.active.listen((_) => unawaited(_changePerson())),
-      services.accounts.question.listen((_) => _isSeen ? _keeper?.show() : null),
+      services.accounts.question.listen((_) => _onQuestion()),
       if (services.platform.sleep case final SleepWatch sleep) sleep.listen(onSleep: _onSleep, onWake: _onWake),
     ];
     _exit = AppLifecycleListener(onExitRequested: _onExitRequested);
@@ -37,7 +37,8 @@ class Running with WidgetsBindingObserver {
 
   final Services services;
 
-  /// Null while nobody is signed in, or nobody has said yet who is watching.
+  /// Null while nobody is signed in, or nobody has said yet who is watching. Behind a question about whoever was here
+  /// before it goes on, see [AccountStore.present].
   final session = Observable<Session?>(null);
   SessionKeeper? _keeper;
   late final SightListener _sight;
@@ -65,15 +66,23 @@ class Running with WidgetsBindingObserver {
     services.idle.stop();
   }
 
+  void _onQuestion() {
+    if (session.value == null && services.accounts.present != null) {
+      unawaited(_changePerson());
+    } else if (_isSeen) {
+      _keeper?.show();
+    }
+  }
+
   Future<void> _changePerson() async {
-    final account = services.accounts.active.value;
+    final account = services.accounts.present;
     if (account == null) {
       // What is on screen may not be for whoever is there now.
       _enter();
     }
-    await loadStrings(services.readingOf(account));
+    await loadStrings(services.readingOf(services.accounts.active.value));
     // Someone else may have been chosen meanwhile.
-    if (account != null && account == services.accounts.active.value && !_isHere(account)) {
+    if (account != null && account == services.accounts.present && !_isHere(account)) {
       _enter();
     }
   }
@@ -87,7 +96,7 @@ class Running with WidgetsBindingObserver {
   void _enter() {
     _stopReading?.call();
     _keeper?.end();
-    final account = services.accounts.active.value;
+    final account = services.accounts.present;
     final next = account == null
         ? null
         : Session(account: account, client: services.clientOf(account), services: services);

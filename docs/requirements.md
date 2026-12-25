@@ -417,7 +417,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - What plays has its picture, its line, pause, the songs before and after, the heart, Shuffle and Repeat. The queue can be opened, and a touch on one of its songs plays that. An audiobook has 30 seconds back and on and its speed instead (PHN-30).
 - Nothing has to be opened on the phone first, and it can stay locked. A list is there within a second and music within two, also when the app was not running. While one waits, what was chosen has its name and picture in the car, unless Android has ended the app since the list was shown.
 - It never begins by itself. A car that is plugged in shows what was heard last, and it goes on with one touch.
-- The car has the music of whoever used the app on the phone last, also where the phone would ask for a PIN: nobody can enter one while they drive. Nothing there says who that is or that there are others. Once somebody else is chosen on the phone, every list in the car is theirs.
+- The car has the music of whoever used the app on the phone last, also where the phone would ask for a PIN: nobody can enter one while they drive. Nothing there says who that is or that there are others. For somebody with a PIN who was never let in on this phone (PHN-4) the car says the same as when nobody is signed in, until they have entered it. Once somebody else is chosen on the phone, every list in the car is theirs.
 - Pictures come from the phone. The car never learns the address of the server. Lists and pictures go only to Android Auto and to what Android trusts, and every other app is turned away (PHN-30).
 - What Bluetooth alone can do is what headphones can: the title, pause, and the songs before and after. It gets no lists, because it would ask for them each time that the phone is switched on.
 
@@ -1339,7 +1339,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-4: who is watching, on a device in a pocket
 
 - The app opens with whoever used it last, also when several people are signed in and when that person has a PIN. Being out of sight, or lying there untouched, changes nothing about who is there, however long it is.
-- A change to another person takes their PIN, as everywhere (PPL-1). Ending the app and opening it again is no way around that: someone who signed in without a password, or is the only one left after another was removed, still enters it.
+- A change to another person takes their PIN, as everywhere (PPL-1). Ending the app and opening it again is no way around that: someone who signed in without a password, or is the only one left after another was removed, still enters it. Until then nothing of theirs is heard either, in a car or by the key of headphones.
 - Two settings are for those who want to be asked, and off until someone turns them on:
   - "Always ask for my PIN" belongs to a person who has one. It is asked for whenever the app opens with them, and when the app was out of sight for a minute or longer. Looking at a message costs no PIN.
   - "Always show who's watching" belongs to the device. The page with everyone is the first thing when the app opens, and after ten minutes out of sight. Whoever is chosen there enters their PIN if they have one, whether or not they want it asked for each time. With one person signed in there is no such setting and no such page.

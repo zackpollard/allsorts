@@ -9,12 +9,28 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'harness.dart';
 import 'music_server.dart';
 
+final _last = Account(serverId: 's1', serverName: 'Home', userId: 'u1', userName: 'Zed', token: 't1');
 final _other = Account(serverId: 's1', serverName: 'Home', userId: 'u2', userName: 'Ann', token: 't2');
 const _cover = Artwork(itemId: 'al1', type: ImageType.primary, tag: 'cover');
 
-/// A phone where nobody has opened the app, with a car that asks it.
-Future<TestContext> _begin(WidgetTester tester, {bool isSignedIn = true}) async {
+/// Ann has a PIN and never used this phone. The other one, who did, was removed.
+Future<void> _leaveAlone(KeyValueStore kept) async {
+  final accounts = AccountStore(kept);
+  for (final person in [_other, _last]) {
+    await accounts.signIn(person, address: Uri.parse('http://server'));
+  }
+  await accounts.update(_other, (known) => known.copyWith(pin: () => '1234'));
+  await accounts.remove(_last);
+}
+
+/// A phone where nobody has opened the app, with a car that asks it. Something may have happened there [before].
+Future<TestContext> _begin(
+  WidgetTester tester, {
+  bool isSignedIn = true,
+  Future<void> Function(KeyValueStore kept)? before,
+}) async {
   final ctx = TestContext(tester, MusicServer(songs: 3).all());
+  await before?.call(ctx.platform.store);
   ctx.server.answers['GET /Items/al1'] = newAlbum(1);
   ctx.platform.hasWindow = Observable(false);
   await ctx.begin(isSignedIn: isSignedIn, phone: const Size(390, 844));
@@ -77,6 +93,24 @@ void main() {
 
     expect(ctx.phase, PlaybackPhase.playing);
     expect(ctx.queue, ['Song 1', 'Song 2', 'Song 3']);
+    await ctx.finish();
+  });
+
+  testWidgets('somebody who was never here has to enter their PIN before a car hears of them', (tester) async {
+    final ctx = await _begin(tester, isSignedIn: false, before: _leaveAlone);
+    final accounts = ctx.services.accounts;
+    expect((accounts.active.value?.userName, accounts.question.value), ('Ann', WatcherQuestion.pin));
+
+    expect(await ctx.ask((car) => car.open('home')), MediaProblem.signedOut);
+    expect(await ctx.tapInCar('play/album/al1'), MediaProblem.signedOut);
+    expect(await ctx.wish(const MediaWish()), MediaProblem.signedOut);
+    expect(ctx.server.requests, isEmpty);
+    await accounts.activate(accounts.active.value);
+    await ctx.settle();
+
+    expect(ctx.car.renewed, [null]);
+    expect(await ctx.tapInCar('play/album/al1'), isNull);
+    expect(ctx.phase, PlaybackPhase.playing);
     await ctx.finish();
   });
 

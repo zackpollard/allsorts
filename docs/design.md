@@ -388,7 +388,7 @@ A phone ends an app that nobody looks at, unless a service of it stands in front
 
 Android Auto draws everything itself and asks the service of the music for lists (`Shelves.kt`). They come from `MediaTree`, through one more channel (`client/media_tree`, `SystemTreeHost`). `MediaTreeLink` puts it to work for whoever is here.
 
-- **Whose music it is, is one line**: `_here` in `media_tree_link.dart`. It is whoever used the phone last, also while the app would ask for their PIN.
+- **Whose music it is, is one line**: `_here` in `media_tree_link.dart`. It is whoever used the phone last, also while the app would ask for their PIN. Somebody who was never let in has no session at all until they were (`AccountStore.present`), so there is nothing of theirs for a car, a key or another device.
 - **The way in is answered without Dart**, because Android holds a thread of ours until it is. Only a question for a list begins the program, without a page.
 - **Bluetooth is sent away there.** It looks into every app with music as soon as the phone is on, and Dart would start each time for a list that hardly any car shows by Bluetooth. Its buttons and titles go another way and work.
 - **A sentence is a line of the list.** An answer that failed is a message somewhere in one car and nothing at all in another. A line is there in all of them, and as a place that opens itself again it is also the way to try once more. That nobody is signed in is the one thing told as a failure: Android has a word for it, and the car shows the sentence over everything until a list comes.

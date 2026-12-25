@@ -119,6 +119,10 @@ class AccountStore {
     if (last != null && !last.isSignedOut) {
       active.value = last;
       _ask(_findQuestion(last, absence: Absence.outOfSight));
+      if (question.value == null && active.value != null && last.id != _lastId) {
+        // The only one left is here without a word from anybody. If this cannot be kept, their next PIN is asked for once.
+        unawaited(activate(last).onError<Exception>((_, _) {}));
+      }
     }
     network?.way.listen((way) => way.kind == NetworkKind.none ? null : lookAround());
   }
@@ -147,6 +151,10 @@ class AccountStore {
   /// What is open while somebody is [active] all the same, because what they play goes on: in a pocket, on a TV, in a car.
   /// Only where the device is [DeviceUse.carried]. Pages have to wait for the answer, which is [activate].
   final question = Observable<WatcherQuestion?>(null);
+
+  /// Who is [active] and may be heard, also behind a [question]. Somebody who was never let in here is only there once
+  /// they have answered it: they signed in without a password, or are the only one left.
+  Account? get present => question.value != null && active.value?.id != _lastId ? null : active.value;
   late final Observable<List<Account>> all;
 
   /// Since when nobody may be there.
@@ -191,9 +199,9 @@ class AccountStore {
       if (known == null) kept,
     ]);
     final isIn = isProven || kept.pin == null;
+    _lastId = kept.id;
     active.value = isIn ? kept : null;
     question.value = null;
-    _lastId = kept.id;
     // While their PIN is asked for nobody was here last, or the next start would let them in without it.
     return Future.wait([_save(), _store.write(_lastKey, isIn ? kept.id : null)]);
   }
@@ -205,10 +213,10 @@ class AccountStore {
       return;
     }
 
+    _lastId = known?.id ?? _lastId;
     active.value = known;
     question.value = null;
     if (known != null) {
-      _lastId = known.id;
       await _store.write(_lastKey, known.id);
     }
   }

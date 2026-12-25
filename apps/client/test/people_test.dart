@@ -362,6 +362,27 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('whoever is the only one left, and never was here, is nobody until their PIN is entered', (
+      tester,
+    ) async {
+      final ctx = TestContext(tester, MusicServer(songs: 3).all());
+      final store = AccountStore(ctx.platform.store);
+      final (amy, zed) = (_newAccount('u2', 'Amy', pin: '1234'), _newAccount('u1', 'Zed'));
+      for (final account in [amy, zed]) {
+        await store.signIn(account, address: Uri.parse('http://server'), isProven: true);
+      }
+      await store.remove(zed);
+
+      await ctx.start(isSignedIn: false, phone: const Size(390, 844));
+      expect(find.text('PIN for Amy'), findsOneWidget);
+      expect(ctx.running!.session.value, isNull);
+      await _tapPin(ctx);
+
+      expect(ctx.running!.session.value?.account.userName, 'Amy');
+      expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('music goes on while the PIN is asked for, and is still there after it', (tester) async {
       final ctx = await pickUp(tester, pin: '1234');
       await _tapPin(ctx);
