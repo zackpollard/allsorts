@@ -9,6 +9,7 @@ import 'package:client/screens/remote/control_screen.dart';
 import 'package:client/screens/remote/device_panel.dart';
 import 'package:client/screens/remote/device_strip.dart';
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -31,8 +32,8 @@ void main() {
     Size? phone = _phone,
     Size? window,
     double textScale = 1,
-  }) async {
     void Function(FakePlatform platform)? begin,
+  }) async {
     final ctx = CastContext(tester, {
       for (var i = 1; i <= 3; i++) ...{
         'GET /Items/m$i': newFilm(i),
@@ -40,8 +41,8 @@ void main() {
       },
       ...answers,
     });
-    await ctx.start(phone: phone, window: window, edges: _edges, textScale: textScale);
     begin?.call(ctx.platform);
+    await ctx.start(phone: phone, window: window, edges: _edges, textScale: textScale);
     return ctx;
   }
 
@@ -432,9 +433,6 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('goes on here from the same place, and stops there', (tester) async {
-      final ctx = await play(tester);
-
     for (final (where, phone, window) in [('a phone', _phone, null), ('a computer', null, const Size(1280, 800))]) {
       testWidgets('has no More with nothing under it on $where', (tester) async {
         final ctx = await newContext(tester, phone: phone, window: window);
@@ -447,6 +445,26 @@ void main() {
         await ctx.finish();
       });
     }
+
+    testWidgets('obeys the keys for playing on every page', (tester) async {
+      final ctx = await play(tester);
+      await ctx.back();
+      expect(find.byType(ControlScreen), findsNothing);
+      final RemoteDevices(:current) = ctx.session.devices;
+
+      await ctx.press([LogicalKeyboardKey.mediaTrackNext, LogicalKeyboardKey.mediaPlayPause]);
+      await ctx.settle();
+      expect((ctx.playing, current.value!.isPlaying), ('m1', false));
+
+      await ctx.press([LogicalKeyboardKey.mediaStop]);
+      await ctx.settle();
+      expect((ctx.playing, current.value!.item), (null, null));
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      await ctx.finish();
+    });
+
+    testWidgets('goes on here from the same place, and stops there', (tester) async {
+      final ctx = await play(tester);
 
       await tap(ctx, find.text('Continue on this phone'), wait: const Duration(seconds: 3));
 
@@ -550,7 +568,6 @@ void main() {
     });
   });
 
-  group('for whoever switches it off', () {
   group('beside the sofa, on a phone that shows what plays', () {
     Future<CastContext> playShown(WidgetTester tester) async {
       final ctx = await newContext(
@@ -616,6 +633,7 @@ void main() {
     });
   });
 
+  group('for whoever switches it off', () {
     testWidgets('it looks for nothing and speaks with nobody', (tester) async {
       final ctx = await newContext(tester);
       await ctx.cast();

@@ -211,14 +211,17 @@ class _SessionHostState extends State<SessionHost> {
   }
 
   /// The keys for playing work wherever someone is. The video screen takes them before they get here, except while
-  /// something is in front of the video.
+  /// something is in front of the video. With another device chosen, they are for what that plays.
   bool _onPress(RemotePress press) {
     final canCallOff = _music.isFetching.value && press.key == RemoteKey.stop;
-    if (_player.isIdle && !canCallOff) {
+    final other = _player.isIdle && _session.devices.current.value?.item != null
+        ? _session.devices.current.value
+        : null;
+    if (_player.isIdle && other == null && !canCallOff) {
       return false;
     }
 
-    if (_onVolume(press)) {
+    if (other == null && _onVolume(press)) {
       return true;
     }
 
@@ -238,7 +241,7 @@ class _SessionHostState extends State<SessionHost> {
     }
 
     if (!press.isRepeat) {
-      unawaited(_session.entrance.press(request));
+      unawaited(other == null || canCallOff ? _session.entrance.press(request) : other.answer(request));
     }
     return true;
   }
