@@ -64,6 +64,7 @@ const _keys = {
 /// `pull:200,600,200,200:NAME` takes a picture before it lets go.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
+/// CASTS=yes finds Chromecasts at home, which only pretend. `LookCasts` has the other choices.
 /// `place:settings` goes to that place of the app, as a phone that controls it can.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
 /// `snap:NAME` takes a picture at once, of what is gone a second later, and `still:NAME` once nothing moves any more.

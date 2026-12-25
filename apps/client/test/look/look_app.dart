@@ -17,6 +17,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../harness.dart';
 import 'kept_answers.dart';
+import 'look_casts.dart';
 
 /// The app as it runs on this PC, with someone signed in on a real test server. `look_test.dart` says what can be chosen.
 class LookApp {
@@ -63,7 +64,8 @@ class LookApp {
         .authenticateUserByName(
           body: AuthenticateUserByName.of(username: person, pw: password),
         );
-    final platform = LookPlatform(kept);
+    final casts = LookCasts.find(environment);
+    final platform = LookPlatform(kept)..castSearch = casts?.search;
     final logger = _PrintLogger();
     late final Services services;
     services = Services(
@@ -74,6 +76,7 @@ class LookApp {
       // Nobody tells an old answer anything new.
       socketConnector: kept == null ? IoSocketConnector() : FakeSocket(),
       files: HttpFileReader(),
+      castReach: casts?.reach,
       createClient: (route, {token}) => JellyfinClient(
         route: route,
         identity: identity,
