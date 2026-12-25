@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -168,10 +169,21 @@ class GuideTexts {
   }
 }
 
+/// What a screen reader says of each programme in view, and what someone does with it who hears that.
+class GuideVoice {
+  const GuideVoice({required this.describe, required this.onPress, required this.onHold});
+
+  final String Function(GuideRow row, GuideCell cell) describe;
+  final void Function(int row, DateTime time) onPress;
+  final void Function(int row, DateTime time) onHold;
+}
+
+typedef _Box = ({GuideRow row, GuideCell cell, Rect place});
+
 /// Programmes as boxes along a time line, one row for each channel. One painter for all of them,
 /// because hundreds of widgets that move are too much for a TV.
 class GuidePainter extends CustomPainter {
-  GuidePainter({required this.scene, required this.view, required this.mark, required this.texts})
+  GuidePainter({required this.scene, required this.view, required this.mark, required this.texts, this.voice})
     : super(repaint: Listenable.merge([view, mark]));
 
   static const _inset = GuideMetrics._inset;
@@ -188,14 +200,16 @@ class GuidePainter extends CustomPainter {
   final ValueListenable<GuideMark> mark;
   final GuideTexts texts;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final view = this.view.at;
-    final mark = this.mark.value;
-    final perMillisecond = size.width / scene.span;
-    double x(DateTime time) => (time.millisecondsSinceEpoch - view.time) * perMillisecond;
+  /// Null across the room, where the highlight is what is said.
+  final GuideVoice? voice;
 
-    final boxes = <({GuideCell cell, Rect box, bool isFocused})>[];
+  static double _x(DateTime time, GuideWindow view, double perMillisecond) =>
+      (time.millisecondsSinceEpoch - view.time) * perMillisecond;
+
+  /// Those that are at least partly in [view].
+  List<_Box> _boxesIn(GuideWindow view, Size size) {
+    final perMillisecond = size.width / scene.span;
+    final boxes = <_Box>[];
     for (final row in scene.rows) {
       final top = (row.index - view.row) * GuideMetrics.rowHeight;
       if (top <= -GuideMetrics.rowHeight || top >= size.height) {
@@ -203,27 +217,58 @@ class GuidePainter extends CustomPainter {
       }
 
       for (final cell in row.cells) {
-        final box = Rect.fromLTRB(x(cell.start), top, x(cell.end) - GuideMetrics.gap, top + _boxHeight);
-        if (box.right > 0 && box.left < size.width) {
-          boxes.add((
-            cell: cell,
-            box: box,
-            isFocused: row.index == mark.row && (mark.cell?.contains(cell.start) ?? false),
-          ));
+        final place = Rect.fromLTRB(
+          _x(cell.start, view, perMillisecond),
+          top,
+          _x(cell.end, view, perMillisecond) - GuideMetrics.gap,
+          top + _boxHeight,
+        );
+        if (place.right > 0 && place.left < size.width) {
+          boxes.add((row: row, cell: cell, place: place));
         }
       }
     }
+    return boxes;
+  }
+
+  /// For where the view comes to rest. Whoever moves that has to say so, see [RenderObject.markNeedsSemanticsUpdate].
+  @override
+  SemanticsBuilderCallback? get semanticsBuilder => switch (voice) {
+    null => null,
+    final voice => (size) => [
+      for (final (:row, :cell, :place) in _boxesIn(view.rest, size))
+        if (cell.isLoaded)
+          CustomPainterSemantics(
+            key: ValueKey((row.index, cell.start)),
+            rect: place.intersect(Offset.zero & size),
+            properties: SemanticsProperties(
+              label: voice.describe(row, cell),
+              textDirection: TextDirection.ltr,
+              button: true,
+              onTap: () => voice.onPress(row.index, cell.start),
+              onLongPress: () => voice.onHold(row.index, cell.start),
+            ),
+          ),
+    ],
+  };
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final view = this.view.at;
+    final mark = this.mark.value;
+    final boxes = _boxesIn(view, size);
+    bool isFocused(_Box box) => box.row.index == mark.row && (mark.cell?.contains(box.cell.start) ?? false);
 
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    for (final (:cell, :box, :isFocused) in boxes) {
-      _paintBox(canvas, size, box, isFocused ? Palette.focus : _fill(cell));
+    for (final box in boxes) {
+      _paintBox(canvas, size, box.place, isFocused(box) ? Palette.focus : _fill(box.cell));
     }
-    final now = x(scene.now);
+    final now = _x(scene.now, view, size.width / scene.span);
     canvas.drawRect(Rect.fromLTWH(now - 1, 0, 2, size.height), Paint()..color = Palette.accent.withValues(alpha: 0.7));
-    for (final (:cell, :box, :isFocused) in boxes) {
-      _paintTexts(canvas, size, cell, box, isFocused: isFocused);
+    for (final box in boxes) {
+      _paintTexts(canvas, size, box.cell, box.place, isFocused: isFocused(box));
     }
     canvas.restore();
   }

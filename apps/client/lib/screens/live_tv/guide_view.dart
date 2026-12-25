@@ -34,6 +34,7 @@ import 'guide_mouse.dart';
 import 'guide_painter.dart';
 import 'guide_settings_panel.dart';
 import 'live_tv_actions.dart';
+import 'live_tv_texts.dart';
 import 'programme_band.dart';
 
 /// What is on, on every channel, for as far as the guide goes. One stop for the remote.
@@ -86,6 +87,15 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   final _ownNode = FocusNode();
   final _bar = FocusNode();
   final _gridKey = GlobalKey();
+  final _boxesKey = GlobalKey();
+
+  /// Null across the room. See [GuidePainter.voice].
+  late final GuideVoice? _voice = _hasMouse
+      ? GuideVoice(describe: _describe, onPress: _pressAt, onHold: _holdAt)
+      : null;
+
+  /// What the voice speaks of.
+  late GuideWindow _spoken;
   GuideTexts? _texts;
   late GuideForm _form;
   late final GuideViewport _view = GuideViewport(_resting);
@@ -118,7 +128,10 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     super.initState();
     _motion = AnimationController(vsync: this, duration: scrollDuration, value: 1)..addListener(_onMotion);
     _guide.refreshChannels();
-    _from = _resting;
+    _from = _spoken = _resting;
+    if (_voice != null) {
+      _view.addListener(_tellVoice);
+    }
     _scene = _newScene();
     _listenToChannels();
     _stops = [
@@ -255,6 +268,14 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
       _show(window);
     }
     _cover();
+  }
+
+  /// The boxes of the voice go by the place where the view rests, and nothing is built anew when that is another one.
+  void _tellVoice() {
+    if (_view.rest != _spoken) {
+      _spoken = _view.rest;
+      _boxesKey.currentContext?.findRenderObject()?.markNeedsSemanticsUpdate();
+    }
   }
 
   void _cover() {
@@ -528,6 +549,34 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     }
   }
 
+  /// `Show, Channel 2, tomorrow, 20:15 – 21:00, recording now`.
+  String _describe(GuideRow row, GuideCell cell) {
+    final programme = cell.programme;
+    if (programme == null) {
+      return [t('no_guide'), ?row.channel?.name].join(', ');
+    }
+
+    final now = _liveTv.now();
+    return [
+      programme.name,
+      ?row.channel?.name,
+      if (daysBetween(now, programme.start) > 0) describeDay(programme.start.toLocal(), today: now),
+      formatSpan(programme.start, programme.end),
+      ?describePlan(programme, now: now),
+    ].join(', ');
+  }
+
+  /// On the channel itself without a [time].
+  void _pressAt(int row, [DateTime? time]) {
+    _cursor.point(row, time: time);
+    _select();
+  }
+
+  void _holdAt(int row, [DateTime? time]) {
+    _cursor.point(row, time: time);
+    _onHold();
+  }
+
   void _onHold() {
     final channel = _channel;
     if (channel == null) {
@@ -761,21 +810,23 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
           child: LayoutBuilder(
             builder: (context, constraints) {
               _fit(constraints.biggest);
-              return GuideHand(
-                key: _gridKey,
-                onPoint: _pointAt,
-                onPress: _select,
-                onHold: _onHold,
-                onPull: _onPull,
-                onLetGo: _onLetGo,
-                onThrow: _onThrow,
-                onCatch: _onCatch,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(width: _form.channelWidth, child: _channelColumn()),
-                    Expanded(child: RepaintBoundary(child: _programmes())),
-                  ],
+              return _withTurning(
+                GuideHand(
+                  key: _gridKey,
+                  onPoint: _pointAt,
+                  onPress: _select,
+                  onHold: _onHold,
+                  onPull: _onPull,
+                  onLetGo: _onLetGo,
+                  onThrow: _onThrow,
+                  onCatch: _onCatch,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(width: _form.channelWidth, child: _channelColumn()),
+                      Expanded(child: RepaintBoundary(child: _programmes())),
+                    ],
+                  ),
                 ),
               );
             },
@@ -784,6 +835,24 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
       ],
     ),
   );
+
+  /// Whoever hears the screen goes on by almost all that is in sight.
+  Widget _withTurning(Widget grid) {
+    if (_voice == null) {
+      return grid;
+    }
+
+    void goDown(int direction) => _cursor.moveView(top: _cursor.top + direction * max(1, _cursor.rows.floor() - 1));
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      onScrollUp: () => goDown(1),
+      onScrollDown: () => goDown(-1),
+      onScrollLeft: () => _goBy(_nextTime),
+      onScrollRight: () => _goBy(-_nextTime),
+      child: grid,
+    );
+  }
 
   Widget _day() => ObservePart(
     _mark,
@@ -864,12 +933,14 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   /// Puts the last mark up to there at the beginning.
   void _goToMark(double place) => _goBy(guideStep * (place * _perUnit ~/ guideStep.inMilliseconds));
 
-  /// Goes on until what was last in view is first, or the other way round.
+  /// Until what was last in view is first.
+  Duration get _nextTime => guideStep * max(1, _cursor.span.inMinutes ~/ guideStep.inMinutes - 1);
+
+  /// Goes on by [_nextTime], or back.
   Widget _arrow({required bool isLater}) => ObservePart(
     _mark,
     pick: (mark) {
-      final step = guideStep * max(1, _cursor.span.inMinutes ~/ guideStep.inMinutes - 1);
-      final next = _cursor.limit(isLater ? mark.start.add(step) : mark.start.subtract(step));
+      final next = _cursor.limit(isLater ? mark.start.add(_nextTime) : mark.start.subtract(_nextTime));
       return next == mark.start ? null : next;
     },
     builder: (_, next) => GuideArrow(
@@ -881,11 +952,13 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   Widget _programmes() => ObservePart(
     _mark,
     pick: (_) => _cursor.cell?.programme?.name,
-    builder: (_, name) => Semantics(
-      label: name,
+    builder: (context, name) => Semantics(
+      // Fingers have no highlight that this could be the name of.
+      label: Hands.areFingers(context) ? null : name,
       selected: _hasFocus,
       child: CustomPaint(
-        painter: GuidePainter(scene: _scene, view: _view, mark: _mark, texts: _texts!),
+        key: _boxesKey,
+        painter: GuidePainter(scene: _scene, view: _view, mark: _mark, texts: _texts!, voice: _voice),
         isComplex: true,
         willChange: _motion.isAnimating,
       ),
@@ -936,16 +1009,32 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
               left: 0,
               right: GuideMetrics.gap,
               height: GuideMetrics.rowHeight - GuideMetrics.gap,
-              child: ObservePart(
-                _mark,
-                pick: (mark) => (mark.row == row.index, mark.row == row.index && mark.isOnChannel),
-                builder: (_, part) => _channelCell(row.channel, isCurrent: part.$1, isFocused: part.$2),
+              child: _withVoice(
+                row,
+                ObservePart(
+                  _mark,
+                  pick: (mark) => (mark.row == row.index, mark.row == row.index && mark.isOnChannel),
+                  builder: (_, part) => _channelCell(row.channel, isCurrent: part.$1, isFocused: part.$2),
+                ),
               ),
             ),
         ],
       ),
     ),
   );
+
+  Widget _withVoice(GuideRow row, Widget cell) => switch (row.channel) {
+    final BaseItemDto channel when _voice != null => Semantics(
+      container: true,
+      button: true,
+      label: describeChannel(channel),
+      onTap: () => _pressAt(row.index),
+      onLongPress: () => _holdAt(row.index),
+      excludeSemantics: true,
+      child: cell,
+    ),
+    _ => cell,
+  };
 
   Widget _channelCell(BaseItemDto? channel, {required bool isFocused, required bool isCurrent}) => Kept(
     looks: (channel, isFocused, isCurrent, _form.isStacked),
