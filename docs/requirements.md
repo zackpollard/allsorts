@@ -1581,9 +1581,9 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Nothing asks for a second device by itself. There is no QR code, since the phone would have to scan itself, and the number of Quick Connect is behind "Use a device that is signed in". Before that no number is asked for.
 - "Add someone" leads to the server that everyone here is on. The line with its address has the way to another one. With several servers it is the list of them.
 - The address of a server is typed with the keys for addresses. The button goes over the whole line and shows that it is busy. What is wrong stands below the line, and what was typed stays there.
-- After a wrong password the line stays as it was, marked, so that what is typed next takes its place, and the eye shows it. Enter goes on to the next line, and signs in from the last one.
-- While someone types, the line in use and the button are above the keyboard. On a phone on its side the two lines are beside each other for that. Turning the phone leaves what was typed.
-- A password manager can fill in both lines. It is only asked to keep what has let someone in.
+- A refusal stands at the lines in light red and names the server and the person. When no password was typed, it says that. After a wrong password the line stays as it was, marked, so that what is typed next takes its place, and the eye shows it. Enter goes on to the next line, and signs in from the last one.
+- While someone types, the line in use and the button are above the keyboard, also when the faces above them arrive later. On a phone on its side the two lines are beside each other for that. Turning the phone leaves what was typed.
+- A password manager can fill in both lines. It is only asked to keep what has let someone in. On the page of one person it learns their name too, so it keeps the password under that.
 - Someone the server has signed out finds their face and the line for the password. A server that does not answer says so over the page, which stays open below, with the way to try again and to another address.
 - Holding a face, or the other button of a mouse, opens what can be done with that person. In "Manage people" a tap does the same, and whoever is there stays signed in meanwhile.
 - A small window of a computer has the same pages. With more room they are those of PPL-1 and PPL-6.
