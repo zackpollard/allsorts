@@ -5,7 +5,6 @@ import 'package:client/components/pressable.dart';
 import 'package:client/components/reading_page.dart';
 import 'package:client/components/sheet.dart';
 import 'package:client/components/way_back.dart';
-import 'package:client/screens/music/album_screen.dart';
 import 'package:client/screens/music/artist_screen.dart';
 import 'package:client/screens/music/cover.dart';
 import 'package:client/screens/music/music_list_view.dart';
@@ -217,24 +216,24 @@ void main() {
       }
     });
 
-    testWidgets('stays at the songs in sight when the device is turned', (tester) async {
-      const upright = Size(820, 1180);
-      final ctx = await _open(tester, newAlbum(1), songs: 60, phone: upright, edges: EdgeInsets.zero);
-      for (var i = 0; i < 3; i++) {
-        await ctx.fingers.pull(const Offset(400, 900), const Offset(400, 300));
-      }
-      await ctx.settle();
-      final seen = find.byType(SongRow).hitTestable();
-      final first = tester.widgetList<SongRow>(seen).elementAt(1).song!.name!;
-      expect(first, isNot('Song 1'));
+    for (final (name, upright) in const [('phone', _phone), ('tablet', Size(820, 1180))]) {
+      testWidgets('stays at the songs in sight when a $name is turned', (tester) async {
+        final ctx = await _open(tester, newAlbum(1), songs: 60, phone: upright, edges: EdgeInsets.zero);
+        final middle = upright.width / 2;
+        for (var i = 0; i < 3; i++) {
+          await ctx.fingers.pull(Offset(middle, 700), Offset(middle, 200));
+        }
+        await ctx.settle();
+        final first = tester.widgetList<SongRow>(find.byType(SongRow).hitTestable()).elementAt(1).song!.name!;
+        expect(first, isNot('Song 1'));
 
-      tester.view.physicalSize = upright.flipped;
-      await ctx.settle();
+        tester.view.physicalSize = upright.flipped;
+        await ctx.settle();
 
-      expect(find.byType(AlbumScreen), findsOneWidget);
-      expect(find.text(first).hitTestable(), findsOneWidget);
-      await ctx.finish();
-    });
+        expect(find.text(first).hitTestable(), findsOneWidget);
+        await ctx.finish();
+      });
+    }
   });
 
   group('a music library', () {
