@@ -1759,14 +1759,14 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A photo fills the screen with nothing over it, also nothing of the phone. A touch brings its name, its buttons and the way back, and the next one takes them away.
 - A pull takes the photo along, with the next one at its side. A short one lets it come back, a quick one is enough. At the first and the last it gives way only a little.
 - Two fingers make a photo larger around the place they touch, as smoothly as they move, and one then moves it about. At its edge the next pull turns to the next photo. Two taps come close to that place, and two more show all of it. It is sharp there after a moment.
-- Pulled down, the photo goes, and the list is where it was. When someone has gone far through the photos, it is at the one seen last.
-- A video among them has a mark in its middle, which plays it.
+- Pulled down, the photo goes, and the list is where it was. When someone has gone far through the photos, it is at the one seen last. The list also stays where it is when something in the library changes, such as a photo that was just marked.
+- A video among them has a mark in its middle, which plays it. In a slideshow it plays by itself, once, also when the phone is turned meanwhile.
 - Turned with the phone, a photo stays the one it is, as large as it was, and is asked for in the size of that screen.
 - A book turns with a pull, and with a touch at a side of the page. A touch in the middle brings the line through the book, Contents, Text size and Colours. In a book or a comic that is read from right to left, all of it goes the other way round.
 - The text is as large as the phone wants its texts, until someone chooses another size. No line lies under the camera or under what the phone has at its lower edge, and none moves when the buttons come.
-- A comic grows between two fingers like a photo. On a tablet on its side it is an open book with two pages, until someone wants one. A strip is as wide as the phone and goes along with the finger, and on to the next page past its end.
+- A comic grows between two fingers like a photo, and with its button Zoom for whoever has only one to spare. On a tablet on its side it is an open book with two pages, until someone wants one. A strip is as wide as the phone and goes along with the finger, and on to the next page past its end. Pulled down to the end of the last one, the comic is read.
 
-**Check:** open an album with thousands on a phone, throw it far, open a photo, pull through ten of them, and pull it down. Pinch one, move to its edge, and go on. Turn the phone there. Play a video between two photos and come back. Read a chapter with pulls and with touches, change the size of the text in the settings of the phone, and turn the phone. Read a comic from right to left, one on a tablet on its side, and a strip.
+**Check:** open an album with thousands on a phone, throw it far, open a photo, pull through ten of them, mark one as a favourite, and pull it down: the list is at that photo. Pinch one, move to its edge, and go on. Turn the phone there. Play a video between two photos and come back. Start a slideshow with a video in it and turn the phone while that plays. Read a chapter with pulls and with touches, change the size of the text in the settings of the phone, and turn the phone. Read a comic from right to left, one on a tablet on its side, and a strip.
 
 ### PHN-35: the settings in the hand
 
