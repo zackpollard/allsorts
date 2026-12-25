@@ -13,6 +13,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../find_server.dart';
+import '../web_pages.dart';
 import 'settings_page.dart';
 
 /// The server someone is signed in to, and the way there.
@@ -136,6 +137,7 @@ class _ServerPageState extends State<ServerPage> {
           icon: AppIcons.add,
           onSelect: (_) => _addAddress(),
         ),
+        ?keeperRow(context),
       ],
     ),
   );

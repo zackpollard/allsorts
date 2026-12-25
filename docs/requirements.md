@@ -1781,9 +1781,10 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - "Details" opens the page of the title. Everything the sheet can do can also be done there.
 - What is on marks itself, such as the heart of a favourite. After something is done the sheet goes away.
 - "Home" is the last line, and leads to the first page from however deep. It is under "More" on the page of a title as well.
+- "On the internet" has the sites that the server knows the title from, such as IMDb, and opens its page there in the browser. Whoever looks after the server finds "Edit in the browser" as well, which leads to the page of the server for the texts and pictures of that title. Computers have both in their menus, TVs have neither.
 - With more room it is the menu at the side, as on a TV.
 
-**Check:** on a phone, hold a film on the first page, in a library, in a search and in a row on the page of another film. Mark it as watched and hold it again: the tick is on. Hold an episode that was begun: it says how much is left, and "Resume" plays from there. Open a series, a season and an episode, then "More" and "Home". Do it with the largest texts, and on a small phone: "Play" is in sight throughout.
+**Check:** on a phone, hold a film on the first page, in a library, in a search and in a row on the page of another film. Mark it as watched and hold it again: the tick is on. Hold an episode that was begun: it says how much is left, and "Resume" plays from there. Open a film on IMDb and come back. Open a series, a season and an episode, then "More" and "Home". Do it with the largest texts, and on a small phone: "Play" is in sight throughout.
 
 ### PHN-25: a library in the hand
 
@@ -1909,6 +1910,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The subtitles are shown as they will be on the phone held on its side. That stays in sight above the settings that change it. On a phone on its side it is beside them, and with very large texts it goes up with them.
 - The order of the libraries is changed by pulling a library by the grip at its end. "Move" is there as well, for whoever cannot pull.
 - Nothing speaks of a remote, a screensaver or a clock where there is none.
+- Whoever looks after the server finds "Look after this server" at the end of its page. It opens the pages of the server in the browser, at the address that the app has it at now. Nobody else is told of them. On a computer it is there as well, and on a TV it is not.
 
 **Check:** on a phone, go through all pages of the settings with the usual texts and with the largest ones, held both ways. Search for "quality", "pin", "subtitle size" and for something that is not there, change something that was found, scroll through the list and type on, and open a page from there and go back. Choose a preferred language for the sound: "Other audio languages" comes, and the row that was tapped stays under the finger. Set a PIN in the profile, turn on "Always ask for my PIN", put the phone away for two minutes and come back. Turn it off again, with a wrong PIN first, and do the same through the search. Change the size and the position of the subtitles and watch the line above. Pull a library to another place, and look at the first page. On a TV and in a large window everything is as before.
 

@@ -17,6 +17,7 @@ import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../music/music_settings.dart';
+import '../web_pages.dart';
 import 'about_page.dart';
 import 'display_page.dart';
 import 'home_settings.dart';
@@ -109,6 +110,7 @@ class _SettingsViewState extends State<SettingsView> {
             ('address_add', AppIcons.add),
           ])
             SettingRow(label: t(key), icon: icon, onSelect: _opens(const ServerPage())),
+          ?keeperRow(context),
         ],
       ),
       (

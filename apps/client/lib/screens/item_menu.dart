@@ -26,6 +26,7 @@ import 'remote/device_panel.dart';
 import 'requests/request_actions.dart';
 import 'subtitle_files.dart';
 import 'title_sheet.dart';
+import 'web_pages.dart';
 
 class ItemAction {
   const ItemAction({
@@ -90,6 +91,7 @@ List<ItemAction> itemActions(
     ItemAction(label: t('play_on'), icon: AppIcons.cast, onSelect: () => playOnDevice(context, item)),
   ..._listActions(context, item),
   ..._linkActions(context, item, pageId: pageId),
+  ?sitesAction(context, item),
   ..._fileActions(context, item, isOwnPage: item.id == pageId),
   // On a narrow page nothing else leads there at once.
   if (Room.of(context).isNarrow && !(ModalRoute.of(context)?.isFirst ?? true))
@@ -299,6 +301,7 @@ List<ItemAction> _fileActions(BuildContext context, BaseItemDto item, {required 
       ),
     if (isAdmin && item.canRefresh)
       ItemAction(label: t('refresh'), icon: AppIcons.refresh, onSelect: () => refreshItem(context, item)),
+    ?editAction(context, item),
     if (isAdmin && item.mediaSources.any((source) => source.type == MediaSourceType.grouping))
       ItemAction(label: t('split_versions'), icon: AppIcons.versions, onSelect: () => splitVersions(context, item)),
     if (item.canDelete ?? false)
