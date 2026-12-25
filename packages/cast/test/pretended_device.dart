@@ -45,15 +45,23 @@ abstract class PretendedPage {
 /// first, a line without signs of life is cut, everyone learns of every change, and a page is said to be on its way
 /// before it is there.
 class PretendedDevice {
+  /// Without a network. Only [connect] leads to it, and its time is that of the test.
+  PretendedDevice({Map<String, PretendedPage Function()> pages = const {}}) : this._(null, pages, _usualPatience);
+
   PretendedDevice._(this._server, this._pages, this._patience) {
-    _server.listen((socket) => _Sender(this, socket), onError: (_) {});
+    _server?.listen((socket) {
+      unawaited(socket.done.then<void>((_) {}, onError: (_) {}));
+      _Sender(this, socket, add: socket.add, hangUp: socket.destroy);
+    }, onError: (_) {});
   }
+
+  static const _usualPatience = Duration(seconds: 10);
 
   static Future<PretendedDevice> start({
     InternetAddress? address,
     int port = 0,
     Map<String, PretendedPage Function()> pages = const {},
-    Duration patience = const Duration(seconds: 10),
+    Duration patience = _usualPatience,
   }) async {
     final context = SecurityContext()
       ..useCertificateChainBytes(utf8.encode(_certificate))
@@ -62,7 +70,7 @@ class PretendedDevice {
     return PretendedDevice._(server, pages, patience);
   }
 
-  final SecureServerSocket _server;
+  final SecureServerSocket? _server;
   final Map<String, PretendedPage Function()> _pages;
   final Duration _patience;
   final _senders = <_Sender>[];
@@ -77,6 +85,9 @@ class PretendedDevice {
   /// Hears everything and does nothing.
   bool isStuck = false;
 
+  /// Nobody gets a line any more.
+  bool isAway = false;
+
   /// Whether it says no to these words.
   bool Function(Json words) refuses = (_) => false;
 
@@ -86,11 +97,17 @@ class PretendedDevice {
   double level = 0.5;
   bool isMuted = false;
 
+  /// Another level does not make it louder than silence, as on some speakers.
+  bool staysMuted = false;
+
   /// From silence to its loudest. It knows no level between two of them.
   int steps = 100;
   ({String id, String session, PretendedPage page})? _running;
 
-  int get port => _server.port;
+  int get port => _server!.port;
+
+  /// How many speak with it right now.
+  int get lines => _senders.length;
 
   PretendedPage? get page => _running?.page;
 
@@ -108,6 +125,15 @@ class PretendedDevice {
         },
       ],
     };
+  }
+
+  /// A line of its own, that needs no network.
+  CastLine connect() {
+    if (isAway) {
+      throw const CastUnreachable('Away');
+    }
+
+    return CastLine(_Pipe(this));
   }
 
   /// As when somebody presses a key for it on the remote.
@@ -143,14 +169,14 @@ class PretendedDevice {
   /// Sends the same to everyone, whatever it is.
   void bring(List<int> data) {
     for (final sender in _senders) {
-      sender._socket.add(data);
+      sender._add(data);
     }
   }
 
   Future<void> stop() async {
     page?.end();
     cutLines();
-    await _server.close();
+    await _server?.close();
   }
 
   void _launch(String id) {
@@ -174,15 +200,50 @@ class PretendedDevice {
   }
 }
 
+/// Both ends of a line without a network.
+class _Pipe implements CastChannel {
+  _Pipe(PretendedDevice device) {
+    _Sender(device, _outgoing.stream, add: _bring, hangUp: _end);
+  }
+
+  final _incoming = StreamController<Uint8List>();
+  final _outgoing = StreamController<Uint8List>();
+
+  @override
+  final certificate = Uint8List(0);
+
+  @override
+  Stream<Uint8List> get incoming => _incoming.stream;
+
+  @override
+  void add(Uint8List data) => _outgoing.isClosed ? null : _outgoing.add(data);
+
+  @override
+  void cut() => _end();
+
+  void _bring(List<int> data) => _incoming.isClosed ? null : _incoming.add(Uint8List.fromList(data));
+
+  void _end() {
+    unawaited(_incoming.close());
+    unawaited(_outgoing.close());
+  }
+}
+
 class _Sender {
-  _Sender(this._device, this._socket) {
+  _Sender(
+    this._device,
+    Stream<Uint8List> incoming, {
+    required void Function(List<int> data) add,
+    required void Function() hangUp,
+  }) : _add = add,
+       _hangUp = hangUp {
     _device._senders.add(this);
-    unawaited(_socket.done.then<void>((_) {}, onError: (_) {}));
-    _socket.timeout(_device._patience).listen(_read, onError: (_) => hangUp(), onDone: hangUp);
+    incoming.timeout(_device._patience).listen(_read, onError: (_) => this.hangUp(), onDone: this.hangUp);
   }
 
   final PretendedDevice _device;
-  final SecureSocket _socket;
+  final void Function(List<int> data) _add;
+  final void Function() _hangUp;
   final _reader = MessageReader();
 
   /// The device and the page that it may speak with.
@@ -191,11 +252,11 @@ class _Sender {
 
   void hangUp() {
     _device._senders.remove(this);
-    _socket.destroy();
+    _hangUp();
   }
 
   void say(String namespace, Json words, {String from = castDevice, String? to}) =>
-      _socket.add(CastMessage.words(source: from, target: to ?? '*', namespace: namespace, words: words).write());
+      _add(CastMessage.words(source: from, target: to ?? '*', namespace: namespace, words: words).write());
 
   void _read(Uint8List data) => _reader.add(data).forEach(_hear);
 
@@ -222,9 +283,7 @@ class _Sender {
     switch (message.namespace) {
       case proofNamespace:
         if (_device.proof case final Uint8List proof) {
-          _socket.add(
-            CastMessage.bytes(source: castDevice, target: name!, namespace: proofNamespace, bytes: proof).write(),
-          );
+          _add(CastMessage.bytes(source: castDevice, target: name!, namespace: proofNamespace, bytes: proof).write());
         }
       case deviceNamespace:
         _do(words);
@@ -266,7 +325,7 @@ class _Sender {
           // On a TV with Android 11 only silence is muted then, whatever was before.
           _device
             ..level = (level * _device.steps).round() / _device.steps
-            ..isMuted = level == 0;
+            ..isMuted = level == 0 || (_device.staysMuted && _device.isMuted);
         }
         if (volume['muted'] case final bool isMuted) {
           _device.isMuted = isMuted;
