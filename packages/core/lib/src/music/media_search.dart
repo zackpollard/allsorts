@@ -75,9 +75,21 @@ class MediaSearch {
 
   static bool _isSaid(String? part) => part != null && part.trim().isNotEmpty;
 
+  /// The channels come last among what is called the same. So nobody waits for their long list where that is found already.
+  Future<BaseItemDto?> _findWhole(String words) async {
+    final found = await _findNamed(words, [...kinds.where((kind) => kind != BaseItemKind.tvChannel)]);
+    if (found != null && _fit(found, words) == _Fit.same) {
+      return found;
+    }
+
+    final channel = await _findNamed(words, const [BaseItemKind.tvChannel]);
+    final isCloser = channel != null && (found == null || _fit(channel, words).index < _fit(found, words).index);
+    return isCloser ? channel : found;
+  }
+
   /// "Stand by Me" is a name, and "Stand by Me by Ben E. King" has one at its end.
   Future<BaseItemDto?> _findSaid(String words) async {
-    final whole = _findNamed(words, kinds);
+    final whole = _findWhole(words);
     final split = _by.allMatches(words).lastOrNull;
     if (split == null) {
       return whole;
@@ -221,7 +233,7 @@ class MediaSearch {
   Future<List<BaseItemDto>> _findChannels(String name) async {
     final wanted = spokenName(name);
     return [
-      for (final channel in await _shelves.getChannels())
+      for (final channel in await _shelves.findChannels())
         if (spokenName(channel.name ?? '').contains(wanted)) channel,
     ].take(mediaSearchLimit).toList();
   }

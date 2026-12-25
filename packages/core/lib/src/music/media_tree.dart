@@ -92,7 +92,7 @@ class MediaTree {
   final Logger _logger;
   final DateTime Function() _now;
   final MediaOnDevice? _onDevice;
-  late final _shelves = MediaShelves(client: _client, library: _library, videos: _videos, now: _now);
+  late final _shelves = MediaShelves(client: _client, library: _library, videos: _videos, logger: _logger, now: _now);
   late final _search = MediaSearch(client: _client, shelves: _shelves);
   final _changes = StreamController<String>.broadcast(sync: true);
   LastQueue? _heard;
@@ -178,7 +178,11 @@ class MediaTree {
     ['watch'] => await _openWatch(),
     ['channels'] => await _openShelf(
       MediaShelf.channels,
-      first: await _getFavoriteChannels(),
+      first: [
+        for (final channel
+            in (await _shelves.getChannels()).where((channel) => channel.isFavorite).take(mediaRecentLimit))
+          MediaTitle.of(channel),
+      ],
       words: (MediaWord.favoriteChannels, MediaWord.allChannels),
     ),
     ['recordings'] => await _openRecordings(),
@@ -316,7 +320,7 @@ class MediaTree {
     final [begun, nextUp, channels] = await Future.wait([
       hasFiles ? _videos.getBegun() : Future.value(const []),
       places.hasSeries ? _videos.getNextUp() : Future.value(const []),
-      _getFavoriteChannels(),
+      _shelves.findFavoriteChannels().then((channels) => [for (final channel in channels) MediaTitle.of(channel)]),
     ]);
     return [
       for (final title in begun) _entry(title, heading: MediaWord.leftHalfway),
@@ -331,11 +335,6 @@ class MediaTree {
       ],
     ];
   }
-
-  Future<List<MediaTitle>> _getFavoriteChannels() async => [
-    for (final channel in (await _shelves.getChannels()).where((channel) => channel.isFavorite).take(mediaRecentLimit))
-      MediaTitle.of(channel),
-  ];
 
   Future<List<MediaEntry>> _openRecordings() async {
     final (:running, :finished) = await _videos.getRecordings();

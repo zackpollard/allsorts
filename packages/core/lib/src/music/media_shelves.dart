@@ -7,6 +7,7 @@ import '../library/library_change.dart';
 import '../library/name_groups.dart';
 import '../library/plain_names.dart';
 import '../once.dart';
+import '../ports.dart';
 import 'media_entry.dart';
 import 'media_videos.dart';
 
@@ -37,10 +38,12 @@ class MediaShelves {
     required JellyfinClient client,
     required Library library,
     required MediaVideos videos,
+    required Logger logger,
     required DateTime Function() now,
   }) : _client = client,
        _library = library,
        _videos = videos,
+       _logger = logger,
        _now = now {
     library.revision.listen((_) => _drop(library.change));
   }
@@ -48,6 +51,7 @@ class MediaShelves {
   final JellyfinClient _client;
   final Library _library;
   final MediaVideos _videos;
+  final Logger _logger;
   final DateTime Function() _now;
   late final _books = _Fresh(_loadBooks, now: _now);
 
@@ -64,6 +68,7 @@ class MediaShelves {
 
   /// What is on changes.
   late final _channels = _Fresh(_videos.getChannels, now: _now, life: mediaRecentsRest);
+  late final _favoriteChannels = _Fresh(_videos.getFavoriteChannels, now: _now, life: mediaRecentsRest);
   late final _titles = {
     for (final shelf in MediaShelf.values)
       shelf: _Fresh(
@@ -79,8 +84,26 @@ class MediaShelves {
 
   Future<MediaVideoPlaces> getPlaces() => _places.get();
 
+  Future<List<BaseItemDto>> getChannels() => _ifAllowed(_channels);
+
+  /// For a place that holds other things as well.
+  Future<List<BaseItemDto>> findChannels() => _tryFor(_channels);
+
+  Future<List<BaseItemDto>> findFavoriteChannels() => _tryFor(_favoriteChannels);
+
+  /// What stands beside the [channels] neither waits long for them nor goes missing with them.
+  Future<List<BaseItemDto>> _tryFor(_Fresh<List<BaseItemDto>> channels) async {
+    try {
+      return await _ifAllowed(channels).timeout(mediaChannelWait);
+    } on Exception catch (error) {
+      _logger.debug('No channels beside other things: $error');
+      return const [];
+    }
+  }
+
   /// None for whoever may not watch any. The server would say so in anger.
-  Future<List<BaseItemDto>> getChannels() async => (await getPlaces()).hasLiveTv ? await _channels.get() : const [];
+  Future<List<BaseItemDto>> _ifAllowed(_Fresh<List<BaseItemDto>> channels) async =>
+      (await getPlaces()).hasLiveTv ? await channels.get() : const [];
 
   Future<List<Audiobook>> _loadBooks() async {
     final books = await Audiobooks(client: _client).getAll();
@@ -115,6 +138,7 @@ class MediaShelves {
       _libraries.drop();
       _places.drop();
       _channels.drop();
+      _favoriteChannels.drop();
     }
     for (final MapEntry(key: shelf, value: titles) in _titles.entries) {
       if (change.isContent || !shelf._isForEveryone) {

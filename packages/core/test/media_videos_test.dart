@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fake_music.dart';
+import 'fakes.dart';
 import 'media_tree_context.dart';
 
 /// What of an entry says what it is about.
@@ -169,6 +172,52 @@ void main() {
     ]);
   });
 
+  group('without the list of channels', () {
+    /// Someone with a favourite channel, whose server [answers] so when it is asked for channels.
+    TreeContext newContext(Object? answers) {
+      final ctx = TreeContext([aSong('Harbour'), aSong('Harbour Lights'), aFilm('Port')]);
+      ctx.server.channels.add(aChannel('1', 'Harbour One', isFavorite: true));
+      ctx.server.answers['GET /LiveTv/Channels'] = answers;
+      return ctx;
+    }
+
+    for (final (name, answers, wait) in [
+      ('which failed', 500, Duration.zero),
+      ('which does not come', Completer<Object?>(), mediaChannelWait),
+    ]) {
+      Future<T> ask<T>(Future<T> Function() ask) async {
+        final timers = HeldTimers();
+        final answer = timers.run(ask);
+        await timers.elapse(wait);
+        await timers.elapse(wait);
+        return await answer.timeout(const Duration(seconds: 1));
+      }
+
+      test('$name, everything else is found', () async {
+        final ctx = newContext(answers);
+
+        for (final (words, id) in [('lights', 'song Harbour Lights'), ('por', 'film Port')]) {
+          expect(describePlay(await ask(() => ctx.tree.playWish(MediaWish(words: words)))).first, id);
+          expect((await ask(() => ctx.tree.search(words))).single.title, id.split(' ').skip(1).join(' '));
+        }
+        expect(ctx.logger.notes, isNotEmpty);
+      });
+
+      test('$name, there still are films', () async {
+        final entries = await ask(() => newContext(answers).tree.open('watch'));
+
+        expect(entries.map((entry) => entry.id), ['films', 'channels', 'recordings']);
+      });
+    }
+
+    test('what is called just so plays, and nobody asks for them', () async {
+      final ctx = newContext(500);
+
+      expect(describePlay(await ctx.tree.playWish(const MediaWish(words: 'harbour'))).first, 'song Harbour');
+      expect(ctx.server.to('/LiveTv/Channels'), isEmpty);
+    });
+  });
+
   for (final id in ['watch', 'recordings', 'series/x']) {
     test('$id says that the server is away', () async {
       final ctx = TreeContext();
@@ -207,6 +256,23 @@ void main() {
       ctx.now = ctx.now.add(mediaRecentsRest);
 
       expect((await _show(ctx, 'channels')).single.$3, 'Weather');
+    });
+
+    test('beside films are only the favourites, and no more is asked for', () async {
+      final ctx = TreeContext();
+      ctx.server.channels.addAll([aChannel('1', 'One'), aChannel('2', 'Two', isFavorite: true, isOn: 'News')]);
+
+      expect((await _show(ctx, 'watch')).first, ('favoriteChannels', '2  Two', 'News', 'play/channel/channel 2'));
+      final asked = ctx.server.to('/LiveTv/Channels').single.uri.queryParameters;
+      expect((asked['isFavorite'], asked['limit']), ('true', '$mediaRecentLimit'));
+    });
+
+    test('are what plays where only a song is called something longer', () async {
+      final ctx = TreeContext([aSong('City Lights')]);
+      ctx.server.channels.addAll([aChannel('1', 'City'), aChannel('2', 'City Lights Two')]);
+
+      expect(describePlay(await ctx.tree.playWish(const MediaWish(words: 'city'))), ['channel 1']);
+      expect(describePlay(await ctx.tree.playWish(const MediaWish(words: 'lights'))), ['song City Lights']);
     });
 
     test('are found by what someone says, and only asked for where there are some', () async {

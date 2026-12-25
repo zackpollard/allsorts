@@ -60,12 +60,19 @@ class MediaVideos {
 
   Future<List<MediaTitle>> getNextUp() async => _name((await _findHome().getNextUp()).take(mediaBegunLimit));
 
-  /// By number, with what is on right now, and which of them are favourites.
-  Future<List<BaseItemDto>> getChannels() async => (await _client.liveTv.getLiveTvChannels(
-    addCurrentProgram: true,
-    enableImageTypes: const [ImageType.primary],
-    imageTypeLimit: 1,
-  )).items;
+  /// By number, with what is on right now.
+  Future<List<BaseItemDto>> getChannels() => _askChannels();
+
+  Future<List<BaseItemDto>> getFavoriteChannels() => _askChannels(isFavorite: true, limit: mediaRecentLimit);
+
+  Future<List<BaseItemDto>> _askChannels({bool? isFavorite, int? limit}) async =>
+      (await _client.liveTv.getLiveTvChannels(
+        isFavorite: isFavorite,
+        limit: limit,
+        addCurrentProgram: true,
+        enableImageTypes: const [ImageType.primary],
+        imageTypeLimit: 1,
+      )).items;
 
   /// Those that are being made come first, and by themselves.
   Future<({List<MediaTitle> running, List<MediaTitle> finished})> getRecordings() async {

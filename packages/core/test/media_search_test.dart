@@ -16,6 +16,7 @@ MediaSearch _of(FakeMusic server) {
       client: client,
       library: library,
       videos: newVideos(client: client, library: library),
+      logger: MemoryLogger(),
       now: () => DateTime.utc(2026),
     ),
   );

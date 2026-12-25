@@ -806,6 +806,9 @@ const mediaArtistLimit = 10;
 /// How long a list for a car may take. After ten seconds without one, Google calls an app broken.
 const mediaAnswerLimit = Duration(seconds: 8);
 
+/// How long other things wait there for the channels, which come with all that is on now. A search can wait twice.
+const mediaChannelWait = Duration(seconds: 3);
+
 /// How long the names of all albums and the like are good, and how soon to ask again for what was heard last.
 const mediaListLife = Duration(minutes: 5);
 const mediaRecentsRest = Duration(seconds: 30);

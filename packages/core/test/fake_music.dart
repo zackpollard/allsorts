@@ -46,7 +46,12 @@ class FakeMusic extends FakeServer {
           'Items': [...next.values],
         };
       },
-      'GET /LiveTv/Channels': (request) => {'Items': channels},
+      'GET /LiveTv/Channels': (request) => {
+        'Items': [
+          for (final channel in channels)
+            if (request.uri.queryParameters['isFavorite'] != 'true' || _data(channel)['IsFavorite'] == true) channel,
+        ],
+      },
       'GET /LiveTv/Recordings': (request) => {
         'Items': request.uri.queryParameters['isInProgress'] == 'true' ? recordingNow : recorded,
       },
