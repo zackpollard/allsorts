@@ -29,7 +29,7 @@ class DeskText extends StatefulWidget {
     this.isPrivate = false,
     this.isUnseen = false,
     this.keyboard = TextInputType.text,
-    this.isFollowed = false,
+    this.action = TextInputAction.done,
     this.roomBelow = roomAround,
     this.formatters = const [],
     this.autofillHints = const [],
@@ -103,8 +103,8 @@ class DeskText extends StatefulWidget {
   /// The keys that a device without a keyboard of its own shows, for what [isPrivate] is not.
   final TextInputType keyboard;
 
-  /// Whether the next line to type in follows. Such a keyboard says so.
-  final bool isFollowed;
+  /// What Enter leads to. Such a keyboard says so.
+  final TextInputAction action;
 
   /// The same for what is below it, such as the button that leads on.
   final double roomBelow;
@@ -295,7 +295,7 @@ class _DeskTextState extends State<DeskText> {
     obscureText: widget.isHidden,
     // Otherwise the window of an input method shows in clear what is hidden here, and makes other letters of it.
     keyboardType: _keyboard,
-    textInputAction: widget.isFollowed ? TextInputAction.next : TextInputAction.done,
+    textInputAction: widget.action,
     scrollPadding: EdgeInsets.all(DeskText.roomAround).copyWith(bottom: widget.roomBelow),
     autocorrect: false,
     // iOS would put other signs in their place, and then no name or address is right.

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../i18n.dart';
@@ -22,6 +23,7 @@ class DeskField extends StatefulWidget {
     this.isSecret = false,
     this.keyboard = TextInputType.text,
     this.isFollowed = false,
+    this.isSearch = false,
     this.roomBelow = DeskText.roomAround,
     this.autofillHints = const [],
   });
@@ -50,8 +52,11 @@ class DeskField extends StatefulWidget {
   /// See [DeskText.keyboard].
   final TextInputType keyboard;
 
-  /// See [DeskText.isFollowed].
+  /// Whether the next line to type in follows.
   final bool isFollowed;
+
+  /// Says at its start that something is looked for here, and has a button at its end that empties it.
+  final bool isSearch;
 
   /// See [DeskText.roomBelow].
   final double roomBelow;
@@ -67,7 +72,7 @@ class DeskField extends StatefulWidget {
 
 class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDetectorBuilderDelegate {
   final _ownNode = FocusNode();
-  final _eye = FocusNode();
+  final _button = FocusNode();
   late final _mouse = TextSelectionGestureDetectorBuilder(delegate: this);
   bool _isRevealed = false;
 
@@ -85,15 +90,15 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
   @override
   void dispose() {
     _ownNode.dispose();
-    _eye.dispose();
+    _button.dispose();
     super.dispose();
   }
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
-      case RemoteKey.right when widget.isSecret && _node.hasFocus:
-        _eye.requestFocus();
-      case RemoteKey.left when _eye.hasFocus:
+      case RemoteKey.right when _node.hasFocus && _hasButton:
+        _button.requestFocus();
+      case RemoteKey.left when _button.hasFocus:
         // Back to where the cursor was. Focus alone would mark everything.
         editableTextKey.currentState!.requestKeyboard();
       case _:
@@ -102,7 +107,17 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
     return true;
   }
 
+  bool get _hasButton => widget.isSecret || _isEmptiable;
+
+  bool get _isEmptiable => widget.isSearch && widget.controller.text.isNotEmpty;
+
   void _reveal() => setState(() => _isRevealed = !_isRevealed);
+
+  void _empty() {
+    widget.controller.clear();
+    widget.onChanged?.call('');
+    editableTextKey.currentState!.requestKeyboard();
+  }
 
   @override
   Widget build(BuildContext context) => RemoteArea(
@@ -121,6 +136,11 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
       ),
       child: Row(
         children: [
+          if (widget.isSearch)
+            const Padding(
+              padding: EdgeInsetsDirectional.only(start: 16),
+              child: Icon(AppIcons.search, size: 24, color: Palette.textMuted),
+            ),
           Expanded(
             child: MouseRegion(
               cursor: SystemMouseCursors.text,
@@ -128,13 +148,25 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   height: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  padding: EdgeInsets.symmetric(horizontal: widget.isSearch ? 12 : 18),
                   child: Stack(alignment: AlignmentDirectional.centerStart, children: [_hint(), _text()]),
                 ),
               ),
             ),
           ),
-          if (widget.isSecret) _Eye(focusNode: _eye, isOpen: _isRevealed, onSelect: _reveal),
+          if (widget.isSecret)
+            _FieldButton(
+              icon: _isRevealed ? AppIcons.visibilityOff : AppIcons.visibility,
+              label: t(_isRevealed ? 'password_hide' : 'password_show'),
+              focusNode: _button,
+              onSelect: _reveal,
+            ),
+          ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) => _isEmptiable
+                ? _FieldButton(icon: AppIcons.close, label: t('text_empty'), focusNode: _button, onSelect: _empty)
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     ),
@@ -165,25 +197,30 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
     isHidden: widget.isSecret && !_isRevealed,
     isPrivate: widget.isSecret,
     keyboard: widget.keyboard,
-    isFollowed: widget.isFollowed,
+    action: switch (widget) {
+      DeskField(isSearch: true) => TextInputAction.search,
+      DeskField(isFollowed: true) => TextInputAction.next,
+      _ => TextInputAction.done,
+    },
     roomBelow: widget.roomBelow,
     autofillHints: widget.autofillHints,
   );
 }
 
-/// Shows a password to whoever typed it.
-class _Eye extends StatefulWidget {
-  const _Eye({required this.focusNode, required this.isOpen, required this.onSelect});
+/// Stands at the end of a field, and does something with what was typed.
+class _FieldButton extends StatefulWidget {
+  const _FieldButton({required this.icon, required this.label, required this.focusNode, required this.onSelect});
 
+  final IconData icon;
+  final String label;
   final FocusNode focusNode;
-  final bool isOpen;
   final VoidCallback onSelect;
 
   @override
-  State<_Eye> createState() => _EyeState();
+  State<_FieldButton> createState() => _FieldButtonState();
 }
 
-class _EyeState extends State<_Eye> {
+class _FieldButtonState extends State<_FieldButton> {
   bool _hasFocus = false;
 
   bool _onPress(RemotePress press) {
@@ -204,7 +241,7 @@ class _EyeState extends State<_Eye> {
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: Semantics(
       button: true,
-      label: t(widget.isOpen ? 'password_hide' : 'password_show'),
+      label: widget.label,
       child: Pressable(
         onPress: widget.onSelect,
         child: Container(
@@ -215,11 +252,7 @@ class _EyeState extends State<_Eye> {
             color: _hasFocus ? Palette.focus : null,
             borderRadius: BorderRadius.circular(Sizes.radius - 4),
           ),
-          child: Icon(
-            widget.isOpen ? AppIcons.visibilityOff : AppIcons.visibility,
-            size: 24,
-            color: _hasFocus ? Palette.onFocus : Palette.textMuted,
-          ),
+          child: Icon(widget.icon, size: 24, color: _hasFocus ? Palette.onFocus : Palette.textMuted),
         ),
       ),
     ),
