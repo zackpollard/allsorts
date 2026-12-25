@@ -83,9 +83,6 @@ class CastSignIn {
     try {
       await _client.authentication.authorizeQuickConnect(code: pending.code);
       return await ask();
-    } on ServerUnreachable {
-      _askAgain = ask;
-      rethrow;
     } on RequestRejected catch (error) {
       if (error.isUnauthorized) {
         // The server has ended the sign-in of the person, so that is of no use to the device either.
@@ -93,6 +90,9 @@ class CastSignIn {
       }
 
       return _refuse(error);
+    } on Exception {
+      _askAgain = ask;
+      rethrow;
     }
   }
 
@@ -112,7 +112,7 @@ class CastSignIn {
       }
     } on RequestRejected catch (error) {
       _logger.debug('The sign-in of the Chromecast had ended already: $error');
-    } on ServerUnreachable catch (error) {
+    } on Exception catch (error) {
       // The next one still ends it.
       return _logger.debug('Could not end the sign-in of the Chromecast: $error');
     }

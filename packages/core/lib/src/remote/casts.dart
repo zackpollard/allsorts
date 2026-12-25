@@ -180,7 +180,8 @@ class Casts {
       _abandon(link, cast, error, cast.isDeclined ? null : CastTrouble.unanswered);
     } on RequestRejected catch (error) {
       _abandon(link, cast, error, error.isUnauthorized ? CastTrouble.signedOut : CastTrouble.serverAway);
-    } on ServerUnreachable catch (error) {
+    } on Exception catch (error) {
+      // It may also be that something else answers for the server.
       _abandon(link, cast, error, CastTrouble.serverAway);
     }
     return null;

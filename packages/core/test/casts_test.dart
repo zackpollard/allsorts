@@ -264,6 +264,14 @@ void main() {
       await expectTrouble(ctx, CastTrouble.serverAway);
     });
 
+    for (final what in ['POST /QuickConnect/Initiate', 'POST /Users/AuthenticateWithQuickConnect']) {
+      check('when something else answers $what for the server', (ctx) async {
+        ctx.server.answers[what] = '<html>';
+        await expectTrouble(ctx, CastTrouble.serverAway);
+        expect(ctx.device.lines, 0);
+      });
+    }
+
     check('when the server has signed them out', (ctx) async {
       ctx.server.answers['POST /QuickConnect/Authorize'] = _refused;
       await expectTrouble(ctx, CastTrouble.signedOut);

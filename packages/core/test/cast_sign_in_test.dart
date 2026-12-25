@@ -193,6 +193,17 @@ void main() {
       }
 
       for (final path in ['/QuickConnect/Authorize', '/Users/AuthenticateWithQuickConnect']) {
+        test('also ends one that the server made when something else answered $path for it', () async {
+          final ctx = newContext(own: 'old-token');
+          ctx.server.answers['POST $path'] = path.endsWith('Authorize') ? const FormatException('<html>') : '<html>';
+          await expectLater(ctx.sut.renew(name: 'Den'), throwsFormatException);
+          ctx.answerAgain();
+
+          await ctx.sut.end();
+
+          expect((ctx.ended, ctx.kept), ('cast-token-1', null));
+        });
+
         test('also ends one that the server made when the answer of $path was lost', () async {
           final ctx = await failToRenew(path);
           ctx.answerAgain();
