@@ -212,11 +212,7 @@ class _LetterRailState extends State<LetterRail> {
             alignment: AlignmentDirectional.centerEnd,
             child: SizedBox(
               width: isSeenAtEnd ? LetterRail._seenWidth : null,
-              child: ValueListenableBuilder(
-                valueListenable: widget.here ?? const AlwaysStoppedAnimation(null),
-                builder: (context, here, _) =>
-                    _buildLetters(every: (_leastHeight * RoomText.growthOf(context) / height).ceil(), here: here),
-              ),
+              child: _buildLetters(every: (_leastHeight * RoomText.growthOf(context) / height).ceil()),
             ),
           ),
         ),
@@ -230,43 +226,49 @@ class _LetterRailState extends State<LetterRail> {
     );
   }
 
+  Widget _buildLetters({required int every}) => Column(
+    children: [
+      for (var i = 0; i < _letters.length; i++)
+        Expanded(
+          child: Pressable(
+            onHighlight: ({required isPointed}) => i == _index ? null : setState(() => _index = i),
+            onPress: () => _select(i),
+            child: _Letter(
+              _letters[i],
+              isFocused: _hasFocus && i == _index,
+              isSelected: _letters[i] == widget.selected,
+              here: widget.here,
+              describe: (here) => _describe(i, every: every, here: here),
+            ),
+          ),
+        ),
+    ],
+  );
+
   /// Where there is no room for all, there is one in [every] so many. The others are dots, and can be chosen as well.
-  Widget _buildLetters({required int every, String? here}) {
+  _Look _describe(int index, {required int every, required String? here}) {
     final lit = {
       if (_hasFocus || _finger != null) _index,
       for (final letter in [widget.selected, if (_finger == null) here])
         if (letter != null) _letters.indexOf(letter),
     };
-    bool isShown(int index) =>
-        lit.contains(index) || index % every == 0 && lit.every((other) => (other - index).abs() >= every);
-    return Column(
-      children: [
-        for (var i = 0; i < _letters.length; i++)
-          Expanded(
-            child: Pressable(
-              onHighlight: ({required isPointed}) => i == _index ? null : setState(() => _index = i),
-              onPress: () => _select(i),
-              child: _Letter(
-                _letters[i],
-                isFocused: _hasFocus && i == _index,
-                isSelected: _letters[i] == widget.selected,
-                isHere: _finger == null ? _letters[i] == here : i == _index,
-                isShown: isShown(i),
-              ),
-            ),
-          ),
-      ],
+    return (
+      isHere: _finger == null ? _letters[index] == here : index == _index,
+      isShown: lit.contains(index) || index % every == 0 && lit.every((other) => (other - index).abs() >= every),
     );
   }
 }
 
-class _Letter extends StatelessWidget {
+/// Whether the list is at a letter, and whether that is shown. Else there is a dot for it.
+typedef _Look = ({bool isHere, bool isShown});
+
+class _Letter extends StatefulWidget {
   const _Letter(
     this.letter, {
     required this.isFocused,
     required this.isSelected,
-    required this.isHere,
-    required this.isShown,
+    required this.here,
+    required this.describe,
   });
 
   static const _size = 30.0;
@@ -275,14 +277,52 @@ class _Letter extends StatelessWidget {
   final bool isFocused;
   final bool isSelected;
 
-  /// Whether the list is there.
-  final bool isHere;
+  /// See [LetterRail.here].
+  final ValueListenable<String?>? here;
+  final _Look Function(String? here) describe;
 
-  /// Else there is a dot for it.
-  final bool isShown;
+  @override
+  State<_Letter> createState() => _LetterState();
+}
+
+/// While a list is thrown, only the letters that change are drawn anew.
+class _LetterState extends State<_Letter> {
+  late _Look _look = _find();
+
+  _Look _find() => widget.describe(widget.here?.value);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.here?.addListener(_onMove);
+  }
+
+  @override
+  void didUpdateWidget(_Letter old) {
+    super.didUpdateWidget(old);
+    if (old.here != widget.here) {
+      old.here?.removeListener(_onMove);
+      widget.here?.addListener(_onMove);
+    }
+    _look = _find();
+  }
+
+  @override
+  void dispose() {
+    widget.here?.removeListener(_onMove);
+    super.dispose();
+  }
+
+  void _onMove() {
+    if (_find() != _look) {
+      setState(() => _look = _find());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final _Letter(:letter, :isFocused, :isSelected) = widget;
+    final (:isHere, :isShown) = _look;
     final color = isFocused ? Palette.onFocus : (isSelected || isHere ? Palette.accent : Palette.textMuted);
     return Semantics(
       button: true,
@@ -290,11 +330,11 @@ class _Letter extends StatelessWidget {
       child: Center(
         // The highlighted letter is larger than its place, and covers a little of those beside it.
         child: OverflowBox(
-          maxWidth: _size,
-          maxHeight: _size,
+          maxWidth: _Letter._size,
+          maxHeight: _Letter._size,
           child: Container(
-            width: _size,
-            height: _size,
+            width: _Letter._size,
+            height: _Letter._size,
             alignment: Alignment.center,
             decoration: BoxDecoration(color: isFocused ? Palette.focus : null, shape: BoxShape.circle),
             child: Text(
