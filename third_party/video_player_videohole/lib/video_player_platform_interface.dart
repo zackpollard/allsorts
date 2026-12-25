@@ -11,7 +11,10 @@ import 'src/drm_configs.dart';
 import 'src/tracks.dart';
 import 'src/video_player_tizen.dart';
 
+export 'src/ffi_messages.dart' show CreateMessage;
+export 'src/native_players.dart' show NativePlayers;
 export 'src/player_line.dart' show PlayerLine;
+export 'src/video_player_tizen.dart' show VideoPlayerTizen;
 
 /// The interface that implementations of video_player must implement.
 ///
