@@ -280,6 +280,32 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('is for whoever an administrator has chosen on the page', (tester) async {
+      final ctx = await GuestContext.withGuests(tester, here: ['dan', 'amy']);
+      final request = ctx.askFor(6);
+      await ctx.openPage();
+      await ctx.tap('For Dan');
+      await ctx.tap('Ben');
+      await ctx.show(request);
+
+      await ctx.tap('Sign in as Ben');
+
+      expect(ctx.door.approved, {request.codes.first: 'ben'});
+      await ctx.finish();
+    });
+
+    testWidgets('is for nobody yet where the one who was chosen has a PIN here', (tester) async {
+      final ctx = await GuestContext.withGuests(tester, here: ['dan', 'amy'], withPin: {'amy'});
+      await ctx.openPage();
+      await ctx.tap('For Dan');
+      await ctx.tap('Amy');
+      await ctx.show(ctx.askFor(6));
+
+      expect(ctx.isAsking, isTrue);
+      expect(find.text('Choose who'), findsOneWidget);
+      await ctx.finish();
+    });
+
     for (final (what, text) in [
       ('of something else', 'https://example.org/menu'),
       ('that is cut off', 'http://server/web/#/quickconnect?code=1234'),

@@ -115,7 +115,12 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
     }
 
     setState(() => _message = '');
-    final isAnyoneIn = await letGuestsIn(context, request, serverId: serverId);
+    final isAnyoneIn = await letGuestsIn(
+      context,
+      request,
+      serverId: serverId,
+      wantedId: serverId == _session.account.serverId ? _person?.id : null,
+    );
     if (!mounted) {
       return;
     }

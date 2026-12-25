@@ -26,6 +26,7 @@ class _Context {
     Set<String> withPin = const {},
     Set<String> signedOut = const {},
     bool isElsewhere = false,
+    String? wantedId,
   }) async {
     for (final id in here.reversed) {
       await accounts.signIn(_newAccount(id), address: Uri.parse('http://server'));
@@ -45,6 +46,7 @@ class _Context {
       accounts: accounts,
       clientOf: (account) => server.client(token: account.token),
       logger: MemoryLogger(),
+      wantedId: wantedId,
     );
   }
 
@@ -96,6 +98,33 @@ void main() {
         expect(ctx.sut.likely?.userId, who);
       });
     }
+  });
+
+  group('likely, once somebody was chosen for the device', () {
+    test('is them, and not whoever is watching', () async {
+      final ctx = _Context(['dan', 'ben']);
+      await ctx.start(wantedId: 'ben');
+
+      expect(ctx.sut.likely?.userId, 'ben');
+    });
+
+    test('is nobody until it is known that they are on the server', () async {
+      final ctx = _Context(['dan']);
+      await ctx.start(wantedId: 'ben');
+      expect(ctx.sut.likely, isNull);
+
+      await ctx.sut.look();
+
+      expect(ctx.sut.likely?.userId, 'ben');
+    });
+
+    test('is nobody while they have a PIN to enter here', () async {
+      final ctx = _Context(['dan', 'ben']);
+      await ctx.start(wantedId: 'ben', withPin: {'ben'});
+      await ctx.sut.look();
+
+      expect(ctx.sut.likely, isNull);
+    });
   });
 
   group('others', () {

@@ -28,8 +28,13 @@ String describeStrangeServer(DeviceRequest request) => t('guests_other_server', 
 String _nameOf(DeviceRequest request) => request.device ?? t('guests_device');
 
 /// Asks who is to be signed in on the device that made the [request], and lets them in there. Somebody here is on the server
-/// with the [serverId]. Returns whether anybody was let in.
-Future<bool> letGuestsIn(BuildContext context, DeviceRequest request, {required String serverId}) async {
+/// with the [serverId], where [wantedId] is the user that was chosen for it already. Returns whether anybody was let in.
+Future<bool> letGuestsIn(
+  BuildContext context,
+  DeviceRequest request, {
+  required String serverId,
+  String? wantedId,
+}) async {
   final services = ServicesScope.of(context);
   final letting = LettingIn(
     request: request,
@@ -37,6 +42,7 @@ Future<bool> letGuestsIn(BuildContext context, DeviceRequest request, {required 
     accounts: services.accounts,
     clientOf: services.clientOf,
     logger: services.logger,
+    wantedId: wantedId,
   );
   await Navigator.of(context).push(OverRoute<void>((_) => _GuestSheet(letting), from: context));
   final people = letting.arrived;
@@ -84,7 +90,7 @@ class _GuestSheetState extends State<_GuestSheet> {
   @override
   void initState() {
     super.initState();
-    unawaited(_letting.look());
+    unawaited(_look());
     // Another code has been read outside of the app, and gets a sheet of its own.
     _stopListening = ServicesScope.of(context).guestRequest.listen((request) => request == null ? null : _leave());
   }
@@ -95,6 +101,14 @@ class _GuestSheetState extends State<_GuestSheet> {
     _list.dispose();
     _button.dispose();
     super.dispose();
+  }
+
+  Future<void> _look() async {
+    final isUnknown = _letting.likely == null;
+    await _letting.look();
+    if (mounted && isUnknown && _chosen.isEmpty) {
+      setState(() => _chosen.addAll([?_letting.likely]));
+    }
   }
 
   void _leave() => (ModalRoute.of(context)! as OverRoute<void>).leave();

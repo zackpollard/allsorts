@@ -22,12 +22,16 @@ class LettingIn {
     required AccountStore accounts,
     required JellyfinClient Function(Account account) clientOf,
     required Logger logger,
+    this.wantedId,
   }) : _clientOf = clientOf,
        _logger = logger,
        _watcher = accounts.active.value,
        here = _findHere(accounts, serverId);
 
   final DeviceRequest request;
+
+  /// The user ID of somebody on that server who was chosen before this. Null when nobody was.
+  final String? wantedId;
   final JellyfinClient Function(Account account) _clientOf;
   final Logger _logger;
   final Account? _watcher;
@@ -38,9 +42,13 @@ class LettingIn {
   /// Who was let in so far, in the order in which it happened.
   final arrived = <Account>[];
 
-  /// Who most likely wants to be in: whoever is watching, or the only one there is. Null when it could be anyone, or when
-  /// they have to say first that it is them.
+  /// Who most likely wants to be in: whoever was chosen for that, who may be there only after a [look]. Else whoever is
+  /// watching, or the only one there is. Null when it could be anyone, or when they have to say first that it is them.
   Account? get likely => switch (here) {
+    _ when wantedId != null => [
+      ...here,
+      ...others.value,
+    ].where((account) => account.userId == wantedId && !isLocked(account)).firstOrNull,
     [final first, ...] when first.id == _watcher?.id => first,
     [final only] when !isLocked(only) => only,
     _ => null,
