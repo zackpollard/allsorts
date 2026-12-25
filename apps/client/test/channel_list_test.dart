@@ -111,14 +111,43 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('the choice of channels stays while the app is open', (tester) async {
-    final ctx = await open(LiveTvServer(tester));
-    await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.filter)));
-    await ctx.settle();
-    await ctx.fingers.tap(tester.getCenter(find.text(t('channels_favorites'))));
-    await ctx.settle();
+  group('the choice of channels', () {
+    Future<void> tap(TestContext ctx, Finder what) async {
+      await ctx.fingers.tap(ctx.tester.getCenter(what));
+      await ctx.settle();
+    }
 
-    expect(ctx.session.guide.filter.value, ChannelFilter.favorites);
-    await ctx.finish();
+    /// Whether only favourites were asked for the last time.
+    bool isAskedForFavourites(TestContext ctx) =>
+        ctx.server.to('/LiveTv/Channels').last.uri.queryParameters['isFavorite'] == 'true';
+
+    ChannelFilter kept(TestContext ctx) => PersonPreferences(ctx.platform.store, 's1/u1').channelFilter.value;
+
+    testWidgets('holds after another place, and when a phone has ended the app meanwhile', (tester) async {
+      final ctx = await open(LiveTvServer(tester));
+      await tap(ctx, find.byIcon(AppIcons.filter));
+      await tap(ctx, find.text(t('channels_favorites')));
+      expect(isAskedForFavourites(ctx), isTrue);
+
+      await tap(ctx, find.text(t('home')).last);
+      await tap(ctx, find.text('Live TV').last);
+      expect(ctx.session.guide.filter.value, ChannelFilter.favorites);
+      await ctx.finish();
+
+      final later = LiveTvServer(tester);
+      PersonPreferences(later.context.platform.store, 's1/u1').channelFilter.value = kept(ctx);
+      final next = await open(later);
+      expect(isAskedForFavourites(next), isTrue);
+      await next.finish();
+    });
+
+    testWidgets('begins anew with the app on a TV', (tester) async {
+      final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);
+      await ctx.press([up, select, down, select]);
+      expect(isAskedForFavourites(ctx), isTrue);
+
+      expect(kept(ctx), ChannelFilter.all);
+      await ctx.finish();
+    });
   });
 }

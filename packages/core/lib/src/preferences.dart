@@ -11,6 +11,7 @@ import 'language/language.dart';
 import 'library/home_rows.dart';
 import 'library/home_suggestions.dart';
 import 'library/item_filters.dart';
+import 'live_tv/programme_query.dart';
 import 'music/loudness.dart';
 import 'observable.dart';
 import 'playback/player.dart';
@@ -295,6 +296,12 @@ class PersonPreferences {
       ),
       hasSuggestions = Setting.flag(store, '$accountId/home_suggestions', initial: false),
       thirdPlace = Setting.code(store, '$accountId/third_place'),
+      channelFilter = Setting.choice(
+        store,
+        '$accountId/channel_filter',
+        ChannelFilter.values,
+        initial: ChannelFilter.all,
+      ),
       suggestions = Setting.json(
         store,
         '$accountId/suggestions',
@@ -412,6 +419,9 @@ class PersonPreferences {
 
   /// The library beside the home screen where there is room for only one. Null for what [Home.thirdPlaceIn] picks.
   final Setting<String?> thirdPlace;
+
+  /// Which channels are listed. Only where the app can end while someone takes it to be open, see [Guide.filter].
+  final Setting<ChannelFilter> channelFilter;
 
   /// See [HomeSuggestions].
   final Setting<KeptSuggestions> suggestions;

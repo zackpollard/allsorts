@@ -29,7 +29,11 @@ class _Block {
 ///
 /// Time is cut into blocks. Each block of each channel is asked for once, and again after a while.
 class Guide {
-  Guide({required LiveTv liveTv, required Logger logger}) : _liveTv = liveTv, _logger = logger {
+  Guide({required LiveTv liveTv, required Logger logger, Observable<ChannelFilter>? filter})
+    : _liveTv = liveTv,
+      _logger = logger,
+      filter = filter ?? Observable(ChannelFilter.all) {
+    this.filter.listen((_) => reloadChannels());
     _liveTv.revision.listen((_) => _expire());
     _liveTv.settings.isHdShown.listen((_) => _expire());
     for (final setting in _liveTv.settings.channelSettings) {
@@ -46,8 +50,8 @@ class Guide {
   /// In the order the person chose. Replaced as a whole when that changes.
   late final channels = Observable(_listChannels());
 
-  /// Which channels to leave out.
-  late final filter = Observable(ChannelFilter.all)..listen((_) => reloadChannels());
+  /// Which channels to leave out. As long as the app is open, unless it was given one that lasts.
+  final Observable<ChannelFilter> filter;
 
   /// Most recently used last.
   final _blocks = LinkedHashMap<_Place, _Block>();

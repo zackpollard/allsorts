@@ -623,7 +623,12 @@ class Session {
   /// Favourite channels can come first, so another favourite moves them. So does having watched one, which only
   /// gets here after the video, because the channel keys need the list to stay as it is.
   Guide _newGuide() {
-    final guide = Guide(liveTv: liveTv, logger: _services.logger);
+    final guide = Guide(
+      liveTv: liveTv,
+      logger: _services.logger,
+      // Such a device ends the app out of sight without a word, and whoever comes back knows of no new start.
+      filter: _services.platform.use == DeviceUse.carried ? preferences.channelFilter : null,
+    );
     library.revision.listen((_) => guide.channels.value.refresh());
     return guide;
   }
