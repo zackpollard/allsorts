@@ -3,12 +3,20 @@ import 'dart:async';
 import '../../platform/platform.dart';
 import 'video_hand.dart';
 
-/// What a video wants of a screen that people hold, until [giveBack]. Nothing where the device keeps that to itself.
+/// What a page that fills the screen, such as a video, wants of one that people hold, until [giveBack]. Nothing where the
+/// device keeps that to itself.
 class ScreenHold {
-  ScreenHold(this._care);
+  ScreenHold(this._care) : _hasBars = _open.lastOrNull?._hasBars ?? true {
+    if (_care != null) {
+      _open.add(this);
+    }
+  }
+
+  /// Of every page that wants something. The last one has its way with the bars, and once it is gone the one before it.
+  static final _open = <ScreenHold>[];
 
   final ScreenCare? _care;
-  bool _hasBars = true;
+  bool _hasBars;
   bool _isTurned = false;
   bool _isLit = false;
 
@@ -24,7 +32,9 @@ class ScreenHold {
   void showBars({required bool isOn}) {
     if (_care != null && _hasBars != isOn) {
       _hasBars = isOn;
-      unawaited(_care.showBars(isOn: isOn));
+      if (_open.lastOrNull == this) {
+        unawaited(_care.showBars(isOn: isOn));
+      }
     }
   }
 
@@ -41,7 +51,12 @@ class ScreenHold {
   };
 
   void giveBack() {
-    showBars(isOn: true);
+    final hadItsWay = _open.lastOrNull == this;
+    _open.remove(this);
+    final hasBars = _open.lastOrNull?._hasBars ?? true;
+    if (hadItsWay && hasBars != _hasBars) {
+      unawaited(_care?.showBars(isOn: hasBars));
+    }
     if (_isTurned) {
       _isTurned = false;
       unawaited(_care?.turn(ScreenTurn.free));
