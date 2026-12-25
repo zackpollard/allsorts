@@ -29,6 +29,24 @@ class RemoteDeviceNotice {
   final String name;
 }
 
+/// Something that is to begin on a device in place of what plays here.
+class Instead {
+  const Instead(this.item, this.begin);
+
+  final BaseItemDto item;
+
+  /// Has it play, which is on the device by then.
+  final Future<void> Function() begin;
+}
+
+/// A Chromecast on its way to be the device chosen. Without something [instead], what plays here moves there.
+class ComingCast {
+  const ComingCast(this.device, {this.instead});
+
+  final CastNeighbour device;
+  final Instead? instead;
+}
+
 /// What came of choosing a device.
 class DeviceChoice {
   const DeviceChoice.made() : isMade = true, news = null;
@@ -82,6 +100,17 @@ class RemoteDevices {
   /// How it goes with a Chromecast that was chosen, from the first moment on, and what went wrong with it. Null when none
   /// is under way or in use.
   late final Observable<CastNews?> casting = _casts?.news ?? Observable(null);
+
+  /// The Chromecast that was chosen last, until what was to go there does or nothing came of it.
+  final coming = Observable<ComingCast?>(null);
+  late Future<DeviceChoice> _arrival;
+
+  /// What is on its way there.
+  BaseItemDto? get comingItem => switch (coming.value) {
+    null => null,
+    ComingCast(:final instead?) => instead.item,
+    _ => _player.state.value.item,
+  };
 
   /// The device chosen. Null while this one plays.
   final current = Observable<RemotePlayer?>(null);
@@ -198,17 +227,23 @@ class RemoteDevices {
     });
   }
 
+  /// The last choice is over with this one. Returns its number.
+  int _chooseAnew([ComingCast? cast]) {
+    coming.value = cast;
+    return ++_choices;
+  }
+
   /// Plays there from now on, starting with what plays here. That only ends when something else is to begin there
   /// [instead].
-  Future<DeviceChoice> choose(SessionInfoDto device, {BaseItemDto? instead}) async {
-    final choice = ++_choices;
+  Future<DeviceChoice> choose(SessionInfoDto device, {Instead? instead}) async {
+    final choice = _chooseAnew();
     await _syncPlay.leave();
     if (choice != _choices) {
       return const DeviceChoice.missed();
     }
 
     _drop(isChosen: true);
-    return _playOn(_control(_linkTo(device), device, _onProblem), choice, isMoving: instead == null);
+    return _playOn(_control(_linkTo(device), device, _onProblem), choice, findInstead: () => instead);
   }
 
   ServerLink _linkTo(SessionInfoDto device) => ServerLink(
@@ -224,41 +259,58 @@ class RemoteDevices {
 
   /// The same for a Chromecast that was found at home. It takes some seconds, and [casting] tells about them and about
   /// whatever goes wrong with it, then and later. [mayTrust] asks the person whether to play there although the device
-  /// cannot show that it is real.
-  Future<DeviceChoice> cast(
-    CastNeighbour device, {
-    required Future<bool> Function() mayTrust,
-    BaseItemDto? instead,
-  }) async {
-    final casts = _casts!;
-    if (casting.value case CastNews(trouble: null, device: final other) when other.id == device.id) {
-      return const DeviceChoice.made();
-    }
-
-    if (instead == null ? _findObstacle(device) : device.findObstacle(instead) case final CastTrouble trouble) {
+  /// cannot show that it is real. For one that is on its way already this only says what is to begin there.
+  Future<DeviceChoice> cast(CastNeighbour device, {required Future<bool> Function() mayTrust, Instead? instead}) async {
+    if (instead == null ? _findObstacle(device) : device.findObstacle(instead.item) case final CastTrouble trouble) {
       // Nothing changes for that, also not with a device that is in use.
       return DeviceChoice.missed(CastNews(device, trouble: trouble));
     }
 
-    final choice = ++_choices;
-    await _syncPlay.leave();
-    if (choice != _choices) {
-      return const DeviceChoice.missed();
+    if (coming.value case final ComingCast last when last.device.id == device.id && current.value == null) {
+      coming.value = ComingCast(device, instead: instead ?? last.instead);
+      return _arrival;
     }
 
-    _drop(isChosen: true);
-    final link = await casts.open(device, mayTrust: mayTrust);
-    if (choice != _choices) {
-      link?.close();
-      return const DeviceChoice.missed();
+    if (casting.value case CastNews(trouble: null, device: final other) when other.id == device.id) {
+      await instead?.begin();
+      return const DeviceChoice.made();
     }
 
-    if (link == null) {
-      return DeviceChoice.missed(casting.value);
-    }
-
-    return _playOn(_control(link, link.session, _onCastProblem), choice, isMoving: instead == null);
+    return _arrival = _bring(ComingCast(device, instead: instead), mayTrust);
   }
+
+  Future<DeviceChoice> _bring(ComingCast cast, Future<bool> Function() mayTrust) async {
+    final choice = _chooseAnew(cast);
+    try {
+      await _syncPlay.leave();
+      if (choice != _choices) {
+        return const DeviceChoice.missed();
+      }
+
+      _drop(isChosen: true);
+      final link = await _casts!.open(cast.device, mayTrust: mayTrust);
+      if (choice != _choices) {
+        link?.close();
+        return const DeviceChoice.missed();
+      }
+
+      if (link == null) {
+        return DeviceChoice.missed(_trouble);
+      }
+
+      return await _playOn(
+        _control(link, link.session, _onCastProblem),
+        choice,
+        findInstead: () => coming.value?.instead,
+      );
+    } finally {
+      if (choice == _choices) {
+        coming.value = null;
+      }
+    }
+  }
+
+  CastNews? get _trouble => casting.value?.trouble == null ? null : casting.value;
 
   /// Why what plays here cannot go on there.
   CastTrouble? _findObstacle(CastNeighbour device) {
@@ -274,7 +326,7 @@ class RemoteDevices {
   /// there, and leaves everything as it is when something plays here or elsewhere.
   Future<void> rejoinCast() async {
     bool isFree() => current.value == null && _player.isIdle;
-    if (!isFree() || casting.value?.step != null) {
+    if (!isFree() || coming.value != null) {
       return;
     }
 
@@ -290,6 +342,7 @@ class RemoteDevices {
     }
 
     _follow(_control(link, link.session, _onCastProblem));
+    _restAgain();
   }
 
   RemotePlayer _control(
@@ -309,18 +362,21 @@ class RemoteDevices {
     );
   }
 
-  /// Hands over what plays here if that [isMoving], as long as [choice] is still the last one, and everything from then on.
-  Future<DeviceChoice> _playOn(RemotePlayer remote, int choice, {required bool isMoving}) async {
-    final isHandedOver = isMoving && !_player.isIdle;
+  /// Hands over what plays here, or begins with what [findInstead] tells by then, as long as [choice] is still the last
+  /// one, and has everything go there from then on.
+  Future<DeviceChoice> _playOn(RemotePlayer remote, int choice, {required Instead? Function() findInstead}) async {
+    final isHandedOver = findInstead() == null && !_player.isIdle;
     if (isHandedOver ? !await _handOver(remote, choice) : !await _clear(choice)) {
       remote.close();
-      return DeviceChoice.missed(choice == _choices ? casting.value : null);
+      return DeviceChoice.missed(choice == _choices ? _trouble : null);
     }
 
     _follow(remote);
     if (isHandedOver) {
       _started.add(null);
     }
+    await findInstead()?.begin();
+    _restAgain();
     return const DeviceChoice.made();
   }
 
@@ -359,10 +415,10 @@ class RemoteDevices {
     _player.director = remote;
     remote.follow();
     elsewhere.drop();
-    if (_isResting) {
-      unawaited(_casts?.rest());
-    }
   }
+
+  /// For a line that was made while the program may stand still.
+  void _restAgain() => _isResting ? unawaited(_casts?.rest()) : null;
 
   /// Everything plays here again. What plays there goes on. When somebody has chosen that, [rejoinCast] leaves it alone.
   void release({bool isChosen = false}) {
@@ -371,7 +427,7 @@ class RemoteDevices {
   }
 
   void _leave({bool isChosen = false}) {
-    _choices++;
+    _chooseAnew();
     _drop(isChosen: isChosen);
   }
 

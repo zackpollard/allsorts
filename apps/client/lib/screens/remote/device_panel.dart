@@ -63,15 +63,15 @@ Future<void> playOnDevice(BuildContext context, BaseItemDto item) async {
   }
 
   final navigator = Navigator.of(context);
-  final isChosen = await _choose(context, instead: item);
-  if (isChosen && navigator.mounted) {
-    await playItem(navigator.context, item);
-  }
+  await _choose(
+    context,
+    instead: Instead(item, () async => navigator.mounted ? await playItem(navigator.context, item) : null),
+  );
 }
 
 /// What plays here moves to the device, unless something else is to play there [instead]. Returns whether anything came
 /// of it.
-Future<bool> _choose(BuildContext context, {BaseItemDto? instead}) async {
+Future<bool> _choose(BuildContext context, {Instead? instead}) async {
   final Session(:devices) = SessionScope.of(context);
   final toasts = ServicesScope.of(context).toasts;
   // Somebody may try one after the other. One that cannot take it changes nothing for one that is still on its way.
@@ -99,12 +99,12 @@ Future<bool> _choose(BuildContext context, {BaseItemDto? instead}) async {
 
   // Nobody waits in front of the list for a Chromecast that takes a while. It goes on without them.
   void tell(String text) => toasts.show(Toast(text, icon: AppIcons.cast, subject: deviceSubject));
-  if (devices.casting.value case CastNews(:final device, step: != null) when isOpen) {
+  if (devices.coming.value case ComingCast(:final device) when isOpen) {
     tell(t('cast_connecting', {'name': device.name}));
   }
   final DeviceChoice(:isMade, :news) = await choice;
-  if (news?.trouble != null && isOpen) {
-    tell(describeCast(news!)!);
+  if (news != null && isOpen) {
+    tell(describeCast(news)!);
   }
   return isMade;
 }
@@ -115,7 +115,7 @@ class _DevicePanel extends StatefulWidget {
   const _DevicePanel({required this.devices, required this.instead, required this.onChoose});
 
   final RemoteDevices devices;
-  final BaseItemDto? instead;
+  final Instead? instead;
 
   /// Hears of each choice as soon as it is made, and completes it with what came of it. It closes by itself once one has
   /// worked.
@@ -148,8 +148,6 @@ class _DevicePanelState extends State<_DevicePanel> {
   bool _isLate = false;
   Timer? _patience;
 
-  /// The Chromecast that somebody waits for here.
-  String? _awaited;
   CastNews? _trouble;
 
   @override
@@ -201,29 +199,30 @@ class _DevicePanelState extends State<_DevicePanel> {
       return;
     }
 
+    if (device case OtherCast(:final device) when current.value?.session.value.id != id) {
+      return unawaited(_cast(device));
+    }
+
+    _route.leave();
     switch (device) {
       case null:
         release(isChosen: true);
-        widget.onChoose(Future.value(const DeviceChoice.made()));
-      case _ when current.value?.session.value.id == id:
-        widget.onChoose(Future.value(const DeviceChoice.made()));
-      case OtherApp(:final session):
+        widget.onChoose(_begin());
+      case OtherApp(:final session) when current.value?.session.value.id != id:
         widget.onChoose(choose(session, instead: widget.instead));
-      case OtherCast(:final device):
-        return unawaited(_cast(device));
+      case _:
+        widget.onChoose(_begin());
     }
-    _route.leave();
+  }
+
+  /// What is to play instead, on the device that is in use by now.
+  Future<DeviceChoice> _begin() async {
+    await widget.instead?.begin();
+    return const DeviceChoice.made();
   }
 
   Future<void> _cast(CastNeighbour device) async {
-    if (_awaited == device.id) {
-      return;
-    }
-
-    setState(() {
-      _awaited = device.id;
-      _trouble = null;
-    });
+    setState(() => _trouble = null);
     // It may be closed by the time these are needed.
     final (route, navigator) = (_route, Navigator.of(context));
     final choice = widget.devices.cast(
@@ -237,12 +236,8 @@ class _DevicePanelState extends State<_DevicePanel> {
       return route.leave();
     }
 
-    // Something else may have been chosen meanwhile.
-    if (mounted && _awaited == device.id) {
-      setState(() {
-        _awaited = null;
-        _trouble = news;
-      });
+    if (mounted && news != null) {
+      setState(() => _trouble = news);
     }
   }
 
@@ -267,9 +262,10 @@ class _DevicePanelState extends State<_DevicePanel> {
     return answer ?? false;
   }
 
-  /// With the one in use, also before it was found again.
+  /// With the one in use or on its way, also before it was found again.
   List<OtherDevice> _update(List<SessionInfoDto> apps) {
-    final used = widget.devices.current.value == null ? null : widget.devices.casting.value?.device;
+    final RemoteDevices(:coming, :current, :casting) = widget.devices;
+    final used = coming.value?.device ?? (current.value == null ? null : casting.value?.device);
     return _list.update(
       apps: apps,
       casts: [if (used != null && !_casts.any((device) => device.id == used.id)) used, ..._casts],
@@ -282,9 +278,9 @@ class _DevicePanelState extends State<_DevicePanel> {
     child: LoadView(
       load: widget.devices.getDevices,
       interval: panelRefresh,
-      builder: (context, apps) => Observe(
-        widget.devices.casting,
-        builder: (context, _) {
+      builder: (context, apps) => ObserveAll(
+        [widget.devices.casting, widget.devices.coming],
+        builder: (context) {
           final others = _update(apps);
           final list = PanelPage(
             // Below the list where that can still grow, because above it this would move it.
@@ -310,13 +306,13 @@ class _DevicePanelState extends State<_DevicePanel> {
   );
 
   Option<String> _describe(OtherDevice device, List<OtherDevice> others) {
-    final isAwaited = device.id == _awaited;
+    final isAwaited = device.id == widget.devices.coming.value?.device.id;
     return Option(
       value: device.id,
       label: device.name,
       detail: isAwaited
           ? switch (widget.devices.casting.value) {
-              final CastNews news => describeCast(news) ?? t('connecting'),
+              final CastNews news => describeCast(news) ?? t('cast_starting'),
               null => t('connecting'),
             }
           : switch (device) {

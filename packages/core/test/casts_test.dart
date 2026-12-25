@@ -47,11 +47,11 @@ void main() {
     });
 
     check('changes nothing when it is chosen already, or on its way', (ctx) async {
-      final done = ctx.choose();
+      final done = [ctx.choose()];
       await ctx.time.pass(second);
-      expect(await ctx.choose(), isTrue);
+      done.add(ctx.choose());
       await ctx.time.pass(second * 3);
-      expect(await done, isTrue);
+      expect(await done.wait, [true, true]);
 
       expect(await ctx.choose(), isTrue);
 
@@ -1347,8 +1347,36 @@ void main() {
 
       expect(await done, isTrue);
       expect(ctx.player.isIdle, isTrue);
-      expect(ctx.told, isEmpty);
-      expect(ctx.starts, 0);
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.starts, 1);
+    });
+
+    check('is what was chosen last, while the device is on its way', (ctx) async {
+      final first = ctx.choose(den, BaseItemDto(newFilm('a')));
+      await ctx.time.pass(second);
+      expect(ctx.sut.comingItem!.id, 'a');
+
+      final last = ctx.choose(den, BaseItemDto(newFilm('b')));
+      final open = ctx.choose();
+      await ctx.time.settle();
+      expect(ctx.sut.comingItem!.id, 'b');
+      expect(ctx.player.isIdle, isTrue);
+      await ctx.time.pass(second * 5);
+
+      expect((await first, await last, await open), (true, true, true));
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.page.itemId, 'b');
+      expect((ctx.lines, ctx.sut.coming.value), (1, null));
+    });
+
+    check('begins at once on a device that is in use', (ctx) async {
+      await ctx.cast();
+
+      expect(await ctx.choose(den, BaseItemDto(newFilm('b'))), isTrue);
+      await ctx.time.pass(second * 4);
+
+      expect((ctx.page.itemId, ctx.lines), ('b', 1));
     });
 
     check('leaves what plays here alone when the device does not answer', (ctx) async {

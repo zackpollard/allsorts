@@ -340,6 +340,52 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('once more while it is on its way shows how far it is, and plays only what was chosen last', (
+      tester,
+    ) async {
+      final ctx = await newContext(tester);
+      ctx.device.proofTime = const Duration(seconds: 4);
+      await openListFor(ctx, 1);
+      await tap(ctx, row('Den'), wait: const Duration(milliseconds: 300));
+      await ctx.back();
+
+      await openListFor(ctx, 2, found: const []);
+      expect(detailOf(tester, 'Den'), 'Starting');
+      expect(find.descendant(of: row('Den'), matching: find.byType(Spinner)), findsOneWidget);
+      await tap(ctx, row('Den'));
+      expect(find.text(_titleOfList), findsOneWidget);
+      expect(ctx.session.player.isIdle, isTrue);
+
+      await ctx.settle(const Duration(seconds: 3));
+      await tap(ctx, find.text('Play there'), wait: connected);
+
+      expect(find.text(_titleOfList), findsNothing);
+      expect(ctx.playing, 'm2');
+      expect(ctx.page.asked.where((word) => word['command'] == 'PlayNow'), hasLength(1));
+      expect(ctx.session.player.isIdle, isTrue);
+      expect(find.byType(ControlScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('that is in use already sends it there, and this phone plays it here', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.cast();
+      await openListFor(ctx, 1);
+      await tap(ctx, row('Den'), wait: connected);
+      expect(ctx.playing, 'm1');
+      expect(ctx.lines, ['den']);
+      expect(find.byType(ControlScreen), findsOneWidget);
+
+      await openListFor(ctx, 2);
+      await tap(ctx, row('This phone'));
+
+      expect((ctx.playing, ctx.session.devices.current.value), ('m1', null));
+      expect(ctx.session.player.state.value.item?.id, 'm2');
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(find.text(_titleOfList), findsNothing);
+      await ctx.finish();
+    });
+
     for (final isCast in [true, false]) {
       testWidgets('says that a speaker has no screen while ${isCast ? 'another one' : 'a TV'} is in use', (
         tester,

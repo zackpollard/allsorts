@@ -408,7 +408,8 @@ class CastContext {
   }
 
   /// Chooses a device, and says whether that worked.
-  Future<bool> choose([CastNeighbour device = den, BaseItemDto? instead]) async {
+  Future<bool> choose([CastNeighbour device = den, BaseItemDto? item]) async {
+    final instead = item == null ? null : Instead(item, () => player.play(item));
     final DeviceChoice(:isMade, :news) = await sut.cast(device, mayTrust: ask, instead: instead);
     missed = news;
     return isMade;
