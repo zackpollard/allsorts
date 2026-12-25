@@ -23,6 +23,7 @@ final class AppController: UIViewController {
     #endif
     self.helpers = helpers
     super.init(nibName: nil, bundle: nil)
+    Titles.shared.listen(to: messenger)
     pictureChooser = PictureChooser(messenger) { [weak self] in self }
   }
 

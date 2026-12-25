@@ -21,6 +21,7 @@ import '../shared/video_hole.dart';
 import 'ios_capabilities.dart';
 import 'ios_device.dart';
 import 'ios_player.dart';
+import 'ios_titles.dart';
 
 class IosPlatform implements ClientPlatform {
   IosPlatform._({
@@ -198,7 +199,10 @@ class IosPlatform implements ClientPlatform {
   MediaTreeHost? get mediaTree => null;
 
   @override
-  TitleKeeping? get titles => null;
+  late final TitleKeeping titles = IosTitles(
+    _device.logger,
+    isLineCostly: () => network?.way.value.kind == NetworkKind.costly,
+  );
 
   @override
   Car? get car => null;
