@@ -127,6 +127,9 @@ const heldSubtitleStep = Duration(milliseconds: 500);
 const pinLength = 4;
 const quickConnectLength = 6;
 
+/// A code counts as another one when the camera has not seen it for so long. It needs some of that to start.
+const sameCodeDuration = Duration(seconds: 3);
+
 /// On a narrow page, below its main one.
 const buttonsBesideMore = 3;
 

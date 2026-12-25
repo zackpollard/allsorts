@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../app.dart';
 import '../../components/button_row.dart';
+import '../../components/code_camera.dart';
 import '../../components/dialog.dart';
 import '../../components/digit_input.dart';
 import '../../components/digit_page.dart';
@@ -17,8 +18,10 @@ import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../guest_sheet.dart';
 
 /// Goes to where another device is signed in, or says why that is not possible.
 Future<void> openDeviceApproval(BuildContext context) async {
@@ -43,7 +46,8 @@ Future<void> openDeviceApproval(BuildContext context) async {
       : await tell(context, title: t('approve_off'), detail: t('approve_off_detail'));
 }
 
-/// Signs in another device by the code it shows, so that nobody has to type a password there.
+/// Signs in another device by the code it shows, so that nobody has to type a password there. The code is typed, or read
+/// with the camera where there is one.
 class ApproveDeviceScreen extends StatefulWidget {
   const ApproveDeviceScreen({super.key});
 
@@ -55,10 +59,18 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
   late final Session _session = SessionScope.of(context);
   static const _messageHeight = 54.0;
 
+  /// Of the button below the keys, with the gap above it.
+  static const _personHeight = 68.0;
+
   final _keyboard = FocusNode();
   final _who = FocusNode();
   final _code = TextEditingController();
+  late final CodeReader? _reader = ServicesScope.of(context).platform.codeReader;
   String _message = '';
+
+  /// What was read last, for as long as it stays in front of the camera.
+  String? _seen;
+  Timer? _forgetting;
 
   /// Null for the person signed in here.
   UserDto? _person;
@@ -70,7 +82,49 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
     _keyboard.dispose();
     _who.dispose();
     _code.dispose();
+    _forgetting?.cancel();
     super.dispose();
+  }
+
+  /// The camera says the same again and again.
+  void _onRead(String text) {
+    final isNew = text != _seen;
+    _see(text);
+    if (isNew) {
+      unawaited(_letGuestsIn(text));
+    }
+  }
+
+  void _see(String text) {
+    _seen = text;
+    _forgetting?.cancel();
+    _forgetting = Timer(sameCodeDuration, () => _seen = null);
+  }
+
+  /// Any other code is passed over without a word.
+  Future<void> _letGuestsIn(String text) async {
+    final request = DeviceRequest.tryParse(text);
+    if (request == null) {
+      return;
+    }
+
+    final serverId = request.findServer(ServicesScope.of(context).accounts);
+    if (serverId == null) {
+      return _reject(describeStrangeServer(request));
+    }
+
+    setState(() => _message = '');
+    final isAnyoneIn = await letGuestsIn(context, request, serverId: serverId);
+    if (!mounted) {
+      return;
+    }
+
+    if (isAnyoneIn) {
+      return Navigator.of(context).pop();
+    }
+
+    // They went back, and still hold the camera in front of it.
+    _see(text);
   }
 
   void _onChanged(String code) {
@@ -155,8 +209,17 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
         ? DigitPage(
             title: t('approve_device'),
             // A low page has room for one of them, and whoever typed something has read it.
-            help: Room.of(context).isLow && _message.isNotEmpty ? null : t('approve_help'),
-            digitsHeight: _Digit.height + _messageHeight,
+            help: Room.of(context).isLow && _message.isNotEmpty
+                ? null
+                : t(_reader == null ? 'approve_help' : 'approve_help_camera'),
+            camera: switch (_reader) {
+              final CodeReader reader => (height) => CodeCamera(reader: reader, height: height, onCode: _onRead),
+              null => null,
+            },
+            digitsHeight:
+                _Digit.height +
+                _messageHeight +
+                (_reader != null && _session.profile.isAdministrator ? _personHeight : 0),
             builder: _buildInput,
           )
         : ColoredBox(

@@ -137,6 +137,56 @@ abstract interface class SmallWindow {
   Future<bool> enter();
 }
 
+/// What people say when the device asks them whether the app may use the camera.
+enum CameraAnswer {
+  yes,
+  no,
+
+  /// The device no longer asks them, and says no by itself. Its settings can change that.
+  never,
+}
+
+/// What the camera sees, for a [Texture] with that ID.
+class CameraPicture {
+  const CameraPicture({required this.id, required this.size, required this.quarters});
+
+  final int id;
+
+  /// As it comes from the camera, which may lie on its side.
+  final Size size;
+
+  /// How often it has to be turned to the right by a quarter, to stand as people see it. That changes with the way in
+  /// which they hold the device.
+  final Observable<int> quarters;
+}
+
+class CameraFailure implements Exception {
+  const CameraFailure(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'No camera: $reason';
+}
+
+/// Finds QR codes with the camera. What that sees stays on the device, and nothing of it is kept.
+abstract interface class CodeReader {
+  /// Whether the app may use the camera by now. Asks nobody.
+  Future<bool> isAllowed();
+
+  /// Has the device ask, where it still does.
+  Future<CameraAnswer> ask();
+
+  /// Where people can allow it later.
+  Future<void> openSettings();
+
+  /// The camera is on from here until [close]. [onCode] gets what a code says, again and again while it is in sight.
+  /// [onEnd] is called when the device takes the camera away. Throws a [CameraFailure].
+  Future<CameraPicture> open({required void Function(String text) onCode, required void Function() onEnd});
+
+  Future<void> close();
+}
+
 /// What the app does itself of what its menus offer.
 enum MenuChoice { settings, undo, redo, cut, copy, paste, selectAll, search, zoomReset, zoomIn, zoomOut }
 
@@ -280,6 +330,9 @@ abstract interface class ClientPlatform {
 
   /// Null where the device has none.
   SmallWindow? get smallWindow;
+
+  /// Null where there is no camera, or nobody could point it at anything.
+  CodeReader? get codeReader;
 
   /// Null where no car can have the app.
   Car? get car;

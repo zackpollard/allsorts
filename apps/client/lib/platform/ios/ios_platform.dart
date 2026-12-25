@@ -154,6 +154,9 @@ class IosPlatform implements ClientPlatform {
     openSettings: _device.openSettings,
   );
 
+  @override
+  CodeReader? get codeReader => null;
+
   /// A simulated device asks the Mac around it.
   @override
   late final CastSearch castSearch = SystemCastSearch(

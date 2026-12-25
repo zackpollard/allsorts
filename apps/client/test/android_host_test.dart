@@ -14,19 +14,44 @@ void main() {
   final manifest = read('AndroidManifest.xml');
   Iterable<String> findAll(String pattern, String text) => RegExp(pattern).allMatches(text).map((match) => match[1]!);
 
-  test('asks for the network, what Alexa needs, its own new versions and music out of sight, and for nothing else', () {
-    expect(findAll('<uses-permission android:name="([^"]+)"/>', manifest), [
-      'android.permission.INTERNET',
-      'com.amazon.permission.media.session.voicecommandcontrol',
-      'android.permission.REQUEST_INSTALL_PACKAGES',
-      'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
-      'android.permission.ACCESS_NETWORK_STATE',
-      'android.permission.CHANGE_WIFI_MULTICAST_STATE',
-      'android.permission.WAKE_LOCK',
-      'android.permission.FOREGROUND_SERVICE',
-      'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
-    ]);
-    expect(findAll('(<uses-permission)', manifest), hasLength(9));
+  test(
+    'asks for the network, what Alexa needs, its own new versions, music out of sight and codes, and for nothing else',
+    () {
+      expect(findAll('<uses-permission android:name="([^"]+)"/>', manifest), [
+        'android.permission.INTERNET',
+        'com.amazon.permission.media.session.voicecommandcontrol',
+        'android.permission.REQUEST_INSTALL_PACKAGES',
+        'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+        'android.permission.ACCESS_NETWORK_STATE',
+        'android.permission.CHANGE_WIFI_MULTICAST_STATE',
+        'android.permission.WAKE_LOCK',
+        'android.permission.FOREGROUND_SERVICE',
+        'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+        'android.permission.CAMERA',
+      ]);
+      expect(findAll('(<uses-permission)', manifest), hasLength(10));
+    },
+  );
+
+  test('CodeLookTest.kt reads what a TV shows', () {
+    const server = 'http://192.168.178.20:8096';
+    final request = DeviceRequest.of(
+      ServerInfo(id: '1a2b3c4d5e6f', name: 'Home', version: '12.4.0', baseUrl: Uri.parse(server)),
+      codes: [for (var i = 0; i < placesInCode; i++) '${482913 + 7919 * i}'],
+      device: 'Living room TV',
+    );
+    final address = '${request.getAddress(overDoorstep: isDoorstepThere)}';
+    final code = QrCode(address);
+    final picture = File('android/app/src/test/resources/code.txt');
+    final now = [
+      address,
+      for (var y = 0; y < code.size; y++) [for (var x = 0; x < code.size; x++) code.isDark(x, y) ? 1 : 0].join(),
+    ].join('\n');
+    if (Platform.environment['CODE'] == 'new') {
+      picture.writeAsStringSync('$now\n');
+    }
+
+    expect(picture.readAsStringSync().trim(), now, reason: 'CODE=new writes it anew');
   });
 
   test('has music out of sight switched off, for the TVs, and hears keys only from Android', () {
@@ -166,9 +191,11 @@ void main() {
     );
   });
 
-  test('needs neither a touchscreen nor Wi-Fi', () {
+  test('needs neither a camera, a touchscreen nor Wi-Fi', () {
     expect(findAll('(<uses-feature[^>]*>)', manifest), everyElement(contains('android:required="false"')));
     expect(findAll('<uses-feature[^>]* android:name="([^"]+)"', manifest), [
+      'android.hardware.camera',
+      'android.hardware.camera.autofocus',
       'android.software.leanback',
       'android.hardware.touchscreen',
       'android.hardware.wifi',

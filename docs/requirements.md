@@ -568,13 +568,17 @@ How to try this, with a car or without one, is in [car.md](car.md).
 
 ### PPL-6: signing in with a phone
 
-- Where the server has Quick Connect, its number is the first thing on the page for signing in, in two groups of three. Beside it is a QR code of `<server>/web/#/quickconnect?code=<number>`. On a phone that opens Jellyfin in the browser with the number filled in, after a sign-in if nobody is signed in there. One press on "Authorise" signs in the TV.
+- Where the server has Quick Connect, its number is the first thing on the page for signing in, in two groups of three. Beside it is a QR code of `<server>/web/#/quickconnect?code=<number>`. In any phone's own camera that opens Jellyfin in the browser with the number filled in, after a sign-in if nobody is signed in there. One press on "Authorise" signs in the TV.
 - On a computer, a phone or a tablet, a button above the QR code opens the same page in the browser there, whose password manager can do the rest. Left from the list of people leads to it. When no browser opens, the address is shown.
 - The number stays in sight. The phone may not reach the server at the address the TV uses, the server may have no web client, and people with the app on their phone enter the number there.
 - A number that has expired is replaced, and so is the QR code.
+- The QR code can let in several people at once. Behind the number it has five more, how the ID of the server begins and the name of the device. Jellyfin's page passes over all of that and signs in one person as before. The app on a phone uses it (PHN-34).
+- Beside the code stands how to use it: with any phone, with this app on a phone, or with the number.
+- While several people come in, their faces and names take the place of the number. The device goes on by itself two seconds after the last of them, or six seconds after one who was not the last, or at once with "Continue". The first one who was chosen on the phone is the one who watches. Whoever comes in from a second phone within the next minute is added too, and a message says so. One person alone goes in at once.
+- Nobody brings a PIN along. Whoever had one on this device keeps it, because somebody else may have let them in.
 - Beside that are the people the server shows to anyone (`/Users/Public`), for whoever would rather type a password. A space before or after a typed name does not count, because the keyboard of a phone puts one after every word it suggests. They have their pictures, or the first letter of their name in the same colour as in "Who's watching?" (PPL-1). When nobody here is on that server in the end, those pictures do not stay on the device.
 - The same kind of QR code stands in About, for the source code. On a phone, on a tablet and in a small window a line there opens that page instead, because nobody can scan their own screen.
-- Whoever is signed in on a phone or a tablet signs in a TV with "Sign in a TV", on the sheet under their face. It takes the six digits that the TV shows, on keys as large as those for a channel (PHN-22), all of them in sight at every size. The sixth digit sends the number. A wrong one says so and makes room for the next. An administrator can choose somebody else to be signed in there.
+- Whoever is signed in on a phone or a tablet signs in a TV with "Sign in a TV", on the sheet under their face. It takes the six digits that the TV shows, on keys as large as those for a channel (PHN-22), all of them in sight at every size. The sixth digit sends the number. A wrong one says so and makes room for the next. An administrator can choose somebody else to be signed in there. The camera reads the code instead, on the same page (PHN-33).
 - On a phone, on a tablet with a touchscreen and in a small window none of this comes first. There it goes by PHN-27.
 
 **Check:** sign in on the TV with the camera of a phone from the couch, once with a browser that is signed in and once with one that is not. Do it again with a Jellyfin app on the phone and the number. On a computer, do it in the browser. Look at the list with someone who has a picture and someone who has none, and at the whole page in the largest size. On a phone, open the sheet under your face and sign in a TV by its number, with a wrong one first, held upright and on its side.
@@ -1834,6 +1838,29 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A comic grows between two fingers like a photo, and with its button Zoom for whoever has only one to spare. On a tablet on its side it is an open book with two pages, until someone wants one. A strip is as wide as the phone and goes along with the finger, and on to the next page past its end. Pulled down to the end of the last one, the comic is read.
 
 **Check:** open an album with thousands on a phone, throw it far, open a photo, pull through ten of them, mark one as a favourite, and pull it down: the list is at that photo. Pinch one, move to its edge, and go on. Turn the phone there. Play a video between two photos and come back. Start a slideshow with a video in it and turn the phone while that plays. Read a chapter with pulls and with touches, change the size of the text in the settings of the phone, and turn the phone. Read a comic from right to left, one on a tablet on its side, and a strip.
+
+### PHN-33: signing in a TV with the camera
+
+- The page of "Sign in a TV" has the picture of the camera above the six digits and their keys, all in sight at once at every size and either way up. Whoever scans need not type, and whoever types need not scan.
+- Nobody is asked about the camera before they want it: a button "Read the code with the camera" stands in the place of the picture, and only that has the phone ask. After a no the button is still there. Where the phone no longer asks, a line says that its settings can change that, and a button opens them. Whoever comes back from there with the permission finds the picture.
+- On a device without a camera the page is as before, with the digits only. The app installs there and on TVs all the same.
+- It reads the code that the app shows on a TV, a computer or another phone, also from the side of the couch, in a dim room and with the phone held any way round. The code may be of a version that has one number only.
+- A code says who is to be signed in where: the sheet of PHN-34 opens. The same code asks once and not again while it stays in sight.
+- A code for a server that nobody on this phone is signed in to says so and names it. Any other code is passed over without a word. Nothing that was read is opened, and nothing is ever sent to the address in a code.
+- The camera is on only while someone looks at the page, never behind another one or out of sight. Its pictures stay on the phone and none is kept. When another app takes it, or it does not start, a line says so with "Try again".
+
+**Check:** open the page on a phone and press the button. Say no, then yes. Scan a TV from the couch, from its side and in the dark, held upright, on either side and on its head. Scan the code of a menu and of a parcel: nothing happens. Scan a TV that asks another server. Turn the camera off in the settings of the phone and look at the page. Leave the app while the camera is on, and look at the sign for it at the top of the screen. Type the digits while the camera is on.
+
+### PHN-34: letting in several people
+
+- After a code was read, a sheet asks who is to be signed in on that device, by its name. It lists the people on this phone who are on its server. Whoever is watching is ticked already, or the only one there is. A tap ticks somebody or takes that back, and one button at the foot says how many: "Sign in 3 people".
+- Whoever has a PIN here enters it when they are ticked, except for the one who is watching. It stays on this phone, and the sheet says that nobody is asked for one on the other device.
+- Below them are "Others on this server" when one of those people is an administrator: everybody the server knows. An administrator with a PIN has to have entered it for that, unless they are watching.
+- Everybody gets a sign-in of their own. As many fit at once as the code has numbers, six, and the sheet says so when somebody ticks more. With a code that has one number, the next tick takes the place of the first.
+- When somebody was not let in, a message says who and why. The others are in, and those who are not stay ticked for another try. When all numbers were used or have run out, it says that and closes, because the other device shows a new code.
+- What the other device does meanwhile is in PPL-6.
+
+**Check:** with three people on a phone, one of them with a PIN, sign all of them in on a TV and watch it. Do it with a wrong PIN first. As an administrator, sign in somebody who is not on the phone. As somebody else, see that nobody but those on the phone is listed. Tick seven. Wait ten minutes with the sheet open and then press the button. Have two phones let people in on one TV at the same time. Do it with a server of version 10.11 and with one of 12.
 
 ### PHN-35: the settings in the hand
 

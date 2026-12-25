@@ -20,6 +20,11 @@ class _Phone {
     _answer('screen', {'describe': () => screen, 'getBrightness': () => 0.5, 'getVolume': () => 0.25});
     _answer('small_window', {'enter': () => true});
     _answer('network', {'describe': () => way});
+    _answer('codes', {
+      'isAllowed': () => true,
+      'ask': () => 'never',
+      'open': () => camera ?? (throw PlatformException(code: 'camera', message: 'Another app has it')),
+    });
   }
 
   final TestDefaultBinaryMessenger _messenger;
@@ -37,12 +42,16 @@ class _Phone {
     'cache': '${_home.path}/cache',
     'hasYouTube': true,
     'hasSmallWindow': true,
+    'hasCamera': true,
     'car': 'away',
     'isComingBack': false,
   };
   Map<String, Object?> around = {'hasPage': true, 'hasTouch': true, 'hasPointer': false, 'hasKeyboard': false};
   Map<String, Object?> screen = {'canTurn': true, 'hasVolume': true};
   Map<String, Object?> way = {'kind': 'free', 'id': '100 [1]'};
+
+  /// Null when it does not start.
+  Map<String, Object?>? camera = {'picture': 3, 'width': 1280, 'height': 720, 'quarters': 1};
 
   void _answer(String name, Map<String, Object? Function()> answers) {
     _channels.add(name);
@@ -86,6 +95,7 @@ void main() {
     ('android/android_screen_care', 'ScreenCare'),
     ('android/android_small_window', 'SmallWindow'),
     ('android/android_network', 'Network'),
+    ('shared/host_code_reader', 'CodeReader'),
   ]) {
     test('$kotlin.kt answers all that $dart.dart asks', () {
       final asked = find(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/$dart.dart');
@@ -235,5 +245,63 @@ void main() {
 
     await phone.say('network', 'change', {'kind': 'none', 'id': ''});
     expect(sut.way.value.kind, NetworkKind.none);
+  });
+
+  group('the camera', () {
+    test('is not there on a phone without one', () async {
+      phone.description['hasCamera'] = false;
+
+      expect((await phone.load()).codeReader, isNull);
+    });
+
+    test('says what it reads and how its picture stands, until it is closed', () async {
+      final sut = (await phone.load()).codeReader!;
+      final read = <String>[];
+      final picture = await sut.open(onCode: read.add, onEnd: () {});
+      expect((picture.id, picture.size, picture.quarters.value), (3, const Size(1280, 720), 1));
+
+      await phone.say('codes', 'code', 'one');
+      await phone.say('codes', 'turn', 2);
+      await sut.close();
+      await phone.say('codes', 'code', 'two');
+      await phone.say('codes', 'turn', 0);
+
+      expect(read, ['one']);
+      expect(picture.quarters.value, 2);
+      expect(phone.asked.last.$1, 'close');
+    });
+
+    test('says once that the phone has taken it away', () async {
+      final sut = (await phone.load()).codeReader!;
+      var ends = 0;
+      await sut.open(onCode: (_) {}, onEnd: () => ends++);
+      await phone.say('codes', 'end', 'Another app has the camera');
+      await phone.say('codes', 'end', 'Another app has the camera');
+
+      expect(ends, 1);
+    });
+
+    test('says why it does not start', () async {
+      phone.camera = null;
+      final sut = (await phone.load()).codeReader!;
+
+      await expectLater(
+        sut.open(onCode: (_) {}, onEnd: () {}),
+        throwsA(isA<CameraFailure>().having((failure) => failure.reason, 'reason', 'Another app has it')),
+      );
+    });
+
+    test('asks whoever holds the phone', () async {
+      final sut = (await phone.load()).codeReader!;
+
+      expect(await sut.isAllowed(), isTrue);
+      expect(await sut.ask(), CameraAnswer.never);
+    });
+  });
+
+  test('CodeReader.kt has answers that CameraAnswer has as well', () {
+    final answers = find(r'(?:-> |success\(")"?(yes|no|never)"', '$_host/CodeReader.kt');
+
+    expect(answers, {for (final answer in CameraAnswer.values) answer.name});
   });
 }

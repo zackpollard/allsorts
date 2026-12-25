@@ -80,6 +80,11 @@ class MainActivity : FlutterActivity() {
         program.hand?.onSmallWindow(isOn)
     }
 
+    override fun onRequestPermissionsResult(question: Int, permissions: Array<out String>, answers: IntArray) {
+        super.onRequestPermissionsResult(question, permissions, answers)
+        program.hand?.onAnswer(this, question)
+    }
+
     override fun onStop() {
         super.onStop()
         program.hide(this)

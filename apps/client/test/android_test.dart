@@ -32,6 +32,7 @@ void main() {
       'cache': '${home.path}/cache',
       'hasYouTube': true,
       'hasSmallWindow': true,
+      'hasCamera': true,
       'car': null,
       'isComingBack': false,
     };

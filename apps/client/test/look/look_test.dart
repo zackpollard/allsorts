@@ -63,6 +63,8 @@ const _keys = {
 /// `pinch:200,400,2` to make it twice as large. `reach:Some_text` goes down the list of the page to that, and taps it.
 /// `pull:200,600,200,200:NAME` takes a picture before it lets go.
 /// `hide` and `show` leave the app and come back to it.
+/// CAMERA=on is one that the app may use, CAMERA=ask one that it may use when asked, and CAMERA=never one that it may not.
+/// It sees nothing. `code:NAME` holds a code in front of it that says what is in the variable NAME.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// CASTS=yes finds Chromecasts at home, which only pretend. `LookCasts` has the other choices.
 /// `place:settings` goes to that place of the app, as a phone that controls it can.
@@ -116,6 +118,11 @@ void main() {
     look.platform.atHand.value = isAtDesk ? onDesk : nothingInHand;
     if (isPhone) {
       look.platform.takeInHand(tester.view.physicalSize / pixels);
+    }
+    if (environment['CAMERA'] case final String camera) {
+      look.platform.codeReader = FakeCodeReader()
+        ..mayLook = camera == 'on'
+        ..answer = camera == 'never' ? CameraAnswer.never : CameraAnswer.yes;
     }
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();
@@ -258,6 +265,8 @@ void main() {
           for (final character in rest.first.split('')) {
             await sendKey(tester, LogicalKeyboardKey(character.codeUnitAt(0)), character: character);
           }
+        case 'code':
+          look.platform.codeReader!.show(environment[rest.first]!);
         case 'run':
           final result = await Process.run('sh', ['-c', environment[rest.first]!]);
           stdout.write('${result.stdout}${result.stderr}');

@@ -160,6 +160,9 @@ class TizenPlatform implements ClientPlatform {
   CastSearch? get castSearch => null;
 
   @override
+  CodeReader? get codeReader => null;
+
+  @override
   Network? get network => null;
 
   @override

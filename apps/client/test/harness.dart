@@ -395,6 +395,64 @@ class FakeVolume implements DeviceVolume {
   Future<void> set(double volume) async => level = volume;
 }
 
+/// Sees what a test holds in front of it.
+class FakeCodeReader implements CodeReader {
+  bool mayLook = true;
+
+  /// What somebody will say when asked.
+  CameraAnswer answer = CameraAnswer.yes;
+  final quarters = Observable(1);
+
+  /// How often the device had to ask, and how often its settings were opened.
+  int questions = 0;
+  int visits = 0;
+
+  /// Holds the camera back until it is completed.
+  Completer<void>? held;
+  bool isBroken = false;
+  void Function(String text)? _onCode;
+  void Function()? _onEnd;
+
+  bool get isOn => _onCode != null;
+
+  void show(String text) => _onCode!(text);
+
+  void end() {
+    final onEnd = _onEnd!;
+    unawaited(close());
+    onEnd();
+  }
+
+  @override
+  Future<bool> isAllowed() async => mayLook;
+
+  @override
+  Future<CameraAnswer> ask() async {
+    questions++;
+    mayLook = answer == CameraAnswer.yes;
+    return answer;
+  }
+
+  @override
+  Future<void> openSettings() async => visits++;
+
+  @override
+  Future<CameraPicture> open({required void Function(String text) onCode, required void Function() onEnd}) async {
+    _onCode = onCode;
+    _onEnd = onEnd;
+    await held?.future;
+    if (isBroken || !isOn) {
+      await close();
+      throw const CameraFailure('Gone');
+    }
+
+    return CameraPicture(id: 7, size: const Size(1280, 720), quarters: quarters);
+  }
+
+  @override
+  Future<void> close() async => _onCode = _onEnd = null;
+}
+
 class FakeSmallWindow implements SmallWindow {
   @override
   final isOn = Observable(false);
@@ -610,6 +668,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeCastSearch? castSearch;
+
+  @override
+  FakeCodeReader? codeReader;
 
   @override
   FakeNetwork? network;

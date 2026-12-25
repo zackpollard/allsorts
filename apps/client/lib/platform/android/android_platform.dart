@@ -10,6 +10,7 @@ import '../shared/claiming_player.dart';
 import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
+import '../shared/host_code_reader.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
@@ -42,7 +43,7 @@ class AndroidPlatform implements ClientPlatform {
 
   /// What only the package for Android holds, by its name, and the file with its licence. That lies beside the code for
   /// Android, so that no other device gets it.
-  static const licences = {'AndroidX': 'apache_2', 'Guava': 'apache_2', 'Kotlin': 'apache_2'};
+  static const licences = {'AndroidX': 'apache_2', 'Guava': 'apache_2', 'Kotlin': 'apache_2', 'ZXing': 'apache_2'};
 
   static const _device = AndroidDevice();
 
@@ -142,6 +143,9 @@ class AndroidPlatform implements ClientPlatform {
 
   @override
   late final SmallWindow? smallWindow = _hand != null && _facts.hasSmallWindow ? AndroidSmallWindow() : null;
+
+  @override
+  late final CodeReader? codeReader = _hand != null && _facts.hasCamera ? HostCodeReader() : null;
 
   @override
   Car? get car => _car;

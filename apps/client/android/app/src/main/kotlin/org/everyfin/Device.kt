@@ -52,6 +52,7 @@ class Device(
         "cache" to app.cacheDir.path,
         "hasYouTube" to (findYouTube() != null),
         "hasSmallWindow" to hasSmallWindow(app),
+        "hasCamera" to hasCamera(app),
         "car" to car?.state?.word,
         "isComingBack" to isComingBack,
     )

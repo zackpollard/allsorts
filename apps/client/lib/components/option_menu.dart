@@ -387,8 +387,14 @@ class _OptionListState<T> extends State<OptionList<T>> {
   );
 }
 
-/// One choice in a column with other things. An [OptionList] scrolls by itself, and this goes with all of that.
-Section optionSection(Option<Object?> option, {required Object id, required VoidCallback onSelect}) => Section.flowing(
+/// One choice in a column with other things. An [OptionList] scrolls by itself, and this goes with all of that. It
+/// [isTicked] where it is among several that count.
+Section optionSection(
+  Option<Object?> option, {
+  required Object id,
+  bool isTicked = false,
+  required VoidCallback onSelect,
+}) => Section.flowing(
   id: id,
   isRow: true,
   builder: (node, {required isAutofocused}) => SingleStop(
@@ -397,7 +403,7 @@ Section optionSection(Option<Object?> option, {required Object id, required Void
     onSelect: onSelect,
     builder: (context, {required isFocused}) => ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _sectionHeight),
-      child: OptionRow(option: option, isFocused: isFocused, isSelected: false, isWrapping: true),
+      child: OptionRow(option: option, isFocused: isFocused, isSelected: isTicked, isWrapping: true),
     ),
   ),
 );

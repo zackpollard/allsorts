@@ -43,7 +43,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
     }
 
     /** Null on a TV. */
-    val hand = if (isInHand) Hand(app, front, picture, messenger) else null
+    val hand = if (isInHand) Hand(app, front, picture, engine.renderer, messenger) else null
 
     init {
         Device(app, front, AppIcons(app, front), car, isComingBack).answerOn(messenger)

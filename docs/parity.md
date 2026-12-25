@@ -88,6 +88,7 @@ The official app has none of this. It needs Seerr beside the server.
 | Several people and servers, switching between them, a PIN for whoever wants one | Yes |
 | One server with an address at home and one outside, chosen by itself | Yes |
 | Quick Connect, password, forgotten password | Yes |
+| Letting in several people at once, with one QR code | Yes, with this app on a phone |
 | Being controlled from a phone, controlling another device | Yes |
 | Watching together | Yes |
 | Messages from the server | Yes |
