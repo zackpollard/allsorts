@@ -22,6 +22,7 @@ import 'late_player.dart';
 import 'mpv_library.dart';
 import 'video_layer.dart';
 import 'windows_clock.dart';
+import 'windows_discovery.dart';
 
 class WindowsPlatform extends ComputerPlatform {
   WindowsPlatform._({
@@ -73,7 +74,7 @@ class WindowsPlatform extends ComputerPlatform {
   Observable<bool> get hasSoundOutput => player.hasSoundOutput;
 
   @override
-  ServerDiscovery get discovery => devBridgeUrl.isEmpty ? super.discovery : const NoDiscovery();
+  ServerDiscovery get discovery => devBridgeUrl.isEmpty ? const WindowsDiscovery() : const NoDiscovery();
 
   late final _ordinary = mpvCapabilities(ownAbilities);
   late final _inHdr = mpvCapabilities(ownAbilities, hdr: const [VideoRangeType.hdr10, VideoRangeType.hlg]);
