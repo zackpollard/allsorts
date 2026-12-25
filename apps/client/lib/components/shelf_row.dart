@@ -10,6 +10,7 @@ import 'card_row.dart';
 import 'focus_frame.dart';
 import 'item_card.dart';
 import 'picture_card.dart';
+import 'pressable.dart';
 import 'room.dart';
 import 'room_text.dart';
 import 'spoken_heading.dart';
@@ -134,6 +135,7 @@ class ShelfRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CardShelf(
     title: title,
+    onTitle: Hands.canTouch(context) ? onShowAll : null,
     note: failure,
     count: _count,
     size: shape.sizeIn(Room.of(context)),
@@ -182,6 +184,7 @@ class CardShelf extends StatefulWidget {
     required this.size,
     required this.builder,
     required this.onSelect,
+    this.onTitle,
     this.onHold,
     this.onPlay,
     this.onHighlight,
@@ -200,6 +203,9 @@ class CardShelf extends StatefulWidget {
       ShelfTitle.heightOf(context) + size.height + PictureCard.labelHeightOf(context) + _bottomSpace;
 
   final String title;
+
+  /// See [ShelfTitle.onOpen].
+  final VoidCallback? onTitle;
 
   /// See [ShelfTitle.note].
   final String? note;
@@ -234,7 +240,7 @@ class _CardShelfState extends State<CardShelf> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      ShelfTitle(widget.title, note: widget.note, isActive: _hasFocus),
+      ShelfTitle(widget.title, note: widget.note, isActive: _hasFocus, onOpen: widget.onTitle),
       CardRow(
         count: widget.count,
         extent: widget.size.width + Room.of(context).cardGap,
@@ -289,7 +295,7 @@ class _AllCard extends StatelessWidget {
 }
 
 class ShelfTitle extends StatelessWidget {
-  const ShelfTitle(this.title, {super.key, this.note, required this.isActive});
+  const ShelfTitle(this.title, {super.key, this.note, required this.isActive, this.onOpen});
 
   static double heightOf(BuildContext context) => 40 * RoomText.growthOf(context);
 
@@ -301,20 +307,40 @@ class ShelfTitle extends StatelessWidget {
   /// Whether the remote is in the row below.
   final bool isActive;
 
+  /// Leads to everything of its kind, for whom the end of the row is far away.
+  final VoidCallback? onOpen;
+
   @override
   Widget build(BuildContext context) => Container(
     height: heightOf(context),
     padding: Room.marginsOf(context),
-    child: SpokenHeading(
-      child: Text.rich(
-        TextSpan(
-          text: title,
-          children: [if (note case final String note) TextSpan(text: '   $note', style: TextStyles.small)],
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyles.heading.copyWith(
-          color: isActive || Hands.areFingers(context) ? Palette.text : Palette.textMuted,
+    child: SpokenHeading(child: onOpen == null ? _buildWords(context) : _buildButton(context)),
+  );
+
+  Widget _buildWords(BuildContext context) => Text.rich(
+    TextSpan(
+      text: title,
+      children: [if (note case final String note) TextSpan(text: '   $note', style: TextStyles.small)],
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyles.heading.copyWith(color: isActive || Hands.areFingers(context) ? Palette.text : Palette.textMuted),
+  );
+
+  Widget _buildButton(BuildContext context) => Align(
+    alignment: AlignmentDirectional.topStart,
+    child: Semantics(
+      container: true,
+      button: true,
+      child: Pressable(
+        onPress: onOpen,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 2,
+          children: [
+            Flexible(child: _buildWords(context)),
+            const Icon(AppIcons.chevron, size: 24, color: Palette.textMuted),
+          ],
         ),
       ),
     ),
