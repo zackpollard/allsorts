@@ -68,7 +68,7 @@ class DevBridge {
   final ClientLogger _logger;
   final HttpClient _client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   final _frames = <FrameTiming>[];
-  late final _heard = HeardKeys(onUse: _tellUse);
+  late final _heard = HeardKeys(onUse: _onUse);
 
   /// Lets the screen go off again.
   Timer? _sleep;
@@ -91,6 +91,15 @@ class DevBridge {
     AppLifecycleListener(onStateChange: (state) => _tellUse(state.name));
     _opening = _timeOpening(opening, launch);
     unawaited(_follow());
+  }
+
+  /// Whoever touches the app while a test has it wants the device back. Then it closes by itself, because the bridge may be
+  /// gone, or waits for what a command brings.
+  void _onUse(String what) {
+    _tellUse(what);
+    if (_isApart) {
+      Timer(_leaveDelay, () => unawaited(ThisDevice.close()));
+    }
   }
 
   /// Somebody may want the device. Whoever measures on it hears of that at once, and not with the next answer.
@@ -169,6 +178,9 @@ class DevBridge {
         return _timePress();
       case 'opening':
         return _opening;
+      // Somebody has opened it for themselves since the test was here.
+      case 'leave' when value == 'apart' && !_isApart:
+        break;
       case 'leave':
         Timer(_leaveDelay, () => unawaited(_leave()));
       case 'hide':

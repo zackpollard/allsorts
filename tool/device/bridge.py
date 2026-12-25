@@ -32,7 +32,7 @@
   bridge.py times                    how long the last key, hold, text, open or go took to show its effect, and
                                      everything that came with it. Waits until that is there
   bridge.py opening                  the same for the start of the app
-  bridge.py leave                    close the app
+  bridge.py leave                    close the app. "leave apart" does that only when it was opened with -apart
 
 tour.py goes through the app with these and compares the times with those of an earlier run.
 Build the app with --dart-define=DEV_BRIDGE=http://<this pc>:8787 for it to connect.
