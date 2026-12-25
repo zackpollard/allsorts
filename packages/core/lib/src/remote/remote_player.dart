@@ -71,6 +71,7 @@ class RemotePlayer implements PlaybackDirector {
     Place.home: GeneralCommandType.goHome,
     Place.search: GeneralCommandType.goToSearch,
     Place.settings: GeneralCommandType.goToSettings,
+    Place.guide: GeneralCommandType.guide,
   };
 
   final RemoteLink _link;

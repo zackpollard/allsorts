@@ -56,9 +56,12 @@ SettingRow liveTvStart(BuildContext context, {required String label, IconData? i
 
 /// Everything about television under the tab of its library.
 class LiveTvView extends StatelessWidget {
-  const LiveTvView({super.key, required this.focusNode});
+  const LiveTvView({super.key, required this.focusNode, this.start});
 
   final FocusNode focusNode;
+
+  /// What somebody asked for by name. Null opens it where they like it to.
+  final LiveTvTab? start;
 
   /// Where it opens. The setting counts on every device, and one of them can have texts that the guide is too small for.
   static LiveTvTab? _findStart(BuildContext context) =>
@@ -70,7 +73,7 @@ class LiveTvView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TabbedView(
     focusNode: focusNode,
-    initialId: _findStart(context)?.id,
+    initialId: (start ?? _findStart(context))?.id,
     tabs: [
       for (final tab in liveTvTabsIn(Room.of(context)))
         ViewTab(

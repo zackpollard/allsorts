@@ -340,7 +340,8 @@ class _TabsState extends State<_Tabs> {
     _places = _session.places.stream.listen((place) {
       _open(switch (place) {
         Place.search => _indexOf(_searchId),
-        Place.home => _homeIndex,
+        // The guide has a page of its own, which `RemoteHost` opens.
+        Place.home || Place.guide => _homeIndex,
         Place.discover => _indexOf(_discoverId),
         Place.settings => _indexOf(_settingsId),
       });

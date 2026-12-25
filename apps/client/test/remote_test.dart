@@ -3,6 +3,7 @@ import 'package:client/constants.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/live_tv/channel_screen.dart';
+import 'package:client/screens/live_tv/guide_view.dart';
 import 'package:client/screens/live_tv/programme_screen.dart';
 import 'package:client/screens/player_controls.dart';
 import 'package:client/screens/player_screen.dart';
@@ -105,6 +106,30 @@ void main() {
 
       await obey(ctx, 'GoHome');
       expect(find.text('Continue watching'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('opens the guide once, over home', (tester) async {
+      final server = LiveTvServer(tester);
+      final ctx = server.context;
+      await ctx.start();
+
+      await obey(ctx, 'Guide');
+      await obey(ctx, 'Guide');
+      expect(find.byType(GuideView), findsOneWidget);
+
+      await ctx.back();
+      expect(find.byType(GuideView), findsNothing);
+      expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has no guide without live TV', (tester) async {
+      final ctx = await newContext(tester);
+
+      await obey(ctx, 'Guide');
+
+      expect(find.byType(GuideView), findsNothing);
       await ctx.finish();
     });
 

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../app.dart';
 import '../../components/desk_text.dart';
 import '../../components/question.dart';
 import '../../components/toasts.dart';
@@ -12,6 +13,7 @@ import '../../components/volume.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
+import '../live_tv/live_tv_view.dart';
 import '../open_item.dart';
 import 'control_screen.dart';
 import 'device_panel.dart';
@@ -56,6 +58,9 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   /// phone does not leave a pile of pages behind here.
   Route<void>? _shown;
   String? _shownId;
+
+  /// The guide, once it was opened from afar.
+  Route<void>? _guide;
 
   NavigatorState get _navigator => widget.navigator.currentState!;
 
@@ -163,7 +168,23 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
       return;
     }
 
-    _session.goTo(place, _navigator);
+    place == Place.guide ? _openGuide() : _session.goTo(place, _navigator);
+  }
+
+  void _openGuide() {
+    final liveTv = _session.home.keptViews?.where((view) => view.collectionType == CollectionType.livetv).firstOrNull;
+    if (liveTv == null || (_guide?.isCurrent ?? false)) {
+      return;
+    }
+
+    _session.goTo(Place.home, _navigator);
+    final guide = _guide = screenRoute<void>(
+      PlaceScreen(
+        title: liveTv.name ?? t('guide'),
+        builder: (node) => LiveTvView(focusNode: node, start: LiveTvTab.guide),
+      ),
+    );
+    unawaited(_navigator.push(guide));
   }
 
   @override

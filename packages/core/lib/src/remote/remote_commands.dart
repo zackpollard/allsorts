@@ -21,7 +21,7 @@ import 'media_controls.dart';
 enum RemoteButton { up, down, left, right, select, back, channelUp, channelDown }
 
 /// The parts of the app that others can ask for by name.
-enum Place { home, search, discover, settings }
+enum Place { home, search, discover, guide, settings }
 
 class RemoteMessage {
   const RemoteMessage({required this.text, this.title, this.duration});
@@ -91,6 +91,7 @@ class RemoteCommands {
     GeneralCommandType.goHome,
     GeneralCommandType.goToSettings,
     GeneralCommandType.goToSearch,
+    GeneralCommandType.guide,
     GeneralCommandType.volumeUp,
     GeneralCommandType.volumeDown,
     GeneralCommandType.mute,
@@ -249,6 +250,8 @@ class RemoteCommands {
         screen?.open(Place.home);
       case GeneralCommandType.goToSearch:
         screen?.open(Place.search);
+      case GeneralCommandType.guide:
+        screen?.open(Place.guide);
       case GeneralCommandType.goToSettings:
         screen?.open(Place.settings);
       case GeneralCommandType.displayContent:
