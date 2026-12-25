@@ -62,6 +62,25 @@ void main() {
     expect((sut.itemId, sut.item, sut.place), (null, null, null));
   });
 
+  test('a film that waits for the network says where it is to whoever has missed some of it', () {
+    final about = {'startPositionTicks': const Duration(minutes: 5).inTicks};
+    hear([_tell('BUFFERING', place: 0, about: about)]);
+    expect(sut.place, isNull);
+
+    sut = CastPlaying();
+    hear([_tell('BUFFERING', place: 315, about: about)]);
+    expect((sut.phase, sut.place), (CastPhase.loading, const Duration(minutes: 5, seconds: 15)));
+
+    sut = CastPlaying();
+    // What it begins with is not there yet.
+    hear([_tell('LOADING', place: 0, about: about), _tell('BUFFERING', place: 300)]);
+    expect(sut.place, isNull);
+
+    sut.isBehind = true;
+    hear([_tell('BUFFERING', place: 315), _tell('BUFFERING', place: 316)]);
+    expect(sut.place, const Duration(minutes: 5, seconds: 15));
+  });
+
   test('a film loads, stands still for a while, and moves', () {
     final phases = [
       for (final message in [

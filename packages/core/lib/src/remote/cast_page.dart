@@ -138,6 +138,9 @@ class CastPlaying {
   /// What the page told the server in a way that the server does not take.
   CastStop? refusedStop;
 
+  /// Whether we may have missed some of it, so that what is on may have come long ago.
+  bool isBehind = true;
+
   /// Where the film begins that the server makes for it. The player counts from there.
   Duration _offset = Duration.zero;
 
@@ -189,10 +192,21 @@ class CastPlaying {
       'ERROR' => CastEnd.failed,
       _ => null,
     };
-    if (said case {'playerState': 'PLAYING' || 'PAUSED', 'currentTime': final num seconds} when seconds.isFinite) {
+    if (said case {
+      'playerState': final String state,
+      'currentTime': final num seconds,
+    } when seconds.isFinite && _isPlaceTold(state, seconds)) {
       _put(_offset + Duration(milliseconds: (seconds * Duration.millisecondsPerSecond).round()));
     }
+    isBehind = false;
   }
+
+  /// A film that waits for the network says where it is, but one that just came says where it begins in the same way.
+  bool _isPlaceTold(String state, num seconds) => switch (state) {
+    'PLAYING' || 'PAUSED' => true,
+    'BUFFERING' => isBehind && seconds > 0,
+    _ => false,
+  };
 
   void _put(Duration place) {
     this.place = place;

@@ -590,6 +590,25 @@ void main() {
       expect(ctx.server.to('/Sessions/Playing/Stopped'), isEmpty);
     });
 
+    check('stops a film that waits for the network when somebody comes back, at its place', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5, wait: second * 15);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      ctx.page.change('BUFFERING');
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+      expect(ctx.remote.position, greaterThan(minute * 5 + second * 10));
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+
+      expect(ctx.places['a'], greaterThan(minute * 5 + second * 10));
+      expect(ctx.stops, ['a']);
+      expect(ctx.isListed, isFalse);
+      expect(ctx.pages, hasLength(1));
+    });
+
     check('that writes such a place goes on with other tracks as well', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], from: minute * 5);
@@ -1070,6 +1089,27 @@ void main() {
       expect(ctx.told, ['PlayNow', 'Identify']);
       expect(ctx.page.isCovered, isFalse);
       expect(ctx.remote.isPlaying, isTrue);
+    });
+
+    check('while a film loads, and is back while that waits for the network, still stops it at its place', (ctx) async {
+      await ctx.cast();
+      ctx.page.takes = (_) => second * 4;
+      await ctx.play(['a'], from: minute * 5, wait: second * 2);
+      ctx.device
+        ..isAway = true
+        ..cutLines();
+      await ctx.time.pass(second * 8);
+      ctx.page.change('BUFFERING');
+      ctx.device.isAway = false;
+      await ctx.time.pass(second * 3);
+      expect(ctx.last!.step, CastStep.starting);
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+
+      expect(ctx.places['a'], greaterThan(minute * 5 + second * 3));
+      expect(ctx.stops, ['a']);
+      expect(ctx.pages, hasLength(1));
     });
 
     check('is not made without a break when the device hangs up each time', (ctx) async {

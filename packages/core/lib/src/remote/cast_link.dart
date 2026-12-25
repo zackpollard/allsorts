@@ -484,6 +484,7 @@ class CastLink implements RemoteLink {
         _tell();
       case CastChange.away:
         _isAway = true;
+        _playing.isBehind = true;
         _onStep(CastStep.connecting);
       case CastChange.back:
         _isAway = false;
