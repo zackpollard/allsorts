@@ -370,6 +370,21 @@ void main() {
       expectWhole(ctx);
       await ctx.finish();
     });
+
+    testWidgets('the tools come into sight from the letters, and the film again from there', (tester) async {
+      final ctx = await openWindow(tester);
+      await ctx.press([for (var i = 0; i < 5; i++) right, for (var i = 0; i < 13; i++) down, select]);
+      expect(firstRow(ctx), contains(startsWith('M')));
+
+      await ctx.press([for (var i = 0; i < 14; i++) up]);
+      expect(ctx.isHighlighted('Sort: Name'), isTrue);
+      expect(find.text('Sort: Name').hitTestable(), findsOneWidget);
+
+      await ctx.press([down]);
+      expect(tester.widget<ItemCard>(lit()).item.name, startsWith('M'));
+      expectWhole(ctx);
+      await ctx.finish();
+    });
   });
 
   group('the letters', () {

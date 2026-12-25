@@ -93,7 +93,7 @@ class ItemGridState extends State<ItemGrid> {
   static const _pageRows = 2;
 
   late final _scroll = HighlightScroll(
-    (_) => _offsetOf(_index ~/ _columns),
+    (_) => _isAtHead ? 0 : _offsetOf(_index ~/ _columns),
     extentOf: () => _rowExtent,
     onHand: Hands.follow(context, _stayInSight),
   );
@@ -108,6 +108,9 @@ class ItemGridState extends State<ItemGrid> {
 
   /// Of what stands above the cards, once that was laid out.
   double _headHeight = 0;
+
+  /// Whether keys brought that into sight, away from the highlight.
+  bool _isAtHead = false;
 
   /// The highlighted item, to find it again when the list changes around it.
   String? _id;
@@ -227,12 +230,26 @@ class ItemGridState extends State<ItemGrid> {
   }
 
   /// From when the remote is here on, the highlight stays on its item whatever comes before it.
-  void _onFocusChange(bool hasFocus) => setState(() {
-    _hasFocus = hasFocus;
-    if (hasFocus) {
-      _follow();
+  void _onFocusChange(bool hasFocus) {
+    setState(() {
+      _hasFocus = hasFocus;
+      if (hasFocus) {
+        _follow();
+      }
+    });
+    if (hasFocus && _isAtHead) {
+      _isAtHead = false;
+      _scroll.reveal(duration: Duration.zero);
     }
-  });
+  }
+
+  /// From the letters it can be far away. A finger or a mouse only gets to what is in sight.
+  void _onHeadFocus(bool hasFocus) {
+    if (hasFocus && Hands.of(context)?.inUse.value == Hand.keys) {
+      _isAtHead = true;
+      _scroll.reveal(duration: Duration.zero);
+    }
+  }
 
   void _announce() {
     if (widget.items[_index] case final BaseItemDto item when mounted) {
@@ -316,6 +333,7 @@ class ItemGridState extends State<ItemGrid> {
     }
 
     _moves++;
+    _isAtHead = false;
     setState(() => _index = index);
     _id = widget.items[index]?.id;
     unawaited(widget.items.visit(index));
@@ -326,6 +344,7 @@ class ItemGridState extends State<ItemGrid> {
   }
 
   void _stayInSight() {
+    _isAtHead = false;
     final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _firstRow + _top);
     _highlight(min(row * _columns + _index % _columns, max(0, _total - 1)), isPointed: true);
   }
@@ -380,6 +399,7 @@ class ItemGridState extends State<ItemGrid> {
   Widget _head() => Focus(
     focusNode: _headNode,
     parentNode: Focus.maybeOf(context, createDependency: false),
+    onFocusChange: _onHeadFocus,
     child: Measured(key: _headKey, onHeight: _onHeadHeight, child: widget.head!),
   );
 
