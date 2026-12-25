@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/button_tiles.dart';
 import 'package:client/components/item_card.dart';
 import 'package:client/constants.dart';
 import 'package:client/screens/details_screen.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'outside.dart';
 import 'outside_server.dart';
@@ -208,6 +210,41 @@ void main() {
     expect(find.text('Not in your library.'), findsOneWidget);
     expect(ctx.isHighlighted('Request'), isTrue);
     await ctx.finish();
+  });
+
+  group('on a phone', () {
+    const phone = Size(390, 844);
+    BroadButton? main(WidgetTester tester) => tester.widgetList<BroadButton>(find.byType(BroadButton)).firstOrNull;
+
+    testWidgets('has asking for it as the one white button', (tester) async {
+      final server = OutsideServer();
+      final ctx = await openOutside(tester, server, phone: phone);
+      ctx.services.hands!.useFinger();
+      await ctx.settle();
+      expect((main(tester)!.label, main(tester)!.isFocused), ('Request', true));
+      expect(ctx.placeOf(find.byType(BroadButton)).width, phone.width - 32);
+      expectTargets(tester);
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Request')));
+      await ctx.settle();
+
+      expect(server.sent, hasLength(1));
+      expect(main(tester), isNull, reason: 'nobody opens the page to take it back');
+      expect(find.text('Take back'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has a yes to it as that button for whoever decides', (tester) async {
+      final server = OutsideServer(
+        permissions: 16 | 32,
+        film: newMedia(2, requests: [newRequestAnswer(1, askerId: 2)]),
+      );
+      final ctx = await openOutside(tester, server, phone: phone);
+
+      expect(main(tester)!.label, 'Approve');
+      expect(find.text('Decline'), findsOneWidget);
+      await ctx.finish();
+    });
   });
 
   testWidgets('pressing twice asks once, and Back ends only the wait', (tester) async {

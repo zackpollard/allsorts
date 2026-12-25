@@ -15,6 +15,7 @@ import '../../theme.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
+import '../under_title.dart';
 import 'request_texts.dart';
 
 /// Opens a long list of titles that are not from our library.
@@ -35,18 +36,27 @@ class OutsideListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final requests = SessionScope.of(context).requests;
+    final room = Room.of(context);
     return OutsideGate(
       child: ColoredBox(
         color: Palette.background,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(height: Room.of(context).titleTop),
-            Padding(
-              padding: Room.marginsOf(context),
-              child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            const SizedBox(height: Sizes.listTop),
+            // A small page has it beside the arrow.
+            if (room.isTight)
+              SizedBox(
+                height: room.topBar,
+                child: Stack(children: [TitleAbove(title)]),
+              )
+            else ...[
+              SizedBox(height: room.titleTop),
+              Padding(
+                padding: Room.marginsOf(context),
+                child: Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              const SizedBox(height: Sizes.listTop),
+            ],
             Expanded(
               child: PullToLoad(
                 onLoad: items.renew,

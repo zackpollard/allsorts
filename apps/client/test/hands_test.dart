@@ -192,7 +192,8 @@ void main() {
   testWidgets('what stands above the rows stays as it is while fingers pull them', (tester) async {
     final ctx = TestContext(tester, DiscoverServer(const []).answers);
     await ctx.connectSeerr();
-    await ctx.start(phone: _tablet);
+    // Phones and tablets have nothing there. A computer never says that its screen can be touched.
+    await ctx.start(window: const Size(1280, 800));
     await ctx.openPlace('Discover');
     ctx.services.hands!.useFinger();
     await ctx.settle();

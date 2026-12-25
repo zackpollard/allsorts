@@ -420,7 +420,7 @@ class PictureRow extends StatelessWidget {
   /// At the far end, such as a length.
   final String? trailing;
 
-  /// Takes nearly half of the row.
+  /// Takes nearly half of the row. On a narrow page it is below the words, which have one line each then.
   final Widget? beside;
 
   /// See [PictureCard.onPlay].
@@ -471,12 +471,21 @@ class PictureRow extends StatelessWidget {
             ),
             Expanded(
               flex: 5,
-              child: isNarrow
-                  ? LayoutBuilder(builder: (context, constraints) => _buildTightWords(context, constraints.biggest))
-                  : _buildWords(),
+              child: switch (beside) {
+                final Widget below when isNarrow => Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [_buildWords(isTight: true), below],
+                ),
+                _ when isNarrow => LayoutBuilder(
+                  builder: (context, constraints) => _buildTightWords(context, constraints.biggest),
+                ),
+                _ => _buildWords(),
+              },
             ),
             if (trailing case final String trailing) Text(trailing, style: TextStyles.small),
-            if (beside case final Widget beside) Expanded(flex: 4, child: beside),
+            if (beside case final Widget beside when !isNarrow) Expanded(flex: 4, child: beside),
           ],
         ),
       ),

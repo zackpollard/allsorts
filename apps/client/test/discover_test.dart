@@ -6,6 +6,7 @@ import 'package:client/components/spinner.dart';
 import 'package:client/screens/home_view.dart';
 import 'package:client/screens/requests/discover_view.dart';
 import 'package:client/screens/requests/outside_list.dart';
+import 'package:client/screens/requests/request_list_screen.dart';
 import 'package:client/screens/requests/outside_screen.dart';
 import 'package:client/screens/settings/requests_page.dart';
 import 'package:client/theme.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'discover_server.dart';
+import 'fingers.dart';
 import 'harness.dart';
 import 'home_view_test.dart' show highlighted, titles;
 import 'seerr_server.dart';
@@ -185,6 +187,38 @@ void main() {
 
       expect(ctx.isHighlighted('Discover'), isTrue);
       expect(tester.widget<ItemHeading>(find.byType(ItemHeading)).item.name, 'Wish 1');
+      await ctx.finish();
+    });
+
+    testWidgets('begins with its rows on a phone, where nothing is described that nobody is at', (tester) async {
+      final server = DiscoverServer([Wish(1)]);
+      final ctx = await startWith(tester, server, phone: const Size(390, 844));
+      await ctx.openPlace('Libraries');
+      ctx.services.hands!.useFinger();
+      await ctx.fingers.tap(tester.getCenter(find.text('Discover')));
+      await ctx.settle();
+
+      expect(titles(tester).first, 'Waiting for approval');
+      expect(find.byType(ItemHeading), findsNothing);
+      expect(ctx.placeOf(find.text('Waiting for approval')).top, lessThan(100));
+      expectTargets(tester);
+      await ctx.finish();
+    });
+
+    testWidgets('leads from the name of a row to all of it, under a finger', (tester) async {
+      final ctx = await startWith(tester, DiscoverServer([Wish(1)]), phone: const Size(390, 844));
+      await ctx.openPlace('Libraries');
+      ctx.services.hands!.useFinger();
+      await ctx.fingers.tap(tester.getCenter(find.text('Discover')));
+      await ctx.settle();
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Waiting for approval')));
+      await ctx.settle();
+
+      expect(find.byType(RequestListScreen), findsOneWidget);
+      final (name, state) = (ctx.placeOf(find.text('Wish 1')), ctx.placeOf(find.text('Waiting for approval')));
+      expect((state.top > name.bottom, state.left < 200), (true, true), reason: 'beside it nobody could read it');
+      expectTargets(tester);
       await ctx.finish();
     });
 

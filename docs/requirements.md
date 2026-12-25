@@ -782,6 +782,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - Limits are shown before someone presses. With none left there is no button, but the day the next one is possible.
 - Every refusal has its reason. Without an answer the client looks how it stands before it says that anything failed. Pressing twice asks once.
 - The highlight stays. One's own request can be taken back as long as it waits.
+- On a phone, what one probably wants is the white button over the whole line: requesting it, or a yes to it for whoever decides. Taking a request back never is.
 
 **Check:** request a film as someone who needs approval, take it back, and request it again. Do it as someone who does not. Use up a limit. Pull the plug of Seerr just after pressing.
 
@@ -791,6 +792,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The limit is kept while ticking, because Seerr refuses a request that is too large as a whole.
 - More seasons for a request that still waits are added to it.
 - On the page of a series in the library, the row of seasons ends with how many more can be requested, or else with how it stands with those that were. OK opens the same choice. What the library has counts as there, whatever Seerr knows.
+- On a phone they are chosen on a sheet. How many seasons and episodes that is stands above its button, which is always in sight.
 
 **Check:** request two seasons of a series that has five, with three left. Add another before it is approved, and see one request. Open a series of which the library has two seasons.
 
@@ -824,6 +826,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - A row that is slow or fails holds up no other, apart from the names of genres: what stands below those waits for them, so that nothing on the screen moves. What waits for approval can take 20 seconds, because Seerr first asks everything that downloads for it.
 - Titles that the library has keep their place, have a sign that says so, and open the ordinary page. When Seerr is set to hide them, or what is requested, they are left out.
 - Whoever comes back finds the page as it was, with the highlight where it was. After ten minutes it is renewed, while the old rows can still be used.
+- Under a finger and in a small window the page begins with its rows. The title above them on a TV would say what nobody is at.
 
 **Check:** switch a row off in Seerr, add one, and change the order. Open Discover as someone who decides and as someone who does not. Go to the end of a row, open a title there, and come back. Stop Radarr and see the other rows come at once. Delay every answer of Seerr by 200 ms: the first cards come after three of them, not after one for each row.
 
@@ -834,6 +837,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - What the row has is there at once, and is asked for again behind it. The answers of Seerr have only numbers for titles, so their names follow a few at a time, from the highlight outwards. Someone who goes far does not wait for the names of the lines in between, and a slow one holds up no other. A bar holds the place of each, and one that could not be had is asked for again when someone gets there. Once the list is closed, nothing more is asked for it.
 - For whoever decides, OK on one that waits asks as in REQ-9. On everything else it opens the page of the title. What was decided leaves the list of what waits at once, and the next one has the highlight, until it says that nothing waits. In the other lists it stays where it is and says what became of it.
 - What was taken back leaves every list. The highlight stays on its request when others come or go around it.
+- On a narrow page, how it stands is below the name.
 
 **Check:** open it from both rows as someone who decides, as someone who may only see requests, and as someone who may do neither. Decide on everything that waits without leaving the list. Take back one of your own from the menu of its line. Request something in the browser meanwhile, and see that the highlight stays. With fifty requests or more, hold down as far as it goes: the lines around the highlight have their names first.
 

@@ -157,7 +157,7 @@ class _RequestLines extends StatefulWidget {
 }
 
 class _RequestLinesState extends State<_RequestLines> {
-  static const _picture = Size(48, 72);
+  static const _rowHeight = 106.0;
 
   /// How many lines there can be in sight on one side of the highlight.
   static const _reach = 8;
@@ -188,6 +188,8 @@ class _RequestLinesState extends State<_RequestLines> {
     _cards.want(this, const []);
     super.dispose();
   }
+
+  Size get _picture => Room.of(context).isNarrow ? const Size(56, 84) : const Size(48, 72);
 
   /// Nearest to the highlight first.
   Iterable<OutsideRef> get _titlesInSight => [
@@ -260,7 +262,7 @@ class _RequestLinesState extends State<_RequestLines> {
             child: RowList(
               count: _count,
               index: _index,
-              extent: _picture.height + 34,
+              extent: _rowHeight,
               top: Sizes.listTop,
               focusNode: widget.focusNode,
               isAutofocused: true,

@@ -91,6 +91,7 @@ List<ItemAction> outsideActions(BuildContext context, OutsideFacts facts) {
           _ => t('request'),
         },
         icon: AppIcons.add,
+        isMain: true,
         onSelect: () => requestTitle(context, facts),
       ),
     if (failed != null)
@@ -180,6 +181,7 @@ ItemAction _decision(BuildContext context, RequestEntry entry, {required bool is
       if (is4k) t('in_4k'),
     ].join(' · '),
     icon: isApproved ? AppIcons.check : AppIcons.close,
+    isMain: isApproved,
     onSelect: () => _decide(context, entry, isApproved: isApproved),
   );
 }

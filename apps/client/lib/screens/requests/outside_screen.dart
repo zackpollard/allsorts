@@ -217,11 +217,18 @@ class _OutsideScreenState extends State<OutsideScreen> {
   List<RowAction> _actions(OutsideFacts facts) {
     final item = facts.title.item;
     final ours = facts.title.inLibrary;
+    final possible = outsideActions(context, facts);
+    final main = possible.where((action) => action.isMain).firstOrNull;
     final actions = [
       if (ours != null)
-        RowAction(label: t('open'), icon: iconOf(ours), onSelect: () => openItem(context, ours, isReplacing: true)),
-      for (final action in outsideActions(context, facts))
-        RowAction(label: action.label, icon: action.icon, onSelect: action.onSelect),
+        RowAction(
+          label: t('open'),
+          icon: iconOf(ours),
+          isMain: true,
+          onSelect: () => openItem(context, ours, isReplacing: true),
+        ),
+      for (final action in possible)
+        RowAction(label: action.label, icon: action.icon, isMain: action == main, onSelect: action.onSelect),
     ];
     return actions.isEmpty
         ? [RowAction(label: t('about_more'), icon: AppIcons.info, onSelect: () => openAbout(context, item))]

@@ -179,10 +179,11 @@ Future<TestContext> openOutside(
   OutsideServer server, {
   BaseItemDto? item,
   Map<String, Object?> answers = const {},
+  Size? phone,
 }) async {
   final ctx = TestContext(tester, {...server.answers, ...answers});
   await ctx.connectSeerr();
-  await ctx.start();
+  await ctx.start(phone: phone);
   await ctx.openPage(item ?? newOutsideFilm());
   return ctx;
 }

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -148,10 +149,11 @@ Future<TestContext> startWith(
   WidgetTester tester,
   DiscoverServer server, {
   Map<String, Object?> answers = const {},
+  Size? phone,
 }) async {
   final ctx = TestContext(tester, {...server.answers, ...answers});
   await ctx.connectSeerr();
-  await ctx.start();
+  await ctx.start(phone: phone);
   return ctx;
 }
 
