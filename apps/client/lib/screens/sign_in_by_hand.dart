@@ -58,8 +58,9 @@ class _SignInByHandState extends State<SignInByHand> {
   List<UserDto>? _people;
   bool _isUnheard = false;
 
-  /// Whether someone here is on this server already. Then whoever comes to this page wants to add somebody.
-  late bool _isKnown;
+  /// Whether a name and a password are typed on this page. That is so where someone here is on this server already, because
+  /// whoever comes to it then wants to add somebody, and once there was nobody to show. What was typed stays from then on.
+  late bool _hasForm;
   bool _hasCode = true;
   String _notice = '';
   Future<bool>? _search;
@@ -92,7 +93,7 @@ class _SignInByHandState extends State<SignInByHand> {
     final person = server.id == widget.server.id ? widget.person : null;
     _door = ServerDoor(_services, server, person: person);
     _people = null;
-    _isKnown = _services.accounts.addressesOf(server.id) != null;
+    _hasForm = _services.accounts.addressesOf(server.id) != null;
     unawaited(_load());
   }
 
@@ -102,11 +103,16 @@ class _SignInByHandState extends State<SignInByHand> {
 
     unawaited(door.getNotice().then((notice) => take(() => _notice = notice)));
     unawaited(door.hasCode().then((hasCode) => take(() => _hasCode = hasCode)));
-    final people = await door.getPeople().timeout(faceLimit, onTimeout: () => null);
-    take(() {
-      _people = people ?? [?door.returning];
-      _isUnheard = people == null;
-    });
+    final asked = door.getPeople();
+    // Nobody waits longer than that, but whoever a slow server lists later on is still shown.
+    for (final answer in [asked.timeout(faceLimit, onTimeout: () => null), asked]) {
+      final people = await answer;
+      take(() {
+        _isUnheard = people == null;
+        final known = _people = people ?? _people ?? [?door.returning];
+        _hasForm = _hasForm || known.isEmpty;
+      });
+    }
   }
 
   /// Whether this page is what someone looks at.
@@ -233,7 +239,7 @@ class _SignInByHandState extends State<SignInByHand> {
     }
 
     final people = _people;
-    if (_isKnown || (people?.isEmpty ?? false)) {
+    if (_hasForm) {
       return _buildFormPage(others: [...?people?.where(_isMissing)]);
     }
 
@@ -411,7 +417,8 @@ class _SignInFormState extends State<_SignInForm> {
   @override
   void didUpdateWidget(_SignInForm old) {
     super.didUpdateWidget(old);
-    if (widget.person?.hasPassword == false && (old.person?.hasPassword ?? true)) {
+    final hasNoPassword = widget.person?.hasPassword == false && (old.person?.hasPassword ?? true);
+    if (hasNoPassword && _texts.values.last.isEmpty) {
       // They have said already that they want to go in.
       unawaited(_submit());
     }

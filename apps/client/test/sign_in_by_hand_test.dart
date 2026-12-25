@@ -292,6 +292,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('still shows whom a slow server lists later, above what was typed meanwhile', (tester) async {
+      final people = Completer<Object?>();
+      final ctx = await _start(tester, answers: {'GET /Users/Public': people});
+      await ctx.tap('Home');
+      await ctx.settle(faceLimit);
+      await ctx.fill('Name', 'To');
+
+      people.complete([_zed, _amy, _tom]);
+      await ctx.settle();
+
+      await ctx.shoot('late_faces');
+      expect(_textIn(tester, 'Name'), 'To');
+      expect(tester.widgetList<Face>(find.byType(Face)).map((face) => face.name), ['Zed', 'Amy', 'Tom']);
+      await ctx.finish();
+    });
+
     testWidgets('says so when the server is away, and goes on once it is back', (tester) async {
       final ctx = await _start(tester);
       await ctx.tap('Home');
@@ -701,6 +717,22 @@ void main() {
 
       expect(ctx.server.to('/Users/AuthenticateByName').single.uri.host, '10.0.0.2');
       expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('can type on when the server says late that they have no password', (tester) async {
+      final people = Completer<Object?>();
+      final ctx = await startOut(tester, answers: {'GET /Users/Public': people});
+      await ctx.tap('Zed');
+      await ctx.fill('Password', 'p');
+
+      people.complete([
+        {..._zed, 'HasPassword': false},
+      ]);
+      await ctx.settle();
+
+      expect(ctx.server.to('/Users/AuthenticateByName'), isEmpty);
+      expect(_textIn(tester, 'Password'), 'p');
       await ctx.finish();
     });
 
