@@ -11,8 +11,9 @@ import 'toasts.dart';
 import 'way_back.dart';
 
 /// What stands in front of the lower edge of a page: the places of the app, above them what plays, and above that what the
-/// page has there for a while, see [AtLowerEdge]. The page goes on under all of it. To its lists it looks as if the system had that much more there, so they end above it, and nobody else
-/// counts heights. Where a page is low the places stand at its start instead.
+/// page has there for a while, see [AtLowerEdge]. The page goes on under all of it. To its lists it looks as if the system
+/// had that much more there, so they end above it, and nobody else counts heights. Where a page is low the places stand at
+/// its start instead.
 ///
 /// With keys, down leads there from the end of a page. Up and Back lead back.
 class LowerEdge extends StatefulWidget {
