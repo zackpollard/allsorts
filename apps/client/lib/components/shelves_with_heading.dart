@@ -19,12 +19,10 @@ const _headingSpace = 10.0;
 /// A title, what kind of thing it is and the facts.
 const _leastHeading = 112.0;
 
-double _headingTop(BuildContext context) => Room.of(context).topBar + 14;
-
 /// Where the rows begin. The first one always fits on the screen, with the names under its cards. On a low page they
 /// take the place of the heading.
 double _shelvesTop(BuildContext context) {
-  final headingTop = _headingTop(context);
+  final headingTop = Room.of(context).headTop;
   final top = min(340.0, MediaQuery.sizeOf(context).height - ShelfRow.heightFor(context, CardShape.poster));
   final hasHeading = top - headingTop - _headingSpace >= _leastHeading * RoomText.growthOf(context);
   return hasHeading ? top : headingTop;
@@ -110,12 +108,12 @@ class _Highlight extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(child: Backdrop(artwork: item?.backdrop ?? item?.wide)),
-        if (item case final BaseItemDto item when _shelvesTop(context) > _headingTop(context))
+        if (item case final BaseItemDto item when _shelvesTop(context) > Room.of(context).headTop)
           PositionedDirectional(
             start: margins.start,
-            top: _headingTop(context),
+            top: Room.of(context).headTop,
             width: min(660, MediaQuery.sizeOf(context).width - margins.horizontal),
-            height: _shelvesTop(context) - _headingTop(context) - _headingSpace,
+            height: _shelvesTop(context) - Room.of(context).headTop - _headingSpace,
             child: ItemHeading(item: item),
           ),
       ],

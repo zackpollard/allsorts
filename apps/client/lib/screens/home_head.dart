@@ -39,9 +39,7 @@ class HomeHead extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: room.isNarrow ? page.height * _narrowShare : _leastHeight),
       child: Padding(
-        padding: Room.marginsOf(
-          context,
-        ).add(EdgeInsets.only(top: room.isNarrow ? 0 : room.topBar + 14, bottom: _below)),
+        padding: Room.marginsOf(context).add(EdgeInsets.only(top: room.isNarrow ? 0 : room.headTop, bottom: _below)),
         child: item == null ? null : _build(context, item, isNarrow: room.isNarrow),
       ),
     );

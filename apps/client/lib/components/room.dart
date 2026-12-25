@@ -90,6 +90,9 @@ class Room {
     _ => lineTop + Sizes.corner + 8,
   };
 
+  /// Above what a page of the first screen begins with, where that is no row of buttons.
+  double get headTop => topBar + 14;
+
   double get cardGap => isTight ? 12 : Sizes.cardGap;
 
   Size get poster => isTight ? const Size(112, 168) : Sizes.poster;

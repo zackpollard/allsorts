@@ -16,7 +16,7 @@ class FavoritesView extends StatelessWidget {
   Widget build(BuildContext context) {
     final Library library = SessionScope.of(context).library;
     return Padding(
-      padding: EdgeInsets.only(top: Room.of(context).topBar + 14),
+      padding: EdgeInsets.only(top: Room.of(context).headTop),
       child: ShelvesPage(
         focusNode: focusNode,
         load: () async => library.browse.getFavorites(),
