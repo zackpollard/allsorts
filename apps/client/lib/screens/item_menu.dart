@@ -338,6 +338,7 @@ List<RowAction> pageActions(
   BaseItemDto item,
   List<PageAction> actions, {
   List<ItemAction> special = const [],
+  bool isMoreIconOnly = false,
 }) {
   final isNarrow = Room.of(context).isNarrow;
   final ranked = isNarrow
@@ -350,7 +351,12 @@ List<RowAction> pageActions(
   return [
     for (final action in ranked)
       if (!hidden.contains(action)) action.button,
-    ?moreAction(context, item, special: [for (final action in hidden) action.entry, ...special]),
+    ?moreAction(
+      context,
+      item,
+      special: [for (final action in hidden) action.entry, ...special],
+      isIconOnly: isMoreIconOnly,
+    ),
   ];
 }
 

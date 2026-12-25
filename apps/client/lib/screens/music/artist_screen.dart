@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -9,20 +10,28 @@ import '../../components/artwork_image.dart';
 import '../../components/backdrop.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
+import '../../components/link_section.dart';
 import '../../components/load_view.dart';
+import '../../components/reading_page.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
+import '../../components/split_page.dart';
+import '../../components/spoken_heading.dart';
 import '../../components/theme_media.dart';
+import '../../components/whole_words.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../details/related_sections.dart';
+import '../details/story.dart';
+import '../details/under_sky.dart';
 import '../item_menu.dart';
 import '../play_item.dart';
 import 'music_list_view.dart';
 import 'song_list.dart';
+import 'song_sections.dart';
 
 /// An artist, with their songs, albums and music like theirs.
 class ArtistScreen extends StatelessWidget {
@@ -58,6 +67,10 @@ class _ArtistViewState extends State<_ArtistView> {
   static const _headingHeight = 400.0;
   static const _shownSongs = 5;
 
+  /// Above the songs, where everything is as high as it needs to be.
+  static const _headPhoto = 130.0;
+  static const _gap = 14.0;
+
   late final MusicPlayer _music = SessionScope.of(context).music;
   late PagedList<BaseItemDto> _songs = PagedList.of([...widget.page.songs.take(_shownSongs)]);
 
@@ -83,24 +96,42 @@ class _ArtistViewState extends State<_ArtistView> {
     ),
   );
 
-  List<RowAction> _actions() => [
-    if (widget.page.songs.isNotEmpty && canPlayItem(context, _artist)) ...[
-      RowAction(label: t('play'), icon: AppIcons.play, onSelect: () => unawaited(_music.play(_artist))),
-      RowAction(
-        label: t('shuffle'),
-        icon: AppIcons.shuffle,
-        onSelect: () => unawaited(_music.play(_artist, isShuffled: true)),
-      ),
-      RowAction(label: t('instant_mix'), icon: AppIcons.mix, onSelect: () => unawaited(_music.playMix(_artist))),
-    ],
-    if (widget.page.songs.isNotEmpty) RowAction(label: t('all_songs'), icon: AppIcons.queue, onSelect: _openSongs),
-    favoriteButton(context, _artist, isIconOnly: true),
-    ?moreAction(context, _artist, special: queueActions(context, _artist), isIconOnly: true),
-  ];
+  void _playFrom(int index) => unawaited(_music.playAll(widget.page.songs, start: index));
+
+  void _openMenu(int index) => unawaited(showItemMenu(context, widget.page.songs[index], pageId: _artist.id));
+
+  List<RowAction> _actions() =>
+      pageActions(context, _artist, isMoreIconOnly: true, special: queueActions(context, _artist), [
+        if (widget.page.songs.isNotEmpty && canPlayItem(context, _artist)) ...[
+          PageAction(
+            RowAction(
+              label: t('play'),
+              icon: AppIcons.play,
+              isMain: true,
+              onSelect: () => unawaited(_music.play(_artist)),
+            ),
+          ),
+          PageAction(
+            RowAction(
+              label: t('shuffle'),
+              icon: AppIcons.shuffle,
+              onSelect: () => unawaited(_music.play(_artist, isShuffled: true)),
+            ),
+          ),
+          PageAction(
+            RowAction(label: t('instant_mix'), icon: AppIcons.mix, onSelect: () => unawaited(_music.playMix(_artist))),
+          ),
+        ],
+        // Below the songs there is a way to it as well, where there is no room for the button.
+        if (widget.page.songs.isNotEmpty)
+          PageAction(RowAction(label: t('all_songs'), icon: AppIcons.queue, onSelect: _openSongs), isLater: true),
+        PageAction(favoriteButton(context, _artist, isIconOnly: true), entry: favoriteAction(context, _artist)),
+      ]);
 
   @override
   Widget build(BuildContext context) {
     final page = widget.page;
+    final isAmple = Room.of(context).isAmple;
     return Stack(
       children: [
         Positioned.fill(child: Backdrop(artwork: _artist.backdrop)),
@@ -108,9 +139,13 @@ class _ArtistViewState extends State<_ArtistView> {
         Positioned.fill(
           child: SectionColumn(
             peek: 60,
+            isLazy: !isAmple,
+            startId: 'actions',
             sections: [
-              Section(id: 'heading', height: _headingHeight, builder: _buildHeading),
-              if (page.songs.isNotEmpty)
+              if (isAmple) Section(id: 'actions', height: _headingHeight, builder: _buildHeading) else ..._tops(),
+              if (!isAmple)
+                ..._songLines()
+              else if (page.songs.isNotEmpty)
                 Section(
                   id: 'songs',
                   height: ShelfTitle.heightOf(context) + _songs.total! * SongList.rowHeightOf(context) + 20,
@@ -153,6 +188,108 @@ class _ArtistViewState extends State<_ArtistView> {
   /// All of these are by the same artist, so the year says more.
   Caption _captionWithYear(BaseItemDto album) => (title: album.name ?? '', detail: album.productionYear?.toString());
 
+  /// Everything above the songs, each as high as it needs to be.
+  List<Section> _tops() => [
+    Section.flowing(id: 'heading', canFocus: _hasStory, builder: (node, {required isAutofocused}) => _buildHead(node)),
+    Section.flowing(
+      id: 'actions',
+      isAttached: true,
+      builder: (node, {required isAutofocused}) => Padding(
+        padding: Room.marginsOf(context).copyWith(bottom: _gap),
+        child: ButtonRow(kind: RowKind.actions, focusNode: node, isAutofocused: isAutofocused, actions: _actions()),
+      ),
+    ),
+  ];
+
+  bool get _hasStory => _artist.overview?.isNotEmpty ?? false;
+
+  Widget _buildHead(FocusNode node) => Padding(
+    padding: Room.marginsOf(context, inset: Story.inset).copyWith(bottom: _hasStory ? 6 : _gap),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        _underPicture(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Story.inset),
+            child: SplitHead(
+              picture: (widest) => _photo(min(_headPhoto, widest)),
+              words: SpokenHeading(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    WholeWords(_artist.name ?? '', style: TextStyles.display, maxLines: 3),
+                    if (_artist.genres.isNotEmpty) Text(_genres, style: TextStyles.small),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (_hasStory)
+          Story(
+            text: _artist.overview,
+            lineCount: Room.of(context).isLow ? 2 : 3,
+            focusNode: node,
+            onSelect: () => openReadingPage(
+              context,
+              title: _artist.name ?? '',
+              children: [Text(_artist.overview!, style: TextStyles.body)],
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// Without one there is nothing to be seen above the photo.
+  Widget _underPicture(Widget head) => _artist.backdrop == null
+      ? Padding(
+          padding: EdgeInsets.only(top: Room.of(context).titleTop),
+          child: head,
+        )
+      : UnderSky(child: head);
+
+  String get _genres => _artist.genres.take(3).join(', ');
+
+  Widget _photo(double size) => ClipOval(
+    child: SizedBox.square(
+      dimension: size,
+      child: ArtworkImage(artwork: _artist.poster, width: size, icon: AppIcons.person),
+    ),
+  );
+
+  /// The first songs as lines of the page, and the way to all of them.
+  List<Section> _songLines() {
+    final songs = widget.page.songs;
+    return [
+      if (songs.isNotEmpty) ...[
+        Section(
+          id: 'songs',
+          height: ShelfTitle.heightOf(context),
+          canFocus: false,
+          builder: (_, {required isAutofocused}) => ShelfTitle(t('songs'), isActive: false),
+        ),
+        ...songSections(
+          context,
+          songs: [...songs.take(_shownSongs)],
+          hasArtists: false,
+          hasAlbums: true,
+          onSelect: _playFrom,
+          onHold: _openMenu,
+        ),
+        if (songs.length > _shownSongs && Room.of(context).isNarrow)
+          linkSection(context, id: 'all-songs', text: t('all_songs'), onSelect: _openSongs),
+        Section(
+          id: 'songs-end',
+          height: _gap,
+          canFocus: false,
+          builder: (_, {required isAutofocused}) => const SizedBox(),
+        ),
+      ],
+    ];
+  }
+
   Widget _buildHeading(FocusNode node, {required bool isAutofocused}) {
     final overview = _artist.overview ?? '';
     return Padding(
@@ -166,12 +303,7 @@ class _ArtistViewState extends State<_ArtistView> {
             child: Row(
               spacing: 32,
               children: [
-                ClipOval(
-                  child: SizedBox.square(
-                    dimension: _photoSize,
-                    child: ArtworkImage(artwork: _artist.poster, width: _photoSize, icon: AppIcons.person),
-                  ),
-                ),
+                _photo(_photoSize),
                 Flexible(
                   child: SizedBox(
                     width: 640,
@@ -187,7 +319,7 @@ class _ArtistViewState extends State<_ArtistView> {
                         ),
                         if (_artist.genres.isNotEmpty) ...[
                           const SizedBox(height: 8),
-                          Text(_artist.genres.take(3).join(', '), style: TextStyles.small),
+                          Text(_genres, style: TextStyles.small),
                         ],
                         if (overview.isNotEmpty) ...[
                           const SizedBox(height: 10),
@@ -200,7 +332,7 @@ class _ArtistViewState extends State<_ArtistView> {
               ],
             ),
           ),
-          ButtonRow(focusNode: node, isAutofocused: isAutofocused, actions: _actions()),
+          ButtonRow(kind: RowKind.actions, focusNode: node, isAutofocused: isAutofocused, actions: _actions()),
         ],
       ),
     );
@@ -221,8 +353,8 @@ class _ArtistViewState extends State<_ArtistView> {
           hasAlbums: true,
           hasArtists: false,
           padding: Room.marginsOf(context, inset: SongRow.inset),
-          onSelect: (index) => unawaited(_music.playAll(widget.page.songs, start: index)),
-          onHold: (index) => unawaited(showItemMenu(context, widget.page.songs[index], pageId: _artist.id)),
+          onSelect: _playFrom,
+          onHold: _openMenu,
         ),
       ),
     ],

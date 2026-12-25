@@ -6,7 +6,6 @@ import 'package:client/components/button_tiles.dart';
 import 'package:client/components/desk_field.dart';
 import 'package:client/components/face.dart';
 import 'package:client/components/digit_pad.dart';
-import 'package:client/components/item_card.dart';
 import 'package:client/components/load_view.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/icons.dart';
@@ -14,7 +13,6 @@ import 'package:client/input/remote.dart';
 import 'package:client/screens/form_screen.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/music_list_view.dart';
-import 'package:client/screens/open_item.dart';
 import 'package:client/screens/pin_screen.dart';
 import 'package:client/screens/player/cover.dart';
 import 'package:client/screens/remote/remote_pad.dart';
@@ -147,9 +145,10 @@ void main() {
       },
       (ctx) async {
         final artist = BaseItemDto(const {'Id': 'ar1', 'Name': 'Ada', 'Type': 'MusicArtist'});
-        openItem(ctx.tester.element(find.byType(ItemCard, skipOffstage: false).first), artist);
+        const query = MusicQuery(MusicKind.songs, artistId: 'ar1');
+        final page = screenRoute<void>(MusicListScreen(query: query, title: 'Ada', whole: artist));
+        unawaited(Navigator.of(home(ctx.tester)).push(page));
         await ctx.settle();
-        await ctx.press([right, right, right, select]);
       },
       page: find.byType(MusicListScreen),
       what: find.descendant(of: find.byType(ButtonRow), matching: find.byType(Pressable)),

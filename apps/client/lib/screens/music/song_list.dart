@@ -183,7 +183,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
 
   void _measure() {
     _rowHeight = SongList.rowHeightOf(context);
-    _headingHeight = 46 * RoomText.growthOf(context);
+    _headingHeight = SongHeading.heightOf(context);
     _scroll.lower = WithinEdges.lowerOf(context);
     final padding = widget.padding ?? Room.marginsOf(context, inset: SongRow.inset).copyWith(bottom: 40);
     _padding = padding.resolve(Directionality.of(context)) + EdgeInsets.only(bottom: _scroll.lower);
@@ -442,12 +442,7 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  height: _headingHeight,
-                  alignment: AlignmentDirectional.bottomStart,
-                  padding: const EdgeInsetsDirectional.only(start: SongRow.inset, bottom: 8),
-                  child: Text(heading, style: TextStyles.label.copyWith(color: Palette.textMuted)),
-                ),
+                SizedBox(height: _headingHeight, child: SongHeading(heading)),
                 SizedBox(height: _rowHeight, child: tappable),
               ],
             );
@@ -506,6 +501,22 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
           )
         : row;
   }
+}
+
+/// Above some songs of a list, such as those of a disc.
+class SongHeading extends StatelessWidget {
+  const SongHeading(this.title, {super.key});
+
+  static double heightOf(BuildContext context) => 46 * RoomText.growthOf(context);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    alignment: AlignmentDirectional.bottomStart,
+    padding: const EdgeInsetsDirectional.only(start: SongRow.inset, bottom: 8),
+    child: Text(title, style: TextStyles.label.copyWith(color: Palette.textMuted)),
+  );
 }
 
 /// Builds again only when the highlight comes to this row or leaves it.
@@ -657,9 +668,10 @@ class SongRow extends StatelessWidget {
                             )
                           : null,
                     ),
-                  if (!_isVideo && hasLength)
-                    SizedBox(
+                  if (!_isVideo && hasLength && !(room.isTight && RoomText.isLarge(context)))
+                    Container(
                       width: room.isTight ? null : 60,
+                      padding: EdgeInsetsDirectional.only(start: room.isTight ? 10 : 0),
                       child: Text(
                         song.runtime == null ? '' : formatClock(song.runtime!),
                         textAlign: TextAlign.end,
