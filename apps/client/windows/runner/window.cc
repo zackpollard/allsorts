@@ -191,6 +191,10 @@ void Window::LeaveNow() {
 void Window::StartAnew() {
   sleep_->Begin();
   wait_for_graphics(is_leaving_);
+  if (!is_leaving_) {
+    // Whoever had the window back meanwhile, or woke the PC, has the film on again.
+    sleep_->Begin();
+  }
   // Someone may have closed it meanwhile.
   if (is_leaving_) {
     return;
