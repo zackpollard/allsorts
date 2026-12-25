@@ -41,7 +41,7 @@ class Description(unittest.TestCase):
     def test_has_every_package_of_the_version_and_nothing_else(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = pathlib.Path(folder)
-            for name in ("allsorts-0.2.0.apk", "allsorts-0.2.0-x86_64.AppImage", "allsorts-0.1.0.apk", "allsorts.apk"):
+            for name in ("everyfin-0.2.0.apk", "everyfin-0.2.0-x86_64.AppImage", "everyfin-0.1.0.apk", "everyfin.apk"):
                 (folder / name).write_bytes(b"abc")
 
             self.assertEqual(
@@ -51,7 +51,7 @@ class Description(unittest.TestCase):
                     "news": "News.",
                     "files": {
                         name: {"size": 3, "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"}
-                        for name in ("allsorts-0.2.0-x86_64.AppImage", "allsorts-0.2.0.apk")
+                        for name in ("everyfin-0.2.0-x86_64.AppImage", "everyfin-0.2.0.apk")
                     },
                 },
             )

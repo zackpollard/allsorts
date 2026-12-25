@@ -261,7 +261,7 @@ void main() {
       sut.step.listen((step) => step is VersionLoading ? steps.add(step.percent) : null);
 
       await sut.install();
-      expect(page.opened, ['allsorts-0.2.0.apk']);
+      expect(page.opened, ['everyfin-0.2.0.apk']);
       expect(steps, [0, 75, 100]);
       expect(sut.step.value, isA<VersionReady>());
 
@@ -284,7 +284,7 @@ void main() {
       installer.facts = _facts(version: '0.2.1');
 
       await sut.install();
-      expect(page.opened, ['allsorts-0.2.1.apk']);
+      expect(page.opened, ['everyfin-0.2.1.apk']);
       expect('${sut.step.value!.release.version}', '0.2.1');
       expect(sut.step.value, isA<VersionReady>());
     });

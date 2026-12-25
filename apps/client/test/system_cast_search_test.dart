@@ -220,7 +220,7 @@ void main() {
   }
 
   for (final (host, pattern) in [
-    ('android/app/src/main/kotlin/io/github/zackpollard/allsorts/CastSearch.kt', r'"(\w+)" to it\.'),
+    ('android/app/src/main/kotlin/io/github/zackpollard/everyfin/CastSearch.kt', r'"(\w+)" to it\.'),
     ('apple/CastSearch.swift', r'"(\w+)": \$0\.'),
   ]) {
     test('${host.split('/').last} has the names that are read here', () {

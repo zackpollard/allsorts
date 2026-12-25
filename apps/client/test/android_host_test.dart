@@ -53,7 +53,7 @@ void main() {
     final signs = {
       for (final sign in RegExp(
         r'"(\w+)" to R\.drawable\.(\w+)',
-      ).allMatches(read('kotlin/io/github/zackpollard/allsorts/Shelves.kt')))
+      ).allMatches(read('kotlin/io/github/zackpollard/everyfin/Shelves.kt')))
         sign[1]!: read('res/drawable/${sign[2]}.xml'),
     };
     const headings = {
@@ -103,7 +103,7 @@ void main() {
     final named = findAll('<package android:name="([^"]+)"', manifest);
     final opened = RegExp(
       r'YOUTUBE = listOf\((.*)\)',
-    ).firstMatch(File('android/app/src/main/kotlin/io/github/zackpollard/allsorts/Device.kt').readAsStringSync())![1]!;
+    ).firstMatch(File('android/app/src/main/kotlin/io/github/zackpollard/everyfin/Device.kt').readAsStringSync())![1]!;
 
     expect(named, findAll('"([^"]+)"', opened));
   });
@@ -124,7 +124,7 @@ void main() {
   });
 
   test('is put away by Back on the first page and never ended, also where the system does that by itself', () {
-    final page = read('kotlin/io/github/zackpollard/allsorts/MainActivity.kt');
+    final page = read('kotlin/io/github/zackpollard/everyfin/MainActivity.kt');
 
     for (final way in ['popSystemNavigator', 'finishAfterTransition']) {
       expect(page, matches('override fun $way\\(\\)[^}]*moveTaskToBack\\(true\\)'));
@@ -132,7 +132,7 @@ void main() {
   });
 
   test('goes by the touchscreen that is there, and not by one that a box at a TV only names', () {
-    final kind = read('kotlin/io/github/zackpollard/allsorts/Kind.kt');
+    final kind = read('kotlin/io/github/zackpollard/everyfin/Kind.kt');
 
     expect(kind, contains('.touchscreen != Configuration.TOUCHSCREEN_NOTOUCH'));
     expect(kind, isNot(contains('FEATURE_TOUCHSCREEN')));

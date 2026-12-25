@@ -1,6 +1,6 @@
 # Compared with the official app
 
-What the official Jellyfin app can do, and what Allsorts does on a TV. "Yes" means built and tested here. How it has to behave stands in [requirements.md](requirements.md). A new client copies this table and fills in its own column.
+What the official Jellyfin app can do, and what Everyfin does on a TV. "Yes" means built and tested here. How it has to behave stands in [requirements.md](requirements.md). A new client copies this table and fills in its own column.
 
 ## Watching
 

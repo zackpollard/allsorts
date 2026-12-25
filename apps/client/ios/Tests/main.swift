@@ -83,7 +83,7 @@ private func testWatch() {
 
   /// Everything stays on this Mac, so nobody at home hears of it.
   private func testServiceSearch() {
-    let kind = "_allsorts-test._tcp"
+    let kind = "_everyfin-test._tcp"
     var reports: [ServiceSearch.Report] = []
     var sut: ServiceSearch? = ServiceSearch(for: kind, in: onlyHere, isAppInUse: { true }) { reports.append($0) }
     listen(for: .there([])) { reports }
@@ -96,12 +96,12 @@ private func testWatch() {
     var record: DNSRecordRef?
     let address: [UInt8] = [192, 0, 2, 7]
     DNSServiceRegisterRecord(
-      line, &record, DNSServiceFlags(kDNSServiceFlagsUnique), onlyHere, "allsorts-test.local.",
+      line, &record, DNSServiceFlags(kDNSServiceFlagsUnique), onlyHere, "everyfin-test.local.",
       UInt16(kDNSServiceType_A), UInt16(kDNSServiceClass_IN), 4, address, 120, noAnswer, nil)
     let texts = Array("\u{4}id=1\u{9}fn=Ki=tch\u{4}ID=2\u{2}rs".utf8)
     var service: DNSServiceRef?
     DNSServiceRegister(
-      &service, 0, onlyHere, "One · two", kind, nil, "allsorts-test.local.", UInt16(8009).bigEndian,
+      &service, 0, onlyHere, "One · two", kind, nil, "everyfin-test.local.", UInt16(8009).bigEndian,
       UInt16(texts.count), texts, nil, nil)
     let offer = Offer(addresses: ["192.0.2.7"], port: 8009, texts: ["id": "1", "fn": "Ki=tch", "rs": ""])
     listen(for: .there([offer])) { reports }
@@ -114,7 +114,7 @@ private func testWatch() {
     let count = reports.count
     sut = nil
     DNSServiceRegister(
-      &service, 0, onlyHere, "Three", kind, nil, "allsorts-test.local.", UInt16(8009).bigEndian, 0, nil, nil, nil)
+      &service, 0, onlyHere, "Three", kind, nil, "everyfin-test.local.", UInt16(8009).bigEndian, 0, nil, nil, nil)
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
     expect("nothing is heard once nobody keeps it", reports.count, count)
     expect("and the search is gone", sut == nil, true)

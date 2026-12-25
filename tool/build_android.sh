@@ -26,10 +26,10 @@ if [[ -n ${ANDROID_KEYS:-} ]]; then
 fi
 # What Gradle fetches, and the key for trying, stay for the next time.
 docker run --rm --user "$(id -u):$(id -g)" \
-  -v "$copy:/allsorts" -v "$OFFICIAL_FLUTTER_ROOT:$OFFICIAL_FLUTTER_ROOT" -v "$PUB_CACHE:$PUB_CACHE" -v "$home:/home/builder" \
+  -v "$copy:/everyfin" -v "$OFFICIAL_FLUTTER_ROOT:$OFFICIAL_FLUTTER_ROOT" -v "$PUB_CACHE:$PUB_CACHE" -v "$home:/home/builder" \
   -e HOME=/home/builder -e GRADLE_USER_HOME=/home/builder/gradle -e ANDROID_USER_HOME=/home/builder/android \
   -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true -e APP_SUFFIX="$suffix" -e GRADLE_OPTS -e CHECKSUMS \
-  "${keys[@]}" -w /allsorts/apps/client "$android_image" bash -euc '
+  "${keys[@]}" -w /everyfin/apps/client "$android_image" bash -euc '
     flutter=$1; shift
     "$flutter" pub get --enforce-lockfile
     gradle() {
@@ -50,7 +50,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 if [[ ${CHECKSUMS:-} == new ]]; then
   cp "$copy/apps/client/android/gradle/verification-metadata.xml" "$root/apps/client/android/gradle/"
 fi
-package=$root/apps/client/build/android/allsorts${suffix:+-$suffix}.apk
+package=$root/apps/client/build/android/everyfin${suffix:+-$suffix}.apk
 mkdir -p "$(dirname "$package")"
 cp "$copy/apps/client/build/app/outputs/flutter-apk/app-release.apk" "$package"
 ls -l "$package"

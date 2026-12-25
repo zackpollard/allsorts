@@ -692,7 +692,7 @@ void main() {
 
       await ctx.back();
 
-      expect(find.text('Close Allsorts?'), findsOneWidget);
+      expect(find.text('Close Everyfin?'), findsOneWidget);
       expect(ctx.platform.exits, 0);
       await ctx.finish();
     });

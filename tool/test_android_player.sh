@@ -8,7 +8,7 @@ source "$(dirname "$0")/env.sh"
 device=$1
 port=${VIDEO_PORT:-8917}
 videos=$root/.toolchain/test-videos
-app=io.github.zackpollard.allsorts.players
+app=io.github.zackpollard.everyfin.players
 limit=600
 
 "$root/tool/make_test_videos.sh" "$videos"
@@ -19,9 +19,9 @@ APP_SUFFIX=players "$root/tool/build_android.sh" --target test/players/media3_ap
 python3 -m http.server "$port" --bind 127.0.0.1 --directory "$videos" >/dev/null 2>&1 &
 trap 'kill $!; adb -s "$device" uninstall $app >/dev/null; adb -s "$device" reverse --remove tcp:$port' EXIT
 adb -s "$device" reverse "tcp:$port" "tcp:$port" >/dev/null
-adb -s "$device" install -r "$root/apps/client/build/android/allsorts-players.apk" >/dev/null
+adb -s "$device" install -r "$root/apps/client/build/android/everyfin-players.apk" >/dev/null
 adb -s "$device" logcat -c
-adb -s "$device" shell am start -n "$app/io.github.zackpollard.allsorts.MainActivity" >/dev/null
+adb -s "$device" shell am start -n "$app/io.github.zackpollard.everyfin.MainActivity" >/dev/null
 # What the tests print comes with the name of Flutter, and ends with one of these.
 for ((waited = 0; waited < limit; waited += 2)); do
   sleep 2

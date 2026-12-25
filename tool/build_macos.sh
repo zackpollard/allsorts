@@ -5,12 +5,12 @@
 # its own, that reports to tool/device/bridge.py. APP_SUFFIX=rig names another one.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
-name=Allsorts
+name=Everyfin
 if [[ -n ${DEV_BRIDGE:-} ]]; then
   suffix=${APP_SUFFIX:-dev}
   name="$name ($suffix)"
   # Flutter hands these on to Xcode.
-  export FLUTTER_XCODE_PRODUCT_NAME=$name FLUTTER_XCODE_PRODUCT_BUNDLE_IDENTIFIER=io.github.zackpollard.allsorts.$suffix
+  export FLUTTER_XCODE_PRODUCT_NAME=$name FLUTTER_XCODE_PRODUCT_BUNDLE_IDENTIFIER=io.github.zackpollard.everyfin.$suffix
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
 fi
 "$root/tool/build_mac_player.sh"
@@ -50,7 +50,7 @@ if [[ -z ${DEV_BRIDGE:-} ]]; then
   mkdir "$image"
   ln -s /Applications "$image/Applications"
   ditto "$app" "$image/$name.app"
-  hdiutil create -quiet -srcfolder "$image" -volname "$name" -fs HFS+ -format ULMO "$folder/allsorts-$version.dmg"
+  hdiutil create -quiet -srcfolder "$image" -volname "$name" -fs HFS+ -format ULMO "$folder/everyfin-$version.dmg"
   rm -r "$image"
 fi
 du -sh "$folder"/*

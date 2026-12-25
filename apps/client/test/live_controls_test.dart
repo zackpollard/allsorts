@@ -119,7 +119,7 @@ void main() {
       testWidgets(name, (tester) async {
         final ctx = await watch(LiveTvServer(tester));
         final last = ctx.server.answers['POST /Sessions/Playing/Stopped'] = Completer<Object?>();
-        while (find.text('Close Allsorts?').evaluate().isEmpty) {
+        while (find.text('Close Everyfin?').evaluate().isEmpty) {
           await ctx.back();
         }
 

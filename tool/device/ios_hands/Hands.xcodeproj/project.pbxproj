@@ -89,7 +89,7 @@
 			buildSettings = {
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.zackpollard.allsorts.hands;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.zackpollard.everyfin.hands;
 				PRODUCT_NAME = Hands;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = iphonesimulator;

@@ -11,13 +11,13 @@ typedef _Answer = FutureOr<void> Function(HttpRequest request);
 
 void main() {
   const newest = '/releases/latest/download/newest.json';
-  const file = '/releases/download/v0.2.0/allsorts-0.2.0.apk';
+  const file = '/releases/download/v0.2.0/everyfin-0.2.0.apk';
   const release = Release(version: VersionNumber(0, 2, 0));
   final described = {
     'version': '0.2.0',
     'news': 'Films start sooner.',
     'files': {
-      'allsorts-0.2.0.apk': {'size': 3000, 'sha256': 'a' * 64},
+      'everyfin-0.2.0.apk': {'size': 3000, 'sha256': 'a' * 64},
     },
   };
   late HttpServer server;
@@ -64,7 +64,7 @@ void main() {
   Matcher isUnavailable(String because) =>
       throwsA(isA<ReleasesUnavailable>().having((error) => error.reason, 'reason', contains(because)));
 
-  Future<int> load() => sut.open(release, 'allsorts-0.2.0.apk').fold(0, (length, chunk) => length + chunk.length);
+  Future<int> load() => sut.open(release, 'everyfin-0.2.0.apk').fold(0, (length, chunk) => length + chunk.length);
 
   test('says which version is the newest, wherever the page leads for that', () async {
     answers[newest] = lead('https://localhost:${server.port}/files/newest.json');
@@ -74,7 +74,7 @@ void main() {
 
     expect('${found.version}', '0.2.0');
     expect(found.news, 'Films start sooner.');
-    expect(found.files['allsorts-0.2.0.apk']!.size, 3000);
+    expect(found.files['everyfin-0.2.0.apk']!.size, 3000);
   });
 
   test('says nothing about who is asking, and sends back no cookie', () async {
@@ -92,7 +92,7 @@ void main() {
       final headers = <String>[];
       request.headers.forEach((name, _) => headers.add(name));
       expect(headers, unorderedEquals(['user-agent', 'host', 'accept-encoding']));
-      expect(request.headers.value('user-agent'), 'Allsorts');
+      expect(request.headers.value('user-agent'), 'Everyfin');
       expect(request.uri.query, isEmpty);
     }
   });
@@ -189,7 +189,7 @@ void main() {
       ended.complete();
     };
 
-    await sut.open(release, 'allsorts-0.2.0.apk').first;
+    await sut.open(release, 'everyfin-0.2.0.apk').first;
     await ended.future;
   });
 }

@@ -11,7 +11,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/player.XXXXXX")
 [ -n "${KEEP_WORK:-}" ] || trap 'rm -rf "$work"' EXIT
 # The libraries keep the place they were made for in their texts, and that is nobody's business. So they are made for one
 # that does not exist.
-prefix=/allsorts
+prefix=/everyfin
 export DESTDIR=$work/root
 made=$DESTDIR$prefix
 # The oldest macOS that the app runs on.

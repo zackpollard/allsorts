@@ -136,7 +136,7 @@ void main() {
     await pressWith(ctx, null, _escape);
 
     expect(ctx.platform.exits, 0);
-    expect(find.text('Close Allsorts?'), findsNothing);
+    expect(find.text('Close Everyfin?'), findsNothing);
     await ctx.finish();
   });
 
@@ -157,7 +157,7 @@ void main() {
 
     expect(ctx.isHighlighted('Home'), isFalse);
     expect(ctx.platform.exits, 0);
-    expect(find.text('Close Allsorts?'), findsNothing);
+    expect(find.text('Close Everyfin?'), findsNothing);
     await ctx.finish();
   });
 

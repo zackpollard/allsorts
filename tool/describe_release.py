@@ -21,7 +21,7 @@ def find_news(text, version):
 
 
 def describe(folder, version, news):
-    packages = sorted(folder.glob(f"allsorts-{version}*"))
+    packages = sorted(folder.glob(f"everyfin-{version}*"))
     if not packages:
         raise ValueError(f"No package of {version} in {folder}")
     return {

@@ -29,7 +29,7 @@ assets/flutter_assets/shaders/ink_sparkle.frag
 assets/flutter_assets/shaders/stretch_effect.frag
 classes.dex
 com.amazon.permission.media.session.voicecommandcontrol
-io.github.zackpollard.allsorts.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+io.github.zackpollard.everyfin.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 kotlin-tooling-metadata.json
 kotlin/annotation/annotation.kotlin_builtins
 kotlin/collections/collections.kotlin_builtins

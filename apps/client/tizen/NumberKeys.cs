@@ -31,7 +31,7 @@ namespace Runner
             catch (Exception error) when (error is DllNotFoundException || error is EntryPointNotFoundException)
             {
                 // On such a TV, numbers can still be typed on the screen.
-                Tizen.Log.Warn("Allsorts", error.Message);
+                Tizen.Log.Warn("Everyfin", error.Message);
             }
         }
 

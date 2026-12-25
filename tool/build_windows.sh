@@ -2,12 +2,12 @@
 # Builds the app for Windows, on a PC with Windows that this one reaches with ssh, and brings back the zip and the
 # installer: WINDOWS_PC=name@address tool/build_windows.sh [arguments for the build]
 # They land in apps/client/build/windows. Over there everything stays in one folder: WINDOWS_FOLDER, or else
-# allsorts-build in the home of whoever signs in. tool/build_windows.ps1 does the work, and says what that PC has to have.
+# everyfin-build in the home of whoever signs in. tool/build_windows.ps1 does the work, and says what that PC has to have.
 # DEV_BRIDGE and APP_SUFFIX are the same as for tool/build_linux.sh.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 : "${WINDOWS_PC:?says where to build, as ssh knows it}"
-folder=${WINDOWS_FOLDER:-allsorts-build}
+folder=${WINDOWS_FOLDER:-everyfin-build}
 
 # Whatever its command line would make of quotes and spaces.
 run_there() {
@@ -34,6 +34,6 @@ run_there "\$env:WINDOWS_TOOLCHAIN = Join-Path (Resolve-Path $(quote "$folder"))
 
 out=$root/apps/client/build/windows
 mkdir -p "$out"
-rm -f "$out"/allsorts-*
-scp -q "$WINDOWS_PC:$folder/src/apps/client/build/windows/allsorts-*" "$out/"
-du -h --apparent-size "$out"/allsorts-*
+rm -f "$out"/everyfin-*
+scp -q "$WINDOWS_PC:$folder/src/apps/client/build/windows/everyfin-*" "$out/"
+du -h --apparent-size "$out"/everyfin-*

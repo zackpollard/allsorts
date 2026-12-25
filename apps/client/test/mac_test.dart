@@ -93,7 +93,7 @@ void main() {
       await loadStrings();
 
       final texts = shown.last.arguments as Map;
-      expect((shown.last.method, texts['quit'], texts['search']), ('show', 'Quit Allsorts', 'Search'));
+      expect((shown.last.method, texts['quit'], texts['search']), ('show', 'Quit Everyfin', 'Search'));
     });
 
     test('names the first zoom level as the settings do', () async {

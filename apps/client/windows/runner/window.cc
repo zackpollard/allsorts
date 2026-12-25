@@ -80,7 +80,7 @@ Window::Window(int show) : show_(show) {
   WNDCLASS kind = {};
   kind.lpfnWndProc = OnMessage;
   kind.hInstance = program;
-  kind.hIcon = LoadIcon(program, MAKEINTRESOURCE(IDI_ALLSORTS));
+  kind.hIcon = LoadIcon(program, MAKEINTRESOURCE(IDI_EVERYFIN));
   kind.hCursor = LoadCursor(nullptr, IDC_ARROW);
   kind.hbrBackground = CreateSolidBrush(kBackground);
   kind.lpszClassName = APPLICATION_ID;

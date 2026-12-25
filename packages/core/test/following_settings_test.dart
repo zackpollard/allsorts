@@ -12,7 +12,7 @@ const _account = 's1/u1';
 /// Keeps what is sent, as Jellyfin does.
 class _Server extends FakeServer {
   _Server() {
-    answers['GET $_path'] = () => {'Id': 'x', 'Client': 'allsorts', 'CustomPrefs': kept};
+    answers['GET $_path'] = () => {'Id': 'x', 'Client': 'everyfin', 'CustomPrefs': kept};
     answers['POST $_path'] = (ApiRequest request) {
       kept = ((request.body! as Map<String, Object?>)['CustomPrefs']! as Map).cast();
       return null;

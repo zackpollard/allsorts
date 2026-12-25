@@ -2,9 +2,9 @@
 cmake_minimum_required(VERSION 3.18)
 project(runner LANGUAGES C CXX)
 
-set(BINARY_NAME "allsorts")
-set(APPLICATION_ID "io.github.zackpollard.allsorts")
-set(APPLICATION_NAME "Allsorts")
+set(BINARY_NAME "everyfin")
+set(APPLICATION_ID "io.github.zackpollard.everyfin")
+set(APPLICATION_NAME "Everyfin")
 # Another copy beside the real one, with settings of its own, as tool/build_linux.sh makes for development.
 if(NOT "$ENV{APP_SUFFIX}" STREQUAL "")
   string(APPEND APPLICATION_ID ".$ENV{APP_SUFFIX}")
@@ -60,7 +60,7 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" COMPONENT Runtime)
 
 # How desktops find the app and its icon, for packages of it.
-configure_file("allsorts.desktop.in" "${APPLICATION_ID}.desktop" @ONLY)
+configure_file("everyfin.desktop.in" "${APPLICATION_ID}.desktop" @ONLY)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${APPLICATION_ID}.desktop"
   DESTINATION "${INSTALL_BUNDLE_SHARE_DIR}/applications" COMPONENT Runtime)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../../docs/icon.svg"

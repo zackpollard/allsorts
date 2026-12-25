@@ -15,8 +15,8 @@ add_executable(${BINARY_NAME} WIN32
   "video_layer.cc"
   "window.cc"
   "window_place.cc"
-  "allsorts.rc"
-  "allsorts.manifest"
+  "everyfin.rc"
+  "everyfin.manifest"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 apply_standard_settings(${BINARY_NAME})

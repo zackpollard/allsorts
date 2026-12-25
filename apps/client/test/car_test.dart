@@ -96,7 +96,7 @@ void main() {
     ctx.platform.car!.value = CarState.driving;
     await ctx.settle();
 
-    expect(find.text('Allsorts is back on this screen once you have parked'), findsOneWidget);
+    expect(find.text('Everyfin is back on this screen once you have parked'), findsOneWidget);
     expect(_video, findsNothing);
     expect(_listening, findsNothing);
     expect(find.byType(NowPlayingScreen, skipOffstage: false), findsOneWidget);

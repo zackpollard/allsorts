@@ -69,7 +69,7 @@ void main() {
     final ctx = TestContext(tester, const {});
     ctx.platform.refusal = SearchRefused(openSettings: () async => opened++);
     await ctx.start(isSignedIn: false);
-    expect(find.text('This TV keeps Allsorts from your home network'), findsOneWidget);
+    expect(find.text('This TV keeps Everyfin from your home network'), findsOneWidget);
     expect(find.text(_nobody), findsNothing);
     await ctx.shoot('connect_refused');
 

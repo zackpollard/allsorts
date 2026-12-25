@@ -13,7 +13,7 @@ void main() {
       'http://server/a?next=%2Fb%3Fapi_key%3D$secret%26c%3D1',
       'http://$secret:$secret@server/a',
       'https://$secret@server:8920/a?b=c@d',
-      'Authorization: MediaBrowser Client="Allsorts", DeviceId="d", Token="$secret"',
+      'Authorization: MediaBrowser Client="Everyfin", DeviceId="d", Token="$secret"',
       '{Authorization: MediaBrowser Token=$secret, Accept: */*}',
       'authorization: Bearer $secret.$secret',
       'Authorization: Basic $secret=',
@@ -191,7 +191,7 @@ void main() {
     );
 
     final text = writeReport(
-      app: 'Allsorts 1.0',
+      app: 'Everyfin 1.0',
       device: 'TV 55, software 1.2',
       server: '12.4.0',
       capabilities: capabilities,
@@ -200,7 +200,7 @@ void main() {
     );
 
     expect(text.split('\n'), [
-      'Allsorts 1.0 on TV 55, software 1.2',
+      'Everyfin 1.0 on TV 55, software 1.2',
       'with Jellyfin 12.4.0',
       'Written at 2026-12-22T20:14:00, which is 2026-12-22T20:14:00 UTC',
       'The device has the time wrong, or does not know where it is',

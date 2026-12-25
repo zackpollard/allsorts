@@ -15,16 +15,16 @@ val suffix = wish("APP_SUFFIX")
 val keyFolder = wish("ANDROID_KEYS")?.let(::File)
 
 android {
-    namespace = "io.github.zackpollard.allsorts"
+    namespace = "io.github.zackpollard.everyfin"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
     // Of the system of a car, which has it itself. Nothing of it is in the app.
     useLibrary("android.car")
 
     defaultConfig {
-        applicationId = "io.github.zackpollard.allsorts"
+        applicationId = "io.github.zackpollard.everyfin"
         applicationIdSuffix = suffix?.let { ".$it" }
-        manifestPlaceholders["label"] = if (suffix == null) "Allsorts" else "Allsorts ($suffix)"
+        manifestPlaceholders["label"] = if (suffix == null) "Everyfin" else "Everyfin ($suffix)"
         // Android 7.1. Newer than 16 would have to ask before it may look for servers at home.
         minSdk = 25
         targetSdk = 36

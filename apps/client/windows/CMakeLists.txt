@@ -2,9 +2,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(runner LANGUAGES CXX)
 
-set(BINARY_NAME "allsorts")
-set(APPLICATION_ID "io.github.zackpollard.allsorts")
-set(APPLICATION_NAME "Allsorts")
+set(BINARY_NAME "everyfin")
+set(APPLICATION_ID "io.github.zackpollard.everyfin")
+set(APPLICATION_NAME "Everyfin")
 # Another copy beside the real one, with settings of its own, as tool/build_windows.ps1 makes for development.
 if(NOT "$ENV{APP_SUFFIX}" STREQUAL "")
   string(APPEND APPLICATION_ID ".$ENV{APP_SUFFIX}")

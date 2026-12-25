@@ -1,21 +1,21 @@
 #!/bin/sh
 # What an AppImage starts. A system that lacks something says so only in a terminal, where hardly anyone sees it.
-"${0%/*}/usr/allsorts" "$@" &
+"${0%/*}/usr/everyfin" "$@" &
 # Whoever ends this file means the app.
 trap 'kill $!' INT TERM
 wait $!
 code=$?
-missing=$([ $code = 0 ] || LD_TRACE_LOADED_OBJECTS=1 "${0%/*}/usr/allsorts" 2>&1 | grep 'not found')
+missing=$([ $code = 0 ] || LD_TRACE_LOADED_OBJECTS=1 "${0%/*}/usr/everyfin" 2>&1 | grep 'not found')
 [ -n "$missing" ] || exit $code
 
 case $missing in
-  *GLIBC*) text='This Linux is too old for Allsorts. It needs one of 2022 or later, such as Ubuntu 22.04, Debian 12 or Fedora 36.' ;;
-  *libgtk-3*) text='Allsorts needs GTK 3, which this computer lacks. Install the package libgtk-3-0 (Ubuntu, Debian) or gtk3 (Fedora, Arch), and open Allsorts again.' ;;
-  *) text='Allsorts does not run here, because this computer lacks something. Open it in a terminal to see what.' ;;
+  *GLIBC*) text='This Linux is too old for Everyfin. It needs one of 2022 or later, such as Ubuntu 22.04, Debian 12 or Fedora 36.' ;;
+  *libgtk-3*) text='Everyfin needs GTK 3, which this computer lacks. Install the package libgtk-3-0 (Ubuntu, Debian) or gtk3 (Fedora, Arch), and open Everyfin again.' ;;
+  *) text='Everyfin does not run here, because this computer lacks something. Open it in a terminal to see what.' ;;
 esac
 printf '%s\n%s\n' "$text" "$missing" >&2
-kdialog --title Allsorts --error "$text" 2>/dev/null ||
-  zenity --error --title=Allsorts --text="$text" 2>/dev/null ||
-  notify-send Allsorts "$text" 2>/dev/null ||
+kdialog --title Everyfin --error "$text" 2>/dev/null ||
+  zenity --error --title=Everyfin --text="$text" 2>/dev/null ||
+  notify-send Everyfin "$text" 2>/dev/null ||
   xmessage -center "$text" 2>/dev/null
 exit $code

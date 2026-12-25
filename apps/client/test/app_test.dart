@@ -166,7 +166,7 @@ void main() {
 
       await ctx.back();
       await ctx.back();
-      expect(find.text('Close Allsorts?'), findsOneWidget);
+      expect(find.text('Close Everyfin?'), findsOneWidget);
       await ctx.press([right, select]);
       expect(ctx.platform.exits, 0);
       await ctx.back();
@@ -186,7 +186,7 @@ void main() {
       await ctx.back();
 
       expect(ctx.platform.exits, 1);
-      expect(find.text('Close Allsorts?'), findsNothing);
+      expect(find.text('Close Everyfin?'), findsNothing);
       await ctx.finish();
     });
 
@@ -218,7 +218,7 @@ void main() {
         await ctx.start();
         await ctx.play(song);
         ctx.platform.player.sessions.single.canClose = canClose;
-        while (find.text('Close Allsorts?').evaluate().isEmpty) {
+        while (find.text('Close Everyfin?').evaluate().isEmpty) {
           await ctx.back();
         }
 
@@ -234,10 +234,10 @@ void main() {
   group('Back asks before closing', () {
     Future<void> expectQuestion(TestContext ctx) async {
       await ctx.back();
-      expect(find.text('Close Allsorts?'), findsOneWidget);
+      expect(find.text('Close Everyfin?'), findsOneWidget);
       expect(ctx.platform.exits, 0);
       await ctx.back();
-      expect(find.text('Close Allsorts?'), findsNothing);
+      expect(find.text('Close Everyfin?'), findsNothing);
       expect(ctx.platform.exits, 0);
       await ctx.finish();
     }

@@ -107,7 +107,7 @@ void main() {
   test('names the app where nobody is to know the title', () async {
     await sut.show(_newPlaying(const PlayingTitle(id: 'a', isVideo: true)));
 
-    expect((lastTitle('name'), lastTitle('detail'), lastTitle('picture')), ('Allsorts', null, null));
+    expect((lastTitle('name'), lastTitle('detail'), lastTitle('picture')), ('Everyfin', null, null));
   });
 
   for (final (method, value, check) in <(String, Object?, bool Function(ControlRequest))>[

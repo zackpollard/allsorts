@@ -8,7 +8,7 @@
 
 /* Begin PBXFileReference section */
 		A50000000000000000000002 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
-		A50000000000000000000004 /* Allsorts.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Allsorts.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A50000000000000000000004 /* Everyfin.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Everyfin.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -52,7 +52,7 @@
 		A80000000000000000000002 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A50000000000000000000004 /* Allsorts.app */,
+				A50000000000000000000004 /* Everyfin.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -79,7 +79,7 @@
 			);
 			name = Runner;
 			productName = Runner;
-			productReference = A50000000000000000000004 /* Allsorts.app */;
+			productReference = A50000000000000000000004 /* Everyfin.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */

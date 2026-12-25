@@ -164,7 +164,7 @@ void main() {
       ctx.platform.refusal = SearchRefused(openSettings: () async => opened++);
 
       await ctx.press([select]);
-      expect(find.textContaining('keeps Allsorts from your home network'), findsOneWidget);
+      expect(find.textContaining('keeps Everyfin from your home network'), findsOneWidget);
       await ctx.shoot('server_out_of_bounds');
       await ctx.press([right, select]);
 

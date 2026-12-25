@@ -142,7 +142,7 @@ void main() {
     testWidgets('a page in front keeps the remote, and Back leads to the message', (tester) async {
       final (ctx, held) = await open(tester);
       ctx.server.answers['GET $_path'] = const ServerUnreachable('');
-      await ctx.openSettings('About Allsorts');
+      await ctx.openSettings('About Everyfin');
 
       held.completeError(const ServerUnreachable(''));
       await ctx.settle();

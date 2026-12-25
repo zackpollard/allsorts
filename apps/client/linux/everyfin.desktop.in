@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=@APPLICATION_NAME@
+Comment=Films, series, live TV and music from your Jellyfin server
+Exec=everyfin
+Icon=@APPLICATION_ID@
+Categories=AudioVideo;Video;Player;TV;
+Keywords=Jellyfin;films;series;music;television;
+StartupNotify=true
+StartupWMClass=@APPLICATION_ID@

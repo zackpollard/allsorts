@@ -1248,7 +1248,7 @@ A tag such as `v0.2.0` makes GitHub build everything that people install, out of
 - **On Linux** `tool/release.sh` makes the packages for Samsung TVs, Linux and Android TV. It also compares what is inside with a list, and stops when something is missing or new, or names the machine it was built on. It does the same on any PC.
 - **The Mac app** is built on a Mac there, and **the Windows app** on Windows, with a player that was built on Linux before.
 - **The app for iPhones and iPads** is built on a Mac there as well, without a signature. What is inside is compared with a list in the same way.
-- **Every file is there twice**, with its version in the name and without. The second one keeps its address, `/releases/latest/download/allsorts.apk`, so somebody types it on a TV only once. GitHub leads there to the newest release that is not marked as a pre-release.
+- **Every file is there twice**, with its version in the name and without. The second one keeps its address, `/releases/latest/download/everyfin.apk`, so somebody types it on a TV only once. GitHub leads there to the newest release that is not marked as a pre-release.
 - **`newest.json` describes the release**, for copies of the app that look for a new version: which one it is, what is new in it, and the size and SHA-256 of every file. What is new comes from `docs/news.md` and is on the page of the release as well. Whoever puts another file into a draft makes `newest.json` anew with `tool/describe_release.py`, because the app installs nothing that it does not describe.
 - **Devices do not ask GitHub's API.** It answers sixty questions an hour for each address without a sign-in, whichever app or device in the house asks them. A file of a release has no such limit, and says in one answer what the app needs to know. GitHub leads to it from an address that stays the same.
 - **The key for Android** is a secret of the environment `release`, which lets in only `main` and version tags. Pull requests never see it.
@@ -1268,7 +1268,7 @@ The rules are in `core` (`NewVersions`): which version is newer, when to ask, wh
 
 ## Getting it on the TV
 
-The app's ID is `io.github.zackpollard.allsorts`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
+The app's ID is `io.github.zackpollard.everyfin`. It is permanent: a different ID is a different app, and everyone would have to sign in again.
 
 Sideloading comes first. It needs Developer Mode on the TV, and two certificates in the package: one says who made it (author), the other that it may be handed out (distributor).
 
@@ -1284,7 +1284,7 @@ Sideloading comes first. It needs Developer Mode on the TV, and two certificates
 
 The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
 
-On Android TV a file from GitHub comes first, too. Android installs the next version over the last one only when both are signed with the same key, and nobody can make that key again. So it lies outside of this repository, with a copy somewhere safe, and `ANDROID_KEYS` says where. GitHub has another copy for its releases. This makes one: `keytool -genkeypair -keystore allsorts.p12 -alias allsorts -keyalg RSA -keysize 4096 -validity 20000`. What `key.properties` beside it has to say is in `tool/build_android.sh`.
+On Android TV a file from GitHub comes first, too. Android installs the next version over the last one only when both are signed with the same key, and nobody can make that key again. So it lies outside of this repository, with a copy somewhere safe, and `ANDROID_KEYS` says where. GitHub has another copy for its releases. This makes one: `keytool -genkeypair -keystore everyfin.p12 -alias everyfin -keyalg RSA -keysize 4096 -validity 20000`. What `key.properties` beside it has to say is in `tool/build_android.sh`.
 
 ## Licence
 

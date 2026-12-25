@@ -76,7 +76,7 @@ class FollowingSettings implements KeyValueStore {
   };
 
   static const _preferencesId = 'settings';
-  static const _preferencesClient = 'allsorts';
+  static const _preferencesClient = 'everyfin';
   static const _field = 'settings';
 
   final KeyValueStore _store;

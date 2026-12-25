@@ -35,9 +35,9 @@ esac
 what=$2
 shift 2
 suffix=${APP_SUFFIX:-dev}
-app=io.github.zackpollard.allsorts.$suffix
+app=io.github.zackpollard.everyfin.$suffix
 if [[ -n ${MAC:-} ]]; then
-  folder=${MAC_FOLDER:-allsorts-build} code=ios
+  folder=${MAC_FOLDER:-everyfin-build} code=ios
 else
   folder=$(cd "$(dirname "$0")/../.." && pwd)/.toolchain code=..
 fi
@@ -60,7 +60,7 @@ hand=$(
 set -euo pipefail
 code=$1/tool/device/ios_hands device=$2 app=$3
 shift 3
-hands=io.github.zackpollard.allsorts.hands.xctrunner
+hands=io.github.zackpollard.everyfin.hands.xctrunner
 runner=simulators/hands/Build/Products/Debug-iphonesimulator/Hands-Runner.app
 work=$PWD/simulators/hands/$device
 
@@ -129,7 +129,7 @@ fi
 
 case $what in
   boot) simctl bootstatus "$device" -b ;;
-  install) simctl install "$device" "$code/apps/client/build/ios/simulator/Allsorts ($suffix).app" ;;
+  install) simctl install "$device" "$code/apps/client/build/ios/simulator/Everyfin ($suffix).app" ;;
   start) simctl launch --terminate-running-process "$device" "$app" "$@" ;;
   stop) simctl terminate "$device" "$app" ;;
   remove) simctl uninstall "$device" "$app" ;;
@@ -137,7 +137,7 @@ case $what in
     simctl io "$device" screenshot --type=png simulators/shot.png 2>/dev/null
     there cat simulators/shot.png >"${1:?The file for the picture}"
     ;;
-  log) simctl spawn "$device" log show --style compact --last "${1:-5}m" --predicate 'processImagePath CONTAINS "Allsorts"' ;;
+  log) simctl spawn "$device" log show --style compact --last "${1:-5}m" --predicate 'processImagePath CONTAINS "Everyfin"' ;;
   low-memory) there touch "$(simctl getenv "$device" SIMULATOR_MEMORY_WARNINGS)" ;;
   hand) there /bin/bash -c "$hand" hand "$code" "$device" "$app" "${@:?What the hand does}" ;;
   shutdown) simctl shutdown "$device" ;;

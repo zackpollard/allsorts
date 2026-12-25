@@ -46,7 +46,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: televisions-and-linux
-          path: .toolchain/release/allsorts-*
+          path: .toolchain/release/everyfin-*
           if-no-files-found: error
 
   mac:
@@ -62,7 +62,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac
-          path: apps/client/build/macos/allsorts-*.dmg
+          path: apps/client/build/macos/everyfin-*.dmg
           if-no-files-found: error
 
   iphone-and-ipad:
@@ -77,7 +77,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: iphone-and-ipad
-          path: apps/client/build/ios/allsorts-*.ipa
+          path: apps/client/build/ios/everyfin-*.ipa
           if-no-files-found: error
 
   windows-player:
@@ -112,7 +112,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
-          path: apps/client/build/windows/allsorts-*
+          path: apps/client/build/windows/everyfin-*
           if-no-files-found: error
 
   draft:
@@ -139,11 +139,11 @@ jobs:
         run: |
           cd release
           # Everything a second time without the version in its name. So the newest release always has it at the same address,
-          # such as https://github.com/zackpollard/allsorts/releases/latest/download/allsorts.apk
-          for package in "allsorts-${GITHUB_REF_NAME#v}"*; do
-            cp "$package" "allsorts${package#"allsorts-${GITHUB_REF_NAME#v}"}"
+          # such as https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk
+          for package in "everyfin-${GITHUB_REF_NAME#v}"*; do
+            cp "$package" "everyfin${package#"everyfin-${GITHUB_REF_NAME#v}"}"
           done
-          sha256sum allsorts* | tee SHA256SUMS
+          sha256sum everyfin* | tee SHA256SUMS
           jq -r .news newest.json >../news.txt
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Allsorts ${GITHUB_REF_NAME#v}" --notes-file ../news.txt \
-            allsorts* SHA256SUMS newest.json
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Everyfin ${GITHUB_REF_NAME#v}" --notes-file ../news.txt \
+            everyfin* SHA256SUMS newest.json

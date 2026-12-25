@@ -1,8 +1,8 @@
 ; The installer: for one person, without the rights of an administrator, and with a single press.
 ; tool/build_windows.ps1 makes it with Inno Setup (https://jrsoftware.org/isinfo.php).
 ; Names what is installed the same way as CMakeLists.txt does.
-#define Id "io.github.zackpollard.allsorts"
-#define Name "Allsorts"
+#define Id "io.github.zackpollard.everyfin"
+#define Name "Everyfin"
 #if Suffix != ""
   #define Id Id + "." + Suffix
   #define Name Name + " (" + Suffix + ")"
@@ -14,7 +14,7 @@ AppName={#Name}
 AppVersion={#Version}
 AppVerName={#Name}
 AppPublisher={#Name}
-AppPublisherURL=https://github.com/zackpollard/allsorts
+AppPublisherURL=https://github.com/zackpollard/everyfin
 VersionInfoVersion={#Version}
 PrivilegesRequired=lowest
 MinVersion=10.0.17763
@@ -25,8 +25,8 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 WizardStyle=modern dynamic
-SetupIconFile=runner\allsorts.ico
-UninstallDisplayIcon={app}\allsorts.exe
+SetupIconFile=runner\everyfin.ico
+UninstallDisplayIcon={app}\everyfin.exe
 Compression=lzma2/max
 SolidCompression=yes
 ; A copy that runs is told to go, and tells the server where someone stopped first.
@@ -37,7 +37,7 @@ RestartApplications=no
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-RemoveSettings=Do you also want to delete your settings, and sign everyone out of Allsorts on this computer?%n%nIf you keep them, everything is as it was when you install it again.
+RemoveSettings=Do you also want to delete your settings, and sign everyone out of Everyfin on this computer?%n%nIf you keep them, everything is as it was when you install it again.
 
 [InstallDelete]
 ; Files that this version no longer has.
@@ -49,10 +49,10 @@ Type: files; Name: "{app}\*.dll"
 Source: "{#Bundle}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#Name}"; Filename: "{app}\allsorts.exe"; AppUserModelID: "{#Id}"
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\everyfin.exe"; AppUserModelID: "{#Id}"
 
 [Run]
-Filename: "{app}\allsorts.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\everyfin.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const

@@ -77,7 +77,7 @@ $env:PATH = "$toolchain\git\cmd;$toolchain\flutter\bin;$env:PATH"
 $env:GIT_CONFIG_COUNT = '1'; $env:GIT_CONFIG_KEY_0 = 'safe.directory'; $env:GIT_CONFIG_VALUE_0 = '*'
 
 $version = Read-Setting "$client\pubspec.yaml" '^version: ([^+\s]+)'
-$name = "allsorts-$version-windows-x64"
+$name = "everyfin-$version-windows-x64"
 $wishes = $args
 if ($env:DEV_BRIDGE) {
   if (-not $env:APP_SUFFIX) { $env:APP_SUFFIX = 'dev' }
@@ -99,12 +99,12 @@ Copy-Item "$player\lib\*.dll" $bundle
 Copy-Item "$player\licences" $bundle -Recurse
 
 $out = "$client\build\windows"
-Remove-Item "$out\allsorts-*" -Recurse -Force
+Remove-Item "$out\everyfin-*" -Recurse -Force
 # In a folder of its own, so that whoever unpacks it where they are does not have the files lying about.
-$folder = "$env:TEMP\zip\Allsorts"
+$folder = "$env:TEMP\zip\Everyfin"
 if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 Copy-Item $bundle $folder -Recurse
-Invoke-Program tar.exe @('-a', '-cf', "$out\$name.zip", '-C', (Split-Path $folder), 'Allsorts')
+Invoke-Program tar.exe @('-a', '-cf', "$out\$name.zip", '-C', (Split-Path $folder), 'Everyfin')
 Remove-Item (Split-Path $folder) -Recurse -Force
 Invoke-Program "$toolchain\innosetup\ISCC.exe" @(
   '/Qp', "/DVersion=$version", "/DSuffix=$env:APP_SUFFIX", "/DBundle=$bundle", "/O$out", "/F$name-setup", "$client\windows\installer.iss"

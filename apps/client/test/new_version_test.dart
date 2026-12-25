@@ -15,7 +15,7 @@ import '../../../packages/core/test/fake_releases.dart';
 import 'harness.dart';
 import 'music_server.dart';
 
-const _offer = 'Allsorts 0.2.0 is there';
+const _offer = 'Everyfin 0.2.0 is there';
 const _news = 'Films start sooner, and the guide remembers where you were.';
 
 void main() {
@@ -40,7 +40,7 @@ void main() {
 
   /// The system has had the last word, which otherwise ends the app.
   Future<void> finishInstalled(TestContext ctx) async {
-    expect(find.text('Installing Allsorts 0.2.0'), findsOneWidget);
+    expect(find.text('Installing Everyfin 0.2.0'), findsOneWidget);
     installer.answer.complete(InstallProblem.declined);
     await ctx.settle();
     await ctx.finish();
@@ -218,7 +218,7 @@ void main() {
       await ctx.shoot('new_version_page');
 
       await ctx.press([select]);
-      expect(ctx.platform.otherApps!.opened, [Uri.parse('https://github.com/zackpollard/allsorts/releases/latest')]);
+      expect(ctx.platform.otherApps!.opened, [Uri.parse('https://github.com/zackpollard/everyfin/releases/latest')]);
       expect(find.text(_offer), findsNothing);
       await ctx.finish();
     });
@@ -228,7 +228,7 @@ void main() {
       ctx.platform.otherApps!.canOpen = false;
 
       await ctx.press([select]);
-      expect(find.text('https://github.com/zackpollard/allsorts/releases/latest'), findsOneWidget);
+      expect(find.text('https://github.com/zackpollard/everyfin/releases/latest'), findsOneWidget);
       await ctx.press([select]);
       expect(find.text(_offer), findsNothing);
       await ctx.finish();
@@ -262,7 +262,7 @@ void main() {
 
       await ctx.press([select]);
       await ctx.shoot('new_version_loading');
-      expect(find.text('Fetching Allsorts 0.2.0'), findsOneWidget);
+      expect(find.text('Fetching Everyfin 0.2.0'), findsOneWidget);
       expect(find.text('42%'), findsOneWidget);
       expect(ctx.isHighlighted('Carry on meanwhile'), isTrue);
 
@@ -277,7 +277,7 @@ void main() {
       final ctx = await openOffered(tester);
       final end = holdFile(ctx);
       await ctx.press([select, select]);
-      expect(find.text('Fetching Allsorts 0.2.0'), findsNothing);
+      expect(find.text('Fetching Everyfin 0.2.0'), findsNothing);
 
       await ctx.openSettings('Profile');
       end.complete();
@@ -289,7 +289,7 @@ void main() {
       await ctx.back();
       await rest(ctx);
       await ctx.shoot('new_version_ready');
-      expect(find.text('Allsorts 0.2.0 is ready'), findsOneWidget);
+      expect(find.text('Everyfin 0.2.0 is ready'), findsOneWidget);
       await ctx.press([select]);
       expect(installer.log, ['keep 200', 'install']);
       await finishInstalled(ctx);
@@ -312,7 +312,7 @@ void main() {
 
         unawaited(ctx.session.player.stop());
         await ctx.settle();
-        expect(find.text('Allsorts 0.2.0 is ready'), findsOneWidget);
+        expect(find.text('Everyfin 0.2.0 is ready'), findsOneWidget);
         await ctx.press([select]);
         expect(installer.log, ['keep 200', 'install']);
         await finishInstalled(ctx);
@@ -325,14 +325,14 @@ void main() {
 
       await ctx.press([select]);
       await ctx.shoot('new_version_permit');
-      expect(find.text('Allsorts may not install anything yet'), findsOneWidget);
+      expect(find.text('Everyfin may not install anything yet'), findsOneWidget);
       await ctx.press([select]);
       expect(installer.log, ['ask']);
 
       hideApp(tester);
       showApp(tester);
       await ctx.settle();
-      expect(find.text('Allsorts may not install anything yet'), findsOneWidget);
+      expect(find.text('Everyfin may not install anything yet'), findsOneWidget);
 
       hideApp(tester);
       installer.isOwnerWilling = true;
@@ -369,7 +369,7 @@ void main() {
       final ctx = await openOffered(tester);
       installer.isOwnerWilling = false;
       await ctx.press([select]);
-      expect(find.text('Allsorts may not install anything yet'), findsOneWidget);
+      expect(find.text('Everyfin may not install anything yet'), findsOneWidget);
 
       final accounts = ctx.services.accounts;
       final account = accounts.active.value;
@@ -377,7 +377,7 @@ void main() {
       await ctx.settle();
       await accounts.activate(account);
       await ctx.settle();
-      expect(find.text('Allsorts may not install anything yet'), findsNothing);
+      expect(find.text('Everyfin may not install anything yet'), findsNothing);
 
       await rest(ctx);
       expect(find.text(_offer), findsOneWidget);
@@ -395,7 +395,7 @@ void main() {
       final end = holdFile(ctx);
 
       await ctx.settle(const Duration(seconds: 5));
-      expect(find.text('Fetching Allsorts 0.2.0'), findsOneWidget);
+      expect(find.text('Fetching Everyfin 0.2.0'), findsOneWidget);
       end.complete();
       await ctx.settle();
       await finishInstalled(ctx);
@@ -413,7 +413,7 @@ void main() {
         await ctx.settle();
         await ctx.shoot('new_version_${problem.name}');
 
-        expect(find.text("Allsorts 0.2.0 isn't installed"), findsOneWidget);
+        expect(find.text("Everyfin 0.2.0 isn't installed"), findsOneWidget);
         expect(find.textContaining(words), findsOneWidget);
         expect(ctx.isHighlighted(answer), isTrue);
 
@@ -430,7 +430,7 @@ void main() {
       await ctx.press([select]);
       await ctx.shoot('new_version_withdrawn');
 
-      expect(find.text("Allsorts 0.2.0 isn't installed"), findsOneWidget);
+      expect(find.text("Everyfin 0.2.0 isn't installed"), findsOneWidget);
       expect(find.textContaining('It has been withdrawn'), findsOneWidget);
       expect(ctx.isHighlighted('OK'), isTrue);
 
@@ -512,7 +512,7 @@ void main() {
       final ctx = await open(tester);
       ctx.releases!.newest = null;
 
-      await ctx.openSettings('About Allsorts');
+      await ctx.openSettings('About Everyfin');
       expect(find.text('Not looked yet'), findsOneWidget);
       expect(ctx.releases!.questions, 0);
 
@@ -547,7 +547,7 @@ void main() {
           ..store.values['new_version'] = jsonEncode({'lookedAt': '2026-07-01T12:00:00Z', 'newest': newest.toJson()});
         await ctx.start();
 
-        await ctx.openSettings('About Allsorts');
+        await ctx.openSettings('About Everyfin');
         expect(find.text(words), findsOneWidget);
         await ctx.finish();
       }
@@ -558,7 +558,7 @@ void main() {
       final ctx = await open(tester);
       ctx.releases!.problem = const ReleasesUnavailable('No line');
 
-      await ctx.openSettings('About Allsorts');
+      await ctx.openSettings('About Everyfin');
       await ctx.press([select]);
       expect(find.text("GitHub didn't answer. Try again later"), findsOneWidget);
       await ctx.finish();
@@ -574,7 +574,7 @@ void main() {
         await ctx.start();
         await rest(ctx);
 
-        await ctx.openSettings('About Allsorts');
+        await ctx.openSettings('About Everyfin');
         expect(find.text('Look for a new version now'), findsNothing);
         expect(find.byType(PlayerScreen), findsNothing);
         expect(ctx.releases?.questions ?? 0, 0);

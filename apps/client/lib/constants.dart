@@ -1,6 +1,6 @@
-const appName = 'Allsorts';
+const appName = 'Everyfin';
 const appVersion = devBridgeUrl == '' ? '0.1.1' : '0.1.1 (development)';
-const sourceAddress = 'github.com/zackpollard/allsorts';
+const sourceAddress = 'github.com/zackpollard/everyfin';
 const releasesPage = 'https://$sourceAddress/releases';
 
 /// Address of `tool/device/bridge.py` on the developer's PC. Empty in real builds,
@@ -90,7 +90,7 @@ const signDuration = Duration(seconds: 2);
 
 /// Who asks the server for a video. It converts one for each name that asks, so the player and everything else here that
 /// looks at the same video share this.
-const videoAgent = 'Allsorts';
+const videoAgent = 'Everyfin';
 
 /// How long a player may take until a video can start. One that is still being made has a limit of its own.
 const defaultPrepareLimit = Duration(seconds: 30);

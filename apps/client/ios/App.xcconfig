@@ -1,8 +1,8 @@
 // How the app is built. Flutter writes the version of pubspec.yaml into the first file, and where it is itself.
 #include "Flutter/Generated.xcconfig"
 
-PRODUCT_NAME = Allsorts
-PRODUCT_BUNDLE_IDENTIFIER = io.github.zackpollard.allsorts
+PRODUCT_NAME = Everyfin
+PRODUCT_BUNDLE_IDENTIFIER = io.github.zackpollard.everyfin
 
 // The oldest one that Flutter runs on.
 IPHONEOS_DEPLOYMENT_TARGET = 15.0

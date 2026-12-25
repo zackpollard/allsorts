@@ -29,7 +29,7 @@
 		<string>_googlecast._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Allsorts looks for Jellyfin servers in your home and plays from them, also on your TVs and speakers.</string>
+	<string>Everyfin looks for Jellyfin servers in your home and plays from them, also on your TVs and speakers.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

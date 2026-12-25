@@ -32,7 +32,7 @@ namespace Runner
             }
             catch (Exception error) when (error is DllNotFoundException || error is EntryPointNotFoundException)
             {
-                Tizen.Log.Warn("Allsorts", error.Message);
+                Tizen.Log.Warn("Everyfin", error.Message);
                 return null;
             }
         }

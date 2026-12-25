@@ -8,7 +8,7 @@
 
 namespace {
 
-constexpr char kName[] = "org.mpris.MediaPlayer2.allsorts";
+constexpr char kName[] = "org.mpris.MediaPlayer2.everyfin";
 constexpr char kPath[] = "/org/mpris/MediaPlayer2";
 constexpr char kPlayer[] = "org.mpris.MediaPlayer2.Player";
 constexpr char kInterfaces[] = R"(
@@ -240,7 +240,7 @@ void MediaControls::SetTitle(FlValue* title) {
   GVariantBuilder facts;
   g_variant_builder_init(&facts, G_VARIANT_TYPE_VARDICT);
   track_ =
-      "/io/github/zackpollard/allsorts/" + std::to_string(fl_value_get_int(fl_value_lookup_string(title, "number")));
+      "/io/github/zackpollard/everyfin/" + std::to_string(fl_value_get_int(fl_value_lookup_string(title, "number")));
   add(&facts, "mpris:trackid", g_variant_new_object_path(track_.c_str()));
   add(&facts, "xesam:title", g_variant_new_string(find_text(title, "name")));
   if (const gchar* artist = find_text(title, "detail")) {

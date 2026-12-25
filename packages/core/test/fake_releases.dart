@@ -8,7 +8,7 @@ const _sum = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
 Release newRelease(String version, {String news = '', List<String> endings = const ['.apk']}) => Release(
   version: VersionNumber.parse(version)!,
   news: news,
-  files: {for (final ending in endings) 'allsorts-$version$ending': const ReleaseFile(size: 200, sha256: _sum)},
+  files: {for (final ending in endings) 'everyfin-$version$ending': const ReleaseFile(size: 200, sha256: _sum)},
 );
 
 class FakeReleases implements ReleasePage {

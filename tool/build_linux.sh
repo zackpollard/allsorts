@@ -15,9 +15,9 @@ fi
 copy=$root/.toolchain/linux
 copy_code "$copy"
 docker run --rm --user "$(id -u):$(id -g)" \
-  -v "$copy:/allsorts" -v "$OFFICIAL_FLUTTER_ROOT:$OFFICIAL_FLUTTER_ROOT" -v "$PUB_CACHE:$PUB_CACHE" \
+  -v "$copy:/everyfin" -v "$OFFICIAL_FLUTTER_ROOT:$OFFICIAL_FLUTTER_ROOT" -v "$PUB_CACHE:$PUB_CACHE" \
   -e HOME=/tmp -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true -e APP_SUFFIX="$suffix" \
-  -w /allsorts/apps/client "$linux_image" bash -euc '
+  -w /everyfin/apps/client "$linux_image" bash -euc '
     flutter=$1; shift
     "$flutter" pub get --enforce-lockfile
     "$flutter" build linux --no-pub --release --target lib/main_linux.dart "$@"' build "$flutter" "$@"
@@ -30,8 +30,8 @@ cp "$root"/tool/toolchain/player{.sh,_parts.sh,_mpv.patch} "$bundle/share/licenc
 
 version=$(sed -nE 's/^version: ([^+ ]+).*/\1/p' "$root/apps/client/pubspec.yaml")
 folder=$root/apps/client/build/linux
-file=allsorts-$version${suffix:+-$suffix}-x86_64.AppImage
+file=everyfin-$version${suffix:+-$suffix}-x86_64.AppImage
 rm -f "$folder"/*.AppImage
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/allsorts:ro" -v "$folder:/out" "$linux_image" \
-  bash /allsorts/tool/toolchain/appimage.sh "/allsorts/${bundle#"$root/"}" "$version" "/out/$file"
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/everyfin:ro" -v "$folder:/out" "$linux_image" \
+  bash /everyfin/tool/toolchain/appimage.sh "/everyfin/${bundle#"$root/"}" "$version" "/out/$file"
 du -sh --apparent-size "$bundle" "$folder/$file"

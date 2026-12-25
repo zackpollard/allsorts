@@ -85,7 +85,7 @@ void main() {
 
       expect(licence.paragraphs.map((paragraph) => paragraph.text), [
         'mpv 0.42.0, https://example.com/mpv.tar.gz',
-        'Changed for Allsorts, as ${change.path} says. The scripts beside that are how it was built.',
+        'Changed for Everyfin, as ${change.path} says. The scripts beside that are how it was built.',
         'The licence of mpv',
       ]);
     });

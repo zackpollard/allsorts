@@ -17,7 +17,7 @@ void main() {
 
   setUp(() {
     asked.clear();
-    folder = Directory.systemTemp.createTempSync('allsorts');
+    folder = Directory.systemTemp.createTempSync('everyfin');
     addTearDown(() => folder.deleteSync(recursive: true));
     answers = {'findFile': findFile().path};
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -83,7 +83,7 @@ void main() {
   });
 
   test('calls everything as the host does', () {
-    final host = File('android/app/src/main/kotlin/io/github/zackpollard/allsorts/Installer.kt').readAsStringSync();
+    final host = File('android/app/src/main/kotlin/io/github/zackpollard/everyfin/Installer.kt').readAsStringSync();
     Set<String> findNames(String function) => RegExp('-> "([A-Za-z]+)"')
         .allMatches(host.split('fun $function(')[1].split('\n}\n')[0].split('\n    }\n')[0])
         .map((match) => match[1]!)

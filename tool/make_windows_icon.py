@@ -18,4 +18,4 @@ for size, picture in zip(SIZES, pictures):
     entries += struct.pack("<BBBBHHII", side, side, 0, 0, 1, 32, len(picture), offset)
     offset += len(picture)
 icon = struct.pack("<HHH", 0, 1, len(SIZES)) + entries + b"".join(pictures)
-(ROOT / "apps/client/windows/runner/allsorts.ico").write_bytes(icon)
+(ROOT / "apps/client/windows/runner/everyfin.ico").write_bytes(icon)

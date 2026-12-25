@@ -53,7 +53,7 @@ class Release {
   final Map<String, ReleaseFile> files;
 
   /// What the file for one kind of device is called, which has this [ending].
-  String nameOf(String ending) => 'allsorts-$version$ending';
+  String nameOf(String ending) => 'everyfin-$version$ending';
 
   Object toJson() => {
     'version': '$version',

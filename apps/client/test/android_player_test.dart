@@ -77,7 +77,7 @@ void main() {
       expect(media3.about('open'), {
         'id': 1,
         'uri': '$uri',
-        'agent': 'Allsorts',
+        'agent': 'Everyfin',
         'isGrowing': false,
         'hasPicture': true,
         'hasSound': true,

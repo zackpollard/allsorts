@@ -586,7 +586,7 @@ void main() {
     tearDown(LicenseRegistry.reset);
 
     testWidgets('shows the licences of what is inside, to the end', (tester) async {
-      final ctx = await _open(tester, 'About Allsorts', const {});
+      final ctx = await _open(tester, 'About Everyfin', const {});
       await ctx.shoot('about');
       await ctx.choose('Licences');
       expect(tester.getTopLeft(find.text('Alpha')).dy, lessThan(tester.getTopLeft(find.text('zeta')).dy));
@@ -602,7 +602,7 @@ void main() {
     });
 
     testWidgets('says that this TV has no HDR', (tester) async {
-      final ctx = await _open(tester, 'About Allsorts', const {});
+      final ctx = await _open(tester, 'About Everyfin', const {});
 
       expect(find.textContaining("This TV doesn't show HDR"), findsOneWidget);
       await ctx.finish();
@@ -612,7 +612,7 @@ void main() {
       final ctx = TestContext(tester, {'GET /Users/Me': _newPerson()});
       await ctx.start(window: const Size(1280, 720));
 
-      await ctx.openSettings('About Allsorts');
+      await ctx.openSettings('About Everyfin');
 
       const words = 'HDR is shown in normal brightness here';
       expect(find.textContaining(words), findsOneWidget);
@@ -626,16 +626,16 @@ void main() {
       ctx.platform.hdr = const [VideoRangeType.hdr10, VideoRangeType.hlg];
       await ctx.start();
 
-      await ctx.openSettings('About Allsorts');
+      await ctx.openSettings('About Everyfin');
 
       expect(find.textContaining('HDR on this TV: HDR10, HLG'), findsOneWidget);
       await ctx.finish();
     });
 
     testWidgets('says where the code is', (tester) async {
-      final ctx = await _open(tester, 'About Allsorts', const {});
+      final ctx = await _open(tester, 'About Everyfin', const {});
 
-      expect(find.textContaining('github.com/zackpollard/allsorts'), findsOneWidget);
+      expect(find.textContaining('github.com/zackpollard/everyfin'), findsOneWidget);
       await ctx.finish();
     });
 

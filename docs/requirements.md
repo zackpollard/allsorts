@@ -434,7 +434,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - When Android has ended the app meanwhile, the next touch begins it again, and the lists that the car still shows work.
 - No sentence asks anybody to do something on the phone while they drive.
 
-**Check:** sign out on the phone while the car shows a list, touch something, and sign in again. Switch the server off, open Playlists, switch it on and touch the sentence. Ask for something that is not there while a song plays. `adb shell am kill io.github.zackpollard.allsorts` while nothing plays, and choose an album in the car.
+**Check:** sign out on the phone while the car shows a list, touch something, and sign in again. Switch the server off, open Playlists, switch it on and touch the sentence. Ask for something that is not there while a song plays. `adb shell am kill io.github.zackpollard.everyfin` while nothing plays, and choose an album in the car.
 
 ### CAR-5: films, series and channels, to listen to
 
@@ -546,7 +546,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - Not what belongs to the device: bitrates, sound, the picture, the screensaver, the brightness of texts in HDR, and how large everything is at a desk. Nor PINs and sign-ins, what was searched for, the tracks chosen for a series, and how a list was sorted and filtered.
 - The newest change wins, setting by setting. A change is sent at once. Those from other TVs arrive when the app starts, when it comes back into view, and when the line to the server is back after an outage. A TV that was offline sends its changes then.
 - Nobody is told about any of this. A server that refuses is no error: the TV goes by its own settings.
-- The server keeps them in the display preferences of the person: ID `settings`, client `allsorts`, in one entry `settings` of `CustomPrefs`. Its text is JSON with `[value, milliseconds since 1970]` for each setting, with null for what the app starts with. Entries and values a client does not know stay as they are. The zoom level (`display_size`) is a number in percent, but 110 % is called `larger` and 125 % `largest`, because clients from before the levels know only these. The settings of the official apps are elsewhere and are not touched.
+- The server keeps them in the display preferences of the person: ID `settings`, client `everyfin`, in one entry `settings` of `CustomPrefs`. Its text is JSON with `[value, milliseconds since 1970]` for each setting, with null for what the app starts with. Entries and values a client does not know stay as they are. The zoom level (`display_size`) is a number in percent, but 110 % is called `larger` and 125 % `largest`, because clients from before the levels know only these. The settings of the official apps are elsewhere and are not touched.
 
 **Check:** change the size of the subtitles and the clock on one TV, then start the app on another where the same person is signed in: both are there. Change one of them there, bring the app back into view on the first TV, and see it change. Take the second TV off the network, change something, connect it again: the first TV has it the next time the app comes into view. Remove the app, install it and sign in: everything is as it was.
 
@@ -1064,7 +1064,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - When Android has ended the app in the meantime, it starts from the beginning, with everybody still signed in. What the same person had on is there again, paused at the same place, with the same tracks and what was lined up. So is every version of a film (TTL-1), and every file of one in several files. A channel is not, nor what a group watched (DEV-3), nor anything that was not to be noted (PPL-8). Nothing is there after somebody closed the app in the list of apps, or once someone else has used it.
 - Nothing about the device or the screen starts it anew: another resolution or size of text, turning it, a keyboard that is plugged in, another language.
 
-**Check:** start the app from the menu of the TV. Go back on the first screen, and start it again. Open a film, press Home, and start it again: the film is there. Do the same with the screen switched off and on. Press Home on a page, end it with `adb shell am kill io.github.zackpollard.allsorts`, and start it: it opens on the home page. Do the same during a film, during the second file of one in several files, during an album, during a channel, and once more as someone else. On a page of a library, change the resolution of the TV, or `adb shell wm size` and `adb shell wm density`: the highlight stays where it is.
+**Check:** start the app from the menu of the TV. Go back on the first screen, and start it again. Open a film, press Home, and start it again: the film is there. Do the same with the screen switched off and on. Press Home on a page, end it with `adb shell am kill io.github.zackpollard.everyfin`, and start it: it opens on the home page. Do the same during a film, during the second file of one in several files, during an album, during a channel, and once more as someone else. On a page of a library, change the resolution of the TV, or `adb shell wm size` and `adb shell wm density`: the highlight stays where it is.
 
 ### ATV-2: the remote
 
@@ -1081,7 +1081,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - What people watch stays between them and their server. So the row "Continue watching" of the TV's own start menu does not have it: the present way to be in there ends in 2027, and the next one tells Google what somebody watches.
 - Pictures (ENV-5) go when Android needs the room, and come again.
 
-**Check:** `adb shell bmgr backupnow io.github.zackpollard.allsorts` says that a backup is not allowed. In the settings of the TV the app has no permissions.
+**Check:** `adb shell bmgr backupnow io.github.zackpollard.everyfin` says that a backup is not allowed. In the settings of the TV the app has no permissions.
 
 ### ATV-4: the screen
 
@@ -1147,7 +1147,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - When the settings cannot be read, the app starts with new ones. The old ones stay beside them (`settings.json.unreadable`), and a report says so.
 - Two people with accounts of their own on a computer have an app of their own.
 
-**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.allsorts ~/.cache/io.github.zackpollard.allsorts`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`. On Windows, `icacls %LOCALAPPDATA%\io.github.zackpollard.allsorts` names nobody but this person and `SYSTEM`, and `settings.json` in there is not text that anyone could read. Add `/grant *S-1-1-0:(OI)(CI)R /T` to let everyone in, start the app, and look again with `/T`, which goes through all that is in there. Close the app, write anything into `settings.json`, and start it: it asks for a server, and the old file is still there under its new name.
+**Check:** on Linux, `ls -la ~/.local/share/io.github.zackpollard.everyfin ~/.cache/io.github.zackpollard.everyfin`: the folders say `drwx------`, and `settings.json` says `-rw-------`. Allow everyone to read them, start the app, and look again. On a Mac they are in `~/Library/Application Support` and `~/Library/Caches`. On Windows, `icacls %LOCALAPPDATA%\io.github.zackpollard.everyfin` names nobody but this person and `SYSTEM`, and `settings.json` in there is not text that anyone could read. Add `/grant *S-1-1-0:(OI)(CI)R /T` to let everyone in, start the app, and look again with `/T`, which goes through all that is in there. Close the app, write anything into `settings.json`, and start it: it asks for a server, and the old file is still there under its new name.
 
 ### DSK-3: what the computer does meanwhile
 
@@ -1321,7 +1321,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 ### DSK-17: one file for Linux
 
-- Allsorts for Linux is one file, an AppImage, for PCs with a 64-bit processor from Intel or AMD. It opens from any folder. Nothing is installed, and nobody needs the password of an administrator.
+- Everyfin for Linux is one file, an AppImage, for PCs with a 64-bit processor from Intel or AMD. It opens from any folder. Nothing is installed, and nobody needs the password of an administrator.
 - It runs on Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these. The system has to have GTK 3 and a graphics driver, as nearly every desktop does.
 - Where it cannot run it says so in plain words, on the screen and in the terminal, and which package helps: the system is too old, or lacks GTK 3 or a graphics driver. Without FUSE, which opens such files, only the terminal says something. The README says what helps then.
 - It starts as quickly as the same app in a folder, and the graphics chip decodes as it does there.
@@ -1329,7 +1329,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - The next version takes the place of the file, and everybody stays signed in. Whoever removes the file and two folders, which the README names, has nothing of it left.
 - About has the licences of everything in the file, also of what opens it.
 
-**Check:** download it on Ubuntu 22.04, Debian 12, the newest Fedora and Arch, make it a program and open it. Play a film, and see in the playback information what decodes. Put it into the menu with Gear Lever, and start it from there twice: the second time the window that is there comes to the front, with the icon of the app. Open it in an Ubuntu 20.04, and where GTK 3 or the graphics driver was removed: a message says what is missing. Take `fusermount3` away and open it from a terminal, then in the other way that the README has for that. Remove it as the README says, and search the home folder for `allsorts` and `/tmp` for `appimage`.
+**Check:** download it on Ubuntu 22.04, Debian 12, the newest Fedora and Arch, make it a program and open it. Play a film, and see in the playback information what decodes. Put it into the menu with Gear Lever, and start it from there twice: the second time the window that is there comes to the front, with the icon of the app. Open it in an Ubuntu 20.04, and where GTK 3 or the graphics driver was removed: a message says what is missing. Take `fusermount3` away and open it from a terminal, then in the other way that the README has for that. Remove it as the README says, and search the home folder for `everyfin` and `/tmp` for `appimage`.
 
 ### DSK-18: a small window
 
@@ -1741,7 +1741,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - When iOS runs short of memory, or the app goes out of sight, it gives up the pictures it keeps in memory. The page on the screen stays whole.
 - The app has no button to end it. No app on an iPhone or iPad has one.
 
-**Check:** start the app while the device is set to light colours. Open a title, go to the Home Screen, lock and unlock the device, and come back: the title is there. Begin a film, leave, open large games until iOS has ended Allsorts, and start it: the film is there. Do it again, but close Allsorts in the list of apps before: it opens on the home page.
+**Check:** start the app while the device is set to light colours. Open a title, go to the Home Screen, lock and unlock the device, and come back: the title is there. Begin a film, leave, open large games until iOS has ended Everyfin, and start it: the film is there. Do it again, but close Everyfin in the list of apps before: it opens on the home page.
 
 ### IOS-2: notch, bars and windows
 
@@ -1777,7 +1777,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The server lists the device as "iPhone" or "iPad", because iOS does not tell apps what their owner calls it.
 - The app asks for one permission, to reach devices on the local network (IOS-7).
 
-**Check:** put the next version over this one, and let AltStore or SideStore sign it again: everybody is still signed in. Move to another device, or restore a backup there: Allsorts begins with its first page.
+**Check:** put the next version over this one, and let AltStore or SideStore sign it again: everybody is still signed in. Move to another device, or restore a backup there: Everyfin begins with its first page.
 
 ### IOS-6: the sound, and the lock screen
 
@@ -1788,7 +1788,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The lock screen, Control Centre, the keys of headphones and the Dynamic Island show and do what DEV-5 says. A film has buttons for jumps there, as far as those of the app go. A song has buttons for the next and the last one. A channel has neither and no line to drag.
 - Music that was paused can be started again from the lock screen.
 
-**Check:** play a podcast in another app, open Allsorts and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case, and let the alarm go off after that: nothing plays by itself. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound stops, and the film is there, paused, when it is unlocked.
+**Check:** play a podcast in another app, open Everyfin and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case, and let the alarm go off after that: nothing plays by itself. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound stops, and the film is there, paused, when it is unlocked.
 
 ### IOS-7: finding servers at home
 
@@ -1803,7 +1803,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Where all texts of iOS are set to be larger, those of the app are too, at once, up to the largest size. Everything grows as long as there is room for it, and after that only the texts do. That is the automatic zoom level (ENV-6), and whoever chooses another one gets that.
 - With Reduce Motion, menus and the pages of books and photos fade in place of sliding, and long names do not run past.
 - VoiceOver reads the name of everything that can be touched, in the order in which it is on the page, and says which tab is open and what is turned on. A double tap does what a tap does.
-- Pages outside of the app, such as trailers (TTL-8), open in the app that belongs to them, or else in the browser. iOS shows a way back to Allsorts at the top.
+- Pages outside of the app, such as trailers (TTL-8), open in the app that belongs to them, or else in the browser. iOS shows a way back to Everyfin at the top.
 
 **Check:** in the settings of iOS, set the largest text there is, and go through home, a title, the settings and signing in: no text is cut off in the middle of a line. Turn on Reduce Motion and open a menu. Turn on VoiceOver, sign in with a password, find a film and play it. Open the trailer of a film that only has one on the web, with and without the YouTube app.
 
@@ -1869,7 +1869,7 @@ What someone has taken along to where the server cannot be reached.
 - That costs nothing at the start. The first question goes out once the home screen has been there for a while, and never while something plays. When nobody answers, nothing is said, and the next question is a day later.
 - A new version is offered once, with what is new in it. "Later" holds until the next version, or for a week. The offer comes on the home screen alone, while nobody presses anything: never over a video, music, another page or the question who is watching. While nobody can see the client, such as behind another app or in standby, it neither asks nor offers, and whoever comes back to it has a few seconds to themselves first.
 - Where the device takes the app only from a computer or a shop, as an iPhone and a Samsung TV do, nothing comes up. A line beside the version in the settings says which one is out.
-- "About Allsorts" says which version runs, when the client last looked and what it found, and has "Look for a new version now".
+- "About Everyfin" says which version runs, when the client last looked and what it found, and has "Look for a new version now".
 - A version for development never asks, and neither does one that a shop has installed.
 
 **Check:** put up a page with a newer version, and open the client five times within an hour: it asks for the file once. Press Later, and open it again: it is quiet. Play a film for a day: nothing is asked and nothing comes up. Do the same without internet. Read what goes over the line: there is nothing of the device, the person or the server in it.
