@@ -1709,7 +1709,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - What is found appears while someone types, in rows by kind, what is on TV among them. The name of a row leads to everything of its kind where there is more, here and on every other page of rows.
 - The keyboard goes as soon as somebody scrolls, and a tap into the field brings it back. A button in the field empties it, and so does a second press on Search.
 - Where nothing is typed yet, there are the searches that led somewhere before, and something to pick.
-- It looks everywhere. For whoever comes from a library it can also look in that one alone, and somebody who opens the search from the page of a library begins there. What was typed stays with either.
+- It looks everywhere. For whoever comes from a library it can also look in that one alone, and somebody who opens the search from the page of a library begins there. What was typed stays with either. A library that is being looked in is still offered beside one that was opened since.
 - Whoever goes elsewhere and comes back finds what they typed and what was found, without the keyboard over it. With nothing typed the keyboard is there again.
 
 **Check:** on a phone, open the search and type one letter without touching the field first. Type on quickly over a slow line: what is on the page always belongs to what is in the field. Scroll, tap the field, type something that nobody has, and empty it with its button. Open a film from there and go back. Go to Libraries, open one, go back and to the search: it offers that library. Choose it, and Everywhere again. Turn the phone while words are typed. Do it on a small phone and with the largest texts.

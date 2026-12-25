@@ -217,7 +217,7 @@ class _SearchViewState extends State<SearchView> {
   }
 
   bool _onPressAtDesk(RemotePress press) {
-    final hasPlaces = _library != null;
+    final hasPlaces = _libraries.isNotEmpty;
     final arePlacesBelow = Room.of(context).isNarrow;
     switch (press.key) {
       case RemoteKey.down when widget.focusNode.hasFocus && hasPlaces && arePlacesBelow:
@@ -282,9 +282,12 @@ class _SearchViewState extends State<SearchView> {
   /// What the arrow takes beside the field, on a page of its own.
   double get _arrow => ModalRoute.canPopOf(context)! ? BackArrow.sizeIn(context) : 0;
 
-  /// The one that someone can look in, besides everywhere.
-  BaseItemDto? get _library =>
-      _search.library ?? widget.library ?? (Room.of(context).isTight ? _session.home.lastLibrary.value : null);
+  /// Where someone can look besides everywhere: in the library they come from, and in the one they look in, as long as
+  /// that is another.
+  List<BaseItemDto> get _libraries {
+    final from = widget.library ?? (Room.of(context).isTight ? _session.home.lastLibrary.value : null);
+    return [if (_search.library case final BaseItemDto inUse when inUse.id != from?.id) inUse, ?from];
+  }
 
   Widget _belowField() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,10 +313,7 @@ class _SearchViewState extends State<SearchView> {
             child: _field(),
           ),
         ),
-        if (_library case final BaseItemDto library) ...[
-          Flexible(child: _placeChoice(library)),
-          const CornerSpace.besideTitle(),
-        ],
+        if (_libraries.isNotEmpty) ...[Flexible(child: _placeChoice()), const CornerSpace.besideTitle()],
       ],
     ),
   );
@@ -330,11 +330,8 @@ class _SearchViewState extends State<SearchView> {
           ],
         ),
       ),
-      if (_library case final BaseItemDto library)
-        Padding(
-          padding: Room.marginsOf(context, inset: 20).add(const EdgeInsets.only(top: 6)),
-          child: _placeChoice(library),
-        ),
+      if (_libraries.isNotEmpty)
+        Padding(padding: Room.marginsOf(context, inset: 20).add(const EdgeInsets.only(top: 6)), child: _placeChoice()),
     ],
   );
 
@@ -367,7 +364,7 @@ class _SearchViewState extends State<SearchView> {
               onChanged: _onChanged,
               onLeave: _goToResults,
             ),
-            if (widget.library case final BaseItemDto library) _placeChoice(library),
+            if (_libraries.isNotEmpty) _placeChoice(),
           ],
         ),
       ),
@@ -376,12 +373,12 @@ class _SearchViewState extends State<SearchView> {
     ],
   );
 
-  Widget _placeChoice(BaseItemDto library) => ButtonRow(
+  Widget _placeChoice() => ButtonRow(
     focusNode: _places,
     isQuiet: true,
     isOpenEnded: true,
     actions: [
-      for (final place in Room.of(context).isTight ? [null, library] : [library, null])
+      for (final place in Room.of(context).isTight ? [null, ..._libraries] : [..._libraries, null])
         RowAction(
           label: _describe(place),
           isOn: place?.id == _search.library?.id,

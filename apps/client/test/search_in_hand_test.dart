@@ -223,11 +223,13 @@ void main() {
   });
 
   group('where to look', () {
-    Future<void> visitSeries(TestContext ctx) async {
+    Future<void> visit(TestContext ctx, String library) async {
       await tap(ctx, find.text('Libraries').last);
-      await tap(ctx, find.text('Series').first);
+      await tap(ctx, find.text(library).first);
       await ctx.back();
     }
+
+    Future<void> visitSeries(TestContext ctx) => visit(ctx, 'Series');
 
     testWidgets('is everywhere for someone who comes from no library', (tester) async {
       final ctx = await open(tester);
@@ -249,6 +251,21 @@ void main() {
       expect(typed(tester), 'a');
       await tap(ctx, find.text('Everywhere'));
       expect(rows(tester), contains('Films'));
+      await ctx.finish();
+    });
+
+    testWidgets('can be the one that was opened last, beside the one in use', (tester) async {
+      final ctx = await open(tester, before: (ctx) => visit(ctx, 'Films'));
+      await tap(ctx, find.text('In Films'));
+      await visit(ctx, 'Series');
+      await tap(ctx, find.text('Search').last);
+      expect(find.text('In Films'), findsOneWidget);
+
+      await type(ctx, 'a');
+      await tap(ctx, find.text('In Series'));
+
+      expect(searches(ctx).last.queryParameters['parentId'], 'series');
+      expect(find.text('In Films'), findsNothing);
       await ctx.finish();
     });
 
