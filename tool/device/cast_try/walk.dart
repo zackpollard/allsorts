@@ -13,7 +13,25 @@ import 'pace.dart';
 import 'stage.dart';
 import 'test_server.dart';
 
-const parts = ['line', 'google', 'films', 'tracks', 'away', 'app'];
+part 'later_steps.dart';
+
+const parts = [
+  ...[
+    'line',
+    'google',
+    'films',
+    'tracks',
+    'choices',
+    'leaving',
+    'cuts',
+    'dead',
+    'hdr',
+    'halts',
+    'patch',
+    'away',
+    'app',
+  ],
+];
 
 const _tenthMinute = Duration(minutes: 10);
 
@@ -33,6 +51,7 @@ class Walk {
     this.android,
     this.pace = const Pace(),
     this.tell = print,
+    this.isSilent = false,
   });
 
   final InternetAddress address;
@@ -47,8 +66,19 @@ class Walk {
   final Pace pace;
   final void Function(String) tell;
 
+  /// No film begins unless the device is silent.
+  final bool isSilent;
+
   late final _notes = Notes(folder);
-  late final _stage = Stage(address, port: port, pace: pace, notes: _notes, page: page, android: android);
+  late final _stage = Stage(
+    address,
+    port: port,
+    pace: pace,
+    notes: _notes,
+    page: page,
+    android: android,
+    isSilent: isSilent,
+  );
   late final Future<List<Found>> _films = _list([BaseItemKind.movie, BaseItemKind.episode, BaseItemKind.video]);
   final _servers = <TestServer>[];
   final _stopped = Completer<Stopped>();
@@ -67,7 +97,9 @@ class Walk {
       _note('**Stopped before its end.** ${stopped.why}');
     }
     await _leave(isUsed: stopped?.isUsed ?? false);
-    _notes.writeTable();
+    _notes
+      ..writeTable()
+      ..end();
     tell('${folder.path}/table.md');
     return stopped == null;
   }
@@ -109,6 +141,13 @@ class Walk {
         'google' => _walkGoogle(),
         'films' => _walkFilms(),
         'tracks' => _walkTracks(),
+        'choices' => _walkChoices(),
+        'leaving' => _walkLeaving(),
+        'cuts' => _walkCuts(),
+        'dead' => _walkDead(),
+        'hdr' => _walkHdr(),
+        'halts' => _walkHalts(),
+        'patch' => _walkPatch(),
         'away' => _walkAway(),
         _ => _walkApp(),
       };
@@ -442,20 +481,21 @@ class Walk {
     await _walkQueue('songs', BaseItemKind.audio, (item) => item.albumId);
   }
 
+  /// Null when no three belong together.
+  Future<List<Found>?> _findThree(BaseItemKind kind, String? Function(BaseItemDto) findGroup) async {
+    final groups = <(TestServer, String?), List<Found>>{};
+    for (final title in await _list([kind])) {
+      (groups[(title.server, findGroup(title.item))] ??= []).add(title);
+    }
+    final group = groups.entries.where((group) => group.key.$2 != null && group.value.length > 2).firstOrNull;
+    return group?.value.take(3).toList();
+  }
+
   Future<void> _walkQueue(String name, BaseItemKind kind, String? Function(BaseItemDto) findGroup) async {
     var three = <Found>[];
     await _step('Three $name', () async {
-      final titles = await _list([kind]);
-      final groups = <(TestServer, String?), List<Found>>{};
-      for (final title in titles) {
-        (groups[(title.server, findGroup(title.item))] ??= []).add(title);
-      }
-      final group = groups.entries.where((group) => group.key.$2 != null && group.value.length > 2).firstOrNull;
-      if (group == null) {
-        throw const Missing('no three that belong together on these servers');
-      }
-
-      three = group.value.take(3).toList();
+      three =
+          await _findThree(kind, findGroup) ?? (throw const Missing('no three that belong together on these servers'));
       final moves = await _stage.play(three.first, queue: [for (final title in three) title.item]);
       return (device: '$moves, ${await _stage.watch()}', server: await three.first.server.describeTv());
     });

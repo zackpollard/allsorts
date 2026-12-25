@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:cast/cast.dart';
 import 'package:cast/io.dart';
+import 'package:core/core.dart';
 import 'package:jellyfin_api/io.dart';
 import 'package:test/test.dart';
 
@@ -18,12 +19,12 @@ import '../../packages/core/test/page_server.dart';
 import 'cast_try.dart';
 import 'cast_try/android_tv.dart';
 import 'cast_try/pace.dart';
+import 'cast_try/pretended_proof.dart';
 import 'cast_try/pretended_server.dart';
+import 'cast_try/stage.dart';
 import 'cast_try/walk.dart';
 
 const _unseen = {'PlaybackPositionTicks': 0, 'Played': false};
-const _google = 'CC1AD845';
-const _jellyfin = 'F007D354';
 
 /// The servers are at 127.0.0.1, where nobody finds them who takes the address of the device for the one of this PC.
 final _address = InternetAddress('127.0.0.2');
@@ -39,16 +40,19 @@ const _pace = Pace(
   step: Duration(seconds: 10),
 );
 
-/// That of an old device, which signs its certificate and leaves out what it was asked. Signed with the key of the
-/// pretended one.
-final _proof = base64.decode(
-  'Eq4DCkgwRgIhAKncmSigRzq466sOG3bCtSn9Shi2X4bo187vyjQmlsKXAiEAgTikF8xlo0B96WvYzBQziXtiBp0xEIezTmH1IAAFLIIS4QIwgg'
-  'FdMIIBBKADAgECAhQmapRVHjEYt4sUerzrzdFd0BtAmTAKBggqhkjOPQQDAjAUMRIwEAYDVQQDDAlwcmV0ZW5kZWQwIBcNMjYxMjI0MDkzNDM5'
-  'WhgPMjEyNjExMzAwOTM0MzlaMBQxEjAQBgNVBAMMCXByZXRlbmRlZDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABDmnwvhbOw1Rb8SPiexUct'
-  'HEpqw1oD/MgiYA5iqFn41PqJgBKgYcg30j8rEtEGVy/MZQpB9EboY9tn6RPi+0XiCjMjAwMB0GA1UdDgQWBBQ2eb2DrSGipP7BocXYtCpcolCx'
-  '1TAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIHk9FxrbCJqyft9xK+ETCvPNoedLd5t+r3Hfaq8gGDImAiAwNVN2MLntNFbfyl'
-  'SH5ntL5ev4RbpcBKREqd4E7pMc5g==',
+/// For long walks, also on a PC that has much else to do.
+const _patient = Pace(
+  rest: Duration(milliseconds: 20),
+  away: Duration(seconds: 1),
+  watch: Duration(milliseconds: 200),
+  settle: Duration(milliseconds: 20),
+  moving: Duration(seconds: 10),
+  step: Duration(seconds: 40),
+  second: Duration(milliseconds: 50),
 );
+
+/// What two trials have asked for. Without `dead`, as the app believes in a silent line for ten seconds and more.
+const later = ['choices', 'leaving', 'cuts', 'hdr', 'halts', 'patch'];
 
 /// For what is going to hang, in a [step] or in a question before that ends.
 Pace _hurry({required int step}) => Pace(
@@ -121,11 +125,11 @@ void main() {
     device = await PretendedDevice.start(
       address: _address,
       pages: {
-        _google: () => PretendedGooglePage(speed: _speed),
-        _jellyfin: () => newPage(),
+        googlePage: () => PretendedGooglePage(speed: _speed),
+        jellyfinCastPage: () => newPage(),
       },
     );
-    device.proof = _proof;
+    device.proof = pretendedProof;
     addTearDown(device.stop);
   });
 
@@ -179,7 +183,12 @@ void main() {
     final before = {'PlaybackPositionTicks': 5, 'Played': true, 'LastPlayedDate': '2026-12-01T00:00:00Z'};
     server.places['aac'] = {...before};
 
-    expect(await newWalk(only: parts).run(), isTrue, reason: '$told');
+    final first = parts.where((part) => part != 'dead' && !later.contains(part)).toList();
+    expect(
+      await newWalk(only: first, pace: _patient).run(),
+      isTrue,
+      reason: '$told',
+    );
 
     final rows = readRows();
     expect(rows, hasLength(26));
@@ -192,6 +201,24 @@ void main() {
     expect(server.places.remove('aac'), before);
     expect(server.places.values, everyElement(_unseen));
     expect(server.tokens, isEmpty);
+  });
+
+  test('goes through what takes longer, with a page that the app ends and puts there again', () async {
+    expect(
+      await newWalk(only: later, pace: _patient).run(),
+      isTrue,
+      reason: '$told',
+    );
+
+    final rows = readRows();
+    expect(rows, hasLength(21));
+    expect([
+      for (final row in rows)
+        if (row[1] != 'ok') row,
+    ], isEmpty);
+    expect(device.page, isNull);
+    expect(server.tokens, isEmpty);
+    expect(server.places.values, everyElement(_unseen));
   });
 
   test('writes no token down', () async {
@@ -363,7 +390,7 @@ void main() {
     test('already, so nothing is changed', () async {
       final line = await openCastLine(_address, port: device.port);
       addTearDown(line.cut);
-      await CastDevice(line).launch(_google);
+      await CastDevice(line).launch(googlePage);
       device.asked.clear();
 
       expect(await newWalk(only: parts).run(), isFalse);

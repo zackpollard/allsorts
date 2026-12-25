@@ -7,6 +7,8 @@ class Pace {
     this.settle = const Duration(seconds: 1),
     this.moving = const Duration(seconds: 45),
     this.step = const Duration(minutes: 5),
+    this.converting = const Duration(seconds: 150),
+    this.second = const Duration(seconds: 1),
   });
 
   /// Between two films.
@@ -23,6 +25,12 @@ class Pace {
 
   /// Until a film has to move. The server may have to convert it first.
   final Duration moving;
+
+  /// Until a film has to move that the server has to convert.
+  final Duration converting;
+
+  /// What the later steps count in, which wait for things that nobody tells.
+  final Duration second;
 
   /// No step should ever take this long, as everything in it has a limit of its own.
   final Duration step;

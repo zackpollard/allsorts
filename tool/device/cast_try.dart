@@ -6,6 +6,8 @@
 ///         --rest 20            seconds of rest between two films
 ///         --android            the device lets adb in. Then there is a picture of every film, it only starts when nothing
 ///                              but the start page is on, and a device that slept goes back to sleep
+///         --silent             no film begins unless the device is at volume 0
+///         --watch 15           seconds for which it looks at a film that plays
 ///         --page F007D354      the page that plays, if not the one that the server names
 ///         --port 8009
 ///
@@ -13,6 +15,13 @@
 ///     google    an MP4 on Google's own page, to tell a fault of the device from one of Jellyfin's page
 ///     films     Jellyfin's page with one film of each kind, from the start and from the tenth minute
 ///     tracks    pausing, a jump, another sound, subtitles as text and as pictures, the next episode, an album
+///     choices   subtitles as text, off and as pictures, and another sound, right after each other
+///     leaving   whoever leaves right after a choice and between two episodes, and comes back
+///     cuts      the line cut when a film is asked for, while it loads and in its middle
+///     dead      the network gone without either end hearing of it
+///     hdr       HEVC in HDR10 for as long as it takes
+///     halts     a stop while a film loads
+///     patch     the film in 640x360 paused at the same second three times
 ///     away      the line cut and joined again, and a film left alone
 ///     app       our own app open on the device when all this begins, and what is there afterwards. Only with --android, and
 ///               with the app of `APP` on it
@@ -41,7 +50,7 @@ Walk? readArguments(List<String> arguments) {
     final word = arguments[i];
     if (!word.startsWith('--')) {
       plain.add(word);
-    } else if (word == '--android') {
+    } else if (word == '--android' || word == '--silent') {
       named[word] = '';
     } else if (++i < arguments.length) {
       named[word] = arguments[i];
@@ -52,10 +61,12 @@ Walk? readArguments(List<String> arguments) {
   int? readNumber(String name, int usual) => int.tryParse(named.remove(name) ?? '$usual');
   final (away, rest, port) = (readNumber('--away', 30), readNumber('--rest', 20), readNumber('--port', castPort));
   final (page, hasAndroid) = (named.remove('--page'), named.remove('--android') != null);
+  final isSilent = named.remove('--silent') != null;
+  final watch = int.tryParse(named.remove('--watch') ?? '15');
   final only = named.remove('--only')?.split(',') ?? parts;
   final address = InternetAddress.tryParse(plain.firstOrNull ?? '');
   final isClear = plain.length > 2 && only.every(parts.contains) && named.isEmpty;
-  if (!isClear || address == null || away == null || rest == null || port == null) {
+  if (!isClear || address == null || away == null || rest == null || port == null || watch == null) {
     return null;
   }
 
@@ -66,11 +77,13 @@ Walk? readArguments(List<String> arguments) {
     servers: plain.sublist(2),
     only: parts.where(only.contains).toList(),
     port: port,
+    isSilent: isSilent,
     page: page,
     android: hasAndroid ? AndroidTv(address.address, script) : null,
     pace: Pace(
       away: Duration(minutes: away),
       rest: Duration(seconds: rest),
+      watch: Duration(seconds: watch),
     ),
   );
 }
