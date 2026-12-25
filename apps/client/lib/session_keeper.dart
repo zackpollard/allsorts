@@ -36,6 +36,10 @@ class SessionKeeper {
   bool _isLeaving = false;
   bool _isAsleep = false;
 
+  /// Whether the picture of a video that waits is still to come back. A computer that wakes up shows the app sooner than
+  /// it finds its network.
+  bool _isWaking = false;
+
   /// What happened on the server and is not on screen yet.
   LibraryChange? _pending;
 
@@ -56,6 +60,7 @@ class SessionKeeper {
       _player.playback.interruption.listen((_) => _waitForMusic()),
       if (_platform.car case final Observable<CarState> car) car.listen((_) => _followCar()),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
+      _session.events.isConnected.listen((isConnected) => isConnected ? _onConnected() : null),
       _session.events.all.listen(_onEvent).cancel,
       _session.changes.stream.listen(_onChange).cancel,
     ];
@@ -111,6 +116,7 @@ class SessionKeeper {
   /// The device goes to sleep. Completes when the server knows.
   Future<void> sleep() {
     _isAsleep = true;
+    _isWaking = false;
     return suspend();
   }
 
@@ -149,8 +155,19 @@ class SessionKeeper {
   /// The device has slept. Out of sight there is only something to do where something goes on.
   void wake() {
     _isAsleep = false;
-    if (_isSeen() || _goesOn) {
-      show();
+    if (_session.isOver || !(_isSeen() || _goesOn)) {
+      return;
+    }
+
+    _isWaking = true;
+    _resume();
+    unawaited(_session.comeback?.forget());
+  }
+
+  void _onConnected() {
+    if (_isWaking) {
+      _isWaking = false;
+      unawaited(_player.showAgain());
     }
   }
 

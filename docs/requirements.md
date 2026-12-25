@@ -1146,10 +1146,10 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 - The screen stays on and is not locked while a video plays. When it is paused or over, and with music, the computer does as it is set. When the window is closed, nothing of this stays.
 - What plays goes on while the window is behind others or put away. A film can also start there, from a phone or in a group, and has its picture once the window is back.
-- When the computer is about to sleep, the server first hears where someone stopped. After waking up, the video waits there and does not start by itself. So far that holds on Windows and a Mac.
+- When the computer is about to sleep, the server first hears where someone stopped. After waking up, the video waits there with its picture, as soon as the server can be reached, and does not start by itself. So far that holds on Windows and a Mac.
 - Pages outside of the app, such as trailers (TTL-8), open in the browser. Only addresses of the web are opened.
 
-**Check:** set the screen to go dark after a minute, and play a film for three. Pause it and wait. Put the window away while a song plays. Start the app, put its window away and have a phone play a film on it: there is sound, and the picture as soon as the window comes back. Open the page of a trailer that is on the web. On Windows, `powercfg /requests` as an administrator names the app while a film plays, and not when it is paused. On a Mac, `pmset -g assertions` does. Send the computer to sleep in the middle of a film, and look at the place on another device.
+**Check:** set the screen to go dark after a minute, and play a film for three. Pause it and wait. Put the window away while a song plays. Start the app, put its window away and have a phone play a film on it: there is sound, and the picture as soon as the window comes back. Open the page of a trailer that is on the web. On Windows, `powercfg /requests` as an administrator names the app while a film plays, and not when it is paused. On a Mac, `pmset -g assertions` does. Send the computer to sleep in the middle of a film, and look at the place on another device. Wake it up: the film is in sight, paused.
 
 ### DSK-4: the mouse
 

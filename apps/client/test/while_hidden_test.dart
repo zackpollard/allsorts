@@ -281,6 +281,35 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a film has its picture back once a computer that woke up reaches the server', (tester) async {
+    final title = _newTitle(isMusic: false);
+    final ctx = TestContext(tester, {
+      'POST /Items/title/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': title['MediaSources']},
+    });
+    ctx.platform.whileHidden = WhileHidden.everything;
+    final sleep = ctx.platform.sleep = FakeSleep();
+    await ctx.start();
+    await ctx.play(title, from: _place);
+    await ctx.settle();
+    await sleep.fallAsleep();
+    // Whether the server is there at all is asked first.
+    final answer = Completer<Object?>();
+    ctx.server.answers['GET /Users/Me'] = answer;
+    final sessions = ctx.platform.player.sessions;
+
+    sleep.wakeUp();
+    await ctx.settle();
+    expect(sessions, hasLength(1));
+
+    answer.complete(const {'Id': 'person'});
+    await ctx.settle();
+
+    expect(sessions, hasLength(2));
+    expect(sessions.last.log, ['seek ${_place.inSeconds}']);
+    expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+    await ctx.finish();
+  });
+
   testWidgets('a computer that wakes up in sight has its line to the server back', (tester) async {
     final ctx = TestContext(tester, const {});
     final sleep = ctx.platform.sleep = FakeSleep();
