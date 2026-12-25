@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -27,6 +28,8 @@ class SeasonRows extends StatefulWidget {
     required this.seasonId,
     required this.currentId,
     required this.lastPlayed,
+    required this.place,
+    required this.isShown,
     required this.onSelect,
     required this.builder,
   });
@@ -37,10 +40,17 @@ class SeasonRows extends StatefulWidget {
 
   /// What was played while the page was open.
   final LastPlayed? lastPlayed;
+
+  /// The episode someone is at, also in the other form of the page.
+  final RowPlace place;
+
+  /// Whether the page has them now. While a phone lies on its side it has not, and what is here stays for when it is
+  /// turned back.
+  final bool isShown;
   final ValueChanged<BaseItemDto> onSelect;
 
-  /// Builds the page with them.
-  final Widget Function(BuildContext context, List<Section> episodes) builder;
+  /// Builds the page with them, and without them while they are not [isShown].
+  final Widget Function(BuildContext context, List<Section>? episodes) builder;
 
   @override
   State<SeasonRows> createState() => _SeasonRowsState();
@@ -63,15 +73,21 @@ class _SeasonRowsState extends State<SeasonRows> {
   /// The seasons whose earlier or later episodes someone wanted to see too.
   final _withEarlier = <String>{};
   final _withLater = <String>{};
+  bool _wasShown = false;
 
   @override
-  Widget build(BuildContext context) => LoadView(
+  Widget build(BuildContext context) {
+    _wasShown = _wasShown || widget.isShown;
+    return _wasShown ? _buildLoaded() : widget.builder(context, null);
+  }
+
+  Widget _buildLoaded() => LoadView(
     about: widget.seasonId,
     load: () => _library.getEpisodes(seriesId: widget.seriesId, seasonId: widget.seasonId),
     reloadOn: _library.revision,
     update: (episodes) => [...episodes.map(_library.change.applyTo)],
     isPulled: false,
-    placeholder: widget.builder(context, [
+    placeholder: _buildPage([
       for (var index = 0; index < _expected; index++)
         _row(
           index,
@@ -79,15 +95,17 @@ class _SeasonRowsState extends State<SeasonRows> {
           builder: ({required isFocused}) => EmptyRow(isFocused: isFocused),
         ),
     ]),
-    onFailure: (context, error, retry) => widget.builder(context, [
+    onFailure: (_, error, retry) => _buildPage([
       Section(
         id: 'episodes-failure',
         height: _failureHeight * RoomText.growthOf(context),
         builder: (node, {required isAutofocused}) => ErrorPanel.of(error, focusNode: node, onRetry: retry),
       ),
     ]),
-    builder: (context, episodes) => widget.builder(context, _rowsOf(episodes)),
+    builder: (_, episodes) => _buildPage(_rowsOf(episodes)),
   );
+
+  Widget _buildPage(List<Section> episodes) => widget.builder(context, widget.isShown ? episodes : null);
 
   List<Section> _rowsOf(List<BaseItemDto> episodes) {
     if (episodes.isEmpty) {
@@ -110,7 +128,10 @@ class _SeasonRowsState extends State<SeasonRows> {
   }
 
   ({int first, int end}) _findFold(List<BaseItemDto> episodes) {
-    final current = findCurrent(episodes, currentId: widget.currentId, lastPlayed: widget.lastPlayed);
+    final current = min(
+      widget.place.line ?? findCurrent(episodes, currentId: widget.currentId, lastPlayed: widget.lastPlayed),
+      episodes.length - 1,
+    );
     final fold = _foldAt(_beginnings[widget.seasonId] ??= current, episodes.length);
     return current >= fold.first && current < fold.end
         ? fold
@@ -129,6 +150,7 @@ class _SeasonRowsState extends State<SeasonRows> {
 
   Section _episode(int index, BaseItemDto episode) => _row(
     index,
+    place: widget.place,
     onSelect: () => widget.onSelect(episode),
     onHold: () => unawaited(showItemMenu(context, episode, pageId: widget.seriesId)),
     onPlay: () => playWithKey(context, episode),
@@ -138,6 +160,7 @@ class _SeasonRowsState extends State<SeasonRows> {
   /// They go by their place, so whoever is on one stays there while they come and when they are of another season.
   Section _row(
     int index, {
+    RowPlace? place,
     required VoidCallback onSelect,
     VoidCallback? onHold,
     bool Function()? onPlay,
@@ -146,6 +169,8 @@ class _SeasonRowsState extends State<SeasonRows> {
     id: 'episode-$index',
     height: EpisodeRow.extentOf(context) * RoomText.growthOf(context),
     isRow: true,
+    place: place,
+    line: index,
     builder: (node, {required isAutofocused}) => Padding(
       padding: Room.marginsOf(context, inset: PictureRow.inset),
       child: SingleStop(

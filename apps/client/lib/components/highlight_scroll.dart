@@ -68,6 +68,44 @@ class ListScroll extends ScrollController {
   }
 }
 
+/// Can put its list in another place while that is laid out, so that it is never drawn where it was before.
+class PlacedScroll extends ListScroll {
+  PlacedScroll(this._findPlace, {super.onHand});
+
+  /// Asked once it is known how high everything is. Null while the list is where it belongs, and never past its end.
+  final double? Function() _findPlace;
+
+  @override
+  ScrollPosition createScrollPosition(ScrollPhysics physics, ScrollContext context, ScrollPosition? oldPosition) =>
+      _PlacedPosition(physics: physics, context: context, oldPosition: oldPosition, findPlace: _findPlace);
+}
+
+class _PlacedPosition extends ScrollPositionWithSingleContext {
+  _PlacedPosition({
+    required super.physics,
+    required super.context,
+    required super.oldPosition,
+    required this.findPlace,
+  });
+
+  final double? Function() findPlace;
+
+  @override
+  bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    final place = findPlace();
+    if (place == null || place == pixels) {
+      return super.applyContentDimensions(minScrollExtent, maxScrollExtent);
+    }
+
+    correctPixels(place);
+    // A long list only guesses where its end is, and knows more once it is laid out there.
+    if (place <= maxScrollExtent) {
+      super.applyContentDimensions(minScrollExtent, maxScrollExtent);
+    }
+    return false;
+  }
+}
+
 /// Scrolls a list to where its highlight is. The list is there from the start, so nothing before that is built, and
 /// again each time more or less of it fits on the screen.
 class HighlightScroll extends ListScroll {

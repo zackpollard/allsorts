@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:client/components/button_tiles.dart';
+import 'package:client/components/item_card.dart';
 import 'package:client/components/sheet.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/details/details_heading.dart';
@@ -19,8 +20,10 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
 import 'harness.dart';
+import 'test_mouse.dart';
 
 const _phone = Size(390, 844);
+const _tablet = Size(820, 1180);
 const _edges = EdgeInsets.only(top: 47, bottom: 34);
 
 Map<String, Object?> _seen(Duration position) => {
@@ -159,6 +162,33 @@ ScrollPosition _positionOf(WidgetTester tester) => tester
     .stateList<ScrollableState>(find.byType(Scrollable))
     .map((state) => state.position)
     .lastWhere((position) => position.axis == Axis.vertical);
+
+Future<void> _turn(TestContext ctx, Size size) async {
+  ctx.tester.view.physicalSize = size;
+  await ctx.settle();
+}
+
+/// The numbers of the episodes that are whole on the screen, whatever form they have there.
+List<int> _seenChapters(WidgetTester tester) => [
+  for (final name in find.textContaining(RegExp(r'Chapter \d+ of')).evaluate())
+    if (_isWhole(tester, name)) int.parse(RegExp(r'Chapter (\d+)').firstMatch((name.widget as Text).data!)!.group(1)!),
+];
+
+bool _isWhole(WidgetTester tester, Element element) {
+  final box = element.renderObject! as RenderBox;
+  final place = box.localToGlobal(Offset.zero) & box.size;
+  final screen = Offset.zero & tester.view.physicalSize;
+  return screen.contains(place.topLeft) && screen.contains(place.bottomLeft) && place.left >= 0;
+}
+
+double _heightOf(WidgetTester tester, String name) =>
+    tester.getCenter(find.textContaining(name).hitTestable().first).dy;
+
+String? _highlighted(WidgetTester tester) =>
+    tester.widgetList<ItemCard>(find.byType(ItemCard)).where((card) => card.isFocused).firstOrNull?.item.name;
+
+String? _highlightedButton(WidgetTester tester) =>
+    tester.widgetList<Text>(find.byType(Text)).where((text) => text.style?.color == Palette.onFocus).firstOrNull?.data;
 
 void main() {
   group('a film on a phone', () {
@@ -366,20 +396,128 @@ void main() {
     }
   });
 
-  testWidgets('turns with the phone, and stays where it was', (tester) async {
-    final ctx = await _open(tester, _kinds['a series']!);
-    await ctx.fingers.throwAcross(const Offset(20, 700), const Offset(20, 500));
-    await ctx.settle();
-    final requests = ctx.server.to('/Shows/series/Seasons').length;
+  group('turned to its side and back', () {
+    testWidgets('a series on a phone stays at the same episode', (tester) async {
+      final ctx = await _open(
+        tester,
+        _kinds['a series']!,
+        answers: {
+          'GET /Shows/series/Episodes': newPage([for (var i = 1; i <= 20; i++) _newEpisode(i)]),
+        },
+      );
+      await ctx.fingers.pull(const Offset(20, 800), const Offset(20, 200));
+      await ctx.fingers.pull(const Offset(20, 800), const Offset(20, 300));
+      await ctx.settle();
+      final offset = _positionOf(tester).pixels;
+      final seen = _seenChapters(tester);
+      expect(seen.length, greaterThan(4));
+      expect(seen.first, greaterThan(3));
+      final requests = ctx.server.to('/Shows/series/Seasons').length;
 
-    ctx.platform.takeInHand(const Size(844, 390));
-    tester.view.physicalSize = const Size(844, 390);
-    await ctx.settle();
-    tester.view.physicalSize = _phone;
-    await ctx.settle();
+      await _turn(ctx, _phone.flipped);
+      expect(find.text('Season 1').hitTestable(), findsOneWidget);
+      expect(seen, contains(_seenChapters(tester).first));
 
-    expect(_positionOf(tester).pixels, greaterThan(0));
-    expect(ctx.server.to('/Shows/series/Seasons'), hasLength(requests));
+      await _turn(ctx, _phone);
+      expect(_positionOf(tester).pixels, offset);
+      expect(_seenChapters(tester), seen);
+      expect(ctx.server.to('/Shows/series/Seasons'), hasLength(requests));
+      await ctx.finish();
+    });
+
+    testWidgets('a series on a phone goes on from the episode that someone went to meanwhile', (tester) async {
+      final ctx = await _open(
+        tester,
+        _kinds['a series']!,
+        size: _phone.flipped,
+        answers: {
+          'GET /Shows/series/Episodes': newPage([for (var i = 1; i <= 60; i++) _newEpisode(i)]),
+        },
+      );
+      await ctx.fingers.pull(const Offset(200, 350), const Offset(200, 100));
+      await ctx.settle();
+      for (var i = 0; i < 12; i++) {
+        await ctx.fingers.pull(Offset(780, _heightOf(tester, 'Chapter')), Offset(60, _heightOf(tester, 'Chapter')));
+      }
+      await ctx.settle();
+      final seen = _seenChapters(tester);
+      expect(seen.first, greaterThan(26));
+
+      await _turn(ctx, _phone);
+      expect(_seenChapters(tester), contains(seen.first));
+
+      await _turn(ctx, _phone.flipped);
+      expect(_seenChapters(tester), contains(seen.first));
+      await ctx.finish();
+    });
+
+    testWidgets('a film on a tablet stays where it was', (tester) async {
+      final ctx = await _open(tester, _kinds['a film']!, size: _tablet);
+      await ctx.fingers.pull(const Offset(400, 900), const Offset(400, 630));
+      await ctx.settle();
+      final button = find.textContaining('Resume');
+      final (offset, place) = (_positionOf(tester).pixels, tester.getRect(button).top);
+      expect(offset, greaterThan(200));
+
+      await _turn(ctx, _tablet.flipped);
+      expect(tester.getRect(button).top, moreOrLessEquals(place, epsilon: 8));
+
+      await _turn(ctx, _tablet);
+      expect(_positionOf(tester).pixels, offset);
+      await ctx.finish();
+    });
+
+    testWidgets('a page goes back to where it was only if nobody has gone on', (tester) async {
+      final ctx = await _open(tester, _kinds['a film']!, size: _tablet);
+      await ctx.fingers.pull(const Offset(400, 900), const Offset(400, 630));
+      await ctx.settle();
+
+      await _turn(ctx, _tablet.flipped);
+      await ctx.fingers.pull(const Offset(400, 200), const Offset(400, 700));
+      await ctx.settle();
+      await _turn(ctx, _tablet);
+
+      expect(_positionOf(tester).pixels, 0);
+      await ctx.finish();
+    });
+
+    testWidgets('a page at its top stays there', (tester) async {
+      final ctx = await _open(tester, _kinds['a film']!);
+
+      await _turn(ctx, _phone.flipped);
+      expect(_positionOf(tester).pixels, 0);
+      await _turn(ctx, _phone);
+
+      expect(_positionOf(tester).pixels, 0);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('keeps what is highlighted in sight when a window gets another form', (tester) async {
+    final film = _kinds['a film']!;
+    final ctx = TestContext(tester, {..._answers, 'GET /Items/m1': film});
+    await ctx.start(window: const Size(1100, 700));
+    openItem(tester.element(find.byType(HomeShell)), BaseItemDto(film));
+    await ctx.settle();
+    await ctx.press([down, down, down, right]);
+    expect(_highlighted(tester), 'Film 5');
+
+    for (final width in [990.0, 590.0, 1100.0]) {
+      await _turn(ctx, Size(width, 700));
+      expect(_highlighted(tester), 'Film 5');
+      expect(find.text('Film 5').hitTestable(), findsWidgets, reason: '$width');
+    }
+    await _turn(ctx, const Size(990, 700));
+    await ctx.press([right]);
+    expect(_highlighted(tester), 'Film 6');
+    await ctx.press([up, up, up, right]);
+    expect(_highlightedButton(tester), 'Play from the start');
+    await _turn(ctx, const Size(1100, 700));
+
+    expect(_highlightedButton(tester), 'Play from the start');
+    await TestMouse(ctx).pointAt(find.text('More'));
+    await _turn(ctx, const Size(990, 700));
+    expect(_highlightedButton(tester), 'More');
     await ctx.finish();
   });
 

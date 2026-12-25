@@ -332,14 +332,14 @@ void main() {
 
       // The head is half gone, so the rows begin where it did.
       await scroll(250);
-      final first = await turn(_lying, 'Continue watching');
-      expect(first, inInclusiveRange(0, 20));
-      expect(await turn(_phone, 'Continue watching'), first);
+      final first = tester.getRect(find.text('Continue watching')).top;
+      expect(await turn(_lying, 'Continue watching'), inInclusiveRange(0, 20));
+      expect(await turn(_phone, 'Continue watching'), moreOrLessEquals(first));
 
       await scroll(500);
       final top = tester.getRect(find.text('New in Films 1')).top;
       expect(top, inInclusiveRange(0, _lying.height));
-      expect(await turn(_lying, 'New in Films 1'), moreOrLessEquals(top));
+      expect(await turn(_lying, 'New in Films 1'), inInclusiveRange(0, top), reason: 'so that all of it is in sight');
       expect(await turn(_phone, 'New in Films 1'), moreOrLessEquals(top));
       await ctx.finish();
     });

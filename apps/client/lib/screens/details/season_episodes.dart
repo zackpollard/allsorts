@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -23,6 +24,7 @@ class SeasonEpisodes extends StatelessWidget {
     required this.currentId,
     required this.lastPlayed,
     required this.pageId,
+    required this.place,
     required this.focusNode,
     required this.onSelect,
   });
@@ -38,6 +40,9 @@ class SeasonEpisodes extends StatelessWidget {
 
   /// What the page around it is about.
   final String? pageId;
+
+  /// The episode someone is at, also in the other form of the page. Until then it is the one to watch.
+  final RowPlace place;
   final FocusNode focusNode;
   final ValueChanged<BaseItemDto> onSelect;
 
@@ -63,8 +68,13 @@ class SeasonEpisodes extends StatelessWidget {
       shape: CardShape.wide,
       caption: (episode) => captionEpisode(episode, now),
       focusNode: focusNode,
-      initialIndex: findCurrent(episodes ?? const [], currentId: currentId, lastPlayed: lastPlayed),
+      initialIndex: switch ((episodes, place.line)) {
+        (null, _) => 0,
+        (_, final int line) => line,
+        (final episodes?, null) => findCurrent(episodes, currentId: currentId, lastPlayed: lastPlayed),
+      },
       restartOn: lastPlayed,
+      onHighlight: (episode) => place.line = episodes?.indexOf(episode),
       onSelect: onSelect,
       onPlay: (item) => playWithKey(context, item),
       playerOf: (item) => pressToPlay(context, item),

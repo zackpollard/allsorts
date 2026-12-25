@@ -133,6 +133,13 @@ class _DetailsViewState extends State<_DetailsView> {
   String? _seasonId;
   String? _highlightedSeasonId;
   Timer? _seasonChange;
+
+  /// The episode someone is at in each season, for when the page gets another form.
+  final _places = <String, RowPlace>{};
+  bool? _isNarrow;
+
+  /// How often it has had another one.
+  int _turns = 0;
   late final void Function() _stop;
 
   /// Since this page was opened.
@@ -153,6 +160,16 @@ class _DetailsViewState extends State<_DetailsView> {
     super.initState();
     _stop = _session.player.lastPlayed.listen(_onPlayed);
     unawaited(_loadRelated());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final Room(:isNarrow) = Room.of(context);
+    if (isNarrow != _isNarrow) {
+      _isNarrow = isNarrow;
+      _turns++;
+    }
   }
 
   @override
@@ -188,6 +205,7 @@ class _DetailsViewState extends State<_DetailsView> {
 
     setState(() {
       _lastPlayed = last;
+      _places.clear();
       if (_isInSeries(last?.upNext)) {
         _seasonId = last?.upNext?.seasonId ?? _seasonId;
       }
@@ -544,14 +562,16 @@ class _DetailsViewState extends State<_DetailsView> {
         Section(
           id: 'episodes',
           height: SeasonEpisodes.heightOf(context),
+          place: _placeIn(seasonId),
           builder: (node, {required isAutofocused}) => SeasonEpisodes(
-            // Each season keeps a place of its own in the row.
-            key: PageStorageKey(seasonId),
+            // Each season keeps a place of its own in the row, until someone was elsewhere in it upright.
+            key: PageStorageKey((seasonId, _turns)),
             seriesId: seriesId,
             seasonId: seasonId,
             currentId: widget.details.nextUp?.id ?? _item.id,
             lastPlayed: _lastPlayed,
             pageId: _item.id,
+            place: _placeIn(seasonId),
             focusNode: node,
             // From one episode to the next, Back still leads out of the series in one step.
             onSelect: (episode) => openItem(context, episode, isReplacing: _item.type == BaseItemKind.episode),
@@ -559,6 +579,8 @@ class _DetailsViewState extends State<_DetailsView> {
         ),
     ];
   }
+
+  RowPlace _placeIn(String seasonId) => _places.putIfAbsent(seasonId, RowPlace.new);
 
   void _playOne(BaseItemDto item) => unawaited(playItem(context, item));
 
@@ -644,12 +666,14 @@ class _DetailsViewState extends State<_DetailsView> {
   @override
   Widget build(BuildContext context) {
     final seasonId = _shownSeason.id;
-    return _isSeries && seasonId != null && Room.of(context).isNarrow
+    return _isSeries && seasonId != null && !Room.of(context).isAmple
         ? SeasonRows(
             seriesId: _item.id!,
             seasonId: seasonId,
             currentId: widget.details.nextUp?.id,
             lastPlayed: _lastPlayed,
+            place: _placeIn(seasonId),
+            isShown: Room.of(context).isNarrow,
             onSelect: (episode) => openItem(context, episode),
             builder: (_, episodes) => _buildPage(episodes),
           )

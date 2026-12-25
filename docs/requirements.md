@@ -1596,7 +1596,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The first tap on a season shows it, and a tap on the open one leads to its own page.
 - When the episodes do not come, that is said in their place, with a button to try again. The rest of the page stays.
 - Cast, similar titles and the rest come after the episodes. Nothing of it hides behind a tab.
-- With 600 units or more, a series has its episodes beside each other, as on a TV. A page that is low has its buttons in one line. Where icons are the same, as with genres, their names stay and the line scrolls.
+- With 600 units or more, a series has its episodes beside each other, as on a TV. Turned to its side, a phone shows the seasons and the row with the episode that was in sight. Turned back, the page is where it was, or at the episode that someone went to meanwhile. A page that is low has its buttons in one line. Where icons are the same, as with genres, their names stay and the line scrolls.
 - The titles of a collection are part of the page and scroll with it. Someone from the cast has their photo beside their name, and what there is to read below that.
 - A screen reader says first what the page is about, with its facts, and then the story, which it can open. That and the title of each row are headings, so it can go from one to the next. Of a card it says the name once, and whether it was watched.
 - In a playlist that someone may change, each line has a grip at its end. Pulled by it, the line lies under the finger, the others make room, and near the top or the foot the list goes on by itself. It stays where it is let go. Nothing else on the line moves it.

@@ -10,8 +10,15 @@ import '../input/tab_stops.dart';
 import '../scope.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
+import 'room.dart';
 
 typedef SectionBuilder = Widget Function(FocusNode focusNode, {required bool isAutofocused});
+
+/// Which of many lines someone is at. In one form of a page each of them is a section, in another they are all in one.
+class RowPlace {
+  /// Null until someone was there.
+  int? line;
+}
 
 class Section {
   const Section({
@@ -21,6 +28,8 @@ class Section {
     this.isAttached = false,
     this.isRow = false,
     this.canFocus = true,
+    this.place,
+    this.line,
   }) : isFlowing = false;
 
   /// As high as what is in it. Only before those with a height of their own where the column is [SectionColumn.isLazy].
@@ -31,7 +40,9 @@ class Section {
     this.isRow = false,
     this.canFocus = true,
   }) : height = 0,
-       isFlowing = true;
+       isFlowing = true,
+       place = null,
+       line = null;
 
   /// Nothing when it [isFlowing].
   final double height;
@@ -51,11 +62,36 @@ class Section {
 
   /// Whether there is anything in it for the remote. Otherwise it is passed over.
   final bool canFocus;
+
+  /// Of the lines that this is one of, or holds all of. That says which section takes its place when the page gets another
+  /// form.
+  final RowPlace? place;
+
+  /// Which of those lines it is. Null for all of them.
+  final int? line;
+}
+
+/// Where someone was on a page when it got another [Room].
+class _Mark {
+  _Mark({required this.id, required this.section, required this.top, required this.room})
+    : line = section.line ?? section.place?.line;
+
+  final Object id;
+  final Section section;
+  final int? line;
+
+  /// Where in sight it began. Null at the top of the page, for whoever has nothing highlighted.
+  final double? top;
+  final Room room;
+
+  /// Whether the page is there again. What it had there may still have to be loaded.
+  bool isReached = false;
 }
 
 /// Sections under each other. Up and down move between them and bring them into view.
 ///
-/// Sections can come and go. The remote stays on the one it is on, or moves to the one that takes its place.
+/// Sections can come and go. The remote stays on the one it is on, or moves to the one that takes its place. When the page
+/// gets another [Room], that one stays in sight.
 class SectionColumn extends StatefulWidget {
   const SectionColumn({
     super.key,
@@ -98,14 +134,24 @@ class _SectionColumnState extends State<SectionColumn> {
   /// Below the last section, where fingers bring up by themselves what they want to see.
   static const _end = 24.0;
 
-  late final _scroll = ListScroll(onHand: Hands.follow(context, _stayInSight));
+  late final _scroll = PlacedScroll(_findPlace, onHand: Hands.follow(context, _stayInSight));
 
   /// Rows that were scrolled away remember their place here, for as long as this column is there.
   final _places = PageStorageBucket();
   final _nodes = <Object, FocusNode>{};
+
+  /// What is in a section goes along when the page gets a form in which that is as high as it needs to be, or no more. A
+  /// TV has one form.
+  final _contents = <Object, GlobalKey>{};
   final _ownNode = FocusNode();
   late FocusNode _node = widget.firstNode ?? _ownNode;
+
+  /// The section in use.
   late int _index = _startIndex;
+  late Room _room = Room.of(context);
+
+  /// Kept until someone goes on from there, so that turning a device back leads back.
+  _Mark? _mark;
 
   /// Of the sections without a height of their own, once they were laid out.
   final _heights = <Object, double>{};
@@ -125,6 +171,7 @@ class _SectionColumnState extends State<SectionColumn> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _noteRoom(widget.sections);
     _scroll.lower = WithinEdges.lowerOf(context);
     _isTouched = ServicesScope.maybeOf(context)?.platform.atHand.value.touch ?? false;
   }
@@ -132,6 +179,7 @@ class _SectionColumnState extends State<SectionColumn> {
   @override
   void didUpdateWidget(SectionColumn old) {
     super.didUpdateWidget(old);
+    _noteRoom(old.sections);
     final newest = widget.firstNode ?? _ownNode;
     if (newest != _node) {
       _node.removeListener(_forward);
@@ -142,10 +190,14 @@ class _SectionColumnState extends State<SectionColumn> {
     if (old.sections.isNotEmpty) {
       _follow(old.sections);
     }
+    if (_isPlacing) {
+      _endPlacing();
+    }
     _forward();
     // After this frame, because what is on its way out still holds them.
     final gone = _nodes.keys.toSet().difference({for (final (index, _) in widget.sections.indexed) _id(index)});
     final nodes = [for (final id in gone) _nodes.remove(id)!];
+    gone.forEach(_contents.remove);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final node in nodes) {
         node.dispose();
@@ -168,18 +220,20 @@ class _SectionColumnState extends State<SectionColumn> {
 
   Object _id(int index) => _idIn(widget.sections, index);
 
-  double _heightOf(int index) => switch (widget.sections[index]) {
-    Section(isFlowing: true) => _heights[_id(index)] ?? 0,
+  double _heightIn(List<Section> sections, int index) => switch (sections[index]) {
+    Section(isFlowing: true) => _heights[_idIn(sections, index)] ?? 0,
     Section(:final height) => height,
   };
 
-  double _topOf(int index) {
+  double _topIn(List<Section> sections, int index) {
     var top = 0.0;
     for (var above = 0; above < index; above++) {
-      top += _heightOf(above);
+      top += _heightIn(sections, above);
     }
     return top;
   }
+
+  double _topOf(int index) => _topIn(widget.sections, index);
 
   /// How far above it those go that have a height of their own. For the others see [_Above].
   static double _fixedAbove(List<Section> sections, int index) =>
@@ -195,24 +249,129 @@ class _SectionColumnState extends State<SectionColumn> {
     final node = FocusNode();
     return node..addListener(() {
       final index = node.hasFocus ? _indexOf(id) : -1;
-      _index = index < 0 ? _index : index;
+      if (index >= 0 && index != _index) {
+        _mark = null;
+        _use(widget.sections, index);
+      }
     });
   }
 
+  void _use(List<Section> sections, int index) {
+    _index = index;
+    if (sections.elementAtOrNull(index) case Section(:final RowPlace place, :final int line)) {
+      place.line = line;
+    }
+  }
+
   int _indexOf(Object id) => [for (final (index, _) in widget.sections.indexed) _id(index)].indexOf(id);
+
+  /// Notes where someone is when the page gets another room, with the sections that it had until now.
+  void _noteRoom(List<Section> sections) {
+    final room = Room.of(context);
+    if (room == _room) {
+      return;
+    }
+
+    if (_scroll.hasClients && sections.isNotEmpty) {
+      (_mark ??= _newMark(sections)).isReached = false;
+      _endPlacing();
+    }
+    _room = room;
+  }
+
+  _Mark _newMark(List<Section> sections) {
+    final hasFinger = Hands.areFingers(context);
+    final isAtTop = hasFinger && _scroll.offset == 0;
+    // Nothing is highlighted then, so it can be something that is wholly in sight.
+    final next = hasFinger && !isAtTop ? _findInSight(sections, isWhole: true) : null;
+    if (next != null) {
+      final hadRemote = _hasRemote(_nodes[_idIn(sections, _index)]!);
+      _use(sections, next);
+      if (hadRemote) {
+        _nodes[_idIn(sections, next)]!.requestFocus();
+      }
+    }
+    return _Mark(
+      id: _idIn(sections, _index),
+      section: sections[_index],
+      top: isAtTop ? null : _topIn(sections, _index) - _scroll.offset,
+      room: _room,
+    );
+  }
+
+  /// Once the page was laid out with what is marked, it is where it belongs.
+  void _endPlacing() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || _findMarked() == null) {
+      return;
+    }
+
+    _mark!.isReached = true;
+    if (_mark!.room == _room) {
+      _mark = null;
+    }
+  });
+
+  bool get _isPlacing => !(_mark?.isReached ?? true);
+
+  /// The section that is marked, or what stands for it in this form of the page. Null while there is neither.
+  int? _findMarked() {
+    if (_mark case _Mark(:final id, section: Section(:final place), :final line)) {
+      final same = _indexOf(id);
+      if (same >= 0) {
+        return same;
+      }
+
+      final heirs = [
+        for (final (index, section) in widget.sections.indexed)
+          if (place != null && section.place == place) (index: index, line: section.line),
+      ];
+      return (heirs.where((one) => one.line == null || one.line == line).firstOrNull ?? heirs.firstOrNull)?.index;
+    }
+    return null;
+  }
+
+  /// Where the page belongs in another room, and null once it is there. It stays where it is for as long as what is marked
+  /// has not come.
+  double? _findPlace() {
+    if (!_isPlacing) {
+      return null;
+    }
+
+    final viewport = _scroll.position.viewportDimension;
+    final end = _topOf(widget.sections.length) + _spaceBelow(viewport) - viewport;
+    return switch (_findMarked()) {
+      null => _scroll.offset,
+      final index => _placeMarked(index, viewport: viewport),
+    }.clamp(0, max(0, end));
+  }
+
+  double _placeMarked(int index, {required double viewport}) {
+    final _Mark(:id, :top, :room) = _mark!;
+    if (top == null) {
+      return 0;
+    }
+
+    if (id != _id(index)) {
+      return _placeFor(index);
+    }
+
+    // All of it, or as much as there is room for.
+    final left = viewport - _scroll.lower - _heightIn(widget.sections, index);
+    return _topOf(index) - (room == _room ? top : top.clamp(min(0, left), max(0, left)));
+  }
 
   /// Keeps the section in use where it is while others come and go above it.
   void _follow(List<Section> old) {
     final id = _idIn(old, _index);
     final hadRemote = _hasRemote(_nodes[id]!);
     final before = _fixedAbove(old, _index);
-    final index = _indexOf(id);
-    _index = index < 0 ? _nearest(_index) : index;
+    final index = _isPlacing ? _findMarked() ?? -1 : _indexOf(id);
+    _use(widget.sections, index < 0 ? _nearest(_index) : index);
     if (_scroll.hasClients && (hadRemote || _scroll.offset > 0)) {
       final offset = _scroll.offset + _fixedAbove(widget.sections, _index) - before;
       _scroll.position.correctPixels(offset < 0 ? 0 : offset);
     }
-    if (index < 0 && hadRemote) {
+    if (hadRemote && (index < 0 || _id(index) != id)) {
       _node.requestFocus();
     }
   }
@@ -239,30 +398,37 @@ class _SectionColumnState extends State<SectionColumn> {
 
   /// Goes on from a section in sight. The one before may be gone once it is scrolled away, and focus with it.
   void _stayInSight() {
+    _mark = null;
+    final next = _findInSight(widget.sections);
+    if (next == null) {
+      return;
+    }
+
+    _use(widget.sections, next);
+    if (_node.hasFocus) {
+      _node.requestFocus();
+    }
+  }
+
+  /// The section to go on from instead of the one in use when that is out of sight, or not [isWhole]. Null when it can
+  /// stay, or there is none.
+  int? _findInSight(List<Section> sections, {bool isWhole = false}) {
     final height = _scroll.position.viewportDimension - _scroll.lower;
     final seen = <({int index, bool isWhole})>[];
     var top = -_scroll.offset;
-    for (var index = 0; index < widget.sections.length && top < height; index++) {
-      final bottom = top + _heightOf(index);
+    for (var index = 0; index < sections.length && top < height; index++) {
+      final bottom = top + _heightIn(sections, index);
       if (bottom > 0) {
         seen.add((index: index, isWhole: top >= 0 && bottom <= height));
       }
       top = bottom;
     }
-    if (seen.any((one) => one.index == _index)) {
-      return;
+    if (seen.any((one) => one.index == _index && (one.isWhole || !isWhole))) {
+      return null;
     }
 
-    final open = seen.where((one) => widget.sections[one.index].canFocus);
-    final next = open.where((one) => one.isWhole).firstOrNull ?? open.firstOrNull;
-    if (next == null) {
-      return;
-    }
-
-    _index = next.index;
-    if (_node.hasFocus) {
-      _node.requestFocus();
-    }
+    final open = seen.where((one) => sections[one.index].canFocus);
+    return (open.where((one) => one.isWhole).firstOrNull ?? open.firstOrNull)?.index;
   }
 
   bool _onPress(RemotePress press) {
@@ -312,6 +478,7 @@ class _SectionColumnState extends State<SectionColumn> {
   }
 
   void _reveal(int index) {
+    _mark = null;
     final offset = min(_placeFor(index), _scroll.position.maxScrollExtent);
     if (_nodes[_id(index)]!.parent == null) {
       // The key is held down and has overtaken the scrolling. The section can only take focus once it is built.
@@ -349,8 +516,11 @@ class _SectionColumnState extends State<SectionColumn> {
 
   Widget _section(int index) {
     final id = _id(index);
-    final Section(:height, :isFlowing, :builder) = widget.sections[index];
-    final child = builder(_nodes[id]!, isAutofocused: widget.isAutofocused && index == _startIndex);
+    final Section(:height, :isFlowing, :isRow, :builder) = widget.sections[index];
+    final content = builder(_nodes[id]!, isAutofocused: widget.isAutofocused && index == _startIndex);
+    final child = isRow || Hands.of(context) == null
+        ? content
+        : KeyedSubtree(key: _contents.putIfAbsent(id, GlobalKey.new), child: content);
     // Only sections that are built again have to remember anything.
     final key = widget.isLazy && !isFlowing ? PageStorageKey(id) : ValueKey(id);
     return isFlowing
@@ -364,7 +534,7 @@ class _SectionColumnState extends State<SectionColumn> {
 
   int _countFlowing() => widget.sections.takeWhile((section) => section.isFlowing).length;
 
-  int? _findPlace(Key key) {
+  int? _findPlaceOf(Key key) {
     final index = _indexOf((key as PageStorageKey<Object>).value);
     return index < 0 ? null : index;
   }
@@ -390,41 +560,36 @@ class _SectionColumnState extends State<SectionColumn> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final padding = EdgeInsets.only(bottom: _spaceBelow(constraints.maxHeight));
-            return switch (_countFlowing()) {
-              _ when !widget.isLazy => SingleChildScrollView(
+            if (!widget.isLazy) {
+              return SingleChildScrollView(
                 controller: _scroll,
                 padding: padding,
                 child: _stack(widget.sections.length),
-              ),
-              0 => ListView.builder(
-                controller: _scroll,
-                padding: padding,
-                scrollCacheExtent: _readyAhead,
-                itemCount: widget.sections.length,
-                itemExtentBuilder: (index, _) => widget.sections.elementAtOrNull(index)?.height,
-                findChildIndexCallback: _findPlace,
-                itemBuilder: (context, index) => _section(index),
-              ),
-              final first => CustomScrollView(
-                controller: _scroll,
-                scrollCacheExtent: _readyAhead,
-                slivers: [
-                  _Above(child: _stack(first)),
-                  SliverPadding(
-                    padding: padding,
-                    sliver: SliverVariedExtentList.builder(
-                      itemCount: widget.sections.length - first,
-                      itemExtentBuilder: (index, _) => widget.sections.elementAtOrNull(first + index)?.height,
-                      findChildIndexCallback: (key) => switch (_findPlace(key)) {
-                        final int index when index >= first => index - first,
-                        _ => null,
-                      },
-                      itemBuilder: (context, index) => _section(first + index),
-                    ),
+              );
+            }
+
+            // The same list in every form of the page, or it would begin at its top again.
+            final first = _countFlowing();
+            return CustomScrollView(
+              controller: _scroll,
+              scrollCacheExtent: _readyAhead,
+              semanticChildCount: first == 0 ? widget.sections.length : null,
+              slivers: [
+                if (first > 0) _Above(child: _stack(first)),
+                SliverPadding(
+                  padding: padding,
+                  sliver: SliverVariedExtentList.builder(
+                    itemCount: widget.sections.length - first,
+                    itemExtentBuilder: (index, _) => widget.sections.elementAtOrNull(first + index)?.height,
+                    findChildIndexCallback: (key) => switch (_findPlaceOf(key)) {
+                      final int index when index >= first => index - first,
+                      _ => null,
+                    },
+                    itemBuilder: (context, index) => _section(first + index),
                   ),
-                ],
-              ),
-            };
+                ),
+              ],
+            );
           },
         ),
       ),
