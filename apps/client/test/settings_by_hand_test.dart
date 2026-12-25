@@ -190,6 +190,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('keep their place when a tablet is turned', (tester) async {
+      const lying = Size(1180, 820);
+      final ctx = await _open(tester, 'Subtitles', phone: lying);
+      ctx.services.hands!.useKeys();
+      await ctx.press([down, down, down]);
+      final label = tester.widget<OptionRow>(find.byWidgetPredicate((row) => row is OptionRow && row.isFocused));
+      expect(label.option.label, isNot('Show subtitles'));
+
+      for (final size in [lying.flipped, lying]) {
+        tester.view.physicalSize = size;
+        await ctx.settle();
+        expect(ctx.isHighlighted(label.option.label), isTrue, reason: '$size');
+      }
+      await ctx.finish();
+    });
+
     testWidgets('go up with the settings where texts are so large that these need the room', (tester) async {
       final ctx = await _open(tester, 'Subtitles', phone: _smallPhone, textScale: 2);
       final sample = sampleOf(tester);

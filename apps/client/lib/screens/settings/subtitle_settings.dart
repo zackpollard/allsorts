@@ -14,53 +14,8 @@ import 'language_row.dart';
 import 'settings_page.dart';
 
 /// Which subtitles come on by themselves, and what they look like, with an example beside it.
-class SubtitleSettings extends StatelessWidget {
+class SubtitleSettings extends StatefulWidget {
   const SubtitleSettings({super.key});
-
-  static const _listWidth = 560.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final Session(:profile, preferences: person) = SessionScope.of(context);
-    final sample = _Example(preferences: person);
-    final list = LanguageNames(
-      settings: [profile.subtitleLanguage, ...person.otherSubtitleLanguages],
-      builder: (context, names) => SettingList(rows: rowsIn(context, names)),
-    );
-    return Room.of(context).isAmple
-        ? _buildBeside(context, sample: sample, list: list)
-        : SettingsPage.of(title: t('subtitles'), sample: sample, child: list);
-  }
-
-  static Widget _buildBeside(BuildContext context, {required Widget sample, required Widget list}) => ColoredBox(
-    color: Palette.background,
-    child: Padding(
-      padding: Room.marginsOf(context).copyWith(top: 60),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 40,
-        children: [
-          Expanded(
-            child: Padding(padding: const EdgeInsets.only(top: 62), child: sample),
-          ),
-          SizedBox(
-            width: _listWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: Text(t('subtitles'), style: TextStyles.title),
-                ),
-                const SizedBox(height: 24),
-                Expanded(child: list),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 
   static List<SettingRow> rowsIn(BuildContext context, Map<String, String> names) {
     final Services(:platform, preferences: device) = ServicesScope.of(context);
@@ -111,6 +66,60 @@ class SubtitleSettings extends StatelessWidget {
     DrawnInSubtitles.styled => t('drawn_in_styled'),
     DrawnInSubtitles.all => t('drawn_in_all'),
   };
+
+  @override
+  State<SubtitleSettings> createState() => _SubtitleSettingsState();
+}
+
+class _SubtitleSettingsState extends State<SubtitleSettings> {
+  static const _listWidth = 560.0;
+
+  /// The list stays as it is when the page takes the other form.
+  final _list = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final Session(:profile, preferences: person) = SessionScope.of(context);
+    final sample = _Example(preferences: person);
+    final list = LanguageNames(
+      key: _list,
+      settings: [profile.subtitleLanguage, ...person.otherSubtitleLanguages],
+      builder: (context, names) => SettingList(rows: SubtitleSettings.rowsIn(context, names)),
+    );
+    return Room.of(context).isAmple
+        ? _buildBeside(context, sample: sample, list: list)
+        : SettingsPage.of(title: t('subtitles'), sample: sample, child: list);
+  }
+
+  static Widget _buildBeside(BuildContext context, {required Widget sample, required Widget list}) => ColoredBox(
+    color: Palette.background,
+    child: Padding(
+      padding: Room.marginsOf(context).copyWith(top: 60),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 40,
+        children: [
+          Expanded(
+            child: Padding(padding: const EdgeInsets.only(top: 62), child: sample),
+          ),
+          SizedBox(
+            width: _listWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 16),
+                  child: Text(t('subtitles'), style: TextStyles.title),
+                ),
+                const SizedBox(height: 24),
+                Expanded(child: list),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Whether subtitles that bring a look of their own keep it.
