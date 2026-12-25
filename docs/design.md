@@ -658,9 +658,9 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 
 A page for a hand asks for one thing (`StepPage`): a title, what there is to choose or to type, and buttons over the whole line, in one column that scrolls as one. Choosing a server, its address, a password and every other line of text have that form (`form_screen.dart`). Everything about a server that somebody signs in to is in one place, for the page of a TV as well (`ServerDoor`): who is on it, their faces, the number, and why somebody was refused.
 
-- **The page is there before the server has answered.** Somebody who comes back would wait for it otherwise, and it almost always answers. Whether it is still there, and who it knows, is looked up behind the page. Only an answer that changes something shows.
+- **The page is there before the server has answered.** Somebody who comes back would wait for it otherwise, and it almost always answers. Whether it is still there, and who it knows, is looked up behind the page. Only an answer that changes something shows, and only a page that is in front asks something. The form belongs to a server and not to one of its addresses, so it keeps what was typed when the server answers elsewhere.
 - **A page with lines ends above the keyboard** (`AboveKeyboard`) and scrolls, where every other page is pushed up as a whole (`KeyboardRoom`). So the button below the line is in sight as well, and nothing is out of reach.
-- **The form says when it ends.** A password manager keeps what was typed if the form goes while somebody is let in, and forgets it if it goes in any other way. On the page of one person there is no line for the name, so the form tells it who that is (`_KnownName`). Without that it would keep a password that belongs to nobody.
+- **The form says when it ends.** A password manager keeps what was typed if the form goes once somebody is let in, and forgets it if it goes in any other way. All pages go at once then, so the form looks that up as it goes (`SignIn.isIn`). On the page of one person there is no line for the name, so the form tells it who that is (`_KnownName`). Without that it would keep a password that belongs to nobody.
 
 ### Subtitles
 
