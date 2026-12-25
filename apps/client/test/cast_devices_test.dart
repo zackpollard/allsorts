@@ -133,14 +133,36 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('moves nothing either in a home with many', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx);
+      final place = tester.getCenter(row('Den'));
+      final many = [
+        den,
+        for (var i = 2; i <= 9; i++)
+          (id: 'c$i', name: 'Cast $i', model: '', address: '192.168.1.2$i', port: 8009, hasPicture: true),
+      ];
+
+      for (var count = 2; count <= many.length; count++) {
+        ctx.search.show(many.sublist(0, count));
+        await ctx.settle();
+        expect(tester.getCenter(row('Den')), place, reason: 'with $count of them');
+      }
+
+      expect(row('Cast 5'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('says after a while what it takes to find any', (tester) async {
       final ctx = await newContext(tester);
       await openList(ctx, found: const []);
       expect(find.textContaining(_sameNetwork), findsNothing);
+      final place = tester.getCenter(row('This phone'));
 
       await ctx.settle(const Duration(seconds: 8));
 
       expect(find.textContaining(_sameNetwork), findsOneWidget);
+      expect(tester.getCenter(row('This phone')), place);
       expect(find.textContaining('No other device can play anything right now.'), findsOneWidget);
       ctx.search.show(const [den]);
       await ctx.settle();

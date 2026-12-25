@@ -129,8 +129,9 @@ class _DevicePanelState extends State<_DevicePanel> {
   static const _thisDevice = '';
   static const _permission = 'permission';
 
-  /// A sheet keeps this much room, so that what is found while it is open pushes nothing up under a finger.
-  static const _leastRows = 4;
+  /// A sheet is as high as this many rows for as long as it is open, with what is said below them. It would grow upwards
+  /// with each device that is found, and take all others along under a finger.
+  static const _rows = 7;
 
   late final Services _services = ServicesScope.of(context);
   late final String _userId = SessionScope.of(context).account.userId;
@@ -336,26 +337,26 @@ class _DevicePanelState extends State<_DevicePanel> {
     );
   }
 
-  Widget _withNews(Widget list, {required bool hasOthers}) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Flexible(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: Room.of(context).isNarrow
-                ? _leastRows * OptionList.defaultRowHeight * RoomText.growthOf(context)
-                : 0,
+  Widget _withNews(Widget list, {required bool hasOthers}) {
+    final isSheet = Room.of(context).isNarrow;
+    return SizedBox(
+      height: isSheet ? _rows * OptionList.defaultRowHeight * RoomText.growthOf(context) : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Flexible(
+            fit: isSheet ? FlexFit.tight : FlexFit.loose,
+            child: MediaQuery.removeViewPadding(context: context, removeBottom: true, child: list),
           ),
-          child: MediaQuery.removeViewPadding(context: context, removeBottom: true, child: list),
-        ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + WithinEdges.lowerOf(context)),
+            child: _buildNews(hasOthers: hasOthers),
+          ),
+        ],
       ),
-      Padding(
-        padding: EdgeInsets.fromLTRB(16, 10, 16, 10 + WithinEdges.lowerOf(context)),
-        child: _buildNews(hasOthers: hasOthers),
-      ),
-    ],
-  );
+    );
+  }
 
   /// What is to be said about looking for Chromecasts, or about the one that was chosen.
   Widget _buildNews({required bool hasOthers}) {
@@ -366,7 +367,7 @@ class _DevicePanelState extends State<_DevicePanel> {
       null when _isLate => ([if (!hasOthers) t('devices_none'), t('casts_none')].join(' '), false),
       null => (t('casts_looking'), false),
     };
-    // It keeps the room of a line where it says nothing, or the list above would move when it does.
+    // It keeps the room of a line where it says nothing, or a list that fills the panel would move when it does.
     return Semantics(
       liveRegion: true,
       child: Text(text ?? '', style: TextStyles.small.copyWith(color: isProblem ? Palette.problem : Palette.textMuted)),

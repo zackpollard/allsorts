@@ -1098,13 +1098,13 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### CST-1: one list
 
-- "Play on another device" (DEV-2) also has the Chromecasts, TVs with Google Cast and speakers at home. This device comes first, then the apps that are signed in to the server, then those in the order they are found. Whatever comes later goes to the end, so nothing moves under a finger.
+- "Play on another device" (DEV-2) also has the Chromecasts, TVs with Google Cast and speakers at home. This device comes first, then the apps that are signed in to the server, then those in the order they are found. Whatever comes later goes to the end, so nothing moves under a finger. On a phone the list is as high from the first moment on as it stays, and scrolls where there are more.
 - Below its name stands what it is, "Chromecast" or "Speaker", and what is sent there from here. Of two with one name the model stands there as well. A TV on which a Jellyfin app is open is there once, as that app, because it can do more.
 - They are looked for exactly while the list is open and somebody sees it. When none has been found after eight seconds, the list says that they have to be in the same network. Where the system does not let the app look, it says that, with the way to the settings.
-- The one that was chosen says in its line how far it is, and the list closes once it is there. Whoever closes it earlier hears at the edge of the page how it went, and what plays here plays on until then.
+- The one that was chosen says in its line how far it is, and the list closes once it is there. Whoever closes it earlier hears at the edge of the page how it went, also after others that did not answer, and what plays here plays on until then. Choosing it again on its way for another film sends that one, and nothing begins here meanwhile.
 - A device that cannot show that it is a real one is asked about once each time it is chosen. It gets nothing before a yes.
 
-**Check:** with a Chromecast and a speaker at home, open the list over a film: both appear within a few seconds. Choose the Chromecast: the film goes on there from the same second, and its remote is open here. Open the Jellyfin app on a TV with Google Cast: it is in the list once. Switch the Wi-Fi of the phone off, open the list, and wait for the sentence. Pull the plug of the Chromecast and choose it before it goes from the list.
+**Check:** with a Chromecast and a speaker at home, open the list over a film: both appear within a few seconds. Choose the Chromecast: the film goes on there from the same second, and its remote is open here. Open the Jellyfin app on a TV with Google Cast: it is in the list once. Switch the Wi-Fi of the phone off, open the list, and wait for the sentence. Pull the plug of the Chromecast and choose it before it goes from the list. With six or more devices at home, hold a thumb over the first one while the others turn up: it stays there. While a film plays on one of them, send another to a speaker from its menu: the list says why not.
 
 ### CST-2: nothing of Google's, and a switch
 
