@@ -92,8 +92,9 @@ class PretendedDevice {
   /// Whether it says no to these words.
   bool Function(Json words) refuses = (_) => false;
 
-  /// How long it takes until a page is there.
+  /// How long it takes until a page is there, and until it is gone when somebody asks for that.
   Duration delay = Duration.zero;
+  Duration endTime = Duration.zero;
 
   double level = 0.5;
   bool isMuted = false;
@@ -322,8 +323,11 @@ class _Sender {
         if (session != _device._running?.session) {
           return refuse('INVALID_REQUEST', 'INVALID_SESSION_ID');
         }
-        _device.leavePage();
-        answerStatus(_device._status);
+        void end() {
+          _device._running?.session == session ? _device.leavePage() : null;
+          answerStatus(_device._status);
+        }
+        _device.endTime > Duration.zero ? Timer(_device.endTime, end) : end();
       case {'type': 'SET_VOLUME', 'volume': final Json volume}:
         if (volume['level'] case final num level) {
           // On a TV with Android 11 only silence is muted then, whatever was before.

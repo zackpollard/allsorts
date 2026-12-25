@@ -59,6 +59,9 @@ class CastStage {
   Future<void>? _launching;
   bool _isLeft = false;
 
+  /// Our page goes because we want it to.
+  bool _isEnding = false;
+
   /// Until the next line may be made. A device that hangs up each time would otherwise be asked without a break.
   Future<void> _pause = Future.value();
 
@@ -91,6 +94,21 @@ class CastStage {
   Future<void> _launch() async {
     final device = await _device!;
     _page = await device.join(_id) ?? await device.launch(_id);
+  }
+
+  /// Ends our page with whatever it has on, and stays with the device. That takes a real one a tenth of a second.
+  Future<void> end() async {
+    final device = await _device!;
+    final page = _findPage();
+    _isEnding = true;
+    try {
+      await device.stop(page).timeout(castStopLimit, onTimeout: () => throw const CastUnanswered('STOP'));
+    } on CastRefused catch (error) {
+      _logger.debug('The page on the Chromecast was gone already: $error');
+    } finally {
+      _isEnding = false;
+    }
+    _page == page ? _forget() : null;
   }
 
   /// Says something to our page, which may not answer.
@@ -218,9 +236,15 @@ class CastStage {
   }
 
   void _onCleared() {
+    if (!_isEnding) {
+      _forget();
+      _onChanged(CastChange.cleared);
+    }
+  }
+
+  void _forget() {
     _page = null;
     _going.completeError(_gone);
     _going = Completer()..future.ignore();
-    _onChanged(CastChange.cleared);
   }
 }

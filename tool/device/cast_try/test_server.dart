@@ -47,13 +47,28 @@ class _Store implements KeyValueStore {
   Future<void> flush() async {}
 }
 
+/// The way there until the end. What still asks for something after that is told that nobody answers.
+class _Way implements ApiTransport {
+  final _inner = IoTransport();
+  bool _isClosed = false;
+
+  @override
+  Future<ApiResponse> send(ApiRequest request) =>
+      _isClosed ? throw const ServerUnreachable('It is over') : _inner.send(request);
+
+  void close() {
+    _isClosed = true;
+    _inner.close();
+  }
+}
+
 /// A server that tool/test_server made, asked in the name of whoever made it.
 class TestServer {
   TestServer._(this._state, this.client, this._transport, this.notes);
 
   factory TestServer(String folder, {required Notes notes}) {
     final state = jsonDecode(File('$folder/server.json').readAsStringSync()) as Map<String, Object?>;
-    final transport = IoTransport();
+    final transport = _Way();
     final client = JellyfinClient(
       route: OneAddress(Uri.parse(state['url']! as String)),
       identity: const ClientIdentity(client: 'cast_try', version: '1', device: 'cast_try', deviceId: 'cast-try'),
@@ -76,7 +91,7 @@ class TestServer {
     token: client.token,
   );
   final store = _Store();
-  final IoTransport _transport;
+  final _Way _transport;
 
   /// The sign-in. It may still be on its way when the walk is told to end.
   Future<void>? _entering;

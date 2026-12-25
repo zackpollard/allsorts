@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -27,6 +28,7 @@ class PageServer implements PretendedJellyfin {
   };
 
   final JellyfinClient _client;
+  final _http = HttpClient();
 
   @override
   Future<Map<String, Object?>> getItem(String id) async => (await _client.library.getItem(itemId: id)).json;
@@ -52,10 +54,62 @@ class PageServer implements PretendedJellyfin {
         'DeviceProfile': _profile,
       },
     );
-    final chosen = PlaybackInfoResponse(answer! as Map<String, Object?>).mediaSources.first;
-    final stream = Uri.parse(chosen.transcodingUrl!);
-    int? readTrack(String name) => int.tryParse(stream.queryParameters['${name}StreamIndex'] ?? '');
-    return (address: '$stream', source: chosen.id!, audio: readTrack('Audio'), subtitle: readTrack('Subtitle'));
+    final PlaybackInfoResponse(:mediaSources, :playSessionId) = PlaybackInfoResponse(answer! as Map<String, Object?>);
+    final chosen = mediaSources.first;
+    final (address, version, run) = (chosen.transcodingUrl, chosen.id!, playSessionId!);
+    if (address == null) {
+      // A song goes there as it is, and the server names no address for that.
+      return (address: '/Audio/$id/universal', source: version, run: run, audio: 0, subtitle: null);
+    }
+
+    final tracks = Uri.parse(address).queryParameters;
+    int? readTrack(String name) => int.tryParse(tracks['${name}StreamIndex'] ?? '');
+    return (
+      address: address,
+      source: version,
+      run: run,
+      audio: readTrack('Audio'),
+      // The address says nothing of none, and the page knows what it asked for.
+      subtitle: readTrack('Subtitle') ?? subtitle,
+    );
+  }
+
+  /// Fetches the first part of the film from there on, for which the server begins to convert it.
+  @override
+  Future<void> load(PretendedStream stream, {required double from}) async {
+    if (!stream.address.contains('.m3u8')) {
+      return;
+    }
+
+    final list = await _fetchList(_client.baseUrl.resolve(stream.address));
+    final parts = await _fetchList(list.addresses.first);
+    var end = 0.0;
+    final part = parts.lengths.indexWhere((length) => (end += length) > from);
+    await _fetch(parts.addresses[part < 0 ? parts.addresses.length - 1 : part]);
+  }
+
+  /// All that a list names, with how long each of it takes where the list says so.
+  Future<({List<Uri> addresses, List<double> lengths})> _fetchList(Uri address) async {
+    final lines = const LineSplitter().convert(utf8.decode(await _fetch(address)));
+    return (
+      addresses: [
+        for (final line in lines)
+          if (line.isNotEmpty && !line.startsWith('#')) address.resolve(line),
+      ],
+      lengths: [
+        for (final line in lines)
+          if (RegExp(r'^#EXTINF:([\d.]+)').firstMatch(line) case final Match found) double.parse(found[1]!),
+      ],
+    );
+  }
+
+  Future<List<int>> _fetch(Uri address) async {
+    // On a line of its own, as one that the server has closed meanwhile would fail here.
+    final request = await _http.getUrl(address)
+      ..persistentConnection = false;
+    final response = await request.close();
+    final data = [for (final part in await response.toList()) ...part];
+    return response.statusCode == HttpStatus.ok ? data : throw HttpException('${response.statusCode}', uri: address);
   }
 
   @override
@@ -63,5 +117,5 @@ class PageServer implements PretendedJellyfin {
       _client.send('POST', '/Sessions/Playing$what', body: state);
 
   @override
-  void close() {}
+  void close() => _http.close(force: true);
 }

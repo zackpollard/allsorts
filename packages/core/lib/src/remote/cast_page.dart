@@ -82,6 +82,18 @@ enum CastPhase {
 /// Why nothing is on any more. Null when the page has not said.
 enum CastEnd { finished, stopped, replaced, failed }
 
+/// Where a title stopped that the server was not told about.
+class CastStop {
+  const CastStop({required this.itemId, required this.place, this.sourceId, this.conversion});
+
+  final String itemId;
+  final Duration place;
+  final String? sourceId;
+
+  /// What the server converts for it.
+  final String? conversion;
+}
+
 /// What Jellyfin's page has on, put together from its own words and from those of Google's player in it. The player knows
 /// first what happens, and the page what it happens to.
 class CastPlaying {
@@ -102,6 +114,12 @@ class CastPlaying {
   int? subtitleIndex;
   bool canSeek = false;
 
+  /// The texts that the player shows.
+  List<int> texts = const [];
+
+  /// What the server converts for it, by its own name for that. Null when it sends the title as it is.
+  String? conversion;
+
   /// Where it began.
   Duration start = Duration.zero;
 
@@ -116,6 +134,9 @@ class CastPlaying {
 
   /// The words with which the page said no.
   Json? refusal;
+
+  /// What the page told the server in a way that the server does not take.
+  CastStop? refusedStop;
 
   /// Where the film begins that the server makes for it. The player counts from there.
   Duration _offset = Duration.zero;
@@ -132,7 +153,8 @@ class CastPlaying {
         said is Json ? _hearPlayer(said) : phase = CastPhase.idle;
       case (jellyfinNamespace, {'type': 'error' || 'playbackerror' || 'connectionerror'} && final Json words):
         refusal = words;
-      case (jellyfinNamespace, {'data': {'PlayState': final Json state} && final Json data}):
+      case (jellyfinNamespace, {'data': {'PlayState': final Json state} && final Json data} && final Json words):
+        words['type'] == 'playbackstop' ? _hearStop(state) : null;
         _hearPage(state, data['NowPlayingItem']);
       default:
         return false;
@@ -147,7 +169,12 @@ class CastPlaying {
     if (said['media'] case {'contentId': final String address, 'customData': final Json about}) {
       _learn(address, about);
     }
+    if (said['activeTrackIds'] case final List<Object?> ids) {
+      texts = [...ids.whereType<int>()];
+    }
     phase = switch (said) {
+      // It plays, it says, while it waits for the first of what it was sent to.
+      {'playerState': 'PLAYING', 'playbackRate': 0} => CastPhase.loading,
       {'playerState': 'PLAYING'} => CastPhase.playing,
       {'playerState': 'PAUSED'} => CastPhase.paused,
       {'playerState': 'BUFFERING' || 'LOADING'} => CastPhase.loading,
@@ -162,24 +189,21 @@ class CastPlaying {
       'ERROR' => CastEnd.failed,
       _ => null,
     };
-    if (said['currentTime'] case final num seconds when seconds.isFinite) {
+    if (said case {'playerState': 'PLAYING' || 'PAUSED', 'currentTime': final num seconds} when seconds.isFinite) {
       _put(_offset + Duration(milliseconds: (seconds * Duration.millisecondsPerSecond).round()));
     }
   }
 
-  void _put(Duration? place) {
-    if (place != null && _isMoving) {
-      this.place = place;
-      isPlaceNew = true;
-    }
+  void _put(Duration place) {
+    this.place = place;
+    isPlaceNew = true;
   }
-
-  bool get _isMoving => phase == CastPhase.playing || phase == CastPhase.paused;
 
   void _begin(int session) {
     this.session = session;
-    itemId = address = sourceId = refusal = null;
+    itemId = address = sourceId = conversion = refusal = null;
     audioIndex = subtitleIndex = null;
+    texts = const [];
     place = item = null;
     start = _offset = Duration.zero;
   }
@@ -192,7 +216,22 @@ class CastPlaying {
     start = _ticks(about['startPositionTicks']) ?? start;
     _offset = about['canClientSeek'] == false ? start : Duration.zero;
     canSeek = about['canSeek'] == true;
+    conversion = switch (about) {
+      {'playMethod': 'Transcode', 'playSessionId': final String id} => id,
+      _ => null,
+    };
     _choose(about['mediaSourceId'], about['audioStreamIndex'], about['subtitleStreamIndex']);
+  }
+
+  /// At the end of a title the page has forgotten which one that was. When it stops one, the place is sometimes a number
+  /// such as 3809467419.9999995, and the server takes only whole ones. It says the same words of a film that goes on.
+  void _hearStop(Json state) {
+    final CastPlaying(:itemId, :sourceId, :conversion) = this;
+    final ticks = state['PositionTicks'];
+    final isRefused = state['ItemId'] == '' || (ticks is! int && phase == CastPhase.idle);
+    if (itemId != null && ticks is num && ticks.isFinite && isRefused) {
+      refusedStop = CastStop(itemId: itemId, place: ticks.round().ticks, sourceId: sourceId, conversion: conversion);
+    }
   }
 
   void _hearPage(Json state, Object? item) {
@@ -201,7 +240,10 @@ class CastPlaying {
       itemId = id;
       canSeek = state['CanSeek'] == true;
       _choose(state['MediaSourceId'], state['AudioStreamIndex'], state['SubtitleStreamIndex']);
-      _put(_ticks(state['PositionTicks']));
+      if (_ticks(state['PositionTicks']) case final Duration place
+          when phase == CastPhase.playing || phase == CastPhase.paused) {
+        _put(place);
+      }
       this.item = item is Json && item['Id'] == id ? BaseItemDto(item) : this.item;
     }
   }

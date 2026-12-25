@@ -85,7 +85,8 @@ void main() {
 
       expect(ctx.last!.trouble, CastTrouble.outOfReach);
       expect('${ctx.last!.server}', 'http://192.168.1.2');
-      expect(ctx.told, ['PlayNow', 'PlayNow', 'Stop']);
+      expect(ctx.told, ['PlayNow', 'PlayNow']);
+      expect(ctx.device.page, isNull);
       expect(ctx.sut.current.value, isNotNull);
     });
 
@@ -144,7 +145,8 @@ void main() {
           tracks: const TrackChoice(sourceId: 'a', audioIndex: 2),
           wait: second * 16,
         );
-        expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow']);
+        expect(ctx.told, ['PlayNow', 'PlayNow']);
+        expect(ctx.pages, hasLength(2));
         expect(ctx.last!.step, CastStep.starting);
         expect(ctx.remote.position, minute * 5);
 
@@ -154,6 +156,7 @@ void main() {
         expect(ctx.page.stream!.audio, 2);
         expect(ctx.page.place, greaterThanOrEqualTo(5 * 60));
         expect(ctx.bitrates, [castBitrate, castLessBitrate]);
+        expect(ctx.conversions, hasLength(1));
 
         unawaited(ctx.remote.next());
         await ctx.time.pass(second * 12);
@@ -174,7 +177,7 @@ void main() {
         await ctx.time.pass(second * 40);
 
         expect(ctx.last!.trouble, CastTrouble.gaveUp);
-        expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow']);
+        expect(ctx.told, ['PlayNow', 'PlayNow']);
       });
 
       check('is left alone when it has moved before', (ctx) async {
@@ -247,7 +250,19 @@ void main() {
 
       expect(ctx.news.last, 'ready');
       expect(ctx.remote.item, isNull);
-      expect(ctx.places['a'], greaterThan(minute * 39 + second * 59));
+      expect(ctx.places['a'], minute * 40);
+      expect(ctx.isListed, isFalse);
+      expect(ctx.stops, ['a']);
+    });
+
+    check('that ends is over on the server too when the last word before that comes late', (ctx) async {
+      ctx.reportTime = const Duration(milliseconds: 40);
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 39);
+      await ctx.time.pass(minute * 2);
+
+      expect(ctx.places['a'], minute * 40);
+      expect(ctx.isListed, isFalse);
     });
 
     check('that somebody stops there is no trouble, and is not followed by the next', (ctx) async {
@@ -318,6 +333,61 @@ void main() {
       expect(ctx.page.isOn, isFalse);
       expect(ctx.remote.item, isNull);
       expect(ctx.last!.step, CastStep.ready);
+    });
+
+    check('that is stopped while it loads is gone from the screen at once', (ctx) async {
+      ctx.newPage = () => ctx.makePage(takes: (_) => second * 40);
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5, wait: second * 5);
+      expect(ctx.page.isLoading, isTrue);
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(const Duration(milliseconds: 150));
+
+      expect(ctx.device.page, isNull);
+      expect(ctx.remote.item, isNull);
+      expect(ctx.last!.step, CastStep.ready);
+      // The server never heard of it, and keeps the place that it has.
+      expect(ctx.places, isEmpty);
+      expect(ctx.conversions, isEmpty);
+
+      ctx.newPage = ctx.makePage;
+      await ctx.play(['b'], wait: second * 6);
+      expect(ctx.page.itemId, 'b');
+      expect(ctx.last!.step, CastStep.ready);
+    });
+
+    check('that comes while its page ends is over for the server, and keeps its place', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5, wait: Duration.zero);
+      while (!ctx.page.isLoading) {
+        await ctx.time.pass(const Duration(milliseconds: 10));
+      }
+      await ctx.time.pass(const Duration(milliseconds: 870));
+      expect(ctx.page.isLoading, isTrue);
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+
+      expect(ctx.device.page, isNull);
+      expect(ctx.isListed, isFalse);
+      expect(ctx.stops, ['a']);
+      expect(ctx.places['a'], greaterThanOrEqualTo(minute * 5));
+    });
+
+    check('that the page does not stop ends with the page, and keeps its place', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5);
+      ctx.page.deaf = 1;
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(castStopLimit - second);
+      expect(ctx.device.page, isNotNull);
+      await ctx.time.pass(second * 2);
+
+      expect(ctx.device.page, isNull);
+      expect(ctx.places['a'], greaterThan(minute * 5 + second * 4));
+      expect(ctx.stops, ['a']);
     });
 
     check('that nobody can send there leaves the last one on', (ctx) async {
@@ -398,7 +468,174 @@ void main() {
       await ctx.time.pass(second * 5);
 
       expect((ctx.page.stream!.audio, ctx.page.stream!.subtitle), (2, 3));
-      expect(ctx.told.where((word) => word == 'PlayNow'), hasLength(2));
+      expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow', 'PlayNow']);
+    });
+  });
+
+  group('the page', () {
+    for (final millis in [0, 900, 2500]) {
+      check('shows the next film uncovered when the server hears of the last after $millis ms', (ctx) async {
+        ctx.reportTime = Duration(milliseconds: millis);
+        await ctx.cast();
+        await ctx.play(['a']);
+        await ctx.time.pass(second * 5);
+
+        unawaited(ctx.remote.selectAudio(2));
+        await ctx.time.pass(Duration(milliseconds: millis));
+        expect(ctx.told, ['PlayNow', 'Stop']);
+        await ctx.time.pass(const Duration(milliseconds: 300));
+        expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow']);
+        await ctx.time.pass(second * 5);
+
+        expect(ctx.page.stream!.audio, 2);
+        expect(ctx.page.isCovered, isFalse);
+      });
+    }
+
+    for (final (what, answer) in <(String, Object)>[
+      ('says nothing', Completer<Object?>()),
+      ('is busy', const ServerUnreachable('busy')),
+    ]) {
+      check('gets the next film after a limit when the server $what', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a']);
+        ctx.server.answers['GET /Sessions'] = answer;
+
+        unawaited(ctx.remote.selectAudio(2));
+        await ctx.time.pass(castStopLimit - const Duration(milliseconds: 100));
+        expect(ctx.told, ['PlayNow', 'Stop']);
+        await ctx.time.pass(second);
+
+        expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow']);
+      });
+    }
+
+    check('leaves no text on that was switched off, or changed for pictures', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], tracks: const TrackChoice(sourceId: 'a', subtitleIndex: 3));
+      expect(ctx.page.texts, [3]);
+
+      unawaited(ctx.remote.selectSubtitle(null));
+      await ctx.time.pass(second * 4);
+      expect(ctx.page.texts, isEmpty);
+
+      unawaited(ctx.remote.selectSubtitle(3));
+      await ctx.time.pass(second * 4);
+      expect(ctx.page.texts, [3]);
+
+      unawaited(ctx.remote.selectSubtitle(4));
+      await ctx.time.pass(second * 4);
+      expect(ctx.page.texts, isEmpty);
+    });
+
+    for (final (what, wanted) in [('off', null), ('pictures', 4)]) {
+      check('shows no text to whoever chose $what and left before the film came', (ctx) async {
+        ctx.newPage = () => ctx.makePage(takes: (_) => second * 5);
+        await ctx.cast();
+        await ctx.play(
+          ['a'],
+          tracks: const TrackChoice(sourceId: 'a', subtitleIndex: 3),
+          wait: second * 12,
+        );
+        expect(ctx.page.texts, [3]);
+
+        unawaited(ctx.remote.selectSubtitle(wanted));
+        await ctx.time.pass(const Duration(milliseconds: 300));
+        ctx.sut.release();
+        await ctx.time.pass(second * 12);
+
+        expect((ctx.page.itemId, ctx.page.state), ('a', 'PLAYING'));
+        expect(ctx.page.texts, isEmpty);
+      });
+    }
+
+    check('keeps the text that somebody else has chosen there', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      ctx.page.texts = [3];
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second * 4);
+
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.page.texts, [3]);
+    });
+
+    check('that writes a place which the server does not take has it told by us', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5);
+      await ctx.time.pass(second * 5);
+      ctx.page.isBroken = true;
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+
+      expect(ctx.places['a'], greaterThan(minute * 5 + second * 6));
+      expect(ctx.stops, ['a']);
+      expect(ctx.isListed, isFalse);
+      expect(ctx.conversions, isEmpty);
+    });
+
+    check('that tells the server itself has it told by nobody else', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5);
+      await ctx.time.pass(second * 5);
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.stops, ['a']);
+      expect(ctx.server.to('/Sessions/Playing/Stopped'), isEmpty);
+    });
+
+    check('that writes such a place goes on with other tracks as well', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5);
+      ctx.page.isBroken = true;
+
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.page.stream!.audio, 2);
+      expect(ctx.page.place, greaterThan(5 * 60));
+      expect(ctx.isListed, isTrue);
+      expect(ctx.conversions, hasLength(1));
+    });
+
+    check('says that it plays while a jump waits for the server, and the place stands', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.page.jumpTime = second * 9;
+
+      unawaited(ctx.remote.seekTo(minute * 20));
+      await ctx.time.pass(second * 8);
+      expect(ctx.page.state, 'PLAYING');
+      expect(ctx.remote.position, minute * 20);
+
+      await ctx.time.pass(second * 3);
+      expect(ctx.remote.position, greaterThan(minute * 20 + second));
+      expect(ctx.remote.position, lessThan(minute * 20 + second * 3));
+    });
+
+    check('goes from song to song by itself, also from one that is still on its way', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['song1', 'song2', 'song3']);
+
+      unawaited(ctx.remote.jumpTo(1));
+      await ctx.time.pass(const Duration(milliseconds: 1100));
+      unawaited(ctx.remote.jumpTo(0));
+      await ctx.time.pass(second * 4);
+      expect(ctx.page.itemId, 'song1');
+      expect(ctx.pages, hasLength(1));
+
+      unawaited(ctx.remote.jumpTo(1));
+      await ctx.time.pass(const Duration(milliseconds: 1100));
+      unawaited(ctx.remote.jumpTo(2));
+      await ctx.time.pass(second * 6);
+      expect(ctx.page.itemId, 'song3');
+      expect(ctx.page.isCovered, isFalse);
     });
   });
 
@@ -675,7 +912,7 @@ void main() {
         expect(ctx.remote.item!.id, id);
       }
 
-      for (final millis in [100, 300, 500, 700, 900, 1100]) {
+      for (final millis in [100, 300, 500, 700, 900, 1100, 1700]) {
         final pause = Duration(milliseconds: millis);
 
         check('jump $millis ms after the next title', (ctx) async {
@@ -687,8 +924,8 @@ void main() {
           unawaited(ctx.remote.seekTo(minute * 7));
 
           await expectFine(ctx, 'b', from: minute * 7);
-          // Never over something else, as the page may lay "Ready to cast" on it then.
-          expect(ctx.told.skip(2), millis < 1000 ? ['Stop', 'PlayNow'] : ['Seek']);
+          // The page hears nothing before the film is there.
+          expect(ctx.told.skip(2), ['PlayNow', millis < 1500 ? 'PlayNow' : 'Seek']);
         });
 
         check('choose subtitles $millis ms after the next title', (ctx) async {
@@ -963,7 +1200,8 @@ void main() {
       expect(ctx.page.itemId, 'a');
     });
 
-    check('with the same page keeps their film until something is sent there', (ctx) async {
+    /// Returns what ends their line, as nobody else does.
+    Future<void Function()> playTheirs(CastContext ctx) async {
       final other = CastDevice(ctx.device.connect());
       final launched = other.launch(jellyfinCastPage);
       await ctx.time.pass(second * 3);
@@ -987,6 +1225,11 @@ void main() {
             }),
       );
       await ctx.time.pass(second * 4);
+      return other.line.cut;
+    }
+
+    check('with the same page keeps their film until something is sent there', (ctx) async {
+      final hangUp = await playTheirs(ctx);
       expect(ctx.page.itemId, 'c');
 
       await ctx.cast();
@@ -1001,7 +1244,22 @@ void main() {
       await ctx.play(['a']);
       expect(ctx.page.itemId, 'a');
       expect(ctx.told, ['PlayNow', 'PlayNow']);
-      other.line.cut();
+      hangUp();
+    });
+
+    check('with a film on its way there gives way to what is sent there', (ctx) async {
+      ctx.newPage = () => ctx.makePage(takes: (_) => second * 40);
+      final hangUp = await playTheirs(ctx);
+      expect(ctx.page.isLoading, isTrue);
+
+      ctx.newPage = ctx.makePage;
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 5);
+
+      expect((ctx.page.itemId, ctx.page.state), ('a', 'PLAYING'));
+      expect(ctx.told, ['PlayNow', 'PlayNow']);
+      expect(ctx.server.to('/Videos/ActiveEncodings'), isEmpty);
+      hangUp();
     });
   });
 }

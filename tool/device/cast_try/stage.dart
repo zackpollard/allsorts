@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cast/cast.dart';
 import 'package:cast/io.dart';
@@ -25,10 +26,62 @@ const _gone = Stopped('The page is gone without us. Somebody uses the device, or
 
 String took(Stopwatch watch) => '${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s';
 
+/// Passes everything on, until the network is gone without a word to either end.
+class _Wire implements CastChannel {
+  _Wire(this._inner);
+
+  final CastChannel _inner;
+  bool isDead = false;
+
+  @override
+  Uint8List get certificate => _inner.certificate;
+
+  @override
+  late final Stream<Uint8List> incoming = () {
+    final passed = StreamController<Uint8List>();
+    _inner.incoming.listen(
+      (data) => isDead || passed.isClosed ? null : passed.add(data),
+      onDone: () => isDead ? null : unawaited(passed.close()),
+    );
+    return passed.stream;
+  }();
+
+  @override
+  void add(Uint8List data) => isDead ? null : _inner.add(data);
+
+  @override
+  void cut() => _inner.cut();
+}
+
+/// Tells what is said on it from this end as well.
+class _NotedLine extends CastLine {
+  _NotedLine(this.wire, this._onSaid) : super(wire);
+
+  final _Wire wire;
+  final void Function(CastMessage message) _onSaid;
+
+  @override
+  void send(CastMessage message) {
+    message.namespace == heartbeatNamespace ? null : _onSaid(message);
+    super.send(message);
+  }
+}
+
 /// The device, and what the app does with it. It plays films there with what the app has for that, and hears by itself
 /// what comes of it.
 class Stage {
-  Stage(this._address, {required this.port, required this.pace, required this.notes, this.page, this.android});
+  Stage(
+    this._address, {
+    required this.port,
+    required this.pace,
+    required this.notes,
+    this.page,
+    this.android,
+    this.isSilent = false,
+  });
+
+  /// No film begins unless the device is silent.
+  final bool isSilent;
 
   final InternetAddress _address;
   final int port;
@@ -39,6 +92,8 @@ class Stage {
   /// Plays films from a Jellyfin server, in place of the one that the server names.
   final String? page;
 
+  static const _app = 'app';
+
   final _watch = Stopwatch()..start();
   late final _reach = (ways: const SystemWays(), open: (CastNeighbour _) => _openAsApp());
 
@@ -46,7 +101,7 @@ class Stage {
   CastDevice? _device;
 
   /// The line of the app.
-  CastLine? _appLine;
+  _NotedLine? _appLine;
 
   /// How loud it was at first, and how loud it is now. We only change that for a moment.
   CastVolume? firstVolume, _volume;
@@ -58,8 +113,11 @@ class Stage {
   Future<CastPage>? _google;
 
   /// What is on the device now that is from us or from the app, and all that ever was.
-  String? _on;
+  CastPage? _on;
   final _ours = <String>{};
+
+  /// The page that the app has asked for and that is not there yet, and where the last one was that it has ended.
+  String? _coming, _ended;
   bool _isGone = false;
   bool _isOver = false;
   bool _isEnded = false;
@@ -98,23 +156,27 @@ class Stage {
       return open;
     }
 
-    final line = await _openLine();
+    final line = await _openLine('walk');
     final device = _device = CastDevice(line);
     unawaited(line.ended.then((_) => _device = _device == device ? null : _device));
     return device;
   }
 
-  Future<CastLine> _openAsApp() async => _appLine = await _openLine();
+  Future<CastLine> _openAsApp() async => _appLine = await _openLine(_app);
 
-  Future<CastLine> _openLine() async {
-    final line = await openCastLine(_address, port: port);
+  Future<_NotedLine> _openLine(String who) async {
+    final wire = _Wire(await openCastChannel(_address, port: port));
+    final line = _NotedLine(wire, (message) {
+      notes.say('$who >', '${wire.isDead ? '(lost) ' : ''}${message.text ?? 'bytes'}');
+      who == _app ? _hearApp(message.words) : null;
+    });
     if (_isEnded) {
       line.cut();
       throw const CastUnreachable('It is over');
     }
 
     line.heard.listen(_hear);
-    unawaited(line.ended.then((end) => notes.say('line', 'over: ${end.name}')));
+    unawaited(line.ended.then((end) => notes.say('line', '$who over: ${end.name}')));
     return line;
   }
 
@@ -126,6 +188,27 @@ class Stage {
   /// As when the phone sleeps.
   void cutApp() => _appLine!.cut();
 
+  /// As when the Wi-Fi is gone: neither end hears of it.
+  void deafenApp() => _appLine!.wire.isDead = true;
+
+  /// What the app would show of it.
+  CastNews? get news => _cast?.news.value;
+  CastLink? get link => _link;
+
+  /// What the player says of the picture.
+  Object? video;
+
+  Future<void> _checkSilent() async {
+    if (!isSilent) {
+      return;
+    }
+
+    final level = (await (await open()).getStatus()).volume?.level;
+    if (level != 0) {
+      throw Stopped('It is not silent: $level', isUsed: true);
+    }
+  }
+
   /// Nobody speaks with the device any more, whatever is still under way.
   void end() {
     _isEnded = true;
@@ -133,9 +216,28 @@ class Stage {
     _appLine?.cut();
   }
 
+  /// The app may end its page and put it there again, which nobody else is to be taken for.
+  void _hearApp(Json? words) {
+    switch (words) {
+      case {'type': 'STOP', 'sessionId': final String session} when session == _on?.session:
+        _ended = _on!.address;
+        _on = null;
+        _forget();
+      case {'type': 'LAUNCH', 'appId': final String page}:
+        _coming = page;
+    }
+  }
+
   void _hear(CastMessage message) {
     notes.say(message.source, message.text ?? '${message.bytes!.length} bytes');
+    if (message.source == _ended) {
+      return;
+    }
+
     now.hear(message);
+    if (message.words case {'status': [{'videoInfo': final Object info}]}) {
+      video = info;
+    }
     switch (message.words) {
       case {'status': [{'media': {'contentType': final String type}}]}:
         kind = type;
@@ -145,7 +247,13 @@ class Stage {
     if (CastStatus.read(message) case final CastStatus status) {
       _volume = status.volume ?? _volume;
       firstVolume ??= _volume;
-      _isGone |= _on != null && (status.pages?.every((page) => page.session != _on) ?? false);
+      if (_coming case final String coming) {
+        if (status.find(coming) case final CastPage page) {
+          _ours.add((_on = page).session);
+          _coming = null;
+        }
+      }
+      _isGone |= _on != null && (status.pages?.every((page) => page.session != _on?.session) ?? false);
     }
   }
 
@@ -197,7 +305,7 @@ class Stage {
     await drop();
     await checkFree();
     final page = await (_google = (await open()).launch(googlePage));
-    _ours.add(_on = page.session);
+    _ours.add((_on = page).session);
   }
 
   /// Asks Google's player in the page that we put there.
@@ -209,7 +317,7 @@ class Stage {
   /// The device is free again, and nobody plays anything there for anyone.
   Future<void> drop() async {
     _sinceFilm = film == null ? _sinceFilm : (Stopwatch()..start());
-    film = _remote = _link = _cast = _on = null;
+    film = _remote = _link = _cast = _on = _coming = null;
     for (final casts in _casts.values) {
       // A server that hangs does not keep the page there.
       await casts.signOut().timeout(pace.moving ~/ 2, onTimeout: () {});
@@ -337,7 +445,7 @@ class Stage {
     // The device was free before the app had it.
     final pages = (await (await open()).getStatus()).pages ?? const [];
     _ours.addAll(pages.map((page) => page.session));
-    _on = pages.firstOrNull?.session;
+    _on = pages.firstOrNull;
     _link = link;
     _remote = RemotePlayer(
       link: link,
@@ -352,8 +460,16 @@ class Stage {
 
   /// Plays a film there and waits until it moves. Says how long that took.
   Future<String> play(Found wanted, {Duration from = Duration.zero, List<BaseItemDto> queue = const []}) async {
+    final watch = await begin(wanted, from: from, queue: queue);
+    await until('A film that moves', () => now.itemId == wanted.item.id && isMoving);
+    return 'moves after ${took(watch)}';
+  }
+
+  /// Asks for a film and waits for nothing after that.
+  Future<Stopwatch> begin(Found wanted, {Duration from = Duration.zero, List<BaseItemDto> queue = const []}) async {
     await stop();
     await Future<void>.delayed(pace.rest - (_sinceFilm?.elapsed ?? pace.rest));
+    await _checkSilent();
     await _choose(wanted.server);
     final items = queue.isEmpty ? [wanted.item] : queue;
     for (final item in items) {
@@ -361,10 +477,14 @@ class Stage {
     }
     film = wanted;
     _forget();
+    video = null;
     final watch = Stopwatch()..start();
-    await remote.play(items, start: 0, from: from);
-    await until('A film that moves', () => now.itemId == wanted.item.id && isMoving);
-    return 'moves after ${took(watch)}';
+    // The clock is that of the logs of the server.
+    notes.say('step', '${DateTime.now()} asks for ${wanted.item.name}');
+    unawaited(
+      remote.play(items, start: 0, from: from).then((_) {}, onError: (Object error) => notes.say('trouble', '$error')),
+    );
+    return watch;
   }
 
   /// Says what the server then knows about the place.
@@ -428,6 +548,21 @@ class Stage {
 
     await shoot();
     return 'from ${clock(from)} to ${clock(to)} in ${span.inSeconds} s, $kind';
+  }
+
+  int _shots = 0;
+
+  /// A picture beside those of the table. Says how it is called.
+  Future<String> snap(String what) async {
+    final name = 's${'${++_shots}'.padLeft(2, '0')}-$what.png';
+    notes.say('step', '$name, ${describe()}');
+    try {
+      await android?.takePicture('${notes.folder.path}/$name');
+      notes.say('step', '$name is there');
+    } on Failed catch (error) {
+      notes.say('trouble', error);
+    }
+    return name;
   }
 
   Future<void> shoot() async {

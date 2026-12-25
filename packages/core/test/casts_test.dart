@@ -426,6 +426,17 @@ void main() {
       }
     }
 
+    check('at the moment in which somebody chose other tracks gives them that', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      unawaited(ctx.remote.selectAudio(2));
+      ctx.sut.release();
+
+      await expectOn(ctx, 'a');
+      expect(ctx.page.stream!.audio, 2);
+    });
+
     check('while a film is asked for once more with less lets that come', (ctx) async {
       ctx
         ..newPage = (() => ctx.makePage(takes: (bitrate) => bitrate! > castLessBitrate ? minute : second * 8))
@@ -437,7 +448,7 @@ void main() {
         };
       await ctx.cast();
       await ctx.play(['a'], wait: Duration.zero);
-      while (ctx.told.lastOrNull != 'Stop') {
+      while (ctx.device.page != null) {
         await ctx.time.pass(const Duration(milliseconds: 100));
       }
 
@@ -859,7 +870,7 @@ void main() {
       await ctx.cast();
       await ctx.play(['a']);
       ctx.sut.release();
-      await ctx.time.pass(minute * 45);
+      await ctx.time.pass(minute * 55);
 
       unawaited(ctx.sut.rejoinCast());
       await ctx.time.pass(remoteGapLimit + second);

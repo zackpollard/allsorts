@@ -24,6 +24,7 @@ _Json newTitle(
   'AlbumId': group,
   'MediaSources': [
     {
+      'Id': id,
       'Container': container,
       'MediaStreams': [
         {'Type': 'Video', 'Codec': video, 'VideoRangeType': range, 'Index': 0},
@@ -68,6 +69,7 @@ class PretendedServer {
   final tokens = <String>{};
   _Json? _playing;
   int _signedIn = 0;
+  int _runs = 0;
 
   String get address => 'http://${_server.address.address}:${_server.port}';
 
@@ -78,6 +80,10 @@ class PretendedServer {
       return;
     }
 
+    if (request.uri.pathSegments.first == 'videos') {
+      return _give(request);
+    }
+
     final text = await utf8.decodeStream(request);
     final token = RegExp('Token="([^"]*)"').firstMatch(request.headers.value('Authorization') ?? '')?.group(1);
     final isOpen = const {
@@ -85,14 +91,30 @@ class PretendedServer {
       'Initiate',
       'AuthenticateWithQuickConnect',
     }.contains(request.uri.pathSegments.last);
-    final answer = isOpen || tokens.contains(token)
-        ? _do(request, text.isEmpty ? const {} : jsonDecode(text) as _Json, token)
-        : null;
+    final body = text.isEmpty ? const <String, Object?>{} : jsonDecode(text) as _Json;
+    final isWrong =
+        request.uri.path.startsWith('/Sessions/Playing') && (body['ItemId'] == '' || body['PositionTicks'] is! int);
+    final answer = (isOpen || tokens.contains(token)) && !isWrong ? _do(request, body, token) : null;
     onAsked(request.uri.pathSegments.last);
     request.response
-      ..statusCode = answer == null ? HttpStatus.unauthorized : HttpStatus.ok
+      ..statusCode = switch (answer) {
+        null when isWrong => HttpStatus.badRequest,
+        null => HttpStatus.unauthorized,
+        _ => HttpStatus.ok,
+      }
       ..headers.contentType = ContentType.json
       ..write(jsonEncode(answer));
+    await request.response.close();
+  }
+
+  /// A film with a single part, which is empty. That takes a moment, in which a page hears other things.
+  Future<void> _give(HttpRequest request) async {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    request.response.write(switch (request.uri.pathSegments.last) {
+      'master.m3u8' => 'all.m3u8',
+      'all.m3u8' => '#EXTINF:9999,\nall.ts',
+      _ => '',
+    });
     await request.response.close();
   }
 
@@ -119,6 +141,7 @@ class PretendedServer {
         };
         final stream = Uri(path: '/videos/$id/master.m3u8', queryParameters: {...tracks, 'ApiKey': token});
         return {
+          'PlaySessionId': 'run-${++_runs}',
           'MediaSources': [
             {'Id': id, 'TranscodingUrl': '$stream'},
           ],
@@ -130,6 +153,8 @@ class PretendedServer {
       case ('DELETE', ['UserPlayedItems', final id]):
         places.remove(id);
         return done;
+      case ('DELETE', ['Videos', 'ActiveEncodings']):
+        return done;
       case ('GET', ['Sessions']):
         return [?_playing];
       case ('POST', ['Sessions', 'Playing', ...final rest]):
@@ -137,6 +162,7 @@ class PretendedServer {
         _playing = {
           'Client': 'Chromecast',
           'DeviceName': 'Cast try',
+          'DeviceId': 'cast-try',
           'UserId': 'someone',
           'ApplicationVersion': '1.3.2',
           'PlayState': body,

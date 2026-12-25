@@ -36,7 +36,10 @@ class _Shelf implements PretendedJellyfin {
     String? source,
     int? audio,
     int? subtitle,
-  }) async => (address: '/videos/$id', source: id, audio: audio, subtitle: subtitle);
+  }) async => (address: '/videos/$id', source: id, run: id, audio: audio, subtitle: subtitle);
+
+  @override
+  Future<void> load(PretendedStream stream, {required double from}) async {}
 
   @override
   Future<void> report(String what, Json state) async {}

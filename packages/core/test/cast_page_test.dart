@@ -7,12 +7,22 @@ CastMessage _say(String namespace, Json words) =>
     CastMessage.words(source: 'page', target: '*', namespace: namespace, words: words);
 
 /// As Google's player in the page tells it.
-CastMessage _tell(String state, {num? place, int session = 1, String? reason, Json? about}) => _say(mediaNamespace, {
+CastMessage _tell(
+  String state, {
+  num? place,
+  num rate = 1,
+  int session = 1,
+  String? reason,
+  List<int>? texts,
+  Json? about,
+}) => _say(mediaNamespace, {
   'type': 'MEDIA_STATUS',
   'status': [
     {
       'mediaSessionId': session,
       'playerState': state == 'LOADING' ? 'IDLE' : state,
+      'playbackRate': rate,
+      'activeTrackIds': ?texts,
       if (state == 'LOADING') 'extendedStatus': {'playerState': 'LOADING'},
       'currentTime': ?place,
       'idleReason': ?reason,
@@ -73,6 +83,73 @@ void main() {
     ]);
     expect((sut.itemId, sut.start, sut.canSeek), ('a', const Duration(minutes: 5), true));
     expect(sut.item!.name, 'Film a');
+  });
+
+  test('stands still after a jump although it says that it plays', () {
+    hear([_tell('PLAYING', place: 60, about: const {}), _tell('PLAYING', place: 600, rate: 0)]);
+
+    expect((sut.phase, sut.place, sut.isPlaceNew), (CastPhase.loading, const Duration(minutes: 10), true));
+
+    hear([_tell('PLAYING', place: 600.1)]);
+    expect(sut.phase, CastPhase.playing);
+  });
+
+  test('knows which texts the player shows, and none of the last film', () {
+    hear([
+      _tell('PLAYING', place: 1, texts: [3], about: const {}),
+      _tell('PLAYING', place: 2),
+    ]);
+    expect(sut.texts, [3]);
+
+    hear([_tell('LOADING', session: 2, about: const {})]);
+    expect(sut.texts, isEmpty);
+  });
+
+  group('a stop that the server does not take', () {
+    const film = {'playMethod': 'Transcode', 'playSessionId': 'run'};
+
+    test('has a broken number for the place', () {
+      hear([
+        _tell('PLAYING', place: 380, about: film),
+        _tell('IDLE', reason: 'CANCELLED'),
+        _report('playbackstop', ticks: 3809467419.9999995),
+      ]);
+
+      final CastStop(:itemId, :sourceId, :conversion, :place) = sut.refusedStop!;
+      expect((itemId, sourceId, conversion), ('a', 'a', 'run'));
+      expect(place, const Duration(milliseconds: 380946));
+    });
+
+    test('has no title at the end of one', () {
+      hear([
+        _tell('PLAYING', place: 60, about: film),
+        _report('playbackstop', id: '', ticks: 620000000),
+        _tell('IDLE', reason: 'FINISHED'),
+      ]);
+
+      expect(sut.refusedStop!.itemId, 'a');
+      expect(sut.refusedStop!.place, const Duration(seconds: 62));
+    });
+
+    for (final (what, messages) in [
+      (
+        'is not one with a whole number',
+        [_tell('IDLE', reason: 'CANCELLED'), _report('playbackstop', ticks: 3809467420)],
+      ),
+      ('is not what it says to somebody who asks what is on', [_report('playbackstop', ticks: 3809467419.5)]),
+    ]) {
+      test(what, () {
+        hear([_tell('PLAYING', place: 380, about: film), ...messages]);
+
+        expect(sut.refusedStop, isNull);
+      });
+    }
+
+    test('is nothing without a title before it', () {
+      hear([_report('playbackstop', id: '', ticks: 0)]);
+
+      expect(sut.refusedStop, isNull);
+    });
   });
 
   test('counts from where the server began when the film has no other beginning', () {

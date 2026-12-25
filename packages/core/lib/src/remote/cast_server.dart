@@ -1,6 +1,9 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
+import '../library/item_facts.dart';
 import '../ports.dart';
+import 'cast_page.dart';
 
 /// What the server knows about whatever plays on Chromecasts for one person.
 class CastServer {
@@ -19,16 +22,67 @@ class CastServer {
   /// Whether something plays there, or just the title with [itemId]. Null when the server does not answer.
   Future<bool?> isOn([String? itemId]) async {
     try {
-      final sessions = await _client.session.getSessions();
-      final titles = sessions
-          .where((session) => session.client == _pageClient && session.userId == _userId)
-          .map((session) => session.nowPlayingItem?.id)
-          .nonNulls;
-      return itemId == null ? titles.isNotEmpty : titles.contains(itemId);
+      return (await _findPages(itemId)).isNotEmpty;
     } on ApiException catch (error) {
       _logger.debug('Could not ask the server what plays on the Chromecast: $error');
       return null;
     }
+  }
+
+  Future<List<SessionInfoDto>> _findPages(String? itemId) async => [
+    for (final session in await _client.session.getSessions())
+      if (session.client == _pageClient && session.userId == _userId)
+        if (session.nowPlayingItem?.id case final id? when itemId == null || id == itemId) session,
+  ];
+
+  /// Ends what the server converts. A stop is answered at once after that, and two seconds later without it.
+  Future<void> endConversion(String id) async {
+    try {
+      await _client.send(
+        'DELETE',
+        '/Videos/ActiveEncodings',
+        query: {'deviceId': _client.identity.deviceId, 'playSessionId': id},
+      );
+    } on ApiException catch (error) {
+      // A minute after the last news of it the server ends it by itself.
+      _logger.debug('Could not end what the server converts for the Chromecast: $error');
+    }
+  }
+
+  /// Tells of a stop in the name of the page, which could not. Says nothing when the server knows of it, so that nothing
+  /// counts twice.
+  Future<void> reportStop(CastStop stop) async {
+    try {
+      for (var tries = 0; tries < castReportTries; tries++) {
+        final page = (await _findPages(stop.itemId)).firstOrNull;
+        if (page == null) {
+          return;
+        }
+
+        await _reportStop(stop, as: page);
+        await Future<void>.delayed(castReportInterval);
+      }
+    } on ApiException catch (error) {
+      _logger.debug('Could not tell the server where the Chromecast stopped: $error');
+    }
+  }
+
+  Future<void> _reportStop(CastStop stop, {required SessionInfoDto as}) async {
+    final SessionInfoDto(:client, :applicationVersion, :deviceName, :deviceId) = as;
+    final asPage = JellyfinClient(
+      route: _client.route,
+      identity: ClientIdentity(
+        client: client!,
+        version: applicationVersion ?? '',
+        device: deviceName ?? '',
+        deviceId: deviceId ?? '',
+      ),
+      transport: _client.transport,
+      token: _client.token,
+    );
+    await asPage.session.reportPlaybackStopped(
+      body: PlaybackStopInfo.of(itemId: stop.itemId, mediaSourceId: stop.sourceId, positionTicks: stop.place.inTicks),
+    );
   }
 
   /// How many bits per second a version of a title has. Null when the server does not say.

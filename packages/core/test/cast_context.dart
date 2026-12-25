@@ -39,10 +39,31 @@ Json newFilm(String id, {int minutes = 40, String type = 'Movie'}) => {
         {'Type': 'Audio', 'Index': 1},
         {'Type': 'Audio', 'Index': 2},
         {'Type': 'Subtitle', 'Index': 3},
+        {'Type': 'Subtitle', 'Index': 4, 'IsTextSubtitleStream': false},
       ],
     },
   ],
 };
+
+/// Comes as it is, and at once.
+Json newSong(String id) => {
+  'Id': id,
+  'Name': 'Song $id',
+  'Type': 'Audio',
+  'MediaType': 'Audio',
+  'RunTimeTicks': (minute * 3).inTicks,
+  'MediaSources': [
+    {
+      'Id': id,
+      'MediaStreams': [
+        {'Type': 'Audio', 'Index': 0},
+      ],
+    },
+  ],
+};
+
+/// Songs have names of their own, so that the page finds them with nothing but that.
+Json newTitle(String id) => id.startsWith('song') ? newSong(id) : newFilm(id);
 
 /// Nobody but this device gets to a server at `localhost`.
 class _Ways implements Ways {
@@ -68,7 +89,7 @@ class _Shelf implements PretendedJellyfin {
   Future<Json> getItem(String id) async {
     _checkHere();
     await _ctx._answer();
-    return newFilm(id);
+    return newTitle(id);
   }
 
   @override
@@ -88,32 +109,35 @@ class _Shelf implements PretendedJellyfin {
     await _ctx._answer();
     _ctx.bitrates.add(bitrate);
     final isMeant = source != null;
+    final run = 'run-${++_ctx._runs}';
+    final isSong = id.startsWith('song');
+    if (!isSong) {
+      _ctx.conversions.add(run);
+    }
     return (
-      address: '${address}videos/$id/master.m3u8?ApiKey=$token',
+      address: '${address}videos/$id/${isSong ? 'universal' : 'master.m3u8'}?ApiKey=$token',
       source: source ?? id,
+      run: run,
       audio: isMeant ? audio ?? 1 : 1,
       subtitle: isMeant ? subtitle ?? -1 : -1,
     );
   }
 
   @override
+  Future<void> load(PretendedStream stream, {required double from}) async {}
+
+  @override
   Future<void> report(String what, Json state) async {
-    await Future<void>.delayed(_ctx.reportTime);
+    await _ctx._wait(_ctx.reportTime);
     if (!_ctx.tokens.contains(token)) {
       _ctx.refusedReports++;
       return;
     }
 
-    final id = state['ItemId']! as String;
-    _ctx.places[id] = (state['PositionTicks']! as int).ticks;
-    _ctx.server.answers['GET /Sessions'] = [
-      if (what != '/Stopped')
-        {
-          'Client': 'Chromecast',
-          'UserId': 'u1',
-          'NowPlayingItem': {'Id': id},
-        },
-    ];
+    if (what == '/Stopped' && _ctx.conversions.remove(state['PlaySessionId'])) {
+      await Future<void>.delayed(CastContext.conversionEnd);
+    }
+    _ctx._hearReport(what, state);
   }
 
   @override
@@ -131,7 +155,7 @@ class CastContext {
       'GET /Items': {
         'Items': [newFilm('a'), newFilm('b'), newFilm('c')],
       },
-      'GET /Sessions': const <Object>[],
+      'GET /Sessions': () => time.now().isBefore(_listedUntil) ? _listed : const <Object>[],
       'POST /QuickConnect/Initiate': () => {'Code': 'code', 'Secret': 'secret'},
       'POST /QuickConnect/Authorize': true,
       'POST /Users/AuthenticateWithQuickConnect': () {
@@ -143,6 +167,16 @@ class CastContext {
           'AccessToken': token,
           'User': {'Id': 'u1'},
         };
+      },
+      'DELETE /Videos/ActiveEncodings': (ApiRequest request) {
+        conversions.remove(request.uri.queryParameters['playSessionId']);
+        return null;
+      },
+      'POST /Sessions/Playing/Stopped': (ApiRequest request) {
+        // It ends what the page has on only for somebody with the name of that. This device has its own.
+        final isPage = request.headers['Authorization']!.contains(RegExp('Client="Chromecast".*DeviceId="RGVu"'));
+        isPage ? _hearReport('/Stopped', request.body! as Json) : null;
+        return null;
       },
       'POST /Sessions/Logout': (ApiRequest request) {
         final token = RegExp('Token="([^"]*)"').firstMatch(request.headers['Authorization']!)![1]!;
@@ -156,12 +190,17 @@ class CastContext {
         neighbour.id:
             PretendedDevice(
                 pages: {
-                  for (final id in [jellyfinCastPage, 'theirs']) id: () => page = newPage(),
+                  for (final id in [jellyfinCastPage, 'theirs'])
+                    id: () {
+                      pages.add(page = newPage());
+                      return page;
+                    },
                   'other': () => PretendedGooglePage(),
                 },
               )
               ..proof = hex(_proof)
-              ..delay = const Duration(seconds: 2),
+              ..delay = const Duration(seconds: 2)
+              ..endTime = const Duration(milliseconds: 100),
     };
     _start();
   }
@@ -192,6 +231,23 @@ class CastContext {
   int refusedReports = 0;
   Duration reportTime = Duration.zero;
 
+  /// How often the server was told that a title stops, by whomever.
+  final stops = <String>[];
+
+  /// What the server says is on. It ends by itself what it has heard nothing of for a while.
+  List<Json> _listed = const [];
+  late DateTime _listedUntil = time.now();
+  static const _idleLimit = Duration(minutes: 10);
+
+  bool get isListed => _listed.isNotEmpty;
+
+  /// What the server converts, by the names that it gave to the plays.
+  final conversions = <String>{};
+  int _runs = 0;
+
+  /// The server answers a stop only when what it converted is gone from its disk.
+  static const conversionEnd = Duration(milliseconds: 1900);
+
   /// How long the server takes for each other question of the page.
   Duration answerTime = Duration.zero;
   final bitrates = <int?>[];
@@ -208,10 +264,39 @@ class CastContext {
   /// The page that the server wants to be there, if it names one.
   String? wantedPage;
 
+  /// The one that came last, and all of them.
   late PretendedJellyfinPage page;
+  final pages = <PretendedJellyfinPage>[];
   PretendedJellyfinPage Function() newPage = () => throw UnimplementedError();
 
-  Future<void> _answer() async => answerTime > Duration.zero ? await Future<void>.delayed(answerTime) : null;
+  /// Takes only what a real server takes.
+  void _hearReport(String what, Json state) {
+    if (state case {'ItemId': final String id, 'PositionTicks': final int ticks} when id.isNotEmpty) {
+      places[id] = ticks.ticks;
+      if (what == '/Stopped') {
+        stops.add(id);
+      }
+      _listedUntil = time.now().add(_idleLimit);
+      _listed = [
+        if (what != '/Stopped')
+          {
+            'Client': 'Chromecast',
+            'ApplicationVersion': '1.3.2',
+            'DeviceName': 'Den',
+            'DeviceId': 'RGVu',
+            'UserId': 'u1',
+            'NowPlayingItem': {'Id': id},
+          },
+      ];
+      return;
+    }
+
+    throw RequestRejected(400, '/Sessions/Playing$what');
+  }
+
+  Future<void> _answer() => _wait(answerTime);
+
+  Future<void> _wait(Duration time) async => time > Duration.zero ? await Future<void>.delayed(time) : null;
 
   FakeServer get server => playing.server;
 
@@ -221,8 +306,11 @@ class CastContext {
 
   PretendedDevice get device => devices['den']!;
 
-  /// What the page was told, without the greeting of the player.
-  List<String> get told => [for (final words in page.asked) words['command']! as String];
+  /// What the pages were told, without the greeting of the player.
+  List<String> get told => [
+    for (final page in pages)
+      for (final words in page.asked) words['command']! as String,
+  ];
 
   Json get lastOptions => page.asked.last['options']! as Json;
 
@@ -327,7 +415,7 @@ class CastContext {
     Duration wait = const Duration(seconds: 4),
   }) async {
     unawaited(
-      player.playAll([for (final id in ids) BaseItemDto(newFilm(id))], start: start, from: from, tracks: tracks),
+      player.playAll([for (final id in ids) BaseItemDto(newTitle(id))], start: start, from: from, tracks: tracks),
     );
     await time.pass(wait);
   }
@@ -352,6 +440,7 @@ void check(String description, Future<void> Function(CastContext ctx) body) => t
     ctx.sut.stop();
     ctx.line.drop();
     await time.pass(const Duration(seconds: 20));
+    expect(ctx.pages.where((page) => page.isOn && page.isCovered), isEmpty);
     expect([
       ...ctx.playing.logger.notes,
       ...ctx.playing.logger.errors,

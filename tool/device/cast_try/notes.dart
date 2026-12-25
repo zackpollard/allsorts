@@ -12,6 +12,7 @@ class Notes implements Logger {
   final Directory folder;
   final _watch = Stopwatch()..start();
   final _secrets = <String>{};
+  bool _isEnded = false;
   final about = <String>[];
   final rows = <List<String>>[];
   late final _said = File('${folder.path}/said.txt');
@@ -19,7 +20,14 @@ class Notes implements Logger {
   /// Is never written down.
   void hide(String secret) => _secrets.add(secret);
 
+  /// What still comes after this is not written down.
+  void end() => _isEnded = true;
+
   void say(String who, Object? what) {
+    if (_isEnded) {
+      return;
+    }
+
     final text = _secrets.fold('$what', (text, secret) => text.replaceAll(secret, '(token)'));
     _said.writeAsStringSync('${_watch.elapsedMilliseconds}  $who  $text\n', mode: FileMode.append);
   }

@@ -1,4 +1,5 @@
 @Tags(['live'])
+@Timeout(Duration(minutes: 3))
 library;
 
 import 'dart:async';
@@ -75,7 +76,8 @@ void main() => withServer('cast-page', (find) {
   Future<void> until(String what, FutureOr<bool> Function() isSo) async {
     final watch = Stopwatch()..start();
     while (!await isSo()) {
-      watch.elapsed < second * 20 ? await Future<void>.delayed(second ~/ 10) : fail('Never: $what');
+      // The server converts what it gives out, for which it may need long.
+      watch.elapsed < minute ? await Future<void>.delayed(second ~/ 10) : fail('Never: $what');
     }
   }
 
@@ -207,15 +209,52 @@ void main() => withServer('cast-page', (find) {
     final remote = control(await cast());
     await remote.play([film], start: 0);
     await until('it moves', () => sut.news.value?.step == CastStep.ready);
-    final page = device.page! as PretendedJellyfinPage;
+    PretendedStream? findStream() => switch (device.page) {
+      final PretendedJellyfinPage page when page.isOn => page.stream,
+      _ => null,
+    };
 
     await remote.selectAudio(sound);
-    await until('the page has the sound', () => page.stream!.audio == sound && page.isOn);
+    await until('the page has the sound', () => findStream()?.audio == sound);
     await remote.selectSubtitle(text);
-    await until('the page has the subtitles', () => page.stream!.subtitle == text && page.isOn);
+    await until('the page has the subtitles', () => findStream()?.subtitle == text);
 
-    expect(page.stream!.audio, sound);
+    expect(findStream()!.audio, sound);
     await until('it says so', () => remote.tracks.subtitleIndex == text);
     expect(remote.tracks.audioIndex, sound);
+    // The server takes two seconds to end what it converts for a page that stops, and answers only then.
+    await Future<void>.delayed(second * 3);
+    expect((device.page! as PretendedJellyfinPage).isCovered, isFalse);
+  });
+
+  test('a stop that the page writes in a way of its own reaches the server, and counts once', () async {
+    final film = films.first;
+    await keepState(film);
+    final remote = control(await cast());
+    await remote.play([film], start: 0, from: minute * 5);
+    await until('it moves', () => remote.position > minute * 5 + second * 2);
+    final plays = (await findState(film)).playCount;
+    (device.page! as PretendedJellyfinPage).isBroken = true;
+
+    await remote.stop();
+    await until('the server knows that it is over', () async => (await findPages()).isEmpty);
+
+    expect(await findPlace(film), greaterThan(minute * 5 + second * 2));
+    expect((await findState(film)).playCount, plays);
+  });
+
+  test('the end of the last film is one for the server as well', () async {
+    final film = films.first;
+    await keepState(film);
+    final link = await cast();
+    final remote = control(link);
+    await remote.play([film], start: 0, from: film.runTimeTicks!.ticks - second * 5);
+    await until('it is on', () async => (await findPages()).isNotEmpty);
+    final plays = (await findState(film)).playCount;
+
+    await until('it is over', () async => remote.item == null && (await findPages()).isEmpty);
+
+    final UserItemDataDto(:played, :playCount) = await findState(film);
+    expect((played, playCount), (true, plays));
   });
 });

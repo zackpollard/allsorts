@@ -734,13 +734,19 @@ const castTellInterval = Duration(seconds: 1);
 /// What ends before it got this far has not really begun.
 const castMoved = Duration(seconds: 1);
 
-/// How long a page may take to stop a film, and what it needs after that before the next.
+/// How long a page may take to stop a film, and the server to hear of that. What it converts takes it two seconds.
 const castStopLimit = Duration(seconds: 3);
+
+/// How long it takes at most until the server knows of a film that has begun.
 const castSettle = Duration(seconds: 1);
 
 /// How long the page of a Chromecast may take to tell the server where a film stopped, and how often to ask.
 const castReportLimit = Duration(seconds: 5);
-const castReportInterval = Duration(milliseconds: 250);
+const castReportInterval = Duration(milliseconds: 100);
+
+/// How often to tell the server of a stop that it did not take from the page. What the page said just before may arrive
+/// after that, and then the title is on again.
+const castReportTries = 3;
 
 /// How to get back a line to a Chromecast that was cut, which on a phone happens each time it sleeps. The pause is that
 /// between two tries.

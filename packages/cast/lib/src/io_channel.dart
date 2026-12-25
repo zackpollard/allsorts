@@ -14,6 +14,10 @@ import 'constants.dart';
 Future<CastLine> openCastLine(InternetAddress address, {int port = castPort, Duration limit = openLimit}) async =>
     CastLine(await _open(address, port, limit));
 
+/// The same without a line on it, for a trial that wants to see what goes over it.
+Future<CastChannel> openCastChannel(InternetAddress address, {int port = castPort, Duration limit = openLimit}) =>
+    _open(address, port, limit);
+
 Future<_SecureChannel> _open(InternetAddress address, int port, Duration limit) async {
   final watch = Stopwatch()..start();
   RawSocket? plain;

@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../library/item_facts.dart';
+import '../music/music_facts.dart';
 import '../playback/play_queue.dart';
 import '../playback/playback.dart';
 import '../playback/player.dart';
@@ -114,9 +115,13 @@ class CastLink implements RemoteLink {
   CastPlaying _playing = CastPlaying();
   Duration? _spokeAt;
 
-  /// When the page last said where the film is. It does not do that while the line is cut.
+  /// When the page last said where the film is, which it does not do while the line is cut, and since when the film is
+  /// there at all.
   Duration _placedAt = Duration.zero;
-  Duration? _idleSince;
+  Duration _cameAt = Duration.zero;
+
+  /// What ended last, when, and since when it was there. Without an ID it was not ours.
+  ({String? itemId, Duration cameAt, Duration at})? _over;
 
   /// The last one that the page began, by [CastPlaying.session].
   int? _begun;
@@ -135,18 +140,21 @@ class CastLink implements RemoteLink {
   /// Titles that the page has yet to begin, each as often as it was told to. It may not have heard all of that.
   final _due = <String>[];
 
-  /// Completes when the page was told to play [_film], or never will be.
+  /// Completes when the page was told to play what somebody wants, or never will be.
   Future<void> _beginning = Future.value();
 
   /// When something was over there. The page may be about to go on with what only it knows.
   Duration? _overAt;
 
-  /// A title that nobody wants any more, but that the page may still begin.
-  String? _unwanted;
-
   /// The last title of ours that the page had on.
   String? _played;
   Future<void> _stopped = Future.value();
+
+  /// Completes when the server was told all that the page could not tell it.
+  Future<void> _reported = Future.value();
+
+  /// While the page goes because we want it to. Then it only counts whether its film has come after all.
+  Future<void>? _ending;
   Timer? _beat;
 
   /// When it was last told how the device is, what that was apart from the place, and what tells the place later.
@@ -163,6 +171,16 @@ class CastLink implements RemoteLink {
   Future<void>? _left;
 
   bool get _isMoving => _playing.phase == CastPhase.playing || _playing.phase == CastPhase.paused;
+
+  /// Whether the player still loads what is on. It does nothing else until the first of that is there, whatever it is
+  /// told.
+  bool get _isComing => _playing.phase == CastPhase.loading && _playing.place == null;
+
+  /// Whether a song is on its way. That does not take long, so the page is left to it.
+  bool get _isSongComing {
+    final id = _due.lastOrNull ?? (_isComing ? _playing.itemId : null);
+    return id != null && _items.any((item) => item.id == id && item.isSong);
+  }
 
   /// Somebody else has something on.
   bool get _isTheirs => _playing.phase != CastPhase.idle && !_isOurs;
@@ -237,13 +255,13 @@ class CastLink implements RemoteLink {
       ? TrackChoice(sourceId: _playing.sourceId, audioIndex: _playing.audioIndex, subtitleIndex: _playing.subtitleIndex)
       : film.tracks;
 
-  Duration _placeOf(_Film film) =>
-      film.jump?.place ??
-      switch (_playing.place) {
-        final Duration place when film.isTaken && _playing.phase == CastPhase.playing => place + _steady() - _placedAt,
-        final Duration place when film.isTaken => place,
-        _ => film.from,
-      };
+  Duration _placeOf(_Film film) => film.jump?.place ?? (film.isTaken ? _place : null) ?? film.from;
+
+  /// Where what is on has got to. Null until it is there.
+  Duration? get _place => switch (_playing.place) {
+    final Duration place when _playing.phase == CastPhase.playing => place + _steady() - _placedAt,
+    final place => place,
+  };
 
   /// The page says several times a second where it is, which nobody needs.
   void _tell() {
@@ -275,24 +293,57 @@ class CastLink implements RemoteLink {
   // What the page says
 
   void _hear(CastMessage message) {
-    final CastPlaying(:hasSpoken, :phase) = _playing;
+    final CastPlaying(:hasSpoken, :phase, :session, :place) = _playing;
     if (!_playing.hear(message)) {
       return;
     }
 
+    final now = _steady();
+    _placedAt = _playing.isPlaceNew ? now : _placedAt;
+    if (_ending != null) {
+      return;
+    }
+
     if (!hasSpoken) {
-      _spokeAt = _steady();
+      _spokeAt = now;
     }
     if (_playing.phase == CastPhase.idle && phase != CastPhase.idle) {
-      _idleSince = _steady();
+      _over = place == null ? null : (itemId: _isOurs ? _playing.itemId : null, cameAt: _cameAt, at: now);
     }
-    if (_playing.isPlaceNew) {
-      _placedAt = _steady();
+    if (_playing.isPlaceNew && (place == null || _playing.session != session)) {
+      _onCame(hasLoaded: phase == CastPhase.loading);
+    }
+    if (_playing.refusedStop case final CastStop stop) {
+      _playing.refusedStop = null;
+      _isOurs ? _report(stop) : null;
     }
     _follow();
     _heard.add(null);
     _tell();
   }
+
+  /// The first of what is on is there.
+  void _onCame({required bool hasLoaded}) {
+    _cameAt = _steady();
+    // Somebody else may have chosen one of a title that was there already.
+    final isWrong = _playing.texts.any((id) => id != _playing.subtitleIndex);
+    hasLoaded && isWrong && _isOurs ? _hideText() : null;
+  }
+
+  /// The page looks for the text that was chosen, and finding none it leaves on the last one.
+  void _hideText() => stage
+      .askPlayer({'type': 'EDIT_TRACKS_INFO', 'mediaSessionId': _playing.session, 'activeTrackIds': const <int>[]})
+      .onError<CastException>((error, _) => _logger.debug('Could not switch the text off: $error'))
+      .ignore();
+
+  void _report(CastStop stop) {
+    stop.conversion == null ? null : _endConversion(stop.conversion!);
+    _awaitOnLeaving(_server.reportStop(stop));
+  }
+
+  void _endConversion(String id) => _awaitOnLeaving(_server.endConversion(id));
+
+  void _awaitOnLeaving(Future<void> work) => _reported = _reported.then((_) => work);
 
   void _follow() {
     if (_playing.refusal case final Json reason) {
@@ -340,10 +391,6 @@ class CastLink implements RemoteLink {
     final film = _film;
     _due.remove(id);
     _played = _isOurs ? id : _played;
-    if (id == _unwanted && _isOurs) {
-      return unawaited(_ask(CastCommand.stop).onError<CastException>((_, _) {}));
-    }
-
     if (film != null && film.isUnderway && id == _items[film.index].id) {
       film.takenAt = _steady();
       return;
@@ -388,7 +435,7 @@ class CastLink implements RemoteLink {
       return;
     }
 
-    _fail(film.since == null || film.hasMoved ? CastTrouble.stopped : CastTrouble.gaveUp);
+    _fail(_playing.place == null ? CastTrouble.gaveUp : CastTrouble.stopped);
   }
 
   void _onOver(_Film film) {
@@ -451,10 +498,16 @@ class CastLink implements RemoteLink {
 
   void _onCleared() {
     final hadFilm = _film != null;
-    _playing = CastPlaying();
-    _film = _begun = _spokeAt = null;
+    _forgetPage();
+    _film = null;
     // With nothing on, the page is only put there again for the next film.
     hadFilm ? _lose() : null;
+  }
+
+  void _forgetPage() {
+    _playing = CastPlaying();
+    _begun = _spokeAt = _over = null;
+    _due.clear();
   }
 
   void _lose() {
@@ -474,6 +527,7 @@ class CastLink implements RemoteLink {
 
   /// Puts the page there if it is not. Nothing is told by one that was, so it is asked.
   Future<void> launch() async {
+    await _ending;
     await stage.launch();
     if (!_playing.hasSpoken) {
       stage.askPlayer({'type': 'GET_STATUS'}).ignore();
@@ -523,22 +577,28 @@ class CastLink implements RemoteLink {
     Duration? since,
   }) {
     final (part, start) = takeAround(items, index, limit: castQueueLimit);
+    // The page ends what is on by itself, and shows that it is ready only when nothing follows.
+    final isLeftToPage = _isSongComing && start < part.length - 1;
     final film = _film = _Film(start, from: from, tracks: tracks, since: since ?? askedAt ?? _steady());
     _items = part;
     _index = start;
-    _unwanted = askedAt = null;
+    askedAt = null;
     since == null ? _onStep(CastStep.starting) : null;
-    final work = _send(film);
+    final work = _send(film, isLeftToPage: isLeftToPage);
     _beginning = work.onError((_, _) {});
     return work;
   }
 
-  Future<void> _send(_Film film) async {
+  Future<void> _send(_Film film, {required bool isLeftToPage}) async {
     _tell();
     try {
-      await launch();
-      await _until(() => _playing.hasSpoken, limit: castAgainInterval);
-      await _makeRoom(film);
+      await _awaitPage();
+      if (!isLeftToPage) {
+        await _end();
+        await _settle();
+        // It may have had to go for that.
+        await _awaitPage();
+      }
       // Something else may have been asked for meanwhile.
       if (_film == film) {
         _onSent(_items);
@@ -554,34 +614,73 @@ class CastLink implements RemoteLink {
     }
   }
 
-  /// Ends what is on. Without a moment to itself after that, the page lays what it shows with nothing on over the next
-  /// film.
-  Future<void> _makeRoom(_Film film) async {
-    await _end();
-    await _settle();
-    if (_film == film && _playing.phase != CastPhase.idle) {
-      // Meanwhile it has begun with what it was told before.
-      await _end();
-      await _settle();
-    }
+  Future<void> _awaitPage() async {
+    await launch();
+    await _until(() => _playing.hasSpoken, limit: castAgainInterval);
   }
 
+  /// With nothing left to play the page shows that it is ready as soon as the server has answered its stop. It does not
+  /// look whether the next film is on by then, and would cover that.
   Future<void> _settle() async {
-    if (_idleSince case final Duration since when _steady() - since < castSettle) {
-      await Future<void>.delayed(since + castSettle - _steady());
+    if (_over case (:final itemId, :final cameAt, :final at)) {
+      // The server does not tell us what others play, and has to hear of what has just begun.
+      await _pause((itemId == null ? at : cameAt) + castSettle - _steady());
+      final until = at + castStopLimit;
+      if (itemId != null && !await _awaitReport(itemId, until: until)) {
+        await _pause(until - _steady());
+      }
     }
   }
 
+  Future<void> _pause(Duration time) async => time > Duration.zero ? await Future<void>.delayed(time) : null;
+
+  /// Ends what is on, or on its way.
   Future<void> _end() async {
-    if (_playing.phase == CastPhase.idle) {
-      return _unwanted == null ? null : _ask(CastCommand.stop);
+    if (_due.isNotEmpty || _isComing) {
+      return _endPage();
     }
 
+    if (_playing.phase == CastPhase.idle) {
+      return;
+    }
+
+    // The server then answers the page at once.
+    if (_playing.conversion case final String id) {
+      _endConversion(id);
+    }
+    // It would come back with the next film, and nobody may be connected by then.
+    _isOurs && _playing.texts.isNotEmpty ? _hideText() : null;
     // What someone else has on is none of the page's business with our token.
     _isOurs
         ? await _ask(CastCommand.stop)
         : stage.askPlayer({'type': 'STOP', 'mediaSessionId': _playing.session}).ignore();
     await _until(() => _playing.phase == CastPhase.idle, limit: castStopLimit);
+    if (_playing.phase != CastPhase.idle) {
+      await _endPage();
+    }
+  }
+
+  /// Ends the page together with what it has on. A film that has not come yet ends in no other way, and one that is
+  /// stopped before that loses the place where somebody was in it.
+  Future<void> _endPage() => _ending ??= _clearStage().whenComplete(() => _ending = null);
+
+  Future<void> _clearStage() async {
+    if (stage.hasPage) {
+      await stage.end();
+    }
+    final (CastPlaying(:itemId, :sourceId, :conversion), place, isOurs) = (_playing, _place, _isOurs);
+    _forgetPage();
+    _heard.add(null);
+    if (!isOurs) {
+      return;
+    }
+
+    if (itemId != null && place != null) {
+      _report(CastStop(itemId: itemId, place: place, sourceId: sourceId, conversion: conversion));
+    } else if (conversion != null) {
+      // The server has not heard of it, and has the place where somebody was before.
+      _endConversion(conversion);
+    }
   }
 
   Future<void> _tellToPlay(_Film film) {
@@ -703,14 +802,11 @@ class CastLink implements RemoteLink {
 
   /// Nobody wants to see any more what was on or should have been.
   void _withdraw() {
-    final film = _film;
-    final id = film == null || film.isTaken ? null : _items[film.index].id;
-    // The page may still be on its way to it, and hears no stop until it is there.
-    _unwanted = _due.contains(id) ? id : null;
     _film = _overAt = null;
   }
 
-  /// Shows the wish at once. The page is faster by itself than with everything sent anew.
+  /// Shows the wish at once. The page is faster by itself than with everything sent anew. It does not listen while a film
+  /// loads, though, and would lay over the last one that it is ready.
   Future<void> _step(int by, CastCommand command) async {
     final film = _film;
     if (film == null) {
@@ -723,7 +819,7 @@ class CastLink implements RemoteLink {
       return _ask(command);
     }
 
-    if (!film.isTaken) {
+    if (!film.isTaken || (!_items[film.index].isSong && (_isComing || index == _items.length - 1))) {
       return _begin(_items, index);
     }
 
@@ -739,8 +835,8 @@ class CastLink implements RemoteLink {
       return;
     }
 
-    if (!film.isTaken) {
-      return _begin(_items, film.index, from: position, tracks: film.tracks);
+    if (!film.isTaken || (_isComing && !_items[film.index].isSong)) {
+      return _begin(_items, film.index, from: position, tracks: _tracksOf(film));
     }
 
     film.jump = (place: position, until: _steady() + remoteAnswerLimit);
@@ -782,7 +878,13 @@ class CastLink implements RemoteLink {
 
   /// The page has words for other tracks, but sends the server numbers with them that it does not take. So everything
   /// begins once more, where it is.
-  Future<void> _choose({int? audio, int? subtitle}) async {
+  Future<void> _choose({int? audio, int? subtitle}) {
+    final work = _beginWith(audio: audio, subtitle: subtitle);
+    _beginning = work.onError((_, _) {});
+    return work;
+  }
+
+  Future<void> _beginWith({int? audio, int? subtitle}) async {
     final film = _film;
     if (film == null) {
       return;
@@ -852,8 +954,8 @@ class CastLink implements RemoteLink {
     final isFollowed = _onTold != null;
     _onTold = null;
     _onProblem = null;
-    if (isFollowed && _film?.isUnderway == false) {
-      // What was on before it has ended already.
+    if (isFollowed) {
+      // What was on before it may have ended already.
       await _beginning;
     }
     if (_overAt case final Duration overAt) {
@@ -876,23 +978,26 @@ class CastLink implements RemoteLink {
       return _onLeft(isDone: false);
     }
 
-    await _awaitReport();
+    final until = _steady() + castReportLimit;
+    await _reported.timeout(castReportLimit, onTimeout: () {});
+    if (_played case final String played) {
+      await _awaitReport(played, until: until);
+    }
     // A device that hangs does not keep its sign-in.
     await [_onLeft(isDone: true), _isTheirs ? Future.sync(stage.leave) : stage.clear()].wait;
   }
 
-  /// The page tells the server where a film stopped after it has told us, and has to be let in for that.
-  Future<void> _awaitReport() async {
-    final played = _played;
-    final end = _steady() + castReportLimit;
-    while (played != null && _steady() < end) {
-      final isOn = await _server.isOn(played).timeout(end - _steady(), onTimeout: () => null);
+  /// The page tells the server where a title stopped after it has told us, and has to be let in for that. Returns whether
+  /// the server knows of it. Nobody waits here for one that does not answer.
+  Future<bool> _awaitReport(String id, {required Duration until}) async {
+    while (_steady() < until) {
+      final isOn = await _server.isOn(id).timeout(until - _steady(), onTimeout: () => null);
       if (isOn != true) {
-        // Nobody waits for a server that does not answer.
-        return;
+        return isOn == false;
       }
 
       await Future<void>.delayed(castReportInterval);
     }
+    return false;
   }
 }
