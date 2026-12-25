@@ -1,0 +1,192 @@
+@Tags(['live'])
+library;
+
+import 'dart:async';
+
+import 'package:cast/cast.dart';
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import '../../cast/test/hex.dart';
+import '../../cast/test/pretended_device.dart';
+import '../../cast/test/pretended_jellyfin_page.dart';
+import 'cast_context.dart' show den, minute, second;
+import 'fakes.dart';
+import 'live.dart';
+import 'page_server.dart';
+
+/// Can be read, and shows nothing.
+const _proof = '12130a097369676e61747572651206646576696365';
+
+/// Everything here is on this computer, the Chromecast too.
+class _Ways implements Ways {
+  @override
+  String? findOwn({required String towards}) => '127.0.0.1';
+
+  @override
+  Future<List<String>> lookUp(String name) async => const ['127.0.0.1'];
+}
+
+/// Plays films of a real server on a pretended Chromecast, whose page tells the server what it plays.
+void main() => withServer('cast-page', (find) {
+  late PretendedDevice device;
+  late MemoryStore store;
+  late Casts sut;
+  late List<BaseItemDto> films;
+
+  Casts restart() {
+    final LiveContext(:client, :user, :logger) = find();
+    final account = Account(
+      serverId: user.serverId!,
+      serverName: 'Test',
+      userId: user.id!,
+      userName: user.name!,
+      token: client.token,
+    );
+    final watch = Stopwatch()..start();
+    return Casts(
+      client: client,
+      account: account,
+      signIn: CastSignIn(client: client, account: account, store: store, logger: logger),
+      address: CastAddress(ways: _Ways(), check: ServerConnector(client.transport, logger).check),
+      store: store,
+      open: (_) async => device.connect(),
+      check: (_) => ProofFinding.genuine,
+      findBitrate: () async => null,
+      findPage: () => user.configuration?.castReceiverId,
+      steady: () => watch.elapsed,
+      logger: logger,
+    );
+  }
+
+  Future<CastLink> cast() async {
+    final link = await sut.open(den, mayTrust: () async => false);
+    expect(link, isNotNull, reason: '${sut.news.value?.trouble}');
+    return link!;
+  }
+
+  /// What the page says to the server, and the server to everyone who asks.
+  Future<List<SessionInfoDto>> findPages() async => [
+    for (final session in await find().client.session.getSessions())
+      if (session.client == 'Chromecast' && session.deviceName == den.name && session.nowPlayingItem != null) session,
+  ];
+
+  Future<void> until(String what, FutureOr<bool> Function() isSo) async {
+    final watch = Stopwatch()..start();
+    while (!await isSo()) {
+      watch.elapsed < second * 20 ? await Future<void>.delayed(second ~/ 10) : fail('Never: $what');
+    }
+  }
+
+  Future<Duration> findPlace(BaseItemDto film) async =>
+      (await find().client.library.getItem(itemId: film.id!)).userData!.playbackPositionTicks!.ticks;
+
+  RemotePlayer control(CastLink link) {
+    final watch = Stopwatch()..start();
+    return RemotePlayer(
+      link: link,
+      library: find().library,
+      session: link.session,
+      steady: () => watch.elapsed,
+      logger: find().logger,
+      onStarted: () {},
+      onProblem: (problem) => fail('$problem'),
+    )..follow();
+  }
+
+  List<MediaStream> streams(BaseItemDto item, MediaStreamType type) => [
+    for (final stream in item.mediaSources.firstOrNull?.mediaStreams ?? const <MediaStream>[])
+      if (stream.type == type) stream,
+  ];
+
+  setUpAll(() async {
+    final LiveContext(:client, :user) = find();
+    final found = await client.library.getItems(
+      userId: user.id,
+      recursive: true,
+      includeItemTypes: [BaseItemKind.movie],
+      fields: [ItemFields.mediaSources, ItemFields.mediaStreams],
+    );
+    films = found.items..sort((a, b) => (b.runTimeTicks ?? 0).compareTo(a.runTimeTicks ?? 0));
+  });
+
+  setUp(() {
+    store = MemoryStore();
+    PretendedPage newPage() => PretendedJellyfinPage(
+      open: ({required address, required token, required name}) =>
+          PageServer(address: address, token: token, name: name, transport: find().client.transport),
+    );
+    final page = find().user.configuration?.castReceiverId ?? jellyfinCastPage;
+    device = PretendedDevice(pages: {page: newPage})..proof = hex(_proof);
+    sut = restart();
+  });
+
+  tearDown(() async {
+    await sut.signOut();
+    device.page?.end();
+    expect(await findPages(), isEmpty);
+    expect(store.values, isEmpty);
+  });
+
+  test('a film plays there as the server knows, also after the app was gone, and stops at its place', () async {
+    final film = films.first;
+    expect(film.runTimeTicks!.ticks, greaterThan(minute * 10), reason: 'Places in short films are not kept');
+    final before = await findPlace(film);
+    addTearDown(
+      () => find().client.userData.updateItemUserData(
+        itemId: film.id!,
+        body: UpdateUserItemDataDto.of(playbackPositionTicks: before.inTicks, played: false),
+      ),
+    );
+
+    final first = control(await cast());
+    expect(await first.play([film], start: 0, from: minute * 4), isTrue);
+    await until('it moves', () => sut.news.value?.step == CastStep.ready);
+    await until('the server hears of it', () async => (await findPages()).isNotEmpty);
+    final [playing] = await findPages();
+    expect((playing.nowPlayingItem!.id, playing.userName), (film.id, find().user.name));
+
+    sut.leave();
+    sut = restart();
+    final link = await sut.rejoin();
+    final second = control(link!);
+    await until('it is known again', () => second.item?.name == film.name);
+    expect(second.item!.id, film.id);
+    expect(second.position, greaterThan(minute * 4));
+
+    await second.seekTo(minute * 6);
+    await until('it is there', () => (second.position - minute * 6).abs() < const Duration(seconds: 2));
+    final token = store.values.entries.singleWhere((entry) => entry.key.endsWith('/cast')).value;
+    await second.stop();
+    await link.leave();
+
+    expect(await findPlace(film), greaterThanOrEqualTo(minute * 6));
+    expect(device.page, isNull);
+    await expectLater(
+      find().client.withToken(token).user.getCurrentUser(),
+      throwsA(isA<RequestRejected>().having((error) => error.isUnauthorized, 'isUnauthorized', isTrue)),
+    );
+  });
+
+  test('another sound and other subtitles are the ones that somebody chose', () async {
+    final film = films.firstWhere(
+      (film) => streams(film, MediaStreamType.audio).length > 1 && streams(film, MediaStreamType.subtitle).isNotEmpty,
+    );
+    final sound = streams(film, MediaStreamType.audio).last.index!;
+    final text = streams(film, MediaStreamType.subtitle).last.index!;
+    final remote = control(await cast());
+    await remote.play([film], start: 0);
+    await until('it moves', () => sut.news.value?.step == CastStep.ready);
+    final page = device.page! as PretendedJellyfinPage;
+
+    await remote.selectAudio(sound);
+    await until('the page has the sound', () => page.stream!.audio == sound && page.isOn);
+    await remote.selectSubtitle(text);
+    await until('the page has the subtitles', () => page.stream!.subtitle == text && page.isOn);
+
+    expect(page.stream!.audio, sound);
+    await until('it says so', () => remote.tracks.subtitleIndex == text);
+    expect(remote.tracks.audioIndex, sound);
+  });
+});
