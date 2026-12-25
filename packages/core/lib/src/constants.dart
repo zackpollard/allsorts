@@ -587,12 +587,30 @@ const seenSpeed = 0.6;
 const pieceLength = Duration(seconds: 3);
 
 /// What waits to be shown is about to run out when it would last no longer than this. Where the player has to be opened
-/// again for another quality, it loses all of that, so there it waits for as long as it takes to have the other one ready.
+/// again for another quality, it loses all of that, so there it waits for as long as it can: until no more is left than what
+/// is watched while the other one gets ready, and never with more than [mostReserve].
 const dryLimit = Duration(seconds: 25);
-const seenDryLimit = Duration(seconds: 10);
+const mostReserve = Duration(seconds: 20);
+
+/// How many pieces of another quality are on this device before the player is opened again for it.
+const piecesBeforeChange = 2;
+
+/// The most room that these may take. On a line that carries more, a piece comes in time without that.
+const mostBytesBeforeChange = 24 * 1024 * 1024;
+
+/// How long a server takes to begin to convert and to make the first piece, until one has shown it: 4.2 to 4.7 seconds for
+/// a film in 1080p on a PC that has other work too. No server that is only busy for a while is given more than the most.
+const firstChangeWork = Duration(seconds: 5);
+const mostChangeWork = Duration(seconds: 20);
 
 /// How long the server may take to begin to hand out a piece that it still has to make.
 const pieceLimit = Duration(seconds: 30);
+
+/// What each piece takes in the list of them, in bits.
+const pieceEntryBits = 850 * 8;
+
+/// With less than this left, the picture stops before the next look.
+const nearlyDry = Duration(seconds: 1);
 
 /// How much has to wait to be shown, and for how long, before a video may take more of the line. What the line has shown
 /// to carry is taken over [shownSpan].

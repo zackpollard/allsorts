@@ -73,6 +73,53 @@ void main() {
     });
   });
 
+  group('a whole list for a player', () {
+    final sut = WholeList(
+      [
+        '#EXTM3U',
+        '#EXT-X-MAP:URI="a.mp4"',
+        '#EXTINF:3.0,',
+        '0.ts',
+        '#EXTINF:3.0,',
+        '1.ts',
+        '#EXTINF:2.0,',
+        '2.ts',
+        '#EXT-X-ENDLIST',
+      ].join('\n'),
+      of: Uri.parse('http://server/a/main.m3u8'),
+    );
+
+    test('is what the server says when nothing else is wanted', () => expect(sut.write(), sut.text));
+
+    test('begins with the piece that is on at a moment, as if the video did', () {
+      expect(sut.write(from: const Duration(seconds: 4)).split('\n'), [
+        '#EXTM3U',
+        '#EXT-X-MAP:URI="http://server/a/a.mp4"',
+        '#EXTINF:3.0,',
+        'http://server/a/1.ts',
+        '#EXTINF:2.0,',
+        'http://server/a/2.ts',
+        '#EXT-X-ENDLIST',
+      ]);
+    });
+
+    test('names other addresses for some', () {
+      final text = sut.write(instead: {Uri.parse('http://server/a/1.ts'): Uri.parse('http://here/x.ts')});
+
+      expect(text, stringContainsInOrder(['http://server/a/0.ts', 'http://here/x.ts', 'http://server/a/2.ts']));
+    });
+
+    test('knows which piece is on', () {
+      expect(
+        [
+          for (final second in [0, 2, 3, 7, 60]) sut.indexAt(Duration(seconds: second)),
+        ],
+        [0, 0, 1, 2, 2],
+      );
+      expect(WholeList('#EXTM3U', of: Uri.parse('http://server/a')).pieceAt(Duration.zero), isNull);
+    });
+  });
+
   test('knows how much there is', () {
     final sut = newSut([3, 3.5, 2]);
 

@@ -147,6 +147,7 @@ PlaybackCapabilities tizenCapabilities(TvFacts facts) {
     ],
     maxStreams: _isBefore(facts.platformVersion, _firstWithoutStreamLimit) ? _streamLimit : null,
     canSeekGrowing: true,
+    beginsAnywhere: false,
     piecesAhead: _piecesAhead,
     room: _room,
     isReported: decoders != null,

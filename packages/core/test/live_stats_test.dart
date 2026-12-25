@@ -57,11 +57,15 @@ class _Context {
       await holdStarts?.future;
       return starts;
     },
+    countOthers: () => others,
     relay: relay,
     now: () => now,
     room: (bytes: 64000000, length: const Duration(seconds: 35), pieces: const Duration(seconds: 18)),
   );
   double _waiting = 0;
+
+  /// Bytes that came in for something else.
+  int others = 0;
 
   LiveSample get last => sut.samples.value.last;
 
@@ -273,6 +277,38 @@ void main() {
       expect(buffered, hasLength(liveStatsWindow.inSeconds + 1));
       expect(buffered, everyElement(allOf(isNotNull, isA<Duration>())));
       expect(buffered.nonNulls.map((left) => left.inSeconds), everyElement(inInclusiveRange(17, 21)));
+    });
+
+    test('guesses how much there is at least while nobody can be certain', () async {
+      final ctx = newFilm();
+
+      await watch(ctx, 60);
+
+      expect(ctx.last.buffered, isNull);
+      expect(ctx.last.least!.inSeconds, inInclusiveRange(16, 19));
+    });
+
+    test('leaves out what the device has fetched beside the player', () async {
+      final ctx = newFilm();
+      final film = ctx.view.session! as playback.FakeSession;
+      Future<void> look(int bytes, {int others = 0}) async {
+        ctx.now = ctx.now.add(liveStatsRefresh);
+        ctx.others += others;
+        film.arrival = Arrival(received: (film.arrival.received ?? 0) + bytes);
+        await ctx.sut.keepUp();
+      }
+
+      final second = (12000000 / 8 * lineOverhead).round();
+      await look(0);
+      await look(second * 4);
+      expect(ctx.last.least!.inMilliseconds, closeTo(4000, 10));
+      // The device has counted all of it, and the app only some.
+      await look(second * 5, others: 12000000 ~/ 8 * 2);
+      expect(ctx.last.least!.inMilliseconds, closeTo(7000, 10));
+
+      await look(second, others: 12000000 ~/ 8 * 4);
+
+      expect(ctx.last.least!.inMilliseconds, closeTo(7000, 10));
     });
 
     test('says no more is there than the server has made, for as long as someone says how much that is', () async {

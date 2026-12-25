@@ -24,6 +24,10 @@ class TestContext {
   double position = 0;
   var isSeen = false;
 
+  /// Whether nobody knows for certain how much waits to be shown.
+  var isGuess = false;
+  ChangeCost cost = (work: firstChangeWork, bits: 0);
+
   /// What the file itself takes, where only going over to that is seen.
   double? whole;
   var isMade = true;
@@ -42,7 +46,8 @@ class TestContext {
         incoming: incoming == null ? null : (incoming * _mbit).round(),
         busy: busy == null || incoming != 0 ? busy : 0,
         position: Duration(milliseconds: (position * 1000).round()),
-        buffered: buffered == null ? null : Duration(milliseconds: (buffered * 1000).round()),
+        buffered: buffered == null || isGuess ? null : Duration(milliseconds: (buffered * 1000).round()),
+        least: buffered == null ? null : Duration(milliseconds: (buffered * 1000).round()),
       ),
     ];
     final next = sut.choose(
@@ -52,7 +57,7 @@ class TestContext {
       left: left,
       isMade: isMade,
       speed: speed,
-      isSeen: isSeen,
+      cost: isSeen ? cost : null,
       whole: whole == null ? null : (whole! * _mbit).round(),
     );
     return next == null ? null : next / _mbit;
@@ -103,13 +108,51 @@ void main() {
       expect(ctx.wait(60, incoming: [0.3], buffered: 20, change: -0.9).next, 0.42);
     });
 
-    test('gets less only at the last moment where everything that waits is lost with it', () {
-      final ctx = TestContext(current: 8)..isSeen = true;
+    // Five seconds in which 0.55 of each are lost, then two pieces of 9 Mbit on half of the line, in which 0.78 are.
+    for (final (what, cost, least) in [
+      ('as long as it takes to have another ready', (work: const Duration(seconds: 5), bits: 0), 11.5),
+      ('longer for a server that is slow', (work: const Duration(seconds: 12), bits: 0), 15.3),
+      ('longer for a list that is large', (work: const Duration(seconds: 5), bits: 9000000), 15.4),
+      ('never longer than makes sense', (work: const Duration(minutes: 1), bits: 0), 20.0),
+    ]) {
+      test('gets less with so much left where a player is opened again: $what', () {
+        final ctx = TestContext(current: 8)
+          ..isSeen = true
+          ..cost = cost;
 
-      final (:next, :after) = ctx.wait(90, incoming: [3.6], buffered: 40, change: -0.55);
+        final (:next, :after) = ctx.wait(90, incoming: [3.6], buffered: 40, change: -0.55);
 
-      expect(next, 3);
-      expect(40 - 0.55 * after, inInclusiveRange(4, 6));
+        expect(next, 3);
+        expect(40 - 0.55 * after, closeTo(least, 1));
+      });
+    }
+
+    test('gets no more than came since the player had enough, where that is seen', () {
+      final ctx = TestContext(current: 26, most: 120)
+        ..isSeen = true
+        ..isMade = false
+        ..wait(20, incoming: [26], buffered: 14);
+
+      expect(ctx.wait(8, incoming: [10], buffered: 13.4, change: -0.6).next, 8);
+    });
+
+    test('gets less where only a guess says how much there is, and that nothing is left', () {
+      final ctx = TestContext()
+        ..isSeen = true
+        ..isGuess = true;
+
+      expect(ctx.wait(10, incoming: [1.8], buffered: 0).next, 1.5);
+      expect(ctx.wait(60, incoming: [3.4], buffered: 0).next, isNull);
+    });
+
+    test('keeps up again when as much comes as is watched', () {
+      bool keepsUp(double change, {double buffered = 5}) {
+        final ctx = TestContext()..wait(6, incoming: [3], buffered: buffered, change: change);
+        return LineJudge.keepsUp(ctx.looks, speed: 1);
+      }
+
+      expect((keepsUp(0), keepsUp(-0.1), keepsUp(0, buffered: 1)), (true, false, false));
+      expect(LineJudge.keepsUp(const [], speed: 1), isFalse);
     });
 
     test('is let be when there is nothing less', () {

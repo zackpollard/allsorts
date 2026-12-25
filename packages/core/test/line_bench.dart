@@ -83,8 +83,6 @@ const _question = 8000.0;
 /// How long a question is on its way there and back.
 const _way = 0.06;
 
-/// How fast the server converts once it has begun.
-const _workSpeed = 4;
 const _pieceLength = 3;
 
 /// What each piece takes in the list of them, in bits.
@@ -162,6 +160,9 @@ class _Server implements ApiTransport {
   final LineBench bench;
   final jobs = <String, ({int first, double at})>{};
   final requests = <ApiRequest>[];
+
+  /// How fast it converts once it has begun.
+  double pace = 4;
   int _sessions = 0;
 
   @override
@@ -174,9 +175,20 @@ class _Server implements ApiTransport {
       '/Items/first' || '/Items/second' => ApiResponse(200, bench.describeTitle(request.uri.pathSegments.last)),
       '/Items/first/PlaybackInfo' ||
       '/Items/second/PlaybackInfo' => ApiResponse(200, _offer(request.body! as Map<String, Object?>)),
+      '/Sessions' => ApiResponse(200, [
+        {
+          'TranscodingInfo': {'CompletionPercentage': _made / bench.length * 100},
+        },
+      ]),
       _ => const ApiResponse(204),
     };
   }
+
+  /// Up to where it has the film in the quality that somebody asked for last.
+  double get _made => switch (jobs.values.lastOrNull) {
+    null => 0,
+    (:final first, :final at) => min(bench.length, first * _pieceLength + max(0.0, bench.line.now - at) * pace),
+  };
 
   Map<String, Object?> _offer(Map<String, Object?> asked) {
     final most = asked['MaxStreamingBitrate']! as int;
@@ -203,12 +215,12 @@ class _Server implements ApiTransport {
   Future<void> make(String session, int piece) async {
     final job = jobs[session];
     final now = bench.line.now;
-    final made = job == null ? -1 : job.first + (now - job.at) * _workSpeed ~/ _pieceLength;
+    final made = job == null ? -1 : job.first + (now - job.at) * pace ~/ _pieceLength;
     if (job == null || piece < job.first || piece > made + 8) {
-      jobs[session] = (first: piece, at: now + bench.player.work);
+      jobs[session] = (first: piece, at: now + bench.work);
     }
     final (:first, :at) = jobs[session]!;
-    final left = at + (piece - first + 1) * _pieceLength / _workSpeed - now;
+    final left = at + (piece - first + 1) * _pieceLength / pace - now;
     if (left > 0) {
       await Future<void>.delayed(Duration(milliseconds: (left * 1000).round()));
     }
@@ -239,7 +251,7 @@ class _Relay implements PlaylistRelay {
 
   @override
   Future<int?> getSize(Uri uri) async {
-    await bench.server.make(uri.queryParameters['Session']!, int.parse(uri.pathSegments.last.split('.').first));
+    await bench.server.make(uri.queryParameters['Session']!, numberOf(uri));
     await bench.line.load(_question);
     return 1;
   }
@@ -248,7 +260,17 @@ class _Relay implements PlaylistRelay {
   Future<String?> readFrom(Uri uri, int from) async => null;
 
   @override
-  Future<PieceAhead> fetch(Uri uri) => throw const PlayerException('Nobody asks for one');
+  Future<PieceAhead> fetch(Uri uri) async => _here['${uri.replace(host: 'here')}'] = _Piece(bench, uri);
+
+  /// The pieces that this device has fetched by itself.
+  final _here = <String, _Piece>{};
+
+  /// How many it has fetched.
+  int get here => _here.length;
+
+  _Piece? findHere(Uri? uri) => _here['$uri'];
+
+  static int numberOf(Uri piece) => int.parse(piece.pathSegments.last.split('.').first);
 
   static Uri nameOf(int bitrate) => Uri.parse('http://here/$bitrate.m3u8');
 
@@ -262,6 +284,44 @@ class _Relay implements PlaylistRelay {
   Future<Uri> offer(Future<String> Function() list) async {
     _offered['http://here/list.m3u8'] = list;
     return Uri.parse('http://here/list.m3u8');
+  }
+}
+
+class _Piece implements PieceAhead {
+  _Piece(this.bench, this.uri) {
+    whole = _fetch();
+  }
+
+  final LineBench bench;
+  final Uri uri;
+  double _come = 0;
+  _Load? _load;
+
+  /// Null until the server has made it.
+  double? size;
+
+  @override
+  late final Future<void> whole;
+
+  @override
+  Uri get address => uri.replace(host: 'here');
+
+  @override
+  int get received => _come ~/ 8;
+
+  /// How much of it has come.
+  double get share => size == null ? 0 : _come / size!;
+  bool isWhole = false;
+
+  @override
+  void drop() => _load == null ? null : bench.line.drop(_load!);
+
+  Future<void> _fetch() async {
+    final asked = uri.queryParameters;
+    await bench.server.make(asked['Session']!, _Relay.numberOf(uri));
+    size = int.parse(asked['Bitrate']!) * _pieceLength.toDouble();
+    await bench.line.load(size!, onBegin: (load) => _load = load, onBits: (bits) => _come += bits);
+    isWhole = true;
   }
 }
 
@@ -289,6 +349,9 @@ class _Session implements PlayerSession {
   _Load? _load;
 
   bool get isConverted => _pieces != null;
+
+  /// A list can begin later than the film.
+  double get _length => min(bench.length, (_pieces?.length ?? double.infinity) * _pieceLength.toDouble());
   double get buffered => loadedTo - position;
 
   /// How many bits a second there are from each place on.
@@ -325,7 +388,7 @@ class _Session implements PlayerSession {
       }
       unawaited(_keepFull(++_fill));
     }
-    while (buffered < enough && loadedTo < bench.length) {
+    while (buffered < enough && loadedTo < _length) {
       await _sleep(_step);
       if (isClosed) {
         throw const PlayerException('Closed');
@@ -335,7 +398,7 @@ class _Session implements PlayerSession {
 
   Future<void> _keepFull(int fill) async {
     var next = isConverted ? position ~/ _pieceLength : 0;
-    while (fill == _fill && loadedTo < bench.length) {
+    while (fill == _fill && loadedTo < _length) {
       if (buffered >= _full) {
         await _sleep(_step);
         // Nothing is asked for again of a file, so the player of Android counts what is still under way.
@@ -347,9 +410,11 @@ class _Session implements PlayerSession {
         _wanted = null;
         _pieces = await bench.relay.list(_Relay.nameOf(wanted));
       }
-      final asked = _pieces?[next].uri.queryParameters;
-      if (asked != null) {
-        await bench.server.make(asked['Session']!, next);
+      final piece = _pieces?[next].uri;
+      final asked = piece?.queryParameters;
+      final here = bench.relay.findHere(piece);
+      if (piece != null && here == null) {
+        await bench.server.make(asked!['Session']!, _Relay.numberOf(piece));
       }
       if (fill != _fill) {
         return;
@@ -357,18 +422,24 @@ class _Session implements PlayerSession {
 
       final rate = int.parse(asked?['Bitrate'] ?? uri.queryParameters['audioBitRate'] ?? '${bench.bitrate}');
       final from = max(loadedTo, isConverted ? next * _pieceLength.toDouble() : loadedTo);
-      final to = min(bench.length, isConverted ? (next + 1) * _pieceLength.toDouble() : from + 0.5);
+      final to = min(_length, isConverted ? (next + 1) * _pieceLength.toDouble() : from + 0.5);
       next++;
       final size = (to - from) * rate;
       _pieceFrom = from;
       _rates
         ..removeWhere((rate) => rate.$1 >= from)
         ..add((from, rate));
-      await bench.line.load(
-        size,
-        onBegin: (load) => _load = load,
-        onBits: (bits) => loadedTo += bits / size * (to - from),
-      );
+      if (here == null) {
+        await bench.line.load(
+          size,
+          onBegin: (load) => _load = load,
+          onBits: (bits) => loadedTo += bits / size * (to - from),
+        );
+      }
+      while (here != null && !here.isWhole && fill == _fill) {
+        loadedTo = from + here.share * (to - from);
+        await _sleep(_step);
+      }
       if (_isDropped) {
         _isDropped = false;
         next--;
@@ -393,9 +464,9 @@ class _Session implements PlayerSession {
     }
 
     isWaiting = isWaiting
-        ? buffered < bench.player.toGoOn && loadedTo < bench.length
-        : buffered < _step && loadedTo < bench.length;
-    if (position >= bench.length) {
+        ? buffered < bench.player.toGoOn && loadedTo < _length
+        : buffered < _step && loadedTo < _length;
+    if (position >= _length) {
       isPlaying = false;
       _events.add(const PlayerEnded());
     } else if (!isWaiting) {
@@ -507,13 +578,18 @@ class LineBench {
     this.isSong = false,
     this.isSoundAlone = false,
     this.length = 1200,
-  }) : line = _Line(shape),
+    double? work,
+  }) : work = work ?? player.work,
+       line = _Line(shape),
        network = FakeNetwork()..way.value = (kind: network, id: 'line'),
        _device = DevicePreferences(MemoryStore(chosen));
 
   final int bitrate;
   bool isAtHome;
   final BenchPlayer player;
+
+  /// See [BenchPlayer.work].
+  final double work;
 
   /// Whether the server does what it is asked for.
   final bool canConvert;
@@ -596,6 +672,7 @@ class LineBench {
             segmentVideoCodecs: const ['h264'],
             segmentAudioCodecs: const ['aac'],
             hasQualities: player.hasQualities,
+            beginsAnywhere: player.beginsAnywhere,
             room: player.room,
           ),
           device: _device,

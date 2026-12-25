@@ -136,6 +136,8 @@ class PlaybackPlanner {
 
   bool get hasQualities => _capabilities.hasQualities;
 
+  bool get beginsAnywhere => _capabilities.beginsAnywhere;
+
   bool get canSeekGrowing => _capabilities.canSeekGrowing;
 
   int? get piecesAhead => _capabilities.piecesAhead;

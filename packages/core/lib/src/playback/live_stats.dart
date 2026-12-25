@@ -14,6 +14,7 @@ import 'piece_gauge.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'player.dart';
+import 'supply_guess.dart';
 
 /// One look at how a video comes in. What is unknown is null.
 class LiveSample {
@@ -26,6 +27,7 @@ class LiveSample {
     this.behindLive,
     this.position,
     this.buffered,
+    this.least,
   });
 
   LiveSample withBuffered(Duration? buffered) => LiveSample(
@@ -37,6 +39,7 @@ class LiveSample {
     behindLive: behindLive,
     position: position,
     buffered: buffered,
+    least: least,
   );
 
   final DateTime at;
@@ -56,11 +59,16 @@ class LiveSample {
   /// From the picture on screen to the newest there is on the server, of a video that is still being made.
   final Duration? behindLive;
   final Duration? position;
+
+  /// How much waits to be shown. Null where nobody can say for certain.
   final Duration? buffered;
 
-  /// Up to where the video has come in.
-  Duration? get loaded => switch ((position, buffered)) {
-    (final position?, final buffered?) => position + buffered,
+  /// About how much waits to be shown at least, also where that is only a guess.
+  final Duration? least;
+
+  /// Up to where the video has come in, going by [least].
+  Duration? get loaded => switch ((position, least)) {
+    (final position?, final least?) => position + least,
     _ => null,
   };
 }
@@ -81,19 +89,22 @@ typedef LiveView = ({String? videoId, PlayerSession? session, int? jumps, Finish
 /// the view after the picture stopped sees why it did. All else takes someone who calls [measure].
 class LiveStats {
   /// [room] is what [PlaybackCapabilities.room] says, [isStalled] whether the picture stands still although it should
-  /// not, and [findStarts] where the pieces begin that the server makes of what is on.
+  /// not, and [findStarts] where the pieces begin that the server makes of what is on. [countOthers] says how many bytes
+  /// this device has fetched from the server that the player knows nothing of.
   LiveStats({
     required LiveView Function() find,
     required bool Function() isStalled,
     required PlaylistRelay? relay,
     required DateTime Function() now,
     Future<List<Duration>> Function()? findStarts,
+    int Function()? countOthers,
     PlayerRoom? room,
   }) : _find = find,
        _isStalled = isStalled,
        _relay = relay,
        _now = now,
        _findStarts = findStarts,
+       _countOthers = countOthers,
        _room = room;
 
   final LiveView Function() _find;
@@ -101,6 +112,7 @@ class LiveStats {
   final PlaylistRelay? _relay;
   final DateTime Function() _now;
   final Future<List<Duration>> Function()? _findStarts;
+  final int Function()? _countOthers;
   final PlayerRoom? _room;
 
   /// Kept here and not by whoever looks, so that it is known at once when they look again.
@@ -113,12 +125,15 @@ class LiveStats {
   bool _isMeasuring = false;
   bool _isWeighing = false;
   ({LiveView view, int bytes, Duration? busy, DateTime at})? _received;
-  ({LiveView view, BufferGauge growing, FileGauge whole})? _buffer;
+  ({LiveView view, BufferGauge growing, FileGauge whole, SupplyGuess guess})? _buffer;
 
   /// A video in pieces takes a list of them to work out, and how far the server has come with it. Nobody asks for these
   /// until someone looks. Until then, there is only what was seen in the last [liveStatsMemory].
   PieceGauge? _pieces;
   final _seen = ListQueue<_Look>();
+
+  /// What came in for the player and for others by the last look. The device counts what comes a little before we do.
+  ({int player, int others}) _counted = (player: 0, others: 0);
   DateTime? _listAskedAt;
   ({Duration upTo, DateTime at})? _made;
 
@@ -213,6 +228,7 @@ class LiveStats {
     final before = samples.value.where((look) => look.at.isBefore(at) && at.difference(look.at) <= liveStatsWindow);
     final (:incoming, :busy) = _getIncoming(view, arrival, at);
     final bitrate = _getBitrate(pieces);
+    final (:buffered, :least) = _gaugeBuffer(view, arrival, position, bitrate, incoming, at);
     final sample = LiveSample(
       at: at,
       incoming: incoming,
@@ -221,7 +237,8 @@ class LiveStats {
       bitrate: bitrate,
       behindLive: edge == null || position == null || view.jumps == null ? null : _atLeastZero(edge - position),
       position: position,
-      buffered: arrival?.buffered ?? _gaugeBuffer(view, arrival, position, bitrate, at),
+      buffered: buffered,
+      least: least,
     );
     samples.value = [...before, sample];
   }
@@ -263,26 +280,57 @@ class LiveStats {
   }
 
   /// For players that do not say how much they have. After a jump they start over.
-  Duration? _gaugeBuffer(LiveView view, Arrival? arrival, Duration? position, int? bitrate, DateTime at) {
+  ({Duration? buffered, Duration? least}) _gaugeBuffer(
+    LiveView view,
+    Arrival? arrival,
+    Duration? position,
+    int? bitrate,
+    int? incoming,
+    DateTime at,
+  ) {
+    if (arrival?.buffered case final Duration buffered) {
+      return (buffered: buffered, least: buffered);
+    }
+
     if (view.jumps == null || _buffer?.view != view) {
-      _buffer = (view: view, growing: BufferGauge(), whole: FileGauge());
+      _buffer = (view: view, growing: BufferGauge(), whole: FileGauge(), guess: SupplyGuess());
       _pieces = null;
       _seen.clear();
       _listAskedAt = null;
+      _counted = (player: 0, others: 0);
     }
-    final (session, received) = (view.session, arrival?.received);
-    if (received == null || position == null) {
-      return null;
+    final session = view.session;
+    final counted = arrival?.received;
+    if (counted == null || position == null) {
+      return (buffered: null, least: null);
     }
+
+    final others = ((_countOthers?.call() ?? 0) * lineOverhead).round();
+    final received = others == _counted.others ? counted - others : max(_counted.player, counted - others);
+    _counted = (player: received, others: others);
     if (view.finished case final video?) {
-      return _gaugeFinished(video, arrival?.waiting, received, position, at);
+      final buffered = _gaugeFinished(video, arrival?.waiting, received, position, at);
+      final (room, bitrate, isWhole) = (_room, video.bitrate, video.isWhole);
+      final least = room == null || bitrate == null
+          ? null
+          : _buffer!.guess.measure(
+              known: buffered,
+              received: received,
+              position: position,
+              isStalled: _isStalled(),
+              // What waits in the connection says so of a file.
+              isResting: !isWhole && incoming != null && incoming <= restingRate,
+              bitrate: bitrate,
+              ahead: isWhole ? room.holds(bitrate) : room.pieces,
+            );
+      return (buffered: buffered, least: least);
     }
     if (session is! GrowingSession) {
-      return null;
+      return (buffered: null, least: null);
     }
 
     final (list, listedAt, piecesAhead) = (session.list, session.listedAt, session.piecesAhead);
-    return list == null || listedAt == null || piecesAhead == null
+    final buffered = list == null || listedAt == null || piecesAhead == null
         ? null
         : _buffer!.growing.measure(
             at: at,
@@ -294,6 +342,7 @@ class LiveStats {
             piecesAhead: piecesAhead,
             isNewestLoaded: session.isNewestOld,
           );
+    return (buffered: buffered, least: buffered);
   }
 
   /// The list of the pieces takes a moment on a slow line, and nobody waits for it.
