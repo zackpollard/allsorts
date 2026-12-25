@@ -11,6 +11,9 @@ fun wish(name: String): String? = System.getenv(name)?.takeIf { it.isNotEmpty() 
 /** Another app beside the real one, with settings of its own, as tool/build_android.sh makes for development. */
 val suffix = wish("APP_SUFFIX")
 
+/** Whether Android Auto may have the pages on the screen of a car. See tool/build_android.sh. */
+val isForCarScreen = wish("CAR_SCREEN") == "yes"
+
 /** A folder outside of this repository, with a key and what opens it. See tool/build_android.sh. */
 val keyFolder = wish("ANDROID_KEYS")?.let(::File)
 
@@ -50,6 +53,10 @@ android {
         release {
             signingConfig = signingConfigs.getByName(if (keyFolder == null) "debug" else "release")
         }
+    }
+
+    if (isForCarScreen) {
+        sourceSets.getByName("release").manifest.srcFile("src/carScreen/AndroidManifest.xml")
     }
 
     // Nothing else is ever built.

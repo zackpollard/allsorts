@@ -7,6 +7,8 @@
 # ANDROID_KEYS is a folder outside of this repository with the key that every version has to be signed with, or else nobody
 # can install the next one over it. In it is key.properties, with storeFile (its name in that folder), storePassword, keyAlias
 # and keyPassword. Without it the file is signed with a key that is made here and is good for trying only.
+# CAR_SCREEN=yes makes a file for people who install it by hand: Android Auto has the pages of the app on the screen of a car as
+# well then, while that is parked. It says that it is a game, so it is nothing for everybody, and offers no new versions. See docs/car.md.
 # CHECKSUMS=new writes down anew what Gradle may fetch, with checksums. That is needed once another version of Flutter, Gradle
 # or a plugin is used, and has to be looked through and committed.
 set -euo pipefail
@@ -28,7 +30,7 @@ fi
 docker run --rm --user "$(id -u):$(id -g)" \
   -v "$copy:/everyfin" -v "$OFFICIAL_FLUTTER_ROOT:$OFFICIAL_FLUTTER_ROOT" -v "$PUB_CACHE:$PUB_CACHE" -v "$home:/home/builder" \
   -e HOME=/home/builder -e GRADLE_USER_HOME=/home/builder/gradle -e ANDROID_USER_HOME=/home/builder/android \
-  -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true -e APP_SUFFIX="$suffix" -e GRADLE_OPTS -e CHECKSUMS \
+  -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true -e APP_SUFFIX="$suffix" -e GRADLE_OPTS -e CHECKSUMS -e CAR_SCREEN \
   "${keys[@]}" -w /everyfin/apps/client "$android_image" bash -euc '
     flutter=$1; shift
     "$flutter" pub get --enforce-lockfile
@@ -50,7 +52,11 @@ docker run --rm --user "$(id -u):$(id -g)" \
 if [[ ${CHECKSUMS:-} == new ]]; then
   cp "$copy/apps/client/android/gradle/verification-metadata.xml" "$root/apps/client/android/gradle/"
 fi
-package=$root/apps/client/build/android/everyfin${suffix:+-$suffix}.apk
+name=everyfin${suffix:+-$suffix}
+if [[ ${CAR_SCREEN:-} == yes ]]; then
+  name+=-car
+fi
+package=$root/apps/client/build/android/$name.apk
 mkdir -p "$(dirname "$package")"
 cp "$copy/apps/client/build/app/outputs/flutter-apk/app-release.apk" "$package"
 ls -l "$package"

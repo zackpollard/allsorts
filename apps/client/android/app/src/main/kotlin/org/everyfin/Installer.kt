@@ -72,7 +72,13 @@ class Installer(private val app: Context, private val front: Front, messenger: B
         InstallReceiver.onAnswer = null
     }
 
-    private fun isOnItsOwn() = !app.isForDevelopment && !isFromShop()
+    private fun isOnItsOwn() = !app.isForDevelopment && !isFromShop() && !isForCarScreen()
+
+    /** The file that everybody gets has no door for the screen of a car, and would take away the one that is here. */
+    private fun isForCarScreen(): Boolean {
+        val door = Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.CAR_LAUNCHER").setPackage(app.packageName)
+        return packages.queryIntentActivities(door, 0).isNotEmpty()
+    }
 
     private fun isFromShop(): Boolean {
         if (Build.VERSION.SDK_INT < 30) {

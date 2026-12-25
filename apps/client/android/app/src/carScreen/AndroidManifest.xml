@@ -1,0 +1,19 @@
+<!-- Only in the file that CAR_SCREEN=yes tool/build_android.sh makes. With it Android Auto has the pages of this app on the screen of
+     a car while that is parked. Android Auto takes only what has this door and calls itself a game, and Google's store takes no app
+     that says so and is none. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application android:appCategory="game" tools:replace="android:appCategory">
+        <!-- With a name of its own, because the lists of the app are in the car as well. -->
+        <activity-alias
+            android:name=".CarDoor"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:icon="@drawable/icon_sunset"
+            android:label="${label} video">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.CAR_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

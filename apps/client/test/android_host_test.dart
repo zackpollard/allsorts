@@ -85,6 +85,19 @@ void main() {
     }
   });
 
+  test('is a game with a door for the screen of a car only in the file that is made for that', () {
+    final door = File('android/app/src/carScreen/AndroidManifest.xml').readAsStringSync();
+    expect(door, contains('android:appCategory="game" tools:replace="android:appCategory"'));
+    expect(door, contains('android:targetActivity=".MainActivity"'));
+    expect(findAll('<category android:name="([^"]+)"', door), ['android.intent.category.CAR_LAUNCHER']);
+    expect(door, isNot(contains('distractionOptimized')));
+
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(gradle, contains('wish("CAR_SCREEN") == "yes"'));
+    expect(gradle, matches(r'if \(isForCarScreen\) \{\s+sourceSets[^\n]+src/carScreen/AndroidManifest[.]xml'));
+    expect(read('kotlin/org/everyfin/Installer.kt'), contains('!isForCarScreen()'), reason: 'an update would lose it');
+  });
+
   test('may ask Android Auto whether there is a car', () {
     final asked = RegExp('CONNECTION = "([^"]+)"').firstMatch(read('kotlin/org/everyfin/CarScreen.kt'))![1]!;
 
