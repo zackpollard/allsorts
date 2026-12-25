@@ -427,7 +427,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 
 - When nobody is signed in, the car says so over its whole screen, and that one has to park and sign in on the phone. The lists are there as soon as somebody has.
 - When the server cannot be reached, or a place is empty, the list has that sentence as its only line. A touch on it tries again.
-- When something that was chosen or said cannot be played, the car shows the sentence for a moment. What was on before plays on.
+- When something that was chosen or said cannot be played, the car shows the sentence for a moment. What was on before plays on, and its line stays where it is.
 - When Android has ended the app meanwhile, the next touch begins it again, and the lists that the car still shows work.
 - No sentence asks anybody to do something on the phone while they drive.
 

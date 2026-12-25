@@ -60,6 +60,17 @@ class StandIn(
     val isAsked get() = answers.isNotEmpty()
 
     fun show(playing: Playing?) {
+        // Described anew, the same would start again from the place where Dart last said something about it.
+        if (playing !== this.playing) {
+            change(playing)
+        }
+        val due = answers.toList()
+        answers.clear()
+        due.forEach { it.set(Unit) }
+        invalidateState()
+    }
+
+    private fun change(playing: Playing?) {
         val before = this.playing
         this.playing = playing
         if (playing?.queue !== before?.queue) {
@@ -67,10 +78,6 @@ class StandIn(
         }
         val isSame = playing != null && playing.title === before?.title && playing.queue === before.queue
         shown = describe(playing, if (isSame) shown.playlist else lineUp(playing))
-        val due = answers.toList()
-        answers.clear()
-        due.forEach { it.set(Unit) }
-        invalidateState()
     }
 
     /** What was told once counts on by itself from then, so it is not described anew each time that somebody asks. */
