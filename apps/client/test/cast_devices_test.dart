@@ -778,6 +778,93 @@ void main() {
     });
   });
 
+  group('beside the sofa, with a TV that has an app of its own', () {
+    Map<String, Object?> newEpisode(int number) => {
+      ...newPlayingFilm(number),
+      'Name': 'Episode $number',
+      'Type': 'Episode',
+    };
+
+    Future<CastContext> watch(WidgetTester tester, Map<String, Object?> item) async {
+      final tv = newDevice(item: item);
+      final ctx = await newContext(
+        tester,
+        answers: {
+          'GET /Sessions': [tv],
+        },
+        begin: (platform) => platform.mediaControls = FakeControls()..showsOthers = true,
+      );
+      await ctx.session.devices.choose(SessionInfoDto(tv));
+      await ctx.settle();
+      hideApp(tester);
+      await ctx.settle(const Duration(seconds: 5));
+      expect(ctx.platform.mediaControls!.shown?.title.name, item['Name']);
+      return ctx;
+    }
+
+    void tell(CastContext ctx, {Map<String, Object?>? item}) =>
+        ctx.server.answers['GET /Sessions'] = [newDevice(item: item)];
+
+    testWidgets('an episode that takes its time to begin is still shown', (tester) async {
+      final ctx = await watch(tester, newEpisode(1));
+      final controls = ctx.platform.mediaControls!;
+
+      tell(ctx);
+      await ctx.settle(const Duration(seconds: 25));
+      expect((controls.shown?.title.name, controls.shown?.status), ('Episode 1', PlayingStatus.waiting));
+
+      tell(ctx, item: newEpisode(2));
+      await ctx.settle(const Duration(seconds: 5));
+      expect((controls.shown?.title.name, controls.shown?.status), ('Episode 2', PlayingStatus.playing));
+      await ctx.finish();
+    });
+
+    for (final (what, item, limit) in [
+      ('an episode is waited out when none follows', newEpisode(1), const Duration(seconds: 50)),
+      ('a film goes at once', newPlayingFilm(1), const Duration(seconds: 6)),
+    ]) {
+      testWidgets(what, (tester) async {
+        final ctx = await watch(tester, item);
+
+        tell(ctx);
+        await ctx.settle(limit);
+        await ctx.leave();
+
+        expect((ctx.platform.mediaControls!.shown, ctx.socket.isOpen), (null, false));
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('one that ended just before the phone was put away is waited for as well', (tester) async {
+      final ctx = await watch(tester, newEpisode(1));
+      showApp(tester);
+      await ctx.settle();
+      tell(ctx);
+      await ctx.settle(const Duration(seconds: 3));
+      hideApp(tester);
+      await ctx.settle(const Duration(seconds: 10));
+
+      tell(ctx, item: newEpisode(2));
+      await ctx.settle(const Duration(seconds: 5));
+
+      expect(ctx.platform.mediaControls!.shown?.title.name, 'Episode 2');
+      await ctx.finish();
+    });
+
+    testWidgets('whoever looks meanwhile sees that nothing is on', (tester) async {
+      final ctx = await watch(tester, newEpisode(1));
+      tell(ctx);
+      await ctx.settle(const Duration(seconds: 10));
+
+      showApp(tester);
+      await ctx.settle(const Duration(seconds: 4));
+
+      expect(ctx.session.devices.current.value!.item, isNull);
+      expect(find.text('Nothing is playing there'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
   group('for whoever switches it off', () {
     testWidgets('it looks for nothing and speaks with nobody', (tester) async {
       final ctx = await newContext(tester);

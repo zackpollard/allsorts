@@ -1830,11 +1830,12 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 - What plays on a device that was chosen (DEV-2), a Chromecast or a TV with this app, is on the lock screen and among the notices like music (PHN-30): its title and picture, the name of the device, its line, pause, and the titles before and after. It stays there while the phone is in a pocket, also when the app was swiped away, and says what is on when an episode follows by itself.
 - The keys at the side of the phone make that device louder and quieter, whatever is on the screen, and with the screen off. Android shows a slider of its own for it.
+- An episode may take its time to begin, because the server converts it first. The one before it is shown until then, for three quarters of a minute at most.
 - The phone keeps its line to the device for that. It lets go of it once nothing plays there any more, or after ten minutes of pause. What plays there goes on without it, and whoever opens the app finds it again.
 - What somebody has on elsewhere without having chosen that device here is on no lock screen, and takes no keys.
 - An iPhone or iPad shows nothing of it outside of the app, and neither does a computer.
 
-**Check:** send an episode to a TV and switch the screen of the phone off. Make it louder and quieter with the keys. Wait until the next episode begins: the lock screen has its name. Pause it there, and go on. Swipe the app away: the notice stays, and pause works. Stop the film with the remote of the TV: the notice goes within a few seconds. Leave a film paused for a quarter of an hour: the notice is gone, and the app has it at its place when it is opened. Send music to a speaker and leave the phone alone for an hour.
+**Check:** send an episode to a TV and switch the screen of the phone off. Make it louder and quieter with the keys. Wait until the next episode begins: the lock screen has its name. Pause it there, and go on. Swipe the app away: the notice stays, and pause works. Do it with episodes that the server has to convert as well. Stop a film with the remote of the TV: the notice goes within a few seconds. Stop an episode the same way: it goes within a minute. Leave a film paused for a quarter of an hour: the notice is gone, and the app has it at its place when it is opened. Send music to a speaker and leave the phone alone for an hour.
 
 ### PHN-29: photos and books under a finger
 

@@ -831,6 +831,56 @@ void main() {
     });
   });
 
+  group('in a pocket', () {
+    Map<String, Object?> episode(String id) => _item(id)..['Type'] = 'Episode';
+
+    _check('the next episode may take its time, and is waited for only until somebody looks', (ctx) async {
+      await ctx.choose(_device(item: episode('x')));
+      ctx.sut.hide(isShown: true);
+
+      await ctx.say([_device()]);
+      await ctx.time.pass(remoteNextLimit - _second);
+      expect((ctx.remote.item!.id, ctx.remote.isWaiting), ('x', true));
+      await ctx.say([_device(item: episode('y'))]);
+      expect((ctx.remote.item!.id, ctx.remote.isWaiting), ('y', false));
+
+      await ctx.say([_device()]);
+      await ctx.time.pass(remoteGapLimit * 2);
+      ctx.sut.show();
+      expect(ctx.sut.playing, isNotNull);
+      await ctx.time.pass(remoteGapLimit);
+      expect(ctx.sut.playing, isNull);
+    });
+
+    _check('what was sent there may take its time as well', (ctx) async {
+      await ctx.choose();
+      await ctx.player.play(BaseItemDto(_item('a')));
+      ctx.sut.hide(isShown: true);
+
+      await ctx.say([_device()]);
+      await ctx.time.pass(remoteStartLimit * 3);
+      expect((ctx.remote.item!.id, ctx.remote.isWaiting), ('a', true));
+      await ctx.say([_device(item: _item('a'))]);
+      expect((ctx.remote.item!.id, ctx.remote.isWaiting), ('a', false));
+    });
+
+    for (final (what, item, limit) in [
+      ('a film', _item('x'), remoteGapLimit),
+      ('an episode that nothing follows', episode('x'), remoteNextLimit),
+    ]) {
+      _check('$what is over after a while', (ctx) async {
+        await ctx.choose(_device(item: item));
+        ctx.sut.hide(isShown: true);
+
+        await ctx.say([_device()]);
+        await ctx.time.pass(limit - _second);
+        expect(ctx.sut.playing, isNotNull);
+        await ctx.time.pass(_second);
+        expect(ctx.sut.playing, isNull);
+      });
+    }
+  });
+
   group('while nobody sees the app', () {
     final told = _device(item: _item('x'));
 

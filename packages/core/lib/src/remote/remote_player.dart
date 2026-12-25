@@ -12,6 +12,7 @@ import '../playback/playback.dart';
 import '../playback/playback_director.dart';
 import '../playback/player.dart';
 import '../ports.dart';
+import 'other_controls.dart';
 import 'remote_commands.dart';
 import 'remote_link.dart';
 
@@ -51,11 +52,13 @@ class RemotePlayer implements PlaybackDirector {
     required Logger logger,
     required void Function() onStarted,
     required void Function(RemotePlayerProblem problem) onProblem,
+    bool Function()? isPocketed,
   }) : session = Observable(session),
        _link = link,
        _library = library,
        _steady = steady,
        _logger = logger,
+       _isPocketed = isPocketed,
        _onStarted = onStarted,
        _onProblem = onProblem {
     receive(session);
@@ -82,6 +85,9 @@ class RemotePlayer implements PlaybackDirector {
   final Library _library;
   final Duration Function() _steady;
   final Logger _logger;
+
+  /// See `RemoteDevices.isPocketed`. Null where nobody carries this around.
+  final bool Function()? _isPocketed;
   final void Function() _onStarted;
   final void Function(RemotePlayerProblem problem) _onProblem;
 
@@ -182,12 +188,27 @@ class RemotePlayer implements PlaybackDirector {
       return _awaitWord(until - now);
     }
 
-    if (_start == null && item != null && playing == null) {
-      _gap ??= Timer(remoteGapLimit, _accept);
+    final isPocketed = _isPocketed?.call() ?? false;
+    final isLate = isPocketed && _start?.id != null;
+    if ((_start == null || isLate) && item != null && playing == null) {
+      if (_gap == null) {
+        _gap = Timer(isLate || isPocketed && hasNext ? remoteNextLimit : remoteGapLimit, _accept);
+        // It stands still until then.
+        session.value = SessionInfoDto({...session.value.json});
+      }
       return;
     }
 
     _accept();
+  }
+
+  /// Somebody looks at the app from now on, or nobody does. With nothing on there, that decides how long to wait.
+  void noteSight() {
+    if (_gap case final Timer gap) {
+      gap.cancel();
+      _gap = null;
+      _review();
+    }
   }
 
   void _awaitWord(Duration limit) => _silence ??= Timer(limit, () {

@@ -132,7 +132,11 @@ class RemoteDevices {
   /// The device that can be controlled from here: the one chosen, or else one that plays anyway.
   RemotePlayer? get controlled => current.value ?? elsewhere.remote.value;
 
+  /// Whether somebody sees the app, or [isPocketed].
   final _isSeen = Observable(true);
+
+  /// Whether nobody sees the app while the controls of this device still show another one, as on a phone in a pocket.
+  final isPocketed = Observable(false);
 
   /// Whether nothing here hears of any device for now, see [rest].
   bool _isResting = false;
@@ -177,12 +181,18 @@ class RemoteDevices {
     elsewhere.drop();
   }
 
-  /// Nobody can see the app any longer. What is controlled from here stays so, and does what it does unheard. A Chromecast
-  /// is still heard, over a line of its own.
-  void hide() => _isSeen.value = false;
+  /// Nobody can see the app any longer. What is controlled from here stays so, and does what it does unheard, unless it
+  /// [isShown] outside of the app. A Chromecast is still heard, over a line of its own.
+  void hide({bool isShown = false}) => _look(isSeen: isShown, isPocketed: isShown);
 
   /// Someone sees the app again.
-  void show() => _isSeen.value = true;
+  void show() => _look(isSeen: true, isPocketed: false);
+
+  void _look({required bool isSeen, required bool isPocketed}) {
+    this.isPocketed.value = isPocketed;
+    _isSeen.value = isSeen;
+    current.value?.noteSight();
+  }
 
   /// The program may stand still from now on, so a Chromecast goes on unheard as well. Completes when that has all that was
   /// asked of it.
@@ -362,6 +372,7 @@ class RemoteDevices {
       logger: _logger,
       onStarted: () => remote == current.value ? _started.add(null) : null,
       onProblem: (problem) => onProblem(remote, problem),
+      isPocketed: () => isPocketed.value,
     );
   }
 

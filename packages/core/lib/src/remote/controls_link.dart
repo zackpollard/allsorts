@@ -140,10 +140,7 @@ class ControlsLink {
   }
 
   /// The other device that these are for now. While one is chosen, nothing plays here.
-  RemotePlayer? get _other => switch (_devices.current.value) {
-    final RemotePlayer remote when _controls.showsOthers && remote.item != null => remote,
-    _ => null,
-  };
+  RemotePlayer? get _other => _controls.showsOthers ? _devices.playing : null;
 
   NowPlaying? _look() {
     if (_other case final RemotePlayer remote) {

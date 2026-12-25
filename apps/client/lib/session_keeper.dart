@@ -58,7 +58,7 @@ class SessionKeeper {
         _stayAwake();
       }),
       _player.playback.interruption.listen((_) => _waitForMusic()),
-      if (_platform.mediaControls?.showsOthers ?? false) _session.devices.followCurrent(_onOther),
+      if (_showsOthers) _session.devices.followCurrent(_onOther),
       if (_platform.car?.state case final Observable<CarState> car) car.listen(_onCar),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.isConnected.listen((isConnected) => isConnected ? _onConnected() : null),
@@ -101,12 +101,11 @@ class SessionKeeper {
     unawaited(_session.theme.stop());
   }
 
+  bool get _showsOthers => _platform.mediaControls?.showsOthers ?? false;
+
   /// What another device has on while the controls of this one show that. They are of use only for as long as they are
   /// right, so the line to it stays, out of sight as well.
-  RemotePlayer? get _other => switch (_session.devices.current.value) {
-    final RemotePlayer remote when (_platform.mediaControls?.showsOthers ?? false) && remote.item != null => remote,
-    _ => null,
-  };
+  RemotePlayer? get _other => _showsOthers ? _session.devices.playing : null;
 
   bool get _goesOn => switch (_platform.whileHidden) {
     WhileHidden.nothing => false,
@@ -116,7 +115,7 @@ class SessionKeeper {
 
   /// Nobody can see the app any longer.
   void hide() {
-    _other == null ? _session.devices.hide() : null;
+    _session.devices.hide(isShown: _other != null);
     if (_platform.whileHidden != WhileHidden.everything) {
       _player.leave();
     }

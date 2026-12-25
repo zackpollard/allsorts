@@ -740,6 +740,10 @@ const remoteSilenceLimit = Duration(seconds: 12);
 /// How long another device may play nothing before that counts. Between two episodes it does for a moment.
 const remoteGapLimit = Duration(seconds: 3);
 
+/// The same while a phone in a pocket shows what plays there, and something else may follow. The server may have to convert
+/// that first, and what a phone has taken from its lock screen it does not put back while nobody looks.
+const remoteNextLimit = Duration(seconds: 45);
+
 /// Closer than this it has got to where it was sent.
 const remoteSeekTolerance = Duration(seconds: 3);
 
