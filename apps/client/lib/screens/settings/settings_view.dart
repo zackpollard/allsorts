@@ -16,6 +16,7 @@ import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../downloads/download_settings.dart';
 import '../music/music_settings.dart';
 import '../web_pages.dart';
 import 'about_page.dart';
@@ -89,6 +90,16 @@ class _SettingsViewState extends State<SettingsView> {
         ),
         rows: (context, _) => musicRows(context),
       ),
+      if (session.here != null)
+        (
+          page: SettingRow(
+            label: t('downloads'),
+            detail: () => t('downloads_detail'),
+            icon: AppIcons.download,
+            onSelect: openDownloadSettings,
+          ),
+          rows: (context, _) => downloadRows(context),
+        ),
       if (services.platform.needsScreensaver || services.platform.fullScreen != null)
         (
           page: _pageRow('screensaver', AppIcons.screensaver, const ScreensaverPage()),

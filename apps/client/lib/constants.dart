@@ -50,6 +50,12 @@ const refreshDelay = Duration(seconds: 2);
 const downloadsDelay = Duration(seconds: 1);
 const downloadNewsInterval = Duration(seconds: 1);
 
+/// How often the page of what is here looks how much room there is.
+const downloadRoomInterval = Duration(seconds: 10);
+
+/// How long what a download means may take to be known before a sheet opens that waits for it.
+const offerPatience = Duration(milliseconds: 400);
+
 /// How often the first page looks whether this is a moment for something that nobody asked for.
 const calmTurn = Duration(seconds: 15);
 

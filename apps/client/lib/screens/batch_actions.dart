@@ -6,11 +6,12 @@ import '../components/question.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
+import 'downloads/take_along.dart';
 import 'item_dialogs.dart';
 
 /// What is about to be done with several titles, once all that has to be asked was answered. [describe] says it of so many
-/// that it was done with.
-typedef BatchTask = ({Future<BatchResult> Function(BatchWork work) run, String Function(int count) describe});
+/// that it was done with. Null where that was said already.
+typedef BatchTask = ({Future<BatchResult> Function(BatchWork work) run, String? Function(int count) describe});
 
 /// Something that can be done with several titles at once.
 class BatchAction {
@@ -25,7 +26,7 @@ class BatchAction {
   /// Whether that is in force for all of them, so that this takes it back.
   final bool isOn;
 
-  /// Asks what has to be known first. Null when somebody thought better of it, or something else sees to it.
+  /// Asks what has to be known first. Null when somebody thought better of it.
   final Future<BatchTask?> Function() ask;
 }
 
@@ -36,7 +37,7 @@ List<BatchAction> batchActions(BuildContext context, List<BaseItemDto> titles) =
   ?_favoriteAction(context, [...titles.where((title) => title.canFavorite)]),
   ?_playlistAction(context, [...titles.where((title) => title.canJoinPlaylist)]),
   ?_collectionAction(context, [...titles.where((title) => title.canJoinCollection)]),
-  ?_downloadAction(context, [...titles.where((title) => title.canTakeAlong)]),
+  ?_downloadAction(context, [...titles.where((title) => mayTakeAlong(SessionScope.of(context), title))]),
   ..._keeperActions(context, titles),
   if (titles.isNotEmpty && titles.every((title) => title.canDelete ?? false)) _deleteAction(context, titles),
 ];
@@ -147,18 +148,14 @@ BatchTask? _addingTo(
         describe: (_) => t('added_to', {'name': list.name}),
       );
 
-BatchAction? _downloadAction(BuildContext context, List<BaseItemDto> titles) =>
-    switch (ServicesScope.of(context).takeAlong) {
-      final take? when titles.isNotEmpty => BatchAction(
+BatchAction? _downloadAction(BuildContext context, List<BaseItemDto> titles) => titles.isEmpty
+    ? null
+    : BatchAction(
         label: t('download'),
         icon: AppIcons.download,
-        ask: () async {
-          take(context, titles);
-          return null;
-        },
-      ),
-      _ => null,
-    };
+        ask: () async =>
+            await takeAlong(context, titles) ? (run: (_) async => const BatchResult(), describe: (_) => null) : null,
+      );
 
 /// What only somebody who looks after the server may do.
 List<BatchAction> _keeperActions(BuildContext context, List<BaseItemDto> titles) {

@@ -32,6 +32,7 @@ import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../downloads/here_sign.dart';
 
 /// Songs under each other, or videos that are lined up, as one stop for the remote. Stays quick however many there are:
 /// only the rows on screen exist, and a move of the highlight draws two of them again.
@@ -736,6 +737,11 @@ class SongRow extends StatelessWidget {
                             )
                           : null,
                     ),
+                  HereSign(
+                    song.id,
+                    color: isFocused ? Palette.onFocus : Palette.accent,
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                  ),
                   if (!_isVideo && hasLength && !(room.isTight && RoomText.isLarge(context)))
                     Container(
                       width: room.isTight ? null : 60,

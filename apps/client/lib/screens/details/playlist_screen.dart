@@ -21,6 +21,7 @@ import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../attempt.dart';
+import '../downloads/here_sign.dart';
 import '../item_menu.dart';
 import '../play_item.dart';
 import '../text_entry_screen.dart';
@@ -91,7 +92,7 @@ class _PlaylistView extends StatefulWidget {
 /// An entry on its way to another place. It stays there while the server hears of it.
 typedef _Move = ({int from, int to, bool isDropped});
 
-class _PlaylistViewState extends State<_PlaylistView> {
+class _PlaylistViewState extends State<_PlaylistView> with FollowsDownloads {
   static const _wide = Size(142, 80);
   static const _square = Size.square(64);
 
@@ -110,6 +111,9 @@ class _PlaylistViewState extends State<_PlaylistView> {
   Completer<void>? _placing;
 
   String get _id => widget.playlist.id!;
+
+  @override
+  BaseItemDto get followed => widget.playlist;
 
   int get _total => widget.entries.total ?? 0;
 

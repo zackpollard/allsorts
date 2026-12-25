@@ -29,6 +29,7 @@ import '../input/remote.dart';
 import '../platform/platform.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'downloads/here_view.dart';
 import 'exit_dialog.dart';
 import 'find_server.dart';
 import 'favorites_view.dart';
@@ -58,18 +59,29 @@ class HomeShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.background,
-    child: LoadView(
-      load: SessionScope.of(context).home.loadViews,
-      reloadOn: SessionScope.of(context).home.viewsRevision,
-      isPulled: false,
-      placeholder: switch (SessionScope.of(context).home.keptViews) {
-        final List<BaseItemDto> views => _Tabs(views: views, areKept: true),
-        null => const WithMusicStrip(child: LoadingPanel()),
-      },
-      builder: (context, views) => _Tabs(views: views),
-      onFailure: (context, error, retry) => WithMusicStrip(child: _explain(context, error, retry)),
-    ),
+    child: Observe(SessionScope.of(context).isWithoutServer, builder: _build),
   );
+
+  /// Whoever has something on this device gets to that also when the server says nothing.
+  Widget _build(BuildContext context, bool isAway) {
+    final Session(:home, :here) = SessionScope.of(context);
+    final hasHere = here?.hasAny ?? false;
+    final before = switch (home.keptViews) {
+      final List<BaseItemDto> views => _Tabs(views: views, areKept: true, isAway: isAway),
+      null when isAway => const _Tabs(views: [], areKept: true, isAway: true),
+      null => const WithMusicStrip(child: LoadingPanel()),
+    };
+    return LoadView(
+      load: home.loadViews,
+      reloadOn: home.viewsRevision,
+      isPulled: false,
+      placeholder: before,
+      builder: (context, views) => _Tabs(views: views),
+      // Also for the moment between a server that is back and its answer.
+      onFailure: (context, error, retry) =>
+          error is ServerUnreachable && hasHere ? before : WithMusicStrip(child: _explain(context, error, retry)),
+    );
+  }
 
   Widget _explain(BuildContext context, Object error, VoidCallback retry) => ErrorPanel.of(
     error,
@@ -170,13 +182,16 @@ class _Page {
 }
 
 class _Tabs extends StatefulWidget {
-  const _Tabs({required this.views, this.areKept = false});
+  const _Tabs({required this.views, this.areKept = false, this.isAway = false});
 
   final List<BaseItemDto> views;
 
   /// Whether they are those from last time. What is in them waits until the server has named them again, because it
   /// also answers people who may no longer see it.
   final bool areKept;
+
+  /// Whether nobody names them now, because the server is out of reach.
+  final bool isAway;
 
   @override
   State<_Tabs> createState() => _TabsState();
@@ -193,14 +208,21 @@ class _TabsState extends State<_Tabs> {
   /// Where everything else is that the bar has no room for. The line has all of that itself.
   static const _librariesId = 'libraries';
 
+  /// What is on this device. In the bar it is one of the libraries.
+  static const _hereId = 'here';
+
   final _navigation = FocusNode();
 
   /// By the place. Those in the bar stay as they were left. Of all others there is only the open one, as on a TV.
   final _pages = <String, _Page>{};
   late List<_Tab> _tabs = _newTabs();
-  late int _index = _homeIndex;
+  late int _index = _firstIndex;
   late int _highlighted = _index;
   bool _hasBar = false;
+
+  /// Whether somebody has gone to a place themselves.
+  bool _hasChosen = false;
+  late bool _hasHere = _session.here?.hasAny ?? false;
   Timer? _change;
   late final StreamSubscription<Place> _places;
   late final Session _session = SessionScope.of(context);
@@ -208,6 +230,8 @@ class _TabsState extends State<_Tabs> {
   late final List<void Function()> _stops;
 
   int get _homeIndex => _indexOf(_homeId);
+
+  int get _firstIndex => widget.isAway ? _indexOf(_hereId) : _homeIndex;
 
   int _indexOf(String id) => _tabs.indexWhere((tab) => tab.id == id);
 
@@ -232,14 +256,14 @@ class _TabsState extends State<_Tabs> {
       label: t('home'),
       barIcon: AppIcons.home,
       hasName: false,
-      builder: (node) => HomeView(focusNode: node),
+      builder: (node) => widget.isAway ? _buildAway(t('home'), node) : HomeView(focusNode: node),
     ),
     for (final view in widget.views)
       _Tab(
         id: view.id!,
         label: view.name ?? '',
         barIcon: iconOf(view),
-        builder: (node) => _once(node, () => tabFor(view, node)),
+        builder: (node) => widget.isAway ? _buildAway(view.name ?? '', node) : _once(node, () => tabFor(view, node)),
       ),
     // It also stays while the service is away, because one that comes and goes would move the others.
     if (SeerrState.connected.contains(_session.seerr.state.value))
@@ -248,6 +272,13 @@ class _TabsState extends State<_Tabs> {
         label: t('discover'),
         count: _session.requests.waiting.value,
         builder: (node) => DiscoverView(focusNode: node),
+      ),
+    if (_hasHere)
+      _Tab(
+        id: _hereId,
+        label: t('on_this_device'),
+        icon: AppIcons.downloaded,
+        builder: (node) => HereView(focusNode: node),
       ),
     _Tab(
       id: 'favorites',
@@ -266,9 +297,18 @@ class _TabsState extends State<_Tabs> {
       label: t('libraries'),
       barIcon: AppIcons.libraries,
       hasName: false,
-      builder: (node) => _once(node, () => LibrariesView(views: widget.views, focusNode: node)),
+      builder: (node) => widget.isAway
+          ? LibrariesView(views: widget.views, focusNode: node)
+          : _once(node, () => LibrariesView(views: widget.views, focusNode: node)),
     ),
   ];
+
+  Widget _buildAway(String place, FocusNode node) => ErrorPanel(
+    message: t('away_needs', {'place': place}),
+    isAway: true,
+    focusNode: node,
+    onRetry: () => unawaited((_session.client as HereClient).look()),
+  );
 
   Widget _once(FocusNode node, Widget Function() build) => widget.areKept ? LoadingPanel(focusNode: node) : build();
 
@@ -291,7 +331,14 @@ class _TabsState extends State<_Tabs> {
   @override
   void didUpdateWidget(_Tabs old) {
     super.didUpdateWidget(old);
+    // All there is to see is here.
+    final isLost = widget.isAway && !old.isAway && !_hasChosen;
+    _hasHere = _session.here?.hasAny ?? false;
     _renewTabs();
+    if (isLost && _hasHere) {
+      _index = _highlighted = _indexOf(_hereId);
+      _dropPages();
+    }
   }
 
   /// Tabs can appear, move and disappear. The open one stays open for as long as it is there. After it comes the one
@@ -334,6 +381,16 @@ class _TabsState extends State<_Tabs> {
       _session.player.isUnnoted.listen((_) => setState(() {})),
       _session.devices.current.listen((_) => setState(() {})),
       _session.requests.waiting.listen((_) => setState(_renewTabs)),
+      ?ServicesScope.of(context).downloads?.revision.listen((_) {
+        if (_hasHere != _session.here!.hasAny) {
+          setState(() {
+            _hasHere = !_hasHere;
+            _renewTabs();
+          });
+        }
+        _showHere();
+      }),
+      ?_platform.titles?.isAskedFor.listen((_) => _showHere()),
       _session.preferences.thirdPlace.listen((_) => setState(_dropPages)),
       _session.seerr.state.listen((_) {
         setState(_renewTabs);
@@ -341,6 +398,7 @@ class _TabsState extends State<_Tabs> {
       }),
     ];
     _countWaiting();
+    _showHere();
     _places = _session.places.stream.listen((place) {
       _open(switch (place) {
         Place.search => _indexOf(_searchId),
@@ -353,6 +411,30 @@ class _TabsState extends State<_Tabs> {
         _page.scroll.currentState?.goToTop();
       }
     });
+  }
+
+  /// Somebody has asked outside of the app for what is on this device. That is only known once it was read, and by then it
+  /// may be gone.
+  void _showHere() {
+    final isAskedFor = _platform.titles?.isAskedFor;
+    final isKnown = (ServicesScope.of(context).downloads?.revision.value ?? 0) > 0;
+    if (!isKnown || !(isAskedFor?.value ?? false)) {
+      return;
+    }
+
+    isAskedFor!.value = false;
+    if (!_hasHere) {
+      return;
+    }
+
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          _open(_indexOf(_hereId));
+        }
+      })
+      ..ensureVisualUpdate();
   }
 
   void _countWaiting() => unawaited(_session.requests.countWaiting());
@@ -428,6 +510,7 @@ class _TabsState extends State<_Tabs> {
     }
 
     _change?.cancel();
+    _hasChosen = true;
     _highlighted = index;
     // A finger finds it as it was, without the keyboard of the device over it. A search for nothing has only begun.
     final _Tab(:id) = _tabs[index];

@@ -25,6 +25,8 @@ import 'open_item.dart';
 import 'people_screen.dart';
 import 'remote/device_panel.dart';
 import 'remote/group_panel.dart';
+import 'downloads/here_link.dart';
+import 'downloads/here_view.dart';
 import 'settings/approve_device_screen.dart';
 import 'settings/settings_view.dart';
 import 'unnoted.dart';
@@ -204,6 +206,13 @@ class _PersonSheetState extends State<_PersonSheet> {
 
   List<Option<VoidCallback>> _optionsFor(List<Account> people) => [
     ..._together(widget.pages).reversed,
+    if (SessionScope.of(widget.pages).here case final PersonDownloads here)
+      Option(
+        value: () => openHere(widget.pages),
+        label: t('on_this_device'),
+        detail: describeHere(here),
+        icon: AppIcons.downloaded,
+      ),
     Option(
       value: () => unawaited(openDeviceApproval(widget.pages)),
       label: t('sign_in_tv'),

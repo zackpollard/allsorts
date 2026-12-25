@@ -23,6 +23,7 @@ import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'downloads/here_link.dart';
 import 'favorites_view.dart';
 import 'item_menu.dart';
 import 'open_item.dart';
@@ -133,7 +134,7 @@ class _LibrariesViewState extends State<LibrariesView> {
   Widget build(BuildContext context) => PullToLoad(
     onLoad: _renew,
     child: ObserveAll(
-      [_session.seerr.state, _session.requests.waiting],
+      [_session.seerr.state, _session.requests.waiting, ?ServicesScope.of(context).downloads?.revision],
       builder: (context) {
         final (:columns, :card) = _gridOn(context);
         return SectionColumn(
@@ -141,6 +142,7 @@ class _LibrariesViewState extends State<LibrariesView> {
           isAutofocused: false,
           sections: [
             Section.flowing(id: 'title', canFocus: false, builder: (_, {required isAutofocused}) => const _Title()),
+            if (_session.here case final PersonDownloads here when here.hasAny) hereLink(context, here),
             for (var i = 0; i < widget.views.length; i += columns)
               Section(
                 id: i,

@@ -8,6 +8,7 @@ import '../../components/row_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
+import '../downloads/here_sign.dart';
 import '../play_item.dart';
 import 'season_episodes.dart';
 
@@ -32,6 +33,9 @@ class EpisodeRow extends StatelessWidget {
       picture: ItemPicture(item: episode, artwork: episode.wide, width: picture.width),
       title: [?episode.indexNumber?.toString(), ?episode.name].join('. '),
       detail: _describe(context),
+      sign: SessionScope.of(context).here == null
+          ? null
+          : HereSign(episode.id, padding: const EdgeInsetsDirectional.only(top: 1, end: 6)),
       text: episode.overview,
       onPlay: pressToPlay(context, episode),
       isFocused: isFocused,

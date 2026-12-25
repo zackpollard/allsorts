@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import '../screens/requests/request_texts.dart';
+import '../screens/downloads/here_view.dart';
 import '../screens/send_report.dart';
 import '../theme.dart';
 import 'button_row.dart';
@@ -209,6 +210,7 @@ class ErrorPanel extends StatelessWidget {
     this.focusNode,
     this.otherActions = const [],
     this.isOdd = false,
+    this.isAway = false,
   });
 
   /// With a [message] for what is no surprise in this place.
@@ -220,12 +222,16 @@ class ErrorPanel extends StatelessWidget {
     this.focusNode,
     this.otherActions = const [],
   }) : message = message ?? describeError(error),
-       isOdd = message == null && _explain(error) == null;
+       isOdd = message == null && _explain(error) == null,
+       isAway = error is ServerUnreachable;
 
   final String message;
 
   /// Whether a report may help to find out what is wrong.
   final bool isOdd;
+
+  /// Whether the server is out of reach. Then what is on this device is worth a look.
+  final bool isAway;
   final VoidCallback onRetry;
   final List<RowAction> otherActions;
   final FocusNode? focusNode;
@@ -248,6 +254,8 @@ class ErrorPanel extends StatelessWidget {
             isAutofocused: true,
             actions: [
               RowAction(label: t('try_again'), onSelect: onRetry),
+              if (isAway && (SessionScope.maybeOf(context)?.here?.hasAny ?? false))
+                RowAction(label: t('on_this_device'), icon: AppIcons.downloaded, onSelect: () => openHere(context)),
               ...otherActions,
               if (isOdd && SessionScope.maybeOf(context) != null)
                 RowAction(label: t('report_send'), onSelect: () => unawaited(reportToServer(context))),

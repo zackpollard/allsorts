@@ -34,6 +34,7 @@ import 'play_item.dart';
 import 'requests/missing_around.dart';
 import 'requests/more_to_ask.dart';
 import 'track_options.dart';
+import 'downloads/here_sign.dart';
 
 /// One film, episode, series or anything else without a page of its own kind.
 class DetailsScreen extends StatefulWidget {
@@ -115,7 +116,7 @@ class _DetailsView extends StatefulWidget {
   State<_DetailsView> createState() => _DetailsViewState();
 }
 
-class _DetailsViewState extends State<_DetailsView> {
+class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
   late final Session _session = SessionScope.of(context);
   RelatedItems _related = const RelatedItems();
 
@@ -146,6 +147,9 @@ class _DetailsViewState extends State<_DetailsView> {
   LastPlayed? _lastPlayed;
 
   BaseItemDto get _item => widget.details.item;
+
+  @override
+  BaseItemDto get followed => _item;
 
   BaseItemDto get _version => widget.details.version;
 
@@ -708,6 +712,10 @@ class _DetailsViewState extends State<_DetailsView> {
             heading: (node) =>
                 DetailsHeading(item: _item, version: _version, keepsTagline: widget.keepsTagline, focusNode: node),
             canOpenHeading: hasAbout(_item),
+            // What was done here without the server is there again once somebody has told it.
+            note: (_session.here?.isUntold(_item.id!) ?? false)
+                ? Text(t('download_told_later'), style: TextStyles.small)
+                : null,
             onPlay: _onPlayKey,
             actions: _actions(special: actions),
             choices: _choices(),

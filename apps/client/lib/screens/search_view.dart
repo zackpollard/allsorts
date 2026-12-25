@@ -94,6 +94,9 @@ class _SearchViewState extends State<SearchView> {
   String _searched = '';
   Timer? _wait;
 
+  /// Whether anything is on this device to search in.
+  late bool _hasHere = _session.here?.hasAny ?? false;
+
   String get _term => _text.text;
 
   Shelves get _shown => _searched.isEmpty ? _offered : _found;
@@ -109,11 +112,18 @@ class _SearchViewState extends State<SearchView> {
         }
       }),
       _session.home.lastLibrary.listen((_) => setState(() {})),
+      _session.isWithoutServer.listen((isAway) => setState(() => _lookIn(isAway ? _hereLibrary : widget.library))),
+      ?ServicesScope.of(
+        context,
+      ).downloads?.revision.listen((_) => _session.here!.hasAny == _hasHere ? null : _noteHere()),
       // The row for what the library does not have comes or goes.
       _session.seerr.state.listen((_) => _searched.isEmpty ? null : unawaited(_find(_term))),
     ];
-    _lookIn(widget.library);
+    _lookIn(widget.library ?? (_session.isWithoutServer.value ? _hereLibrary : null));
   }
+
+  /// Without the server there is nothing else to look in.
+  BaseItemDto get _hereLibrary => BaseItemDto.of(id: hereLibraryId, name: t('on_this_device'));
 
   @override
   void dispose() {
@@ -128,6 +138,8 @@ class _SearchViewState extends State<SearchView> {
     _text.dispose();
     super.dispose();
   }
+
+  void _noteHere() => setState(() => _hasHere = _session.here!.hasAny);
 
   void _lookIn(BaseItemDto? library) {
     _search = _session.newSearch(library);
@@ -284,11 +296,16 @@ class _SearchViewState extends State<SearchView> {
   /// What the arrow takes beside the field, on a page of its own.
   double get _arrow => ModalRoute.canPopOf(context)! ? BackArrow.sizeIn(context) : 0;
 
-  /// Where someone can look besides everywhere: in the library they come from, and in the one they look in, as long as
-  /// that is another.
+  /// Where someone can look besides everywhere: in the library they come from, in the one they look in, as long as that is
+  /// another, and in what is on this device.
   List<BaseItemDto> get _libraries {
     final from = widget.library ?? (Room.of(context).isTight ? _session.home.lastLibrary.value : null);
-    return [if (_search.library case final BaseItemDto inUse when inUse.id != from?.id) inUse, ?from];
+    final used = _search.library;
+    return [
+      if (used != null && used.id != from?.id && used.id != hereLibraryId) used,
+      ?from,
+      if (_hasHere) _hereLibrary,
+    ];
   }
 
   Widget _belowField() => Column(
@@ -391,6 +408,7 @@ class _SearchViewState extends State<SearchView> {
 
   String _describe(BaseItemDto? place) => switch (place?.name) {
     null => t('search_everywhere'),
+    final String name when place!.id == hereLibraryId => name,
     final String name when Room.of(context).isTight => t('search_in', {'library': name}),
     final String name => name,
   };

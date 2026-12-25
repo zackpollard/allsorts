@@ -24,6 +24,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../fingers.dart';
 import '../harness.dart';
 import 'look_app.dart';
+import 'look_titles.dart';
 
 const _keys = {
   'up': up,
@@ -65,6 +66,9 @@ const _keys = {
 /// `pull:200,600,200,200:NAME` takes a picture before it lets go.
 /// `hide` and `show` leave the app and come back to it.
 /// CAMERA=on is one that the app may use, CAMERA=ask one that it may use when asked, and CAMERA=never one that it may not.
+/// TITLES=<folder> is where titles are taken along to, for the next run too. LINE=2000 lets in so many bytes a
+/// millisecond, COSTLY=yes is a mobile network, and CARD=yes puts a card into the device. AWAY=yes starts without the
+/// server, and `line:off` and `line:on` cut the line to it.
 /// It sees nothing. `code:NAME` holds a code in front of it that says what is in the variable NAME.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
 /// CASTS=yes finds Chromecasts at home, which only pretend. `LookCasts` has the other choices.
@@ -230,6 +234,8 @@ void main() {
           }
         case 'back':
           await binding.handlePopRoute();
+        case 'line':
+          LookLine.isCut = rest.first == 'off';
         case 'hide':
           hideApp(tester);
         case 'show':

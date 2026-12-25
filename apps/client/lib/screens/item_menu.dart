@@ -17,6 +17,7 @@ import 'action_sheet.dart';
 import 'attempt.dart';
 import 'books/book_screen.dart';
 import 'details/media_info_page.dart';
+import 'downloads/take_along.dart';
 import 'item_dialogs.dart';
 import 'live_tv/live_tv_actions.dart';
 import 'open_item.dart';
@@ -198,16 +199,30 @@ ItemAction favoriteAction(BuildContext context, BaseItemDto item, {FutureOr<void
   );
 }
 
-/// Takes a title along on this device. Null where nothing can.
-ItemAction? downloadAction(BuildContext context, BaseItemDto item) => switch (ServicesScope.of(context).takeAlong) {
-  final take? when item.canTakeAlong => ItemAction(
-    label: t('download'),
-    word: t('download'),
-    icon: AppIcons.download,
-    onSelect: () => take(context, [item]),
-  ),
-  _ => null,
-};
+/// Takes a title along on this device, or away from it again. Null where nothing can.
+ItemAction? downloadAction(BuildContext context, BaseItemDto item) {
+  final session = SessionScope.of(context);
+  final progress = session.here?.progressOf(item);
+  if (progress == null) {
+    return mayTakeAlong(session, item)
+        ? ItemAction(
+            label: t('download'),
+            word: t('download'),
+            icon: AppIcons.download,
+            onSelect: () => takeAlong(context, [item]),
+          )
+        : null;
+  }
+
+  final isHere = progress.phase == FetchPhase.done;
+  return ItemAction(
+    label: t('download_remove'),
+    word: t(isHere ? 'download_here' : 'download_coming'),
+    icon: isHere ? AppIcons.downloaded : AppIcons.downloading,
+    isOn: true,
+    onSelect: () => removeFromHere(context, item),
+  );
+}
 
 List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);
@@ -383,10 +398,7 @@ RowAction favoriteButton(BuildContext context, BaseItemDto item, {bool isIconOnl
 /// [downloadAction] on a page about [item].
 PageAction? downloadPageAction(BuildContext context, BaseItemDto item) => switch (downloadAction(context, item)) {
   null => null,
-  final entry => PageAction(
-    RowAction(label: entry.label, icon: entry.icon, onSelect: entry.onSelect),
-    entry: entry,
-  ),
+  final entry => PageAction(entry.toButton(), entry: entry),
 };
 
 /// The button that opens the menu of a page about [item]. Null when there would be nothing in it.

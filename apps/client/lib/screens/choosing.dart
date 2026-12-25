@@ -193,7 +193,7 @@ class ChoosingState extends State<Choosing> {
   }
 
   /// Those that failed stay chosen, so that people see which these are and can try again.
-  void _finish(BatchResult result, {required String says, required bool isNothing}) {
+  void _finish(BatchResult result, {required String? says, required bool isNothing}) {
     if (result.failure case final Exception failure) {
       _logger.error('${result.left.length} titles are left as they were', failure);
       _isOn ? _chosen!.keep(result.left) : null;
@@ -201,13 +201,13 @@ class ChoosingState extends State<Choosing> {
     }
 
     if (result.undo case final Undo undo) {
-      setState(() => _done = (text: says, undo: undo));
+      setState(() => _done = (text: says!, undo: undo));
       // With a screen reader it takes a while to get there, so it stays until something else is done.
       _clock = MediaQuery.accessibleNavigationOf(context) ? null : Timer(undoDuration, _forget);
       return _chosen!.end();
     }
 
-    if (!isNothing) {
+    if (says != null && !isNothing) {
       _say(says);
     }
     _end();

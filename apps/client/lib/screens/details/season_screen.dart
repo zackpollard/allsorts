@@ -16,6 +16,7 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../downloads/here_sign.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
@@ -59,13 +60,16 @@ class _SeasonView extends StatefulWidget {
   State<_SeasonView> createState() => _SeasonViewState();
 }
 
-class _SeasonViewState extends State<_SeasonView> {
+class _SeasonViewState extends State<_SeasonView> with FollowsDownloads {
   final _actionsNode = FocusNode();
   final _rowsNode = FocusNode();
   late final void Function() _stop;
   late int _index = _firstUnwatched;
 
   bool get _isWaiting => widget.episodes == null;
+
+  @override
+  BaseItemDto get followed => widget.season;
 
   List<BaseItemDto> get _episodes => widget.episodes ?? const [];
 

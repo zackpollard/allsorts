@@ -454,6 +454,7 @@ class PictureRow extends StatelessWidget {
     required this.title,
     required this.isFocused,
     this.detail,
+    this.sign,
     this.text,
     this.trailing,
     this.beside,
@@ -476,6 +477,9 @@ class PictureRow extends StatelessWidget {
   /// Whether the title is still on its way. A bar holds its place.
   final bool isLoading;
   final String? detail;
+
+  /// Stands before that.
+  final Widget? sign;
 
   /// Up to two lines below.
   final String? text;
@@ -555,6 +559,16 @@ class PictureRow extends StatelessWidget {
     );
   }
 
+  Widget _buildDetail(Widget detail) => sign == null
+      ? detail
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            sign!,
+            Flexible(child: detail),
+          ],
+        );
+
   Widget _buildWords({int titleLines = 1, int detailLines = 1, int textLines = 2, bool isTight = false}) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -567,7 +581,7 @@ class PictureRow extends StatelessWidget {
           child: Text(title, style: TextStyles.label, maxLines: titleLines, overflow: TextOverflow.ellipsis),
         ),
       if (detail case final String detail when detail.isNotEmpty)
-        Text(detail, style: TextStyles.small, maxLines: detailLines, overflow: TextOverflow.ellipsis),
+        _buildDetail(Text(detail, style: TextStyles.small, maxLines: detailLines, overflow: TextOverflow.ellipsis)),
       if (text case final String text when text.isNotEmpty && textLines > 0)
         Text(
           text,

@@ -16,6 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'fingers.dart';
+import '../../../packages/core/test/fake_folder.dart';
+import 'downloads_home.dart';
 import 'harness.dart';
 import 'music_server.dart';
 
@@ -33,12 +35,18 @@ class FilmKeeper {
   final deleted = <String>{};
   bool canDelete = true;
 
+  /// Where they can be taken along.
+  FakeTitles? titles;
+
   /// Lists do not say what may be deleted.
   Map<String, Object?> _film(int index, {bool isAskedFor = false}) => {
     'Id': 'm$index',
     'Name': 'Film $index',
     'Type': 'Movie',
-    if (isAskedFor) 'CanDelete': canDelete,
+    if (isAskedFor) ...{
+      'CanDelete': canDelete,
+      if (titles != null) 'MediaSources': [newFile('m$index')],
+    },
     'UserData': {'Played': played.contains('m$index'), 'IsFavorite': favorites.contains('m$index')},
   };
 
@@ -103,6 +111,12 @@ void main() {
       ]),
       ...answers,
     });
+    if (films.titles case final FakeTitles titles) {
+      ctx.platform.titles = titles;
+      for (var i = 0; i < films.total; i++) {
+        titles.source.files['/Items/m$i/Download'] = bytesOf(4000000);
+      }
+    }
     await ctx.start(phone: window == null ? phone : null, window: window, edges: _edges, textScale: textScale);
     await ctx.openPlace('Films');
     if (window == null) {
@@ -423,20 +437,45 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('offers to take them along where something does that', (tester) async {
-      final ctx = await open(tester);
-      final asked = <List<String?>>[];
-      ctx.services.takeAlong = (_, items) => asked.add([for (final item in items) item.id]);
-      await begin(ctx, 1);
-      await tap(ctx, film(2));
+    group('to take along', () {
+      late FakeTitles titles;
+      setUp(() {
+        titles = FakeTitles();
+        films.titles = titles;
+      });
 
-      await tap(ctx, find.text('More'));
-      await tap(ctx, find.text('Download'));
+      Future<TestContext> take(WidgetTester tester) async {
+        final ctx = await open(tester);
+        await begin(ctx, 1);
+        await tap(ctx, film(2));
+        await tap(ctx, find.text('More'));
+        await tap(ctx, find.text('Download'));
+        return ctx;
+      }
 
-      expect(asked, [
-        ['m1', 'm2'],
-      ]);
-      await ctx.finish();
+      testWidgets('says once that they come, and nothing is chosen any more', (tester) async {
+        final ctx = await take(tester);
+        expect(find.text('On its way'), findsOneWidget);
+        expect(find.text('2 titles'), findsOneWidget);
+        expect(find.byType(ChoiceMark), findsNothing);
+        expect(ctx.session.here!.wishes.map((wish) => wish.item.id), ['m1', 'm2']);
+
+        await ctx.settle(const Duration(seconds: 2));
+        expect(ctx.session.here!.titles, hasLength(2));
+        await ctx.finish();
+      });
+
+      testWidgets('leaves them chosen when somebody thinks better of it', (tester) async {
+        // Not enough for both.
+        titles.folder.space = roomToKeep + 1000;
+        final ctx = await take(tester);
+        expect(find.textContaining('are free here'), findsOneWidget);
+        await ctx.back();
+        await ctx.settle();
+        expect(marked(tester), ['m1', 'm2']);
+        expect(ctx.session.here!.wishes, isEmpty);
+        await ctx.finish();
+      });
     });
   });
 

@@ -101,11 +101,6 @@ class Services {
   };
   late final clock = AppClock(platform.clock);
   late final connector = ServerConnector(transport, logger);
-
-  /// Asks how someone wants to take titles along on this device, and sees to it. There are several where people chose them
-  /// in a list. Null where nothing does that yet, and then nobody is offered it.
-  void Function(BuildContext context, List<BaseItemDto> items)? takeAlong;
-
   late final PictureStore pictures = _openPictures();
   final playerTurns = PlayerTurns();
   late final screen = ScreenKeeper(platform);

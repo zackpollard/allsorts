@@ -40,9 +40,9 @@ Future<TestContext> _open(
     'GET /Items/${item['Id']}': item,
     ...answers,
   });
+  prepare?.call(ctx);
   await ctx.start(phone: _phone, edges: _edges, textScale: textScale);
   ctx.services.hands!.useFinger();
-  prepare?.call(ctx);
   openItem(tester.element(find.byType(HomeShell)), BaseItemDto(newFilm(9)));
   await ctx.settle();
   await ctx.fingers.pull(const Offset(20, 700), const Offset(20, 200));
@@ -182,21 +182,20 @@ void main() {
   });
 
   group('to take along', () {
-    final asked = <String?>[];
-    setUp(asked.clear);
-    void prepare(TestContext ctx) => ctx.services.takeAlong = (_, items) => asked.add(items.single.id);
+    void prepare(TestContext ctx) => ctx.platform.titles = FakeTitles();
 
     testWidgets('has a tile in the sheet and on the page', (tester) async {
       final ctx = await _open(tester, _series, prepare: prepare);
       expect(_tiles(tester), ['Shuffle', 'Watched', 'Favourite', 'Download']);
 
       await _tap(ctx, _inSheet(find.text('Download')));
-      expect(asked, ['series']);
+      expect(find.text('Always the next 3 episodes'), findsOneWidget);
+      await ctx.back();
       openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), const BaseItemDto(_series));
       await ctx.settle();
       await _tap(ctx, find.text('Download').hitTestable());
 
-      expect(asked, ['series', 'series']);
+      expect(find.text('Always the next 3 episodes'), findsOneWidget);
       await ctx.finish();
     });
 

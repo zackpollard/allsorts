@@ -18,6 +18,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../harness.dart';
 import 'kept_answers.dart';
 import 'look_casts.dart';
+import 'look_titles.dart';
 
 /// The app as it runs on this PC, with someone signed in on a real test server. `look_test.dart` says what can be chosen.
 class LookApp {
@@ -56,16 +57,24 @@ class LookApp {
       null => null,
     };
     final outside = TimedTransport(IoTransport());
-    final server = kept?.over(outside) ?? outside;
+    final server = LookLine(kept?.over(outside) ?? outside);
     final transport = environment['FOLLOW'] == null ? _AloneTransport(server) : server;
     final person = environment['PERSON'] ?? state['username']! as String;
     final password = environment['PASSWORD'] ?? state['password']! as String;
-    final signedIn = await JellyfinClient(route: route, identity: identity, transport: transport).authentication
+    final signedIn = await JellyfinClient(route: route, identity: identity, transport: outside).authentication
         .authenticateUserByName(
           body: AuthenticateUserByName.of(username: person, pw: password),
         );
     final casts = LookCasts.find(environment);
     final platform = LookPlatform(kept)..castSearch = casts?.search;
+    if (environment['TITLES'] case final String folder) {
+      platform
+        ..titles = LookTitles(folder)
+        ..network = FakeNetwork();
+      if (environment['COSTLY'] == 'yes') {
+        platform.network!.way.value = (kind: NetworkKind.costly, id: 'outside');
+      }
+    }
     final logger = _PrintLogger();
     late final Services services;
     services = Services(
@@ -128,6 +137,7 @@ class LookApp {
   Future<void> signOut() async {
     _kept?.save();
     await Future<void>.delayed(lastReportLimit);
+    LookLine.isCut = false;
     // Refused when it was signing out that was looked at.
     await client.session.reportSessionEnded().onError<RequestRejected>((_, _) {});
   }
@@ -169,7 +179,7 @@ class LookPlatform extends FakePlatform {
   @override
   PictureStore openPictures(DateTime Function() now, {required KnownAddresses? Function(String serverId) addressesOf}) {
     final pictures = super.openPictures(now, addressesOf: addressesOf);
-    return _kept?.picturesOver(pictures) ?? pictures;
+    return LookLinePictures(_kept?.picturesOver(pictures) ?? pictures);
   }
 
   /// Completes when someone leaves the app.

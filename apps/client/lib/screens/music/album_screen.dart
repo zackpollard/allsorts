@@ -25,6 +25,7 @@ import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../details/related_sections.dart';
+import '../downloads/here_sign.dart';
 import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
@@ -62,7 +63,7 @@ class _AlbumView extends StatefulWidget {
   State<_AlbumView> createState() => _AlbumViewState();
 }
 
-class _AlbumViewState extends State<_AlbumView> {
+class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
   /// Leaves room for the sign of what is playing.
   static const _top = 80.0;
   static const _coverSize = 300.0;
@@ -92,6 +93,9 @@ class _AlbumViewState extends State<_AlbumView> {
   int _button = 0;
 
   BaseItemDto get _album => widget.page.album;
+
+  @override
+  BaseItemDto get followed => _album;
 
   List<BaseItemDto> get _tracks => widget.page.tracks;
 
