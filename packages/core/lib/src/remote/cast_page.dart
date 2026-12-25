@@ -48,7 +48,8 @@ class CastSender {
   /// The most that is sent there, in bits per second.
   final int bitrate;
 
-  Json write(CastCommand command, Json options) => {
+  /// With a [limit] in place of [bitrate].
+  Json write(CastCommand command, Json options, {int? limit}) => {
     'command': command.word,
     'options': options,
     'userId': userId,
@@ -56,7 +57,7 @@ class CastSender {
     'serverAddress': '$server',
     'accessToken': token,
     'receiverName': device,
-    'maxBitrate': bitrate,
+    'maxBitrate': limit ?? bitrate,
   };
 }
 

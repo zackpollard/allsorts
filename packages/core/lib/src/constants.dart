@@ -633,6 +633,11 @@ const jellyfinCastPage = 'F007D354';
 /// one by itself, and gets it wrong.
 const castBitrate = 100 * 1000 * 1000;
 
+/// A film of which nothing has come for this long is asked for once more with this limit, when it has more than that. A
+/// server that cannot convert 4K in time often manages the 1080p that it makes of so little.
+const castLessDelay = Duration(seconds: 12);
+const castLessBitrate = 10 * 1000 * 1000;
+
 /// The page of a Chromecast does not hear the first words after its start, so it is told the same again until it says
 /// something, and at most so many times.
 const castAgainInterval = Duration(seconds: 2);

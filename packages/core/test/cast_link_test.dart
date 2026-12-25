@@ -120,6 +120,113 @@ void main() {
       expect(ctx.player.playback.position.value, minute * 5);
     });
 
+    group('that the server cannot convert in time', () {
+      Json newLargeFilm(int bitrate) => {
+        ...newFilm('a'),
+        'MediaSources': [
+          {'Id': 'other', 'Bitrate': 1},
+          {'Id': 'a', 'Bitrate': bitrate},
+        ],
+      };
+
+      /// Below 10 Mbit/s the first of it comes after 8 seconds, and otherwise too late.
+      void slowDown(CastContext ctx, {int bitrate = 26000000}) {
+        ctx.newPage = () => ctx.makePage(takes: (bitrate) => bitrate! > castLessBitrate ? second * 100 : second * 8);
+        ctx.server.answers['GET /Items/a'] = newLargeFilm(bitrate);
+      }
+
+      check('comes with less, from the same place and with the same tracks', (ctx) async {
+        slowDown(ctx);
+        await ctx.cast();
+        await ctx.play(
+          ['a', 'b'],
+          from: minute * 5,
+          tracks: const TrackChoice(sourceId: 'a', audioIndex: 2),
+          wait: second * 16,
+        );
+        expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow']);
+        expect(ctx.last!.step, CastStep.starting);
+        expect(ctx.remote.position, minute * 5);
+
+        await ctx.time.pass(second * 9);
+
+        expect(ctx.last!.step, CastStep.ready);
+        expect(ctx.page.stream!.audio, 2);
+        expect(ctx.page.place, greaterThanOrEqualTo(5 * 60));
+        expect(ctx.bitrates, [castBitrate, castLessBitrate]);
+
+        unawaited(ctx.remote.next());
+        await ctx.time.pass(second * 12);
+        expect(ctx.page.itemId, 'b');
+        expect(ctx.bitrates.last, castLessBitrate);
+        expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+      });
+
+      check('is tried with less only once, and is late since it was asked for', (ctx) async {
+        slowDown(ctx);
+        ctx.newPage = () => ctx.makePage(takes: (_) => minute);
+        await ctx.cast();
+        await ctx.play(['a'], wait: second * 24);
+        expect(ctx.last!.step, CastStep.starting);
+        await ctx.time.pass(second * 2);
+        expect(ctx.last!.step, CastStep.waiting);
+
+        await ctx.time.pass(second * 40);
+
+        expect(ctx.last!.trouble, CastTrouble.gaveUp);
+        expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow']);
+      });
+
+      check('is left alone when it has moved before', (ctx) async {
+        slowDown(ctx);
+        ctx.newPage = ctx.makePage;
+        await ctx.cast();
+        await ctx.play(['a']);
+
+        ctx.page.change('BUFFERING');
+        await ctx.time.pass(second * 30);
+
+        expect(ctx.told, ['PlayNow']);
+        expect(ctx.last!.step, CastStep.waiting);
+      });
+
+      check('gets all of it again with the next one that somebody chooses', (ctx) async {
+        slowDown(ctx);
+        await ctx.cast();
+        await ctx.play(['a'], wait: second * 30);
+
+        ctx.page.takes = (_) => second;
+        await ctx.play(['b']);
+
+        expect(ctx.bitrates, [castBitrate, castLessBitrate, castBitrate]);
+      });
+
+      for (final (what, limit, prepare) in <(String, int?, void Function(CastContext ctx))>[
+        ('has no more than that', null, (ctx) => slowDown(ctx, bitrate: castLessBitrate)),
+        ('may not have more than that', castLessBitrate, slowDown),
+        (
+          'is of a size that the server does not tell',
+          null,
+          (ctx) {
+            slowDown(ctx);
+            ctx.server.answers['GET /Items/a'] = const ServerUnreachable('busy');
+          },
+        ),
+      ]) {
+        check('goes on as it is when it $what', (ctx) async {
+          prepare(ctx);
+          ctx
+            ..bitrate = limit
+            ..newPage = () => ctx.makePage(takes: (_) => second * 30);
+          await ctx.cast();
+          await ctx.play(['a'], wait: second * 35);
+
+          expect(ctx.told, ['PlayNow']);
+          expect(ctx.remote.isPlaying, isTrue);
+        });
+      }
+    });
+
     check('that stops right away is a trouble, and can go on here', (ctx) async {
       ctx.newPage = () => ctx.makePage(stopsAtOnce: true);
       await ctx.cast();

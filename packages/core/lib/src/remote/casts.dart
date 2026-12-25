@@ -258,6 +258,7 @@ class Casts {
       ),
       // Nobody waits for a server that does not answer.
       isReported: (itemId) async => await _isOn(itemId) != true,
+      findRate: _findRate,
       onStep: (step) => _tell(link, cast, step: step),
       onTrouble: (trouble) => _tell(link, cast, trouble: trouble),
       onSent: (items) => unawaited(_keep(cast, items)),
@@ -381,6 +382,17 @@ class Casts {
       return itemId == null ? titles.isNotEmpty : titles.contains(itemId);
     } on ApiException catch (error) {
       _logger.debug('Could not ask the server what plays on the Chromecast: $error');
+      return null;
+    }
+  }
+
+  /// How many bits per second a version of a title has. Null when the server does not say.
+  Future<int?> _findRate(String itemId, {String? sourceId}) async {
+    try {
+      final sources = (await _client.library.getItem(itemId: itemId)).mediaSources;
+      return sources.where((source) => source.id == sourceId).firstOrNull?.bitrate;
+    } on ApiException catch (error) {
+      _logger.debug('Could not ask the server how large a film is: $error');
       return null;
     }
   }

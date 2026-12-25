@@ -33,22 +33,28 @@ class _Film {
   /// Whether that was done once more for a page that listens.
   bool isInsisted = false;
 
-  /// Whether the page has it on.
-  bool isTaken = false;
+  /// Since when the page has it on. Null while it has not.
+  Duration? takenAt;
+
+  /// Whether less of it was thought of, because nothing came.
+  bool isWeighed = false;
 
   /// Whether it got anywhere.
   bool hasMoved = false;
 
   /// Where somebody wants it to be, until it has got there or has gone on without that for a while.
   ({Duration place, Duration until})? jump;
+
+  bool get isTaken => takenAt != null;
 }
 
 /// To Jellyfin's page on a Chromecast, with no server in between.
 ///
 /// The page is told what to play and does the rest with the server itself, so it plays on without us.
 class CastLink implements RemoteLink {
-  /// [isReported] asks the server whether it knows that a title does not play there any more. [onLeft] hears that the
-  /// device is let go of, and whether it is done with: nothing plays there that was sent from here.
+  /// [isReported] asks the server whether it knows that a title does not play there any more, and [findRate] how many
+  /// bits per second a version of a title has. [onLeft] hears that the device is let go of, and whether it is done with:
+  /// nothing plays there that was sent from here.
   CastLink({
     required CastNeighbour device,
     required CastStage Function({
@@ -57,6 +63,7 @@ class CastLink implements RemoteLink {
     })
     openStage,
     required Future<bool> Function(String itemId) isReported,
+    required Future<int?> Function(String itemId, {String? sourceId}) findRate,
     required void Function(CastStep step) onStep,
     required void Function(CastTrouble trouble) onTrouble,
     required void Function(List<BaseItemDto> items) onSent,
@@ -65,6 +72,7 @@ class CastLink implements RemoteLink {
     required Logger logger,
   }) : _device = device,
        _isReported = isReported,
+       _findRate = findRate,
        _onStep = onStep,
        _onTrouble = onTrouble,
        _onSent = onSent,
@@ -85,6 +93,7 @@ class CastLink implements RemoteLink {
 
   final CastNeighbour _device;
   final Future<bool> Function(String itemId) _isReported;
+  final Future<int?> Function(String itemId, {String? sourceId}) _findRate;
   final void Function(CastStep step) _onStep;
   final void Function(CastTrouble trouble) _onTrouble;
   final void Function(List<BaseItemDto> items) _onSent;
@@ -120,6 +129,9 @@ class CastLink implements RemoteLink {
 
   /// What is on, or should be. Null when nothing is, or nothing that was sent from here.
   _Film? _film;
+
+  /// The server did not keep up with what was sent last, so the page gets [castLessBitrate] at most.
+  bool _isLess = false;
 
   /// A title that nobody wants any more, but that the page may still begin.
   String? _unwanted;
@@ -296,8 +308,10 @@ class CastLink implements RemoteLink {
     if (_isMoving) {
       _isUnheard ? _ask(CastCommand.identify).ignore() : null;
       final place = _playing.place ?? film.from;
-      if (film.jump case (place: final wanted, :final until)
-          when _steady() >= until || (place - wanted).abs() < remoteSeekTolerance) {
+      if (film.jump case (
+        place: final wanted,
+        :final until,
+      ) when _steady() >= until || (place - wanted).abs() < remoteSeekTolerance) {
         film.jump = null;
       }
       film
@@ -319,7 +333,7 @@ class CastLink implements RemoteLink {
     }
 
     if (film != null && id == _items[film.index].id) {
-      film.isTaken = true;
+      film.takenAt = _steady();
       return;
     }
 
@@ -341,7 +355,8 @@ class CastLink implements RemoteLink {
       _items = [BaseItemDto.of(id: id)];
       _index = 0;
     }
-    return _Film(_index, from: _playing.start, tracks: const TrackChoice(), since: _steady())..isTaken = true;
+    final now = _steady();
+    return _Film(_index, from: _playing.start, tracks: const TrackChoice(), since: now)..takenAt = now;
   }
 
   void _onIdle() {
@@ -354,7 +369,7 @@ class CastLink implements RemoteLink {
       // Told twice, it begins twice.
       film
         ..tries -= 1
-        ..isTaken = false;
+        ..takenAt = null;
       return;
     }
 
@@ -451,23 +466,28 @@ class CastLink implements RemoteLink {
     required int start,
     required Duration from,
     required TrackChoice tracks,
-  }) => _try(
-    () => items[start].isTvChannel || items[start].type == BaseItemKind.recording
-        ? _refuse(CastTrouble.live, 'Channels and running recordings do not go there yet')
-        : _begin(items, start, from: from, tracks: tracks),
-  );
+  }) => _try(() {
+    if (items[start].isTvChannel || items[start].type == BaseItemKind.recording) {
+      return _refuse(CastTrouble.live, 'Channels and running recordings do not go there yet');
+    }
 
+    _isLess = false;
+    return _begin(items, start, from: from, tracks: tracks);
+  });
+
+  /// Whoever waits for it does so [since] then, or from now on.
   Future<void> _begin(
     List<BaseItemDto> items,
     int index, {
     Duration from = Duration.zero,
     TrackChoice tracks = const TrackChoice(),
+    Duration? since,
   }) async {
-    final film = _film = _Film(index, from: from, tracks: tracks, since: askedAt ?? _steady());
+    final film = _film = _Film(index, from: from, tracks: tracks, since: since ?? askedAt ?? _steady());
     _items = items;
     _index = index;
     _unwanted = askedAt = null;
-    _onStep(CastStep.starting);
+    since == null ? _onStep(CastStep.starting) : null;
     _tell();
     try {
       await launch();
@@ -544,7 +564,12 @@ class CastLink implements RemoteLink {
     }
 
     final now = _steady();
-    if (film.isTaken) {
+    if (film.takenAt case final Duration takenAt) {
+      // One that has moved waits for the network, and goes on by itself.
+      if (!film.isWeighed && !film.hasMoved && now - takenAt >= castLessDelay && now - since >= castLessDelay) {
+        film.isWeighed = true;
+        _try(() => _tryLess(film)).ignore();
+      }
       return now - since < castPatience ? null : _onStep(CastStep.waiting);
     }
 
@@ -571,6 +596,20 @@ class CastLink implements RemoteLink {
     } else if (isHeard ? !film.isInsisted && waited >= castInsistDelay : waited >= castAgainInterval) {
       film.isInsisted = isHeard;
       _tellAgain(film);
+    }
+  }
+
+  Future<void> _tryLess(_Film film) async {
+    if (_isLess || sender.bitrate <= castLessBitrate) {
+      return;
+    }
+
+    final tracks = _tracksOf(film);
+    final rate = await _findRate(_items[film.index].id!, sourceId: tracks.sourceId);
+    if (film == _film && film.since != null && rate != null && rate > castLessBitrate) {
+      _logger.debug('Nothing comes of $rate bits a second, so the Chromecast gets less');
+      _isLess = true;
+      await _begin(_items, film.index, from: _placeOf(film), tracks: tracks, since: film.since);
     }
   }
 
@@ -718,7 +757,7 @@ class CastLink implements RemoteLink {
 
   Future<void> _ask(CastCommand command, [Json options = const {}]) {
     _isUnheard = false;
-    return stage.tell(jellyfinNamespace, sender.write(command, options));
+    return stage.tell(jellyfinNamespace, sender.write(command, options, limit: _isLess ? castLessBitrate : null));
   }
 
   Future<void> _refuse(CastTrouble trouble, String reason) {
