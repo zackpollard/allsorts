@@ -1749,7 +1749,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - **Continue on this phone** goes on with it here, from the same second and with the same queue and tracks, and ends it there. A channel goes on as it is now. The other way round, "Play on another device" over a video sends it to the TV.
 - The keys at the side of the phone make the TV louder and quieter while this page is in front, and the phone on every other page. Where a phone keeps its keys to itself, as an iPhone does, they are always for the phone.
 - When nothing plays there any more, the page stays for whoever is using the arrows. When the device goes away, the page closes and says so.
-- While nobody sees the app, it asks and hears nothing about other devices.
+- While nobody sees the app, it asks and hears nothing about other devices, also with the remote open. Whoever comes back finds the remote up to date after a moment.
 
 **Check:** play a film on a TV and open the app of the same person on a phone: the TV is at the lower edge within a few seconds. Pause it from there. Open the remote and use every button, also a held arrow through a long list, and type into the search of the TV. Go to a channel by its number and open the guide. Press the keys for the loudness on that page and on another one. Continue on the phone, and send it back to the TV from the video. Stop the film with the remote of the TV: it goes from the phone. Do it with two TVs, with a channel, with a song, and pull the plug of the TV while the page is open.
 

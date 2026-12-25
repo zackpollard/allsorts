@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../library/item_facts.dart';
+import '../observable.dart';
 import '../playback/playback.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
@@ -18,6 +19,7 @@ class ServerLink implements RemoteLink {
     required SessionNews news,
     required String userId,
     required SessionInfoDto session,
+    required Observable<bool> isSeen,
     required Duration Function() steady,
     required Logger logger,
   }) : _client = client,
@@ -25,6 +27,7 @@ class ServerLink implements RemoteLink {
        _news = news,
        _userId = userId,
        _session = session,
+       _isSeen = isSeen,
        _steady = steady,
        _logger = logger;
 
@@ -32,6 +35,9 @@ class ServerLink implements RemoteLink {
   final ServerEvents _events;
   final SessionNews _news;
   final String _userId;
+
+  /// Whether somebody sees the app here. Else this neither asks nor hears anything.
+  final Observable<bool> _isSeen;
   final Duration Function() _steady;
   final Logger _logger;
 
@@ -39,6 +45,9 @@ class ServerLink implements RemoteLink {
   SessionInfoDto _session;
   late final RemoteListener _onTold;
   late final void Function(RemotePlayerProblem problem) _onProblem;
+  void Function()? _stopFollowing;
+
+  /// Empty while nothing is heard.
   List<void Function()> _stops = const [];
 
   /// Whether the server tells about the app by itself, which it does only for one's own.
@@ -46,12 +55,23 @@ class ServerLink implements RemoteLink {
   bool _isLooking = false;
   Duration? _missingSince;
 
-  bool get _isOpen => _stops.isNotEmpty;
-
   @override
   void follow({required RemoteListener onTold, required void Function(RemotePlayerProblem problem) onProblem}) {
     _onTold = onTold;
     _onProblem = onProblem;
+    _stopFollowing = _isSeen.listen((isSeen) => isSeen ? _goOn() : _rest());
+    if (_isSeen.value) {
+      _listen();
+    }
+  }
+
+  @override
+  void close() {
+    _stopFollowing?.call();
+    _rest();
+  }
+
+  void _listen() {
     final looks = Timer.periodic(remoteLookInterval, (_) => _isTold ? null : unawaited(_look()));
     _stops = [
       _news.listen((sessions) => _isTold = _receive(sessions)),
@@ -60,16 +80,19 @@ class ServerLink implements RemoteLink {
     ];
   }
 
-  @override
-  void close() {
-    if (!_isOpen) {
-      return;
-    }
-
+  void _rest() {
     for (final stop in _stops) {
       stop();
     }
     _stops = const [];
+    _isTold = false;
+    _missingSince = null;
+  }
+
+  /// Whatever happened meanwhile went unsaid.
+  void _goOn() {
+    _listen();
+    unawaited(_look());
   }
 
   bool _receive(List<SessionInfoDto> sessions) {
@@ -100,7 +123,7 @@ class ServerLink implements RemoteLink {
     _isLooking = true;
     try {
       final sessions = await _client.session.getSessions(controllableByUserId: _userId);
-      if (!_isOpen || _receive(sessions)) {
+      if (_stops.isEmpty || _receive(sessions)) {
         return;
       }
 

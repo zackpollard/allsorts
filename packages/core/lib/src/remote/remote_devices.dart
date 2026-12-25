@@ -83,6 +83,8 @@ class RemoteDevices {
   /// The device that can be controlled from here: the one chosen, or else one that plays anyway.
   RemotePlayer? get controlled => current.value ?? elsewhere.remote.value;
 
+  final _isSeen = Observable(true);
+
   final _notices = StreamController<RemoteDeviceNotice>.broadcast(sync: true);
   final _started = StreamController<void>.broadcast(sync: true);
   List<void Function()> _stops = const [];
@@ -111,6 +113,13 @@ class RemoteDevices {
     release();
     elsewhere.drop();
   }
+
+  /// Nobody can see the app any longer. What is controlled from here stays so, and does what it does unheard. A Chromecast
+  /// is still heard, over a line of its own.
+  void hide() => _isSeen.value = false;
+
+  /// Someone sees the app again.
+  void show() => _isSeen.value = true;
 
   /// Devices that can play something for this person right now, their own first.
   Future<List<SessionInfoDto>> getDevices() async {
@@ -143,6 +152,7 @@ class RemoteDevices {
     news: _news,
     userId: _userId,
     session: device,
+    isSeen: _isSeen,
     steady: _steady,
     logger: _logger,
   );

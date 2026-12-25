@@ -167,6 +167,7 @@ void main() {
           news: SessionNews(events: ctx.session.events),
           userId: ctx.session.account.userId,
           session: session,
+          isSeen: Observable(true),
           steady: () => Duration.zero,
           logger: ctx.logger,
         ),

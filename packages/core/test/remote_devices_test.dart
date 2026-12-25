@@ -815,6 +815,63 @@ void main() {
     });
   });
 
+  group('while nobody sees the app', () {
+    final told = _device(item: _item('x'));
+
+    for (final isTold in [true, false]) {
+      _check(
+        'a device that ${isTold ? 'the server tells about' : 'it is asked after'} is left alone, and looked at once after that',
+        (ctx) async {
+          ctx.know([told]);
+          await ctx.choose(told);
+          isTold ? await ctx.say([told]) : null;
+
+          ctx.sut.hide();
+          final asked = ctx.server.to('/Sessions').length;
+          isTold ? null : ctx.line.drop();
+          await ctx.time.pass(remoteAbsenceLimit * 10);
+          expect(ctx.server.to('/Sessions'), hasLength(asked));
+          expect(ctx.subscriptions, isTold ? ['SessionsStart', 'SessionsStop'] : contains('SessionsStop'));
+
+          ctx.know([_device(item: _item('y'))]);
+          ctx.sut.show();
+          await ctx.time.settle();
+          expect(ctx.server.to('/Sessions'), hasLength(asked + 1));
+          expect(ctx.remote.item?.id, 'y');
+          expect(ctx.notices, isEmpty);
+        },
+      );
+    }
+
+    _check('nothing is said about one that was let go of', (ctx) async {
+      await ctx.choose();
+      ctx.sut.hide();
+      ctx.sut.release();
+
+      final asked = ctx.server.to('/Sessions').length;
+      ctx.sut.show();
+      await ctx.time.pass(remoteLookInterval * 2);
+
+      expect(ctx.server.to('/Sessions'), hasLength(asked));
+      expect(ctx.sut.current.value, isNull);
+    });
+
+    _check('one that has gone meanwhile is missed after that, but not at once', (ctx) async {
+      ctx.know([told]);
+      await ctx.choose(told);
+      await ctx.time.pass(remoteLookInterval);
+      ctx.sut.hide();
+      ctx.know([]);
+      await ctx.time.pass(remoteAbsenceLimit * 2);
+
+      ctx.sut.show();
+      await ctx.time.pass(remoteAbsenceLimit - remoteLookInterval);
+      expect(ctx.notices, isEmpty);
+      await ctx.time.pass(remoteLookInterval * 2);
+      expect(ctx.notices, [RemotePlayerProblem.gone]);
+    });
+  });
+
   group('the queue there', () {
     _check('is shuffled before it is sent, from the chosen one on', (ctx) async {
       await ctx.choose();

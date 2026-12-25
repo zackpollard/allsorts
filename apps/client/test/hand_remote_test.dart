@@ -308,6 +308,23 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('asks and hears nothing while nobody sees it, and is up to date again after that', (tester) async {
+      final ctx = await control(tester);
+      final asked = ctx.server.to('/Sessions').length;
+
+      hideApp(tester);
+      await ctx.settle(const Duration(seconds: 30));
+      expect(ctx.server.to('/Sessions'), hasLength(asked));
+      expect(wishes(ctx).where((wish) => '$wish'.startsWith('Sessions')).last, 'SessionsStop');
+
+      ctx.server.answers['GET /Sessions'] = [newTv(item: newPlayingFilm(4))];
+      showApp(tester);
+      await ctx.settle();
+      expect(find.byType(ControlScreen), findsOneWidget);
+      expect(find.text('Film 4'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('goes to a channel by its number, and to the guide', (tester) async {
       final ctx = LiveTvServer(tester, answers: answersWith([newTv()])).context;
       await ctx.start(phone: _phone, edges: _edges);

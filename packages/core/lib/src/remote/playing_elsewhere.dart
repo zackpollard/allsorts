@@ -93,7 +93,7 @@ class PlayingElsewhere {
 
   /// Asks the server once. From then on it tells what changes.
   Future<void> look() async {
-    if (_watchers == 0 || !_events.isConnected.value) {
+    if (!_isLooking || !_events.isConnected.value) {
       return;
     }
 
@@ -104,8 +104,11 @@ class PlayingElsewhere {
     }
   }
 
+  /// One that is there already, or was chosen, is all that anybody wants.
+  bool get _isLooking => _watchers > 0 && remote.value == null && !_isChosen();
+
   void _take(List<SessionInfoDto> sessions) {
-    if (_watchers == 0 || remote.value != null || _isChosen()) {
+    if (!_isLooking) {
       return;
     }
 

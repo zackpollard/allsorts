@@ -104,6 +104,7 @@ class SessionKeeper {
 
   /// Nobody can see the app any longer.
   void hide() {
+    _session.devices.hide();
     if (_platform.whileHidden != WhileHidden.everything) {
       _player.leave();
     }
@@ -138,6 +139,7 @@ class SessionKeeper {
 
     _isAsleep = false;
     _resume();
+    _session.devices.show();
     _followCar();
     unawaited(_session.comeback?.comeBack());
   }
