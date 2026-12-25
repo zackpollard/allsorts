@@ -2,6 +2,7 @@
 library;
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:client/app.dart';
 import 'package:client/i18n.dart';
@@ -59,9 +60,11 @@ const _keys = {
 /// NEAR=yes is a phone or a tablet, with SCREEN=390x844 in points, EDGES=47,0,34,0 for what the system has at the top,
 /// right, bottom and left, and TEXT=1.3 for how much larger it wants its texts. Fingers are there on every screen:
 /// `tap:Some_text` or `tap:200,400`, `hold:200,400`, `pull:200,600,200,200` slowly, `throw:200,600,200,200`, and
-/// `pinch:200,400,2` to make it twice as large. `pull:200,600,200,200:NAME` takes a picture before it lets go.
+/// `pinch:200,400,2` to make it twice as large. `reach:Some_text` goes down the list of the page to that, and taps it.
+/// `pull:200,600,200,200:NAME` takes a picture before it lets go.
 /// `hide` and `show` leave the app and come back to it.
 /// The service for requests that `server.json` names is connected. SEERR=seerr_old takes the other one, SEERR=no none.
+/// `place:settings` goes to that place of the app, as a phone that controls it can.
 /// `open:tmdb-film-<number>` opens what it knows, and so on for `series` and `person`.
 /// `snap:NAME` takes a picture at once, of what is gone a second later, and `still:NAME` once nothing moves any more.
 /// KEPT=<file> keeps everything the server says in a first run, and draws the same again from it in the next, at the same time of day.
@@ -104,7 +107,11 @@ void main() {
       ..hasVolume = isAtDesk && !isPhone
       ..backAtStart = isAtDesk ? BackAtStart.nothing : BackAtStart.asks
       ..fullScreen = isAtDesk && !isPhone ? FakeFullScreen() : null;
-    thisDevice = isAtDesk ? DeviceKind.computer : DeviceKind.tv;
+    thisDevice = switch (tester.view.physicalSize.shortestSide / pixels) {
+      < 600 when isPhone => DeviceKind.phone,
+      _ when isPhone => DeviceKind.tablet,
+      _ => isAtDesk ? DeviceKind.computer : DeviceKind.tv,
+    };
     look.platform.atHand.value = isAtDesk ? onDesk : nothingInHand;
     if (isPhone) {
       look.platform.takeInHand(tester.view.physicalSize / pixels);
@@ -162,6 +169,9 @@ void main() {
           };
           openItem(tester.element(find.byType(HomeShell, skipOffstage: false)), item);
           await wait(2);
+        case 'place':
+          tester.widget<SessionScope>(find.byType(SessionScope)).session.places.add(Place.values.byName(rest.first));
+          await wait(0.6);
         case 'screen':
           await setScreen(rest.first);
         case 'zoom' when rest.first == '+' || rest.first == '-':
@@ -214,6 +224,16 @@ void main() {
           showApp(tester);
         case 'tap':
           await fingers.tap(placeOf(rest.first));
+        case 'reach':
+          final what = find.text(rest.first.replaceAll('_', ' ')).hitTestable();
+          final list = tester.state<ScrollableState>(find.byType(Scrollable).hitTestable().last).position;
+          list.jumpTo(0);
+          await wait(0.2);
+          while (what.evaluate().isEmpty && list.extentAfter > 0) {
+            list.jumpTo(min(list.pixels + 100, list.maxScrollExtent));
+            await wait(0.1);
+          }
+          await fingers.tap(tester.getCenter(what.first));
         case 'hold' when !_keys.containsKey(rest.first):
           await fingers.hold(placeOf(rest.first));
         case 'pull' || 'throw':
