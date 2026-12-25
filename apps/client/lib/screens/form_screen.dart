@@ -198,6 +198,8 @@ class _FormScreenState extends State<_FormScreen> {
             child: Text(widget.detail, style: TextStyles.body.copyWith(color: Palette.textMuted)),
           ),
     hasFields: true,
+    // They are beside each other there, and each needs some room.
+    width: Room.of(context).isLow && widget.lines.length > 2 ? _width : StepPage.usualWidth,
     child: AutofillGroup(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -319,9 +321,6 @@ class FormFields extends StatelessWidget {
   /// For a line that says what is wrong.
   static const _problemHeight = 34.0;
 
-  /// The least that is left for the text itself above that.
-  static const _own = 60.0;
-
   final FormTexts texts;
 
   /// Whether each has its name above it.
@@ -332,13 +331,18 @@ class FormFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isLow = Room.of(context).isLow;
-    final fields = [for (final (index, line) in texts.lines.indexed) _buildField(context, index, line, isLow: isLow)];
+    // Three of them have no room beside each other for the largest texts.
+    final isBeside = Room.of(context).isLow && (texts.lines.length < 3 || !RoomText.isLarge(context));
+    final fields = [
+      for (final (index, line) in texts.lines.indexed) _buildField(context, index, line, isBeside: isBeside),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (isLow)
+        if (isBeside)
           Row(
+            // Their names can take several lines.
+            crossAxisAlignment: CrossAxisAlignment.end,
             spacing: _gap,
             children: [for (final field in fields) Expanded(child: field)],
           )
@@ -350,13 +354,16 @@ class FormFields extends StatelessWidget {
     );
   }
 
-  Widget _buildField(BuildContext context, int index, FormLine line, {required bool isLow}) {
+  Widget _buildField(BuildContext context, int index, FormLine line, {required bool isBeside}) {
     final isLast = index == texts.lines.length - 1;
     final height = DeskField.heightIn(context);
-    final linesBelow = isLow ? 0 : texts.lines.length - 1 - index;
+    final linesBelow = isBeside ? 0 : texts.lines.length - 1 - index;
     final below =
         linesBelow * (height + _gap + 24) +
         (_toButton + (problem == null ? 0 : _problemHeight)) * RoomText.growthOf(context);
+    final room = Room.of(context);
+    // The box itself comes first, below what the page goes out under.
+    final most = MediaQuery.heightOf(context) - height - (room.hasLine ? room.titleTop : 0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
@@ -371,7 +378,7 @@ class FormFields extends StatelessWidget {
           isSecret: line.isSecret,
           keyboard: line.keyboard,
           isFollowed: !isLast,
-          roomBelow: min(below, max(DeskText.roomAround, MediaQuery.heightOf(context) - _own)),
+          roomBelow: min(below, max(DeskText.roomAround, most)),
           autofillHints: line.autofillHints,
           onChanged: (_) => onChange(),
           onDone: () => texts.goOn(index, onDone: onDone),

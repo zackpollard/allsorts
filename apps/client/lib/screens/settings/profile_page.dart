@@ -6,6 +6,7 @@ import '../../components/dialog.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/setting_list.dart';
+import '../../components/step_page.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -127,7 +128,7 @@ Future<void> _changePasswordOnOnePage(BuildContext context) async {
     lines: [
       FormLine(
         label: t('password_current'),
-        hint: t('password_none'),
+        hint: t(StepPage.suits(context) ? 'password_if_any' : 'password_none'),
         isSecret: true,
         autofillHints: const [AutofillHints.password],
       ),

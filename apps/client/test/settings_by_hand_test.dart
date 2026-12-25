@@ -1,3 +1,4 @@
+import 'package:client/components/desk_field.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/qr_view.dart';
 import 'package:client/screens/player/subtitle_view.dart';
@@ -24,6 +25,7 @@ Future<TestContext> _open(
 }) async {
   final ctx = TestContext(tester, {
     'POST /Users/Configuration': 204,
+    'POST /Users/Password': 204,
     'GET /Users/Me': {
       'Id': 'u1',
       'Name': 'Zed',
@@ -157,6 +159,35 @@ void main() {
       await ctx.finish();
     });
   });
+
+  for (final (name, phone, edges, textScale) in [
+    ('small', _smallPhone, _edges, 1.0),
+    ('small, with the largest texts', _smallPhone, _edges, 2.0),
+    ('on its side', _lying, const EdgeInsets.symmetric(horizontal: 59), 1.0),
+  ]) {
+    testWidgets('a new password is typed above the keyboard and below the arrow: $name', (tester) async {
+      final ctx = await _open(tester, 'Profile', phone: phone, edges: edges, textScale: textScale);
+      await ctx.fingers.tap(tester.getCenter(find.text('Change password')));
+      await ctx.settle();
+      tester.view.viewInsets = FakeViewPadding(bottom: phone.height * 0.45);
+      await ctx.settle();
+
+      for (final (line, text) in ['old', 'new', 'new'].indexed) {
+        final field = tester.getRect(find.byType(DeskField).at(line));
+        expect(tester.widget<DeskField>(find.byType(DeskField).at(line)).focusNode!.hasFocus, isTrue);
+        expect(field.top, greaterThanOrEqualTo(phone == _lying ? 0 : 47 + 48), reason: '$line');
+        expect(field.bottom, lessThanOrEqualTo(phone.height * 0.55), reason: '$line');
+        expect(field.width, greaterThan(150), reason: '$line');
+        if (line == 2) {
+          tester.view.viewInsets = FakeViewPadding.zero;
+        }
+        await ctx.enter(text);
+      }
+
+      expect(ctx.server.to('/Users/Password').single.body, {'CurrentPw': 'old', 'NewPw': 'new'});
+      await ctx.finish();
+    });
+  }
 
   group('the code of the app', () {
     testWidgets('opens in the browser of a phone', (tester) async {
