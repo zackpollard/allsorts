@@ -8,6 +8,7 @@ import 'components/hdr_shade.dart';
 import 'components/keyboard_room.dart';
 import 'components/observe.dart';
 import 'components/page_change.dart';
+import 'components/parked_gate.dart';
 import 'components/pull_back.dart';
 import 'components/screensaver_host.dart';
 import 'components/session_host.dart';
@@ -141,32 +142,37 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
                     typeface: typeface,
                     child: ZoomHost(
                       level: _zoom,
-                      child: ToastHost(
-                        toasts: _services.toasts,
-                        child: ScreensaverHost(
-                          session: session,
-                          // Inside, because what ends the screensaver does nothing else.
-                          child: HandsHost(
-                            hands: _services.hands,
-                            child: ShortcutHost(
-                              services: _services,
-                              session: session,
-                              navigator: _navigator,
-                              child: _withMenus(
-                                session == null
-                                    ? _navigate(
-                                        _services.accounts.all.value.isEmpty
-                                            ? const ConnectScreen()
-                                            : const PeopleScreen(),
-                                      )
-                                    : SessionScope(
-                                        session: session,
-                                        child: SessionHost(
-                                          key: ObjectKey(session),
-                                          navigator: _navigator,
-                                          child: RemoteHost(navigator: _navigator, child: _navigate(const HomeShell())),
+                      child: _whenParked(
+                        ToastHost(
+                          toasts: _services.toasts,
+                          child: ScreensaverHost(
+                            session: session,
+                            // Inside, because what ends the screensaver does nothing else.
+                            child: HandsHost(
+                              hands: _services.hands,
+                              child: ShortcutHost(
+                                services: _services,
+                                session: session,
+                                navigator: _navigator,
+                                child: _withMenus(
+                                  session == null
+                                      ? _navigate(
+                                          _services.accounts.all.value.isEmpty
+                                              ? const ConnectScreen()
+                                              : const PeopleScreen(),
+                                        )
+                                      : SessionScope(
+                                          session: session,
+                                          child: SessionHost(
+                                            key: ObjectKey(session),
+                                            navigator: _navigator,
+                                            child: RemoteHost(
+                                              navigator: _navigator,
+                                              child: _navigate(const HomeShell()),
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                ),
                               ),
                             ),
                           ),
@@ -182,6 +188,11 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
       ),
     );
   }
+
+  Widget _whenParked(Widget child) => switch (_services.platform.car) {
+    final Observable<CarState> car => ParkedGate(car: car, child: child),
+    null => child,
+  };
 
   Widget _withMenus(Widget child) => switch (_services.platform.menus) {
     final AppMenus menus => MenuHost(menus: menus, session: _session, navigator: _navigator, child: child),

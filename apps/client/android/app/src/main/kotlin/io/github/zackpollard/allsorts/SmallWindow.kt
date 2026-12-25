@@ -20,9 +20,10 @@ fun shapeOf(width: Double, height: Double): Pair<Int, Int> {
     return (shape * PRECISION).toInt() to PRECISION
 }
 
-/** Whether this device has such a window, and lets apps into it. */
-fun hasSmallWindow(app: Context) =
-    Build.VERSION.SDK_INT >= 26 && app.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+/** Whether this device has such a window, and lets apps into it. In a car it would lie beside what is made for driving. */
+fun hasSmallWindow(app: Context) = Build.VERSION.SDK_INT >= 26 &&
+    app.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
+    !isInCar(app)
 
 /** The video in a small window in front of other apps. The names are those of `android_small_window.dart`. */
 @RequiresApi(26)

@@ -109,6 +109,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       _player.state.listen((_) => _refresh()),
       _player.chapters.listen((_) => _refresh()),
       _player.offer.listen((_) => _refresh()),
+      _player.isPictureHidden.listen((_) => _refresh()),
       _player.playback.state.listen((_) => _refresh()),
       _player.playback.notices.listen(_onNotice).cancel,
       ServicesScope.of(context).idle.protect(musicRestDelay),
@@ -216,6 +217,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           icon: AppIcons.chapters,
           onSelect: () => unawaited(chooseChapter(context)),
         ),
+      // What somebody has listened to in a car, once they are out of it or parked.
+      if (_player.canWatch) TransportButton(label: t('watch'), icon: AppIcons.movie, onSelect: _player.watch),
       TransportButton(label: t('queue'), icon: AppIcons.queue, isOn: _hasQueue, onSelect: _toggleQueue),
       if (_isSong)
         TransportButton(

@@ -18,6 +18,8 @@ android {
     namespace = "io.github.zackpollard.allsorts"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
+    // Of the system of a car, which has it itself. Nothing of it is in the app.
+    useLibrary("android.car")
 
     defaultConfig {
         applicationId = "io.github.zackpollard.allsorts"

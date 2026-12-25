@@ -16,6 +16,7 @@ class AndroidFacts {
       cache = description['cache']! as String,
       hasYouTube = description['hasYouTube']! as bool,
       hasSmallWindow = description['hasSmallWindow']! as bool,
+      isCar = description['isCar']! as bool,
       isComingBack = description['isComingBack']! as bool;
 
   /// As its owner calls it, or else its maker does. Some makers have themselves in the name of the model.
@@ -39,6 +40,9 @@ class AndroidFacts {
 
   /// Whether a video can go on in a small one in front of other apps.
   final bool hasSmallWindow;
+
+  /// Whether this is the screen of a car.
+  final bool isCar;
 
   /// Whether Android ended the app behind the back of whoever opens it now.
   final bool isComingBack;

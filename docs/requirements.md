@@ -441,9 +441,25 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - Everything goes on where it was left on any device, a film as well as an episode. The server hears where someone is and what they have finished, so it goes on from there at home.
 - An episode is followed by the next one, unless this person has switched that off (Settings, Playback). There is no question and nothing to skip, and no trailer comes first.
 - What plays says the name and the series with the number of the episode, on the car, the lock screen and in the app. There it looks like music, and has the buttons for back and on by some seconds, as far as this person has set them.
+- What was begun for its sound stays that. When somebody opens such a title in the app, it has the button "Watch": the picture comes at the place the sound has, and what follows has one too.
 - Only sound comes over the line: at most about 90 MB an hour, however large the film is. The server makes it on the way, as a radio station does. Where it cannot leave the picture out, which are channels, running recordings and another language than the usual one, it sends one the size of a stamp, and the phone does not even decode it. A server that may not convert for this person sends the file as it is.
 
 **Check:** begin a film at home and stop in the middle, choose it in the car, listen for five minutes and go on with it at home. Let an episode end in the car. Jump back and on, and look at the data that the phone has used after an hour. Choose a favourite channel, a recording that is still running, and a film of which you usually hear another language. Search for a series by its name.
+
+### CAR-6: the app on the screen of a car
+
+- In a car with Android built in, the app itself is on the car's screen while that is parked, with all its pages and with films in their picture. It looks like on a tablet, and has no small window and no button to turn the screen.
+- Once the car leaves park, the picture is gone, within half a second. The sound goes on where it is and does not begin anew. The car shows the name, pause, and the buttons for back and on by some seconds. Everything that follows is only listened to as well.
+- Never is there a moving picture while the car drives, whatever a car allows. The car itself says when it is parked. As long as it does not, or never does, there is sound and no picture.
+- Where a car leaves the app uncovered while it drives, there is only the sentence that it is back once the car is parked. No touch does anything then, and the buttons on the wheel still do.
+- Parked again, the picture is back at the place that the sound has by then, as soon as somebody sees the app. Some cars want a tap on "Exit Drive View" first.
+- A film that was paused stays paused, also when it is parked again, until somebody presses play. Then it is heard while the car drives, and seen while it is parked. The same goes for one that somebody had left before the car drove off.
+- When a film is over while the car drives, the next episode follows as sound, and has its picture once the car is parked. Where nothing follows, the app is as it was before the film.
+- After ten seconds of driving only the sound comes over the line, as in CAR-5, and the player decodes no picture from the start. The change may be heard as a short break. A channel and a recording that is still being made stay as they are, because they would have to begin anew.
+- What was begun in the car's own lists stays sound when the car is parked, until somebody presses "Watch" in the app (CAR-5).
+- With Android Auto, where a phone does the work, there are only lists and sound: the app is not offered on that screen, because a phone cannot tell whether the car is parked.
+
+**Check:** begin a film while the car is parked, drive off, listen for a minute and park. Drive off while a film still loads, right after a jump, while it is paused, with a channel, and with a recording that is still running. Leave the film for the car's map, drive off, press play on the wheel, park and open the app. Drive off a minute before the end of an episode. Drive off on the home page after a film was on. Without a car: [car.md](car.md).
 
 ## Without the server
 

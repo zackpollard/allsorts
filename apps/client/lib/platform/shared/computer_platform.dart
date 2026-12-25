@@ -131,6 +131,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   @override
   MediaTreeHost? get mediaTree => null;
 
+  @override
+  Observable<CarState>? get car => null;
+
   /// Music needs no screen, so that goes dark as at any other time.
   @override
   bool get screensaverHidesApp => false;

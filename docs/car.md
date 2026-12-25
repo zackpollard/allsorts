@@ -30,3 +30,11 @@ Google has a program for a computer that behaves like the screen of a car, the [
 3. Start `desktop-head-unit` from the folder `extras/google/auto` of the SDK. `day` and `night` in its console switch between light and dark, and `mic play harbour.wav` says something to it.
 
 What to look at then is in [requirements.md](requirements.md) under "In the car".
+
+## A car with Android built in
+
+Such a car (Google calls it Android Automotive, or "Google built-in") needs no phone: it runs the app itself. Allsorts is made for that: while the car is parked it shows everything, films in their picture as well, and only the sound of them goes on while it drives. But these cars take apps from Google's store only, and Allsorts is not there. So there is no way to get it into one today, and it has only been tried with Google's emulator of such a car.
+
+What a phone brings into a car with Android Auto stays lists and sound, also while it is parked.
+
+To try it, make a device of the kind "Automotive" in the Device Manager of Android Studio (Android 14 or newer; Google wants you to accept the licence of its image) and install the file with `adb install`. In the menu of the emulator under "Car data", a speed above zero with the gear D has the car drive, and the gear P parks it.

@@ -15,6 +15,7 @@ import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/video_hole.dart';
 import 'android_capabilities.dart';
+import 'android_car.dart';
 import 'android_controls.dart';
 import 'android_device.dart';
 import 'android_hand.dart';
@@ -29,10 +30,12 @@ class AndroidPlatform implements ClientPlatform {
     required AndroidFacts facts,
     required AndroidAbilities abilities,
     required AndroidHand? hand,
+    required AndroidCar? car,
     required HttpClient http,
   }) : _facts = facts,
        _abilities = abilities,
        _hand = hand,
+       _car = car,
        _http = http,
        _videos = AndroidPlayer(logger);
 
@@ -48,7 +51,16 @@ class AndroidPlatform implements ClientPlatform {
     final hand = kind == DeviceKind.tv ? null : AndroidHand.look();
     final facts = await _device.describe();
     final store = await FileStore.open(Directory(facts.data));
-    return AndroidPlatform._(logger, store: store, facts: facts, abilities: await asked, hand: await hand, http: http);
+    final car = facts.isCar ? await AndroidCar.look() : null;
+    return AndroidPlatform._(
+      logger,
+      store: store,
+      facts: facts,
+      abilities: await asked,
+      hand: await hand,
+      car: car,
+      http: http,
+    );
   }
 
   /// A part of what the device has: 40 MB of 1 GB, 80 MB of 2 GB as on a Samsung TV. The least is enough for a picture
@@ -61,6 +73,9 @@ class AndroidPlatform implements ClientPlatform {
 
   /// Null on a TV.
   final AndroidHand? _hand;
+
+  /// Null anywhere but in a car.
+  final AndroidCar? _car;
   final HttpClient _http;
   final AndroidPlayer _videos;
 
@@ -123,6 +138,9 @@ class AndroidPlatform implements ClientPlatform {
 
   @override
   late final SmallWindow? smallWindow = _hand != null && _facts.hasSmallWindow ? AndroidSmallWindow() : null;
+
+  @override
+  Observable<CarState>? get car => _car?.state;
 
   @override
   AppMenus? get menus => null;

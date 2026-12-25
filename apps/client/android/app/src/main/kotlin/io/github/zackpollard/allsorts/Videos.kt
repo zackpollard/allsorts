@@ -39,10 +39,22 @@ class Videos(
     /** The one that the picture belongs to. */
     private var shown: Int? = null
 
+    /** Whether anybody may see a picture. Without one, the sound of a video goes on by itself. */
+    var maySee = true
+        set(value) {
+            field = value
+            picture.isAllowed = value
+            player.post {
+                isUnseen = !value
+                videos.values.forEach { it.isUnseen = !value }
+            }
+        }
+
     // From here on for the thread of the players.
     private val videos = LinkedHashMap<Int, Video>()
     private val chip = Chip()
     private var surface: Surface? = null
+    private var isUnseen = false
 
     init {
         picture.onSurface = ::changeSurface
@@ -144,6 +156,7 @@ class Videos(
             blind,
             receiver,
             chip,
+            isUnseen,
             onFirstPicture = { main.post(rate::onFirstPicture) },
             tell = { what, about -> main.post { channel.invokeMethod(what, about + ("id" to id)) } },
         ).also {

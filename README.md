@@ -45,7 +45,7 @@ If films do not play from a server with `https`, although the menus work: Androi
 
 ## Trying it in a car
 
-On a phone with Android, music and audiobooks also play through Android Auto. That has to be told once that it may show an app from outside of Google's store: [docs/car.md](docs/car.md).
+On a phone with Android, music, audiobooks and the sound of films, series and channels also play through Android Auto. That has to be told once that it may show an app from outside of Google's store: [docs/car.md](docs/car.md).
 
 ## Trying it on a Mac
 

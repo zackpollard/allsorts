@@ -75,6 +75,15 @@ void main() {
     }
   });
 
+  test('is on the screen of a car as a player of videos, that shows none of its pages while the car drives', () {
+    expect(manifest, contains('android:appCategory="video"'));
+    expect(manifest, contains('<uses-library android:name="android.car" android:required="false"/>'));
+    // Each of them would have a car show the app to whoever drives, or beside a phone that knows nothing of the car.
+    for (final word in ['distractionOptimized', 'CAR_LAUNCHER', 'com.android.automotive"']) {
+      expect(manifest, isNot(contains(word)));
+    }
+  });
+
   test('has its name in the icon on a TV of any version, and not on a phone', () {
     bool isNamed(String icon) => read('res/$icon.xml').contains('@string/name_drawn');
 
@@ -109,6 +118,8 @@ void main() {
       'android.software.leanback',
       'android.hardware.touchscreen',
       'android.hardware.wifi',
+      'android.hardware.type.automotive',
+      'com.android.car.background_audio_while_driving',
     ]);
   });
 

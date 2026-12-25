@@ -22,6 +22,9 @@ abstract interface class PictureStore {
 /// What goes on while nobody can see the app.
 enum WhileHidden { nothing, music, everything }
 
+/// What a car says of itself. Some never say anything.
+enum CarState { unknown, parked, driving }
+
 /// What Back does on the first page.
 enum BackAtStart {
   /// Nothing. People close a window or put the app away, and the device has no way back of its own.
@@ -217,6 +220,9 @@ abstract interface class ClientPlatform {
 
   /// Null where the device has none.
   SmallWindow? get smallWindow;
+
+  /// The car that has the app on its own screen. Null anywhere else.
+  Observable<CarState>? get car;
 
   /// Null where the app has none outside of its window.
   AppMenus? get menus;

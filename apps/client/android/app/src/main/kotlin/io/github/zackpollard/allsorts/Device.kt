@@ -41,6 +41,7 @@ class Device(private val app: Context, private val front: Front, private val isC
         "cache" to app.cacheDir.path,
         "hasYouTube" to (findYouTube() != null),
         "hasSmallWindow" to hasSmallWindow(app),
+        "isCar" to isInCar(app),
         "isComingBack" to isComingBack,
     )
 

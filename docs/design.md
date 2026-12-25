@@ -411,6 +411,32 @@ Android Auto draws everything itself and asks the service of the music for lists
 - **What was chosen has its name at once.** Media3 wants to know what to play before Dart can say. So it gets the entry from the list as it was shown, and the queue takes its place when that is there. Of a list from before the program ended there is only the ID, and the name of the app stands there meanwhile.
 - **The pictures and signs of our own places** are white drawings in the package, made from the same font as the icons of the app. Cars colour them.
 
+### The screen of a car
+
+A car with Android built in (Android Automotive) runs the app itself, as a tablet does. `CarWatch.kt` asks the car whether it is parked, and `ClientPlatform.car` says so in Dart: `unknown`, `parked` or `driving`. Anything but `parked` means no picture.
+
+- **There are two locks, and each is enough.** Kotlin hears of it first and takes the picture away by itself: the view is gone at once (`Picture.isAllowed`), and no video decodes one (`Video.isUnseen`). Then Dart turns what plays into its sound (`QueuePlayer.hidePicture`), so the pages, the queue and the car's own buttons treat it as something to listen to. It is the way of [What a car sees](#what-a-car-sees), so a film that is heard while driving is the same as one that was begun from a list.
+- **The sound does not begin anew.** The player goes on and only stops decoding, so there is no gap, and the picture is back at once when the car only moved to another place. After ten seconds the sound alone is asked for while the first still plays (`Playback._dropPicture`), because half of a large film would be fetched for nobody. Where the server makes none, it stays as it was.
+- **The car is asked, not its gear or its speed.** Google says so: what a screen may show can differ from one screen of a car to the next. The page asks once more when something covers it (`onCover`), because that can come before the news of why.
+- **The app covers itself while the car drives** (`ParkedGate`). The car does so too, with a page of its own. But Google's car with Android 14 takes that away again when the app has played before and does not now: it remembers a player that is gone, opens its page with the buttons for it, finds none and closes it. Then a driver would have all of our pages.
+- **Something in front of the app is not enough to know.** A phone pauses a film that nobody sees, and so does this one when somebody goes to the map while parked. Only the car's word turns it into sound.
+- **`android.car` is a part of the system**, not of the package (`useLibrary`, `<uses-library android:required="false">`). It is touched only where Android says that this is a car. Cars before Android 11 want to be asked in another way, that could not be tried. Of them nobody knows, so they have no pictures.
+- **A film has a notice there**, unlike on a phone: the car looks for one to know that it has to show buttons for it.
+
+What Google says about it contradicts itself, and changes. This is how it was on 25 December 2026:
+
+| Page | Says | Here |
+| --- | --- | --- |
+| [Parked apps](https://developer.android.com/training/cars/parked) | Videos are for Android Automotive only, games for Android Auto as well | So it is |
+| [Video apps](https://developer.android.com/training/cars/parked/video) | `appCategory="video"`. Sound may go on while driving where the car has `com.android.car.background_audio_while_driving`, and such an app names it as a feature that it can do without. "Coming to Android Auto in beta". Publishing either is for partners only | Both in the manifest. The library it names for asking (`androidx.car.app`) is not needed |
+| [Android Auto](https://developer.android.com/training/cars/parked/auto) | `CAR_LAUNCHER` on the activity from Android 15 on. "Games are the only parked app category supported" | Not there. The phone hears nothing of the car being parked, so there would have to be no picture |
+| [Help for drivers](https://support.google.com/androidauto/answer/19093605) | Videos in Android Auto with Android 17, in some cars of eight makers, for now with YouTube | The same |
+| [Android Automotive](https://developer.android.com/training/cars/parked/automotive-os) | The page is paused at the least when the car drives off. Ask `CarUxRestrictionsManager`, never the gear or the speed. No `distractionOptimized` | So it is |
+| [Compatibility mode](https://developer.android.com/training/cars/platforms/automotive-os/compatibility-mode) | Naming `android.hardware.type.automotive` switches it off: the car then adds no button to go back and no border | Named. Every page has its own arrow |
+| [Quality of apps in cars](https://developer.android.com/docs/quality-guidelines/car-app-quality) | DD-2: the sound has to stop where a car does not have that feature | It goes on, because the app plays music as well and has its buttons on the wheel. For Google's store that would have to change |
+| [Media apps in Android Automotive](https://developer.android.com/training/cars/media/automotive-os) | One package cannot be both a page for phones and a source for the car's own player | Tried: the car's player shows our lists and plays from them, but does not name the app by itself. That would take a package of its own |
+| [Google's instructions for agents](https://github.com/android/skills/tree/main/cars/android-for-cars-parked-apps) | No `uses name="video"` for the lists of Android Auto beside the category | There is none, only `media` |
+
 ### Mac specifics
 
 The window, the menus and whatever else Dart cannot do by itself are in a small program in Swift (`apps/client/macos/Runner`). It has a class for each, and no files of Interface Builder.

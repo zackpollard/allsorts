@@ -183,6 +183,9 @@ class IosPlatform implements ClientPlatform {
   MediaTreeHost? get mediaTree => null;
 
   @override
+  Observable<CarState>? get car => null;
+
+  @override
   bool get screensaverHidesApp => false;
 
   @override

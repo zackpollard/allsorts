@@ -35,6 +35,9 @@ class Program private constructor(private val app: Context, flags: List<String>,
     private val videos = Videos(app, front, screen, picture, blind, receiver, messenger)
     private val installer = Installer(app, front, messenger)
 
+    /** Null anywhere but in a car. */
+    private val car = if (isInCar(app)) CarWatch(app, messenger) { videos.maySee = it } else null
+
     /** Null on a TV. */
     val hand = if (isInHand) Hand(app, front, picture, messenger) else null
 
@@ -59,6 +62,11 @@ class Program private constructor(private val app: Context, flags: List<String>,
         front.take(page)
         hand?.onPage()
         outside?.onPage()
+    }
+
+    /** Something is about to cover the page, or it already does. Dart has to know why before it hears of that. */
+    fun onCover() {
+        car?.look()
     }
 
     /** Out of sight of a TV nothing plays, and nobody is left to wait for the end of a call. */
@@ -93,6 +101,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
     fun end() {
         now = null
         hand?.close()
+        car?.close()
         videos.close()
         abilities.close()
         controls?.end()

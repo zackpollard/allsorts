@@ -56,6 +56,11 @@ class MainActivity : FlutterActivity() {
         program.hand?.onResume()
     }
 
+    override fun onPause() {
+        program.onCover()
+        super.onPause()
+    }
+
     override fun onConfigurationChanged(now: Configuration) {
         super.onConfigurationChanged(now)
         program.hand?.onChange()

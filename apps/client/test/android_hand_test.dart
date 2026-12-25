@@ -37,6 +37,7 @@ class _Phone {
     'cache': '${_home.path}/cache',
     'hasYouTube': true,
     'hasSmallWindow': true,
+    'isCar': false,
     'isComingBack': false,
   };
   Map<String, Object?> around = {'hasPage': true, 'hasTouch': true, 'hasPointer': false, 'hasKeyboard': false};

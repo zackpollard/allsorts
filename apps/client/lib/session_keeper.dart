@@ -43,6 +43,7 @@ class SessionKeeper {
 
   void start() {
     unawaited(_session.loadProfile());
+    _followCar();
     _stops = [
       _player.state.listen((_) {
         _keepUnseen();
@@ -53,6 +54,7 @@ class SessionKeeper {
         _stayAwake();
       }),
       _player.playback.interruption.listen((_) => _waitForMusic()),
+      if (_platform.car case final Observable<CarState> car) car.listen((_) => _followCar()),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.all.listen(_onEvent).cancel,
       _session.changes.stream.listen(_onChange).cancel,
@@ -130,7 +132,18 @@ class SessionKeeper {
 
     _isAsleep = false;
     _resume();
+    _followCar();
     unawaited(_session.comeback?.comeBack());
+  }
+
+  /// In a car there is only a picture while that says it is parked, and else the sound of everything. The picture comes back
+  /// once somebody looks at the app.
+  void _followCar() {
+    if ((_platform.car?.value ?? CarState.parked) != CarState.parked) {
+      _player.hidePicture();
+    } else if (_isSeen()) {
+      _player.showPicture();
+    }
   }
 
   /// The device has slept. Out of sight there is only something to do where something goes on.

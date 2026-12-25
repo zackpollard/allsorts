@@ -24,9 +24,21 @@ const val LINGER_MS = 1500L
  */
 class Picture {
     private val main = Handler(Looper.getMainLooper())
-    private val hide = Runnable { view?.visibility = View.GONE }
+    private val hide = Runnable { isWanted = false }
     private var view: SurfaceView? = null
     private var hole: FrameLayout.LayoutParams? = null
+    private var isWanted = false
+        set(value) {
+            field = value
+            change()
+        }
+
+    /** Whether anybody may see one. It is gone at once when nobody may. */
+    var isAllowed = true
+        set(value) {
+            field = value
+            change()
+        }
 
     /** Where it is in the window, which can be beyond its edges. */
     val bounds get() = hole?.run { Rect(leftMargin, topMargin, leftMargin + width, topMargin + height) }
@@ -42,7 +54,7 @@ class Picture {
         val before = view
         val next = SurfaceView(page)
         view = next
-        next.visibility = before?.visibility ?: View.GONE
+        change()
         next.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) = tell(holder.surface)
 
@@ -65,13 +77,18 @@ class Picture {
 
     /** Until another page brings a view, there is nowhere to show anything. */
     fun takeAway() {
+        isWanted = false
         view = null
         onSurface(null)
     }
 
     fun show() {
         main.removeCallbacks(hide)
-        view?.visibility = View.VISIBLE
+        isWanted = true
+    }
+
+    private fun change() {
+        view?.visibility = if (isWanted && isAllowed) View.VISIBLE else View.GONE
     }
 
     fun leave() {

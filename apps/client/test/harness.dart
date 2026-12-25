@@ -588,6 +588,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeTreeHost? mediaTree;
 
   @override
+  Observable<CarState>? car;
+
+  @override
   Observable<bool>? hasSoundOutput;
 
   @override

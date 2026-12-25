@@ -111,6 +111,7 @@ class Video(
     private val blind: BlindDecoders,
     private val receiver: Receiver,
     private val chip: Chip,
+    isUnseen: Boolean,
     private val onFirstPicture: () -> Unit,
     private val tell: (what: String, about: Map<String, Any?>) -> Unit,
 ) : Player.Listener, AnalyticsListener {
@@ -121,6 +122,20 @@ class Video(
 
     /** For a list that this app has written. Others are left to Media3. */
     private val qualities = if (wish.uri.host == OWN_HOST) QualityChoice() else null
+
+    /** Whether nobody may see the picture. The sound goes on without it, and the picture comes back wherever that is by then. */
+    var isUnseen = isUnseen || wish.isSoundAlone
+        set(value) {
+            field = value || wish.isSoundAlone
+            isComingBack = !field
+            watch.reset()
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, field)
+                .build()
+        }
+
+    /** Media3 takes a moment to find the picture again. */
+    private var isComingBack = false
     private var player = newPlayer()
 
     /** The thread that decodes looks at this one too. */
@@ -175,7 +190,7 @@ class Video(
         trackChoice.setParameters(
             trackChoice.buildUponParameters()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, wish.isSoundAlone)
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, isUnseen)
                 .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true),
         )
         val content = if (wish.hasPicture) C.AUDIO_CONTENT_TYPE_MOVIE else C.AUDIO_CONTENT_TYPE_MUSIC
@@ -425,7 +440,7 @@ class Video(
     }
 
     private fun findLoss(tracks: Tracks) = findLoss(
-        picture = if (wish.isSoundAlone) UNSEEN else tracks.findPart(C.TRACK_TYPE_VIDEO, isExpected = wish.hasPicture),
+        picture = if (isUnseen || isComingBack) UNSEEN else tracks.findPart(C.TRACK_TYPE_VIDEO, isExpected = wish.hasPicture),
         sound = tracks.findPart(C.TRACK_TYPE_AUDIO, isExpected = wish.hasSound),
         isKnownToReceiver = sounds.any { receiver.knows(it.getTrackFormat(0)) },
     )
@@ -481,6 +496,7 @@ class Video(
 
     /** Sound that a receiver takes again can be ready at once, and nothing else would say so. */
     override fun onTracksChanged(tracks: Tracks) {
+        isComingBack = false
         if (!tracks.isEmpty && isWhole()) {
             settle()
         }
