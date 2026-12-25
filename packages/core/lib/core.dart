@@ -159,6 +159,7 @@ export 'src/remote/cast_sign_in.dart';
 export 'src/remote/cast_stage.dart';
 export 'src/remote/casts.dart';
 export 'src/remote/controls_link.dart';
+export 'src/remote/device_list.dart';
 export 'src/remote/entrance.dart';
 export 'src/remote/media_controls.dart';
 export 'src/remote/playing_elsewhere.dart';
