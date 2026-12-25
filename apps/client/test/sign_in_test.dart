@@ -512,6 +512,23 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says which name was refused, and keeps the password to be looked at', (tester) async {
+      final ctx = await startAtDesk(tester, {'POST /Users/AuthenticateByName': 401});
+      final mouse = TestMouse(ctx);
+      await mouse.click(find.text('Someone else'));
+      final [name, password] = tester.widgetList<EditableText>(find.byType(EditableText)).toList();
+      expect(name.keyboardType, TextInputType.emailAddress);
+
+      name.controller.text = 'zack ';
+      password.controller.text = 'secret';
+      await mouse.click(find.text('Done'));
+
+      expect(find.textContaining('refused “zack” with this password'), findsWidgets);
+      final again = tester.widgetList<EditableText>(find.byType(EditableText)).last;
+      expect((again.controller.text, again.obscureText, again.focusNode.hasFocus), ('secret', true, true));
+      await ctx.finish();
+    });
+
     testWidgets('leads back to the list when the server no longer offers it', (tester) async {
       final ctx = await startAtDesk(tester);
       await ctx.press([left]);

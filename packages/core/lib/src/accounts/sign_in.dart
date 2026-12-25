@@ -41,7 +41,7 @@ class SignIn {
 
   /// Starts over for someone without their password. By default the server writes a PIN to a file on its own disk.
   Future<ForgotPasswordResult> forgotPassword(String username) =>
-      _client.authentication.forgotPassword(body: ForgotPasswordDto.of(enteredUsername: username));
+      _client.authentication.forgotPassword(body: ForgotPasswordDto.of(enteredUsername: username.trim()));
 
   /// Makes the PIN from that file the new password. Returns null when it is not the right one.
   Future<String?> redeemPin(String typed) async {
@@ -59,10 +59,11 @@ class SignIn {
     }
   }
 
-  /// Returns null when cancelled.
+  /// Returns null when cancelled. The keyboard of a phone puts a space after every word that it suggests. No name on a
+  /// server begins or ends with one, but a password may.
   Future<Account?> withPassword({required String username, required String password}) async => _finish(
     await _client.authentication.authenticateUserByName(
-      body: AuthenticateUserByName.of(username: username, pw: password),
+      body: AuthenticateUserByName.of(username: username.trim(), pw: password),
     ),
     isProven: password.isNotEmpty,
   );

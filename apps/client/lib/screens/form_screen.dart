@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/widgets.dart';
 
 import '../app.dart';
@@ -76,10 +74,22 @@ class _FormScreenState extends State<_FormScreen> {
   late final _texts = [for (final line in widget.lines) TextEditingController(text: line.initial)];
   late final _nodes = [for (final _ in widget.lines) FocusNode()];
 
-  /// The first line that is still to be typed.
-  late final _start = max(0, widget.lines.indexWhere((line) => line.initial.isEmpty));
+  /// The first line that is still to be typed. When there is none, the last one is the likeliest to be wrong.
+  late final int _start = switch (widget.lines.indexWhere((line) => line.initial.isEmpty)) {
+    -1 => widget.lines.length - 1,
+    final index => index,
+  };
 
   FormProblem? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    _mark(_start);
+  }
+
+  /// What is typed next takes the place of what is there.
+  void _mark(int line) => _texts[line].selection = TextSelection(baseOffset: 0, extentOffset: _texts[line].text.length);
 
   @override
   void dispose() {
@@ -110,8 +120,7 @@ class _FormScreenState extends State<_FormScreen> {
     setState(() => _problem = problem);
     if (problem.line case final line?) {
       _nodes[line].requestFocus();
-      // What is typed next takes its place.
-      _texts[line].selection = TextSelection(baseOffset: 0, extentOffset: texts[line].length);
+      _mark(line);
     }
   }
 

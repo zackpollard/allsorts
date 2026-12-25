@@ -335,21 +335,21 @@ void main() {
       await ctx.press([enterKey]);
       expect(_attempts(ctx), [('amy', 'secret')]);
 
-      // The question is still there, and so is the name.
-      expect(find.text("That name and password don't match"), findsOneWidget);
+      // The question is still there, and so is what was typed.
+      expect(find.textContaining('refused “amy” with this password'), findsOneWidget);
       await ctx.enter('other');
       expect(_attempts(ctx).last, ('amy', 'other'));
 
       await ctx.chord(_shift, _tab);
       await ctx.type('bo');
       await ctx.press([enterKey, enterKey]);
-      expect(_attempts(ctx).last, ('bo', ''));
+      expect(_attempts(ctx).last, ('bo', 'other'));
 
       await ctx.press([LogicalKeyboardKey.escape]);
       await ctx.settleMessages();
       await ctx.settle();
       expect(find.byType(EditableText), findsNothing);
-      expect(find.text("That name and password don't match"), findsOneWidget);
+      expect(find.textContaining('refused “bo” with this password'), findsOneWidget);
       await ctx.finish();
     });
 

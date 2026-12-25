@@ -1043,6 +1043,24 @@ void main() {
       expect(transport.requests.single.body, {'Username': 'zed', 'Pw': 'pw'});
     });
 
+    test('takes the space of a suggested word off the name, and leaves the password as it is', () async {
+      final (sut, _, transport) = newSut({'POST /Users/AuthenticateByName': session});
+
+      await sut.withPassword(username: 'zed ', password: ' pw ');
+
+      expect(transport.requests.single.body, {'Username': 'zed', 'Pw': ' pw '});
+    });
+
+    test('asks for a new password without that space', () async {
+      final (sut, _, transport) = newSut({
+        'POST /Users/ForgotPassword': {'Action': 'PinCode'},
+      });
+
+      await sut.forgotPassword('zed ');
+
+      expect(transport.requests.single.body, {'EnteredUsername': 'zed'});
+    });
+
     group('that was given up before the answer came', () {
       const answer = {
         'User': {'Id': 'u1', 'Name': 'Zed'},

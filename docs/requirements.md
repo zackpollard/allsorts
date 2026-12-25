@@ -533,10 +533,10 @@ How to try this, with a car or without one, is in [car.md](car.md).
 ### PPL-6: signing in with a phone
 
 - Where the server has Quick Connect, its number is the first thing on the page for signing in, in two groups of three. Beside it is a QR code of `<server>/web/#/quickconnect?code=<number>`. On a phone that opens Jellyfin in the browser with the number filled in, after a sign-in if nobody is signed in there. One press on "Authorise" signs in the TV.
-- On a computer, a button above the QR code opens the same page in the browser there, whose password manager can do the rest. Left from the list of people leads to it. When no browser opens, the address is shown.
+- On a computer, a phone or a tablet, a button above the QR code opens the same page in the browser there, whose password manager can do the rest. Left from the list of people leads to it. When no browser opens, the address is shown.
 - The number stays in sight. The phone may not reach the server at the address the TV uses, the server may have no web client, and people with the app on their phone enter the number there.
 - A number that has expired is replaced, and so is the QR code.
-- Beside that are the people the server shows to anyone (`/Users/Public`), for whoever would rather type a password. They have their pictures, or the first letter of their name in the same colour as in "Who's watching?" (PPL-1). When nobody here is on that server in the end, those pictures do not stay on the device.
+- Beside that are the people the server shows to anyone (`/Users/Public`), for whoever would rather type a password. A space before or after a typed name does not count, because the keyboard of a phone puts one after every word it suggests. They have their pictures, or the first letter of their name in the same colour as in "Who's watching?" (PPL-1). When nobody here is on that server in the end, those pictures do not stay on the device.
 - The same kind of QR code stands in About, for the source code.
 
 **Check:** sign in on the TV with the camera of a phone from the couch, once with a browser that is signed in and once with one that is not. Do it again with a Jellyfin app on the phone and the number. On a computer, do it in the browser. Look at the list with someone who has a picture and someone who has none, and at the whole page in the largest size.
@@ -681,7 +681,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 ### TTL-8: trailers
 
 - The page of a title has a button for its trailer. It plays the one on the server, if there is one.
-- Otherwise it opens the first one on YouTube, in the YouTube app of the device or else in its browser. Android TV has the app only. Nothing goes there before someone presses the button. When nothing opens, the client shows a short address to type on a phone.
+- Otherwise it opens the first one on YouTube, in the YouTube app of the device or else in its browser. Android TV has the app only, and opens no other page either. Nothing goes there before someone presses the button. When nothing opens, the client shows a short address to type on a phone.
 - On a device where the client cannot open other apps there is no button, only the address in what the page has to say about the title.
 - Whoever comes back from such a trailer within 15 minutes is not asked for a PIN, or who is watching. When nothing opened, going away counts as usual (PPL-1).
 

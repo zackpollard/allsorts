@@ -236,7 +236,12 @@ class _DeskTextState extends State<DeskText> {
       return TextInputType.none;
     }
 
-    return widget.isPrivate ? TextInputType.visiblePassword : TextInputType.text;
+    if (widget.isPrivate) {
+      return TextInputType.visiblePassword;
+    }
+
+    // As for mail, a keyboard corrects nothing in the name of an account, and puts no space after what it suggests.
+    return widget.autofillHints.contains(AutofillHints.username) ? TextInputType.emailAddress : TextInputType.text;
   }
 
   Widget _text(BuildContext context) => EditableText(

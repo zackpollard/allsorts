@@ -168,9 +168,10 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   /// With no [name] asks for both at once, as people with a keyboard and password managers expect it. Asks again until
-  /// it works, because another try takes a second there.
+  /// it works, because another try takes a second there. What was typed or filled in stays, to be looked at.
   Future<void> _signInAtDesk(String? name) async {
     setState(() => _message = null);
+    var password = '';
     do {
       final typed = await fillIn(
         context,
@@ -181,6 +182,7 @@ class _SignInScreenState extends State<SignInScreen> {
             FormLine(label: t('username'), initial: _typedName, autofillHints: const [AutofillHints.username]),
           FormLine(
             label: t('password_label'),
+            initial: password,
             hint: t('password_none'),
             isSecret: true,
             autofillHints: const [AutofillHints.password],
@@ -195,7 +197,8 @@ class _SignInScreenState extends State<SignInScreen> {
       if (name == null) {
         _typedName = username;
       }
-      await _submit(username, typed.last);
+      password = typed.last;
+      await _submit(username, password);
     } while (mounted && _message != null);
   }
 
@@ -214,13 +217,17 @@ class _SignInScreenState extends State<SignInScreen> {
       if (mounted) {
         setState(() {
           _isBusy = false;
-          _message = _describe(error);
+          _message = _describe(error, name.trim());
         });
       }
     }
   }
 
-  String _describe(Exception error) => switch (error) {
+  String _describe(Exception error, String name) => switch (error) {
+    RequestRejected(isUnauthorized: true) when _services.platform.hasTextInput => t('sign_in_error_check', {
+      'server': widget.server.name,
+      'name': name,
+    }),
     RequestRejected(isUnauthorized: true) => t('sign_in_error_password'),
     RequestRejected(statusCode: 403) => t('sign_in_error_refused'),
     _ => describeError(error),
