@@ -45,6 +45,9 @@ void openItem(BuildContext context, BaseItemDto item, {bool isReplacing = false}
     return;
   }
 
+  if (item.type case BaseItemKind.collectionFolder || BaseItemKind.userView) {
+    SessionScope.of(context).home.lastLibrary.value = item;
+  }
   final navigator = Navigator.of(context);
   final route = pageOf(context, item);
   unawaited(isReplacing ? navigator.pushReplacement(route) : navigator.push(route));
@@ -156,6 +159,7 @@ class _LibraryScreenState extends State<_LibraryScreen> {
     final next = await chooseLibrary(context, _views, open: _view.id);
     if (next != null && mounted) {
       setState(() => _view = _views.firstWhere((view) => view.id == next));
+      SessionScope.of(context).home.lastLibrary.value = _view;
     }
   }
 

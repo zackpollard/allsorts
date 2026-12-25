@@ -1698,6 +1698,17 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** on a phone, open a library of thousands of titles, slide down the letters slowly and quickly, and lift the finger at N. Throw the list, stop it, turn the phone and turn it back. Open a title and go back. Tap the name and choose another library, there again, and go back. Open the filters, tick two genres and "Unwatched", and watch the number: it follows each tick, and an earlier one never comes back. Press it. Do it all on a small phone, on its side, and with the largest texts. The server is asked for the lists that were stayed at, and for none that were passed.
 
+### PHN-26: the search in the hand
+
+- The field stands at the top of the page, with the keyboard of the device from the first moment. The key at its corner is the one for searching.
+- What is found appears while someone types, in rows by kind, what is on TV among them. The name of a row leads to everything of its kind where there is more, here and on every other page of rows.
+- The keyboard goes as soon as somebody scrolls, and a tap into the field brings it back. A button in the field empties it, and so does a second press on Search.
+- Where nothing is typed yet, there are the searches that led somewhere before, and something to pick.
+- It looks everywhere. For whoever comes from a library it can also look in that one alone, and somebody who opens the search from the page of a library begins there. What was typed stays with either.
+- Whoever goes elsewhere and comes back finds what they typed and what was found, without the keyboard over it. With nothing typed the keyboard is there again.
+
+**Check:** on a phone, open the search and type one letter without touching the field first. Type on quickly over a slow line: what is on the page always belongs to what is in the field. Scroll, tap the field, type something that nobody has, and empty it with its button. Open a film from there and go back. Go to Libraries, open one, go back and to the search: it offers that library. Choose it, and Everywhere again. Turn the phone while words are typed. Do it on a small phone and with the largest texts.
+
 ## On an iPhone or iPad
 
 ### IOS-1: starting and leaving

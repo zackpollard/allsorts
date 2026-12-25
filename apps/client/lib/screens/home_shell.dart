@@ -386,6 +386,9 @@ class _TabsState extends State<_Tabs> {
         _index = index;
         _dropPages();
       });
+      if (_libraryOf(_tabs[index]) case final BaseItemDto library) {
+        _session.home.lastLibrary.value = library;
+      }
     }
   }
 
@@ -421,8 +424,10 @@ class _TabsState extends State<_Tabs> {
 
     _change?.cancel();
     _highlighted = index;
-    // A finger finds it as it was, without the keyboard of the device over it.
-    final isLeftAlone = _pages.containsKey(_tabs[index].id) && !_hasKeys;
+    // A finger finds it as it was, without the keyboard of the device over it. A search for nothing has only begun.
+    final _Tab(:id) = _tabs[index];
+    final isLeftAlone =
+        _pages.containsKey(id) && !_hasKeys && (id != _searchId || SearchView.hasTermAt(_pages[id]!.node));
     _show(index);
     if (isLeftAlone) {
       return;
@@ -476,7 +481,9 @@ class _TabsState extends State<_Tabs> {
     }
   }
 
-  bool _isOneOfMany(_Tab tab) => widget.views.length > 1 && widget.views.any((view) => view.id == tab.id);
+  BaseItemDto? _libraryOf(_Tab tab) => widget.views.where((view) => view.id == tab.id).firstOrNull;
+
+  bool _isOneOfMany(_Tab tab) => widget.views.length > 1 && _libraryOf(tab) != null;
 
   Future<void> _changeLibrary(_Tab tab) async {
     final next = await chooseLibrary(context, widget.views, open: tab.id);

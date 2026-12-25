@@ -13,9 +13,11 @@ import '../components/room.dart';
 import '../components/section_column.dart';
 import '../components/text_input.dart';
 import '../components/tv_keyboard.dart';
+import '../components/way_back.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../icons.dart';
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
@@ -65,6 +67,10 @@ class SearchView extends StatefulWidget {
   /// Room for whatever is above.
   final double? top;
 
+  /// Whether something is typed into the one that has this [node].
+  static bool hasTermAt(FocusNode node) =>
+      node.context?.findAncestorStateOfType<_SearchViewState>()?._term.isNotEmpty ?? false;
+
   @override
   State<SearchView> createState() => _SearchViewState();
 }
@@ -101,6 +107,7 @@ class _SearchViewState extends State<SearchView> {
           KeptPage.whenShown(context, shelves.catchUp);
         }
       }),
+      _session.home.lastLibrary.listen((_) => setState(() {})),
       // The row for what the library does not have comes or goes.
       _session.seerr.state.listen((_) => _searched.isEmpty ? null : unawaited(_find(_term))),
     ];
@@ -209,19 +216,33 @@ class _SearchViewState extends State<SearchView> {
   }
 
   bool _onPressAtDesk(RemotePress press) {
+    final hasPlaces = _library != null;
+    final arePlacesBelow = Room.of(context).isNarrow;
     switch (press.key) {
+      case RemoteKey.down when widget.focusNode.hasFocus && hasPlaces && arePlacesBelow:
+        _places.requestFocus();
       case RemoteKey.down when !_results.hasFocus:
         _goToResults();
-      case RemoteKey.up when _results.hasFocus:
-        widget.focusNode.requestFocus();
-      case RemoteKey.right when widget.focusNode.hasFocus && widget.library != null:
+      case RemoteKey.up when _results.hasFocus && hasPlaces && arePlacesBelow:
         _places.requestFocus();
-      case RemoteKey.left when _places.hasFocus:
+      case RemoteKey.up when _results.hasFocus || _places.hasFocus && arePlacesBelow:
+        widget.focusNode.requestFocus();
+      case RemoteKey.right when widget.focusNode.hasFocus && hasPlaces && !arePlacesBelow:
+        _places.requestFocus();
+      case RemoteKey.left when _places.hasFocus && !arePlacesBelow:
         widget.focusNode.requestFocus();
       case _:
         return false;
     }
     return true;
+  }
+
+  /// Whoever scrolls wants to see what was found, and not the keyboard over it.
+  bool _onScroll(ScrollStartNotification scroll) {
+    if (scroll.dragDetails != null && Hands.areFingers(context) && widget.focusNode.hasFocus) {
+      widget.focusNode.unfocus();
+    }
+    return false;
   }
 
   bool _onPress(RemotePress press) {
@@ -245,42 +266,85 @@ class _SearchViewState extends State<SearchView> {
     canFocus: false,
     onPress: _hasTextInput ? _onPressAtDesk : _onPress,
     child: Padding(
-      padding: EdgeInsets.only(top: widget.top ?? Room.of(context).topBar),
+      padding: EdgeInsets.only(top: _top),
       child: _hasTextInput ? _belowField() : _besideKeyboard(),
     ),
   );
 
+  /// A small page has nothing above the field.
+  double get _top {
+    final room = Room.of(context);
+    return room.isTight ? Room.lineTop : widget.top ?? room.topBar;
+  }
+
+  /// The one that someone can look in, besides everywhere.
+  BaseItemDto? get _library =>
+      _search.library ?? widget.library ?? (Room.of(context).isTight ? _session.home.lastLibrary.value : null);
+
   Widget _belowField() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Padding(
-        padding: Room.marginsOf(context),
-        child: Row(
-          spacing: 18,
-          children: [
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _widestField),
-                child: DeskField(
-                  controller: _text,
-                  label: t('search'),
-                  hint: t('search'),
-                  focusNode: widget.focusNode,
-                  onChanged: _onChanged,
-                  onDone: () => unawaited(_findNow()),
-                ),
-              ),
-            ),
-            if (widget.library case final BaseItemDto library) ...[
-              Flexible(child: _placeChoice(library)),
-              const CornerSpace.besideTitle(),
-            ],
-          ],
+      Room.of(context).isNarrow ? _narrowField() : _wideField(),
+      const SizedBox(height: 18),
+      Expanded(
+        child: ClipRect(
+          child: NotificationListener<ScrollStartNotification>(onNotification: _onScroll, child: _panel()),
         ),
       ),
-      const SizedBox(height: 18),
-      Expanded(child: ClipRect(child: _panel())),
     ],
+  );
+
+  Widget _wideField() => Padding(
+    padding: Room.marginsOf(context),
+    child: Row(
+      spacing: 18,
+      children: [
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _widestField),
+            child: _field(),
+          ),
+        ),
+        if (_library case final BaseItemDto library) ...[
+          Flexible(child: _placeChoice(library)),
+          const CornerSpace.besideTitle(),
+        ],
+      ],
+    ),
+  );
+
+  /// On a page of its own it stands beside the arrow.
+  Widget _narrowField() {
+    final arrow = ModalRoute.canPopOf(context)! ? BackArrow.sizeIn(context) : 0.0;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: Room.marginsOf(context).add(EdgeInsetsDirectional.only(start: arrow)),
+          child: Row(
+            children: [
+              Expanded(child: _field()),
+              const CornerSpace.beside(),
+            ],
+          ),
+        ),
+        if (_library case final BaseItemDto library)
+          Padding(
+            padding: Room.marginsOf(context, inset: 20).add(const EdgeInsets.only(top: 6)),
+            child: _placeChoice(library),
+          ),
+      ],
+    );
+  }
+
+  Widget _field() => DeskField(
+    controller: _text,
+    label: t('search'),
+    hint: t('search'),
+    focusNode: widget.focusNode,
+    isSearch: Hands.canTouch(context) || Room.of(context).isTight,
+    onChanged: _onChanged,
+    onDone: () => unawaited(_findNow()),
   );
 
   Widget _besideKeyboard() => Row(
@@ -316,14 +380,20 @@ class _SearchViewState extends State<SearchView> {
     isQuiet: true,
     isOpenEnded: true,
     actions: [
-      for (final place in [library, null])
+      for (final place in Room.of(context).isTight ? [null, library] : [library, null])
         RowAction(
-          label: place?.name ?? t('search_everywhere'),
-          isOn: place == _search.library,
+          label: _describe(place),
+          isOn: place?.id == _search.library?.id,
           onSelect: () => setState(() => _lookIn(place)),
         ),
     ],
   );
+
+  String _describe(BaseItemDto? place) => switch (place?.name) {
+    null => t('search_everywhere'),
+    final String name when Room.of(context).isTight => t('search_in', {'library': name}),
+    final String name => name,
+  };
 
   Widget _panel() => Observe(
     _session.preferences.searches,

@@ -130,6 +130,9 @@ class Home {
   /// Those in [slots] and what someone pinned between them.
   late final rows = HomeRows(preferences: _preferences, slots: slots.length);
 
+  /// The one someone opened last, for whoever goes on from there to search.
+  final lastLibrary = Observable<BaseItemDto?>(null);
+
   List<BaseItemDto>? _views;
   int _attempt = 0;
   String? _arrangement;
