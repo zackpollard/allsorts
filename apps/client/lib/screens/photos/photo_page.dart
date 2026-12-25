@@ -22,6 +22,7 @@ class PhotoPage extends StatelessWidget {
     required this.item,
     required this.loader,
     this.zoom,
+    this.isHeld = false,
     this.problem,
     this.isRushing = false,
   });
@@ -29,6 +30,9 @@ class PhotoPage extends StatelessWidget {
   final BaseItemDto item;
   final PhotoLoader loader;
   final PictureZoom? zoom;
+
+  /// See [ZoomBox.isHeld].
+  final bool isHeld;
 
   /// Why it could not be loaded.
   final PictureProblem? problem;
@@ -47,6 +51,7 @@ class PhotoPage extends StatelessWidget {
       children: [
         ZoomBox(
           zoom: zoom,
+          isHeld: isHeld,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -67,7 +72,7 @@ class PhotoPage extends StatelessWidget {
             ],
           ),
         ),
-        if (item.type == BaseItemKind.video) const Center(child: _PlayMark()),
+        if (item.type == BaseItemKind.video) const Center(child: PlayMark()),
       ],
     );
   }
@@ -115,15 +120,22 @@ class _Missing extends StatelessWidget {
   );
 }
 
-class _PlayMark extends StatelessWidget {
-  const _PlayMark();
+/// In the middle of a video among photos.
+class PlayMark extends StatelessWidget {
+  const PlayMark({super.key});
+
+  static const _icon = 72.0;
+  static const _inset = 20.0;
+
+  /// From its middle to its edge.
+  static const reach = _icon / 2 + _inset;
 
   @override
   Widget build(BuildContext context) => const DecoratedBox(
     decoration: BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
     child: Padding(
-      padding: EdgeInsets.all(20),
-      child: Icon(AppIcons.play, size: 72, color: Palette.text),
+      padding: EdgeInsets.all(_inset),
+      child: Icon(AppIcons.play, size: _icon, color: Palette.text),
     ),
   );
 }

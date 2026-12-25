@@ -78,9 +78,9 @@ enum PhotoOrder {
 
 /// How one person likes to look at photos on this device.
 class PhotoPreferences {
-  PhotoPreferences(KeyValueStore store, String accountId)
+  PhotoPreferences(KeyValueStore store, String accountId, {PhotoOrder initialOrder = PhotoOrder.name})
     : slideSeconds = Setting.number(store, '$accountId/slide_seconds', initial: 5),
-      order = Setting.choice(store, '$accountId/photo_order', PhotoOrder.values, initial: PhotoOrder.name);
+      order = Setting.choice(store, '$accountId/photo_order', PhotoOrder.values, initial: initialOrder);
 
   static const slideChoices = [3, 5, 8, 10, 15, 20, 30, 60];
 

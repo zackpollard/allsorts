@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -5,19 +7,39 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/picture_keeper.dart';
 import '../../constants.dart';
 
+/// What a picture has to fit into, in pixels.
+typedef PhotoBox = ({int width, int height});
+
 /// Gets pictures at the size of the screen. A few stay ready around the one shown.
 class PhotoLoader {
   PhotoLoader(this._client, {required ImageProvider Function(Uri uri) pictureAt}) : _pictureAt = pictureAt;
 
-  static const _screen = (width: 1920, height: 1080);
-  static const _close = (width: 3840, height: 2160);
+  /// How much larger a picture is asked for, to look at closely.
+  static const _closer = 2;
+
+  /// More than this is too much for the memory of a phone, and for some of its screens.
+  static const _most = 4096;
 
   final JellyfinClient _client;
   final ImageProvider Function(Uri uri) _pictureAt;
   final _keeper = PictureKeeper();
 
   /// What is at hand stays so when the server is found at another address.
-  final _pictures = <(Artwork, int), ImageProvider>{};
+  final _pictures = <(Artwork, PhotoBox), ImageProvider>{};
+  PhotoBox _screen = usual;
+
+  /// Of a TV, and of a window on a computer.
+  static const PhotoBox usual = (width: 1920, height: 1080);
+
+  PhotoBox get _close => (width: min(_most, _screen.width * _closer), height: min(_most, _screen.height * _closer));
+
+  /// For a screen of another size, such as that of a phone, or of one that was turned. Returns whether that changes
+  /// anything.
+  bool fit(PhotoBox screen) {
+    final isOther = screen != _screen;
+    _screen = screen;
+    return isOther;
+  }
 
   /// Null when the server has no picture of it.
   ImageProvider? getPicture(BaseItemDto item) => _provide(item, _screen);
@@ -65,12 +87,10 @@ class PhotoLoader {
 
   void dispose() => _keeper.dispose();
 
-  ImageProvider? _provide(BaseItemDto item, ({int width, int height}) size) {
+  ImageProvider? _provide(BaseItemDto item, PhotoBox size) {
     final artwork = item.wide;
     return artwork == null
         ? null
-        : _pictures[(artwork, size.width)] ??= _pictureAt(
-            artwork.uriWithin(_client, width: size.width, height: size.height),
-          );
+        : _pictures[(artwork, size)] ??= _pictureAt(artwork.uriWithin(_client, width: size.width, height: size.height));
   }
 }

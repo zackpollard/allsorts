@@ -12,6 +12,9 @@ enum PageWay {
   /// From below, as what plays does. It can be pulled down as well.
   below,
 
+  /// From nowhere, but it can be pulled down, as a photo can.
+  over,
+
   /// From nowhere. A page that fills the screen stays where it is, because a video cannot be moved about with it.
   none,
 }
@@ -28,8 +31,11 @@ class PageChange<T> extends PageRoute<T> with PulledRoute<T> {
   final PageWay way;
   final Widget page;
 
+  /// Whether a finger has moved it on its way. Only that takes it anywhere with [PageWay.over].
+  bool _isPulled = false;
+
   @override
-  Axis get axis => way == PageWay.below ? Axis.vertical : Axis.horizontal;
+  Axis get axis => way == PageWay.below || way == PageWay.over ? Axis.vertical : Axis.horizontal;
 
   @override
   bool get moves => way != PageWay.none && PulledRoute.canMoveIn(navigator!.context);
@@ -51,6 +57,18 @@ class PageChange<T> extends PageRoute<T> with PulledRoute<T> {
   bool canTransitionTo(TransitionRoute<dynamic> next) => next is PageChange && next.way == PageWay.side;
 
   @override
+  void pull(double share) {
+    _isPulled = true;
+    super.pull(share);
+  }
+
+  @override
+  bool didPop(T? result) {
+    _isPulled = _isPulled && !controller!.isCompleted;
+    return super.didPop(result);
+  }
+
+  @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) => page;
 
   @override
@@ -60,7 +78,7 @@ class PageChange<T> extends PageRoute<T> with PulledRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (!moves) {
+    if (!moves || way == PageWay.over && !_isPulled) {
       return FadeTransition(opacity: animation, child: child);
     }
 

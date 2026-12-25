@@ -183,6 +183,34 @@ class _WithWayBackState extends State<WithWayBack> {
   );
 }
 
+/// The way back over something that fills the screen and shows it by itself. A mouse always has it, and a finger only while
+/// it [isNeeded], because it would lie on the picture. Belongs into a [Stack].
+class PassingArrow extends StatelessWidget {
+  const PassingArrow({super.key, required this.isNeeded});
+
+  final bool isNeeded;
+
+  @override
+  Widget build(BuildContext context) {
+    final hands = Hands.of(context);
+    if (hands == null) {
+      return const SizedBox.shrink();
+    }
+
+    final (:start, :top) = BackArrow.placeIn(context);
+    final edges = WithinEdges.of(context);
+    return PositionedDirectional(
+      start: start + edges.start,
+      top: top + edges.top,
+      child: Observe(
+        hands.inUse,
+        builder: (context, hand) =>
+            hand == Hand.mouse || hand == Hand.finger && isNeeded ? const BackArrow() : const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
 /// The arrow, lit while it [isOn].
 class BackSign extends StatelessWidget {
   const BackSign({super.key, required this.size, required this.isOn, this.isBare = false, this.isDown = false});

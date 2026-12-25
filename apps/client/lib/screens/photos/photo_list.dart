@@ -12,8 +12,11 @@ import '../../components/option_menu.dart';
 import '../../components/pull_to_load.dart';
 import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
+import '../../components/spoken_heading.dart';
+import '../../components/tabbed_view.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -21,6 +24,8 @@ import '../item_menu.dart';
 import '../open_item.dart';
 import '../play_item.dart';
 import '../screen_corner.dart';
+import '../under_title.dart';
+import 'day_grid.dart';
 import 'photo_grid.dart';
 import 'photo_viewer.dart';
 
@@ -168,7 +173,9 @@ class _PhotoListState extends State<PhotoList> {
 
   void _open(int index) {
     final item = _items![index]!;
-    if (item.type == BaseItemKind.photo) {
+    // Under a finger a video is one of the pictures of its folder, and plays between them.
+    final isAmongPhotos = _isInHand && widget.kinds.isEmpty && item.type == BaseItemKind.video;
+    if (item.type == BaseItemKind.photo || isAmongPhotos) {
       unawaited(_look(item, index));
     } else if (item.isPhotoFolder) {
       unawaited(Navigator.of(context).push(screenRoute<void>(PhotoFolderScreen(folder: item))));
@@ -219,6 +226,7 @@ class _PhotoListState extends State<PhotoList> {
     ],
     RowAction(
       label: '${t('sort')}: ${t('photo_order_${_photos.preferences.order.value.name}')}',
+      word: t('photo_order_${_photos.preferences.order.value.name}'),
       onSelect: () => unawaited(_chooseOrder()),
     ),
     RowAction(
@@ -241,38 +249,94 @@ class _PhotoListState extends State<PhotoList> {
     return true;
   }
 
+  /// Whether the photos go from edge to edge, with everything else as the head of their list.
+  bool get _isInHand => Hands.of(context) != null && (Hands.canTouch(context) || Room.of(context).isTight);
+
+  /// Whether the list goes by when a picture was taken.
+  bool get _isByTime => switch (_photos.preferences.order.value) {
+    PhotoOrder.oldest || PhotoOrder.newest => true,
+    _ => false,
+  };
+
   @override
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
     onPress: _onPress,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(height: widget.top),
+    child: _isInHand ? TitleCount(_items?.total, child: _buildInHand()) : _buildOnTv(),
+  );
+
+  Widget _buildInHand() {
+    final items = _items;
+    if (items == null || items.total == 0) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHead(),
+          Expanded(child: _content()),
+        ],
+      );
+    }
+
+    return PullToLoad(
+      onLoad: _renew,
+      child: DayGrid(
+        items: items,
+        hasDays: _isByTime,
+        index: _index,
+        focusNode: _gridNode,
+        onHighlight: (index) => setState(() => _index = index),
+        onSelect: _open,
+        onHold: (index) => unawaited(showItemMenu(context, items[index]!)),
+        head: _buildHead(),
+      ),
+    );
+  }
+
+  Widget _buildHead() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(height: widget.top),
+      if (widget.title case final String title)
         Padding(
-          padding: Room.marginsOf(context),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: OverflowBar(
-                  spacing: 26,
-                  overflowSpacing: 12,
-                  children: [
-                    if (widget.title case final String title)
-                      Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ButtonRow(focusNode: _headerNode, actions: _actions()),
-                  ],
-                ),
-              ),
-              if (widget.title != null) const CornerSpace.besideTitle(),
-            ],
+          padding: Room.marginsOf(context).copyWith(bottom: 12),
+          child: SpokenHeading(
+            child: Text(title, style: TextStyles.title, maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
         ),
-        const SizedBox(height: 12),
-        Expanded(child: _content()),
-      ],
-    ),
+      ToolLine(
+        child: ButtonRow(focusNode: _headerNode, inset: 12, actions: _actions()),
+      ),
+      const SizedBox(height: 10),
+    ],
+  );
+
+  Widget _buildOnTv() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(height: widget.top),
+      Padding(
+        padding: Room.marginsOf(context),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: OverflowBar(
+                spacing: 26,
+                overflowSpacing: 12,
+                children: [
+                  if (widget.title case final String title)
+                    Text(title, style: TextStyles.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ButtonRow(focusNode: _headerNode, actions: _actions()),
+                ],
+              ),
+            ),
+            if (widget.title != null) const CornerSpace.besideTitle(),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Expanded(child: _content()),
+    ],
   );
 
   Widget _content() {

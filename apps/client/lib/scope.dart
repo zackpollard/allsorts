@@ -462,7 +462,16 @@ class Session {
     logger: _services.logger,
   );
 
-  late final photos = Photos(client: client, library: library, preferences: PhotoPreferences(settings, account.id));
+  late final photos = Photos(
+    client: client,
+    library: library,
+    // A hand gets at the last ones by themselves, as in every other app with photos on the same device.
+    preferences: PhotoPreferences(
+      settings,
+      account.id,
+      initialOrder: _services.platform.atHand.value.touch ? PhotoOrder.newest : PhotoOrder.name,
+    ),
+  );
 
   late final books = Books(
     client: client,

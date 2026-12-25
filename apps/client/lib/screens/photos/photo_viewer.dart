@@ -9,7 +9,9 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
+import '../../components/page_change.dart';
 import '../../components/page_clicks.dart';
+import '../../components/page_hand.dart';
 import '../../components/page_turner.dart';
 import '../../components/picture_keeper.dart';
 import '../../components/sight_listener.dart';
@@ -20,10 +22,13 @@ import '../../components/zoom_hint.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/front_screen.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../input/tab_stops.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../player/screen_hold.dart';
 import 'photo_controls.dart';
 import 'photo_info.dart';
 import 'photo_loader.dart';
@@ -39,9 +44,12 @@ Future<void> openPhotos(
   BaseItemDto? first,
   bool isRunning = false,
   ValueChanged<int>? onMove,
-}) => Navigator.of(
-  context,
-).push(screenRoute(PhotoViewer(load: load, first: first, isRunning: isRunning, onMove: onMove), hasCorner: false));
+}) =>
+    Navigator.of(context).push(photoRoute(PhotoViewer(load: load, first: first, isRunning: isRunning, onMove: onMove)));
+
+/// Fills the screen, and a finger pulls it down again. The way back is only there with everything else that lies over a
+/// picture, so the viewer has it.
+Route<void> photoRoute(PhotoViewer viewer) => screenRoute(viewer, hasCorner: false, hasArrow: false, way: PageWay.over);
 
 class PhotoViewer extends StatefulWidget {
   const PhotoViewer({super.key, required this.load, this.first, this.isRunning = false, this.onMove});
@@ -92,7 +100,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   int _direction = 1;
   PictureZoom? _zoom;
-  _Overlay _overlay = _Overlay.caption;
+  bool _isZoomHeld = false;
+  late _Overlay _overlay = _isInHand ? _Overlay.none : _Overlay.caption;
+  late final _hold = ScreenHold(ServicesScope.of(context).platform.screenCare);
   late bool _isRunning = widget.isRunning;
 
   /// The slideshow goes on once the video is over.
@@ -121,6 +131,9 @@ class _PhotoViewerState extends State<PhotoViewer> {
   /// A slideshow does not send its videos to another device or a group. There it shows just their picture.
   bool get _isShownVideo => _canPlay && _session.player.director == null;
 
+  /// With fingers there is nothing over a picture until one of them asks for it.
+  bool get _isInHand => Hands.canTouch(context);
+
   /// No menu or video is over it, and the app is in view.
   bool get _isInFront {
     final state = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
@@ -133,13 +146,31 @@ class _PhotoViewerState extends State<PhotoViewer> {
     final player = _session.player;
     _stops = [player.state.listen((_) => _onPlayer()), player.playback.state.listen((_) => _onPlayer())];
     _sight = SightListener(ServicesScope.of(context).platform, onShow: () => _loader.renew(context));
-    _hideSoon();
+    if (_overlay != _Overlay.none) {
+      _hideSoon();
+    }
     unawaited(_find());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final screen = MediaQuery.sizeOf(context);
+    _zoom = _zoom?.turned(screenWidth: screen.width, screenHeight: screen.height);
+    if (_isInHand && _loader.fit(_measureScreen()) && _reel != null) {
+      unawaited(_arrive());
+    }
+  }
+
+  PhotoBox _measureScreen() {
+    final Size(:width, :height) = View.of(context).physicalSize;
+    return (width: width.round(), height: height.round());
   }
 
   @override
   void dispose() {
     _attempt++;
+    _hold.giveBack();
     for (final stop in _stops) {
       stop();
     }
@@ -358,6 +389,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
   }
 
   void _showCaption() {
+    if (_isInHand) {
+      return;
+    }
+
     if (_overlay == _Overlay.none) {
       setState(() => _overlay = _Overlay.caption);
     }
@@ -366,7 +401,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
 
   void _showButtons() {
     setState(() => _overlay = _Overlay.buttons);
-    _hideSoon();
+    // A finger takes them away as it brought them.
+    if (!Hands.areFingers(context) || _isRunning) {
+      _hideSoon();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _buttons.requestFocus());
   }
 
@@ -478,6 +516,41 @@ class _PhotoViewerState extends State<PhotoViewer> {
     _loader.dropCloser(_item!);
   }
 
+  /// What fingers can make larger. Null for a video, and while the picture is not there.
+  PictureZoom? get _zoomInHand {
+    final item = _item;
+    final size = item == null || _isVideo || _isRushing ? null : _loader.getSize(item);
+    return size == null ? null : _zoom ?? _newZoom(size);
+  }
+
+  void _onZoom(PictureZoom zoom, {required bool isHeld}) {
+    _next?.cancel();
+    setState(() {
+      _isRunning = false;
+      _zoom = zoom;
+      _isZoomHeld = isHeld;
+    });
+    if (!zoom.isClose && !isHeld) {
+      _loader.dropCloser(_item!);
+    }
+  }
+
+  /// The mark of a video plays it. Everything else on a picture only shows what there is to do, or takes that away.
+  void _onTap(Offset place) {
+    if (FrontScreen.notePress(context, at: _placeOnScreen(place), isTyping: false) || _item == null) {
+      return;
+    }
+
+    final isOnMark = (place - context.size!.center(Offset.zero)).distance <= PlayMark.reach;
+    if (_canPlay && isOnMark) {
+      return _play();
+    }
+
+    _overlay == _Overlay.buttons ? _hideOverlay() : _showButtons();
+  }
+
+  Offset _placeOnScreen(Offset place) => (context.findRenderObject()! as RenderBox).localToGlobal(place);
+
   Future<void> _toggleFavorite() async {
     final item = _item!;
     final isFavorite = !_isFavorite(item);
@@ -525,7 +598,8 @@ class _PhotoViewerState extends State<PhotoViewer> {
         icon: _isRunning ? AppIcons.pause : AppIcons.slideshow,
         onSelect: () => _setRunning(isRunning: !_isRunning),
       ),
-    if (!_isVideo) RowAction(label: t('zoom'), icon: AppIcons.zoomIn, onSelect: _zoomCloser),
+    // Fingers do that by themselves.
+    if (!_isVideo && !_isInHand) RowAction(label: t('zoom'), icon: AppIcons.zoomIn, onSelect: _zoomCloser),
     RowAction(
       label: t('favorite'),
       icon: _isFavorite(item) ? AppIcons.favorite : AppIcons.favoriteBorder,
@@ -616,6 +690,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
   Widget build(BuildContext context) {
     final item = _item;
     final isClose = _zoom?.isClose ?? false;
+    _hold.showBars(isOn: _overlay == _Overlay.buttons || item == null);
     return StayAwake(
       isActive: _isRunning && !_isHeldUp && (_reel?.total ?? 0) > 1,
       child: BackForKeys(
@@ -637,22 +712,10 @@ class _PhotoViewerState extends State<PhotoViewer> {
                 if (item != null)
                   PageClicks(
                     onPress: _onClick,
-                    onTurn: (direction) => _move(direction, const RemotePress(RemoteKey.right, isRepeat: false)),
-                    onHold: _zoomCloser,
+                    onTurn: _turnBy,
+                    onHold: _isInHand ? null : _zoomCloser,
                     isBusy: _overlay == _Overlay.buttons,
-                    child: PageTurner(
-                      direction: _direction,
-                      textDirection: Directionality.of(context),
-                      isAnimated: !_isRushing,
-                      child: PhotoPage(
-                        key: ValueKey(item.id),
-                        item: item,
-                        loader: _loader,
-                        zoom: _zoom,
-                        problem: _problem,
-                        isRushing: _isRushing,
-                      ),
-                    ),
+                    child: _isInHand ? _buildInHand(item) : _buildPages(item),
                   ),
                 if (item == null && _failure != null)
                   ErrorPanel.of(_failure!, focusNode: _tryAgain, onRetry: _retry)
@@ -660,7 +723,7 @@ class _PhotoViewerState extends State<PhotoViewer> {
                   Center(child: Text(t('library_empty'), style: TextStyles.heading))
                 else if (item == null && !_isRushing)
                   const Center(child: Spinner(size: 64)),
-                if (isClose)
+                if (isClose && !_isInHand)
                   const ZoomHint()
                 else if (item != null && _overlay != _Overlay.none || _isRushing)
                   PhotoControls(
@@ -671,12 +734,58 @@ class _PhotoViewerState extends State<PhotoViewer> {
                     onPress: _hideSoon,
                     actions: item != null && _overlay == _Overlay.buttons ? _actions(item) : null,
                   ),
+                PassingArrow(isNeeded: _overlay == _Overlay.buttons || item == null),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  void _turnBy(int direction) => _move(direction, const RemotePress(RemoteKey.right, isRepeat: false));
+
+  Widget _buildPages(BaseItemDto item) => PageTurner(
+    direction: _direction,
+    textDirection: Directionality.of(context),
+    isAnimated: !_isRushing,
+    child: _buildPage(item),
+  );
+
+  Widget _buildInHand(BaseItemDto item) => PageHand(
+    id: item.id!,
+    direction: _direction,
+    textDirection: Directionality.of(context),
+    isAnimated: !_isRushing,
+    zoom: _zoomInHand,
+    onZoom: _onZoom,
+    onTurn: (direction) async => _turnBy(direction),
+    onTap: _onTap,
+    pageAt: (step) => step == 0 ? _buildPage(item) : _buildBeside(step),
+  );
+
+  Widget _buildPage(BaseItemDto item) => PhotoPage(
+    key: ValueKey(item.id),
+    item: item,
+    loader: _loader,
+    zoom: _zoom,
+    isHeld: _isZoomHeld,
+    problem: _problem,
+    isRushing: _isRushing,
+  );
+
+  /// The picture before or after this one, for a finger that pulls it in.
+  Widget? _buildBeside(int step) {
+    final reel = _reel;
+    final place = (reel?.position.value ?? 0) + step;
+    if (reel == null || place < 0 || place >= reel.total) {
+      return null;
+    }
+
+    return switch (reel.at(place)) {
+      final BaseItemDto item => PhotoPage(key: ValueKey(item.id), item: item, loader: _loader),
+      null => Center(key: ValueKey(place), child: const Spinner(size: 64)),
+    };
   }
 
   void _retry() {

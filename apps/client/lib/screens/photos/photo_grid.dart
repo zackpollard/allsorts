@@ -182,7 +182,7 @@ class _PhotoGridState extends State<PhotoGrid> {
 
 /// One picture, video or folder.
 class PhotoTile extends StatelessWidget {
-  const PhotoTile({super.key, required this.item, required this.isFocused});
+  const PhotoTile({super.key, required this.item, required this.isFocused, this.isTight = false});
 
   static const height = 140.0;
 
@@ -193,19 +193,23 @@ class PhotoTile extends StatelessWidget {
   final BaseItemDto? item;
   final bool isFocused;
 
+  /// Whether it is one of many small ones close together. It only says there that something is a video.
+  final bool isTight;
+
   @override
   Widget build(BuildContext context) => Kept(looks: (item, isFocused), builder: _tile);
 
   Widget _tile() {
     final item = this.item;
+    final radius = isTight ? _tightRadius : _radius;
     return Semantics(
       label: item?.name,
       selected: isFocused,
       child: FocusFrame(
         isFocused: isFocused,
-        radius: _radius,
+        radius: radius,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(_radius),
+          borderRadius: BorderRadius.circular(radius),
           child: item == null
               ? const ColoredBox(color: Palette.surface, child: SizedBox.expand())
               : Stack(fit: StackFit.expand, children: _layers(item)),
@@ -215,6 +219,7 @@ class PhotoTile extends StatelessWidget {
   }
 
   static const _radius = 6.0;
+  static const _tightRadius = 4.0;
 
   List<Widget> _layers(BaseItemDto item) {
     final isFolder = item.isPhotoFolder;
@@ -228,15 +233,35 @@ class PhotoTile extends StatelessWidget {
         icon: isFolder ? AppIcons.folder : (isVideo ? AppIcons.movie : AppIcons.photo),
       ),
       if (item.isFavorite)
-        const Positioned(top: 7, right: 7, child: Icon(AppIcons.favorite, size: 18, color: Palette.accent)),
+        Positioned(
+          top: isTight ? null : 7,
+          bottom: isTight ? 6 : null,
+          right: isTight ? 6 : 7,
+          child: const Icon(AppIcons.favorite, size: 18, color: Palette.accent),
+        ),
       if (isFolder)
         _Strip(icon: AppIcons.folder, text: item.name ?? '')
+      else if (isVideo && isTight)
+        const Positioned(top: 5, right: 5, child: _VideoSign())
       else if (isVideo)
         _Strip(icon: AppIcons.play, text: item.runtime == null ? '' : formatClock(item.runtime!)),
       if (item.progress case final double progress)
         Positioned(left: 0, right: 0, bottom: 0, child: ProgressLine(progress: progress, height: 4)),
     ];
   }
+}
+
+class _VideoSign extends StatelessWidget {
+  const _VideoSign();
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
+    child: Padding(
+      padding: EdgeInsets.all(3),
+      child: Icon(AppIcons.play, size: 18, color: Palette.text),
+    ),
+  );
 }
 
 /// A line of text at the bottom of a picture.

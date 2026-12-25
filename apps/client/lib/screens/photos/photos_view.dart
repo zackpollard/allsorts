@@ -37,6 +37,7 @@ class PhotosView extends StatelessWidget {
         ViewTab(
           id: id,
           label: label,
+          hasTools: true,
           builder: (node) =>
               PhotoList(parentId: view.id!, kinds: [?_kinds[id]], isRecursive: _kinds[id] != null, focusNode: node),
         ),
