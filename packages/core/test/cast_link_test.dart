@@ -781,6 +781,22 @@ void main() {
       expect(ctx.remote.queue.value.index, 2);
     });
 
+    for (final millis in [300, 700]) {
+      check('ends a title once for the server when somebody presses twice within $millis ms', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a', 'b', 'c', 'd']);
+
+        unawaited(ctx.remote.next());
+        await ctx.time.pass(Duration(milliseconds: millis));
+        unawaited(ctx.remote.next());
+        await ctx.time.pass(second * 6);
+
+        expect(ctx.page.itemId, 'c');
+        expect(ctx.stops, ['a']);
+        expect(ctx.conversions, isNot(contains('run-1')));
+      });
+    }
+
     check('jumps with everything sent once more', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b', 'c']);

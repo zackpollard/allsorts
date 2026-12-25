@@ -141,6 +141,9 @@ class CastPlaying {
   /// Whether we may have missed some of it, so that what is on may have come long ago.
   bool isBehind = true;
 
+  /// Whether the server hears that this is over, from the page or by [refusedStop].
+  bool isStopTold = false;
+
   /// Where the film begins that the server makes for it. The player counts from there.
   Duration _offset = Duration.zero;
 
@@ -218,6 +221,7 @@ class CastPlaying {
     itemId = address = sourceId = conversion = refusal = null;
     audioIndex = subtitleIndex = null;
     texts = const [];
+    isStopTold = false;
     place = item = null;
     start = _offset = Duration.zero;
   }
@@ -242,10 +246,16 @@ class CastPlaying {
   void _hearStop(Json state) {
     final CastPlaying(:itemId, :sourceId, :conversion) = this;
     final ticks = state['PositionTicks'];
-    final isRefused = state['ItemId'] == '' || (ticks is! int && phase == CastPhase.idle);
-    if (itemId != null && ticks is num && ticks.isFinite && isRefused) {
+    if (itemId == null || ticks is! num || !ticks.isFinite) {
+      return;
+    }
+
+    final isOver = phase == CastPhase.idle;
+    final isRefused = state['ItemId'] == '' || (ticks is! int && isOver);
+    if (isRefused) {
       refusedStop = CastStop(itemId: itemId, place: ticks.round().ticks, sourceId: sourceId, conversion: conversion);
     }
+    isStopTold |= isOver || isRefused;
   }
 
   void _hearPage(Json state, Object? item) {
