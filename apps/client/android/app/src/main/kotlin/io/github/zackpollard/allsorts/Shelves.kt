@@ -4,8 +4,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import android.provider.MediaStore
 import android.util.LruCache
@@ -31,9 +29,6 @@ private const val ROOT = "root"
 
 /** How many of the entries that were shown last still have a name here when somebody chooses one. */
 private const val KNOWN = 1_000
-
-/** When to say what is wrong. Media3 takes that back at once, and of two states that quick Android often passes on only the last. */
-private val TELL_AT_MS = listOf(0L, 500L)
 
 /** Why Dart had nothing to show or to play, by a name of `MediaProblem`, with a sentence for whoever drives. */
 class NoAnswer(val problem: String, val sentence: String) : Exception(sentence)
@@ -65,7 +60,7 @@ open class Shelves(private val app: Context, private val outside: Outside) : Med
     /** The places that somebody has looked into. */
     private val opened = mutableSetOf<String>()
 
-    private val main = Handler(Looper.getMainLooper())
+    private val telling = Telling(app)
 
     /** What was looked for last, because Media3 asks how much there is before it asks for it. */
     private var search: Pair<String, ListenableFuture<List<MediaItem>>>? = null
@@ -107,9 +102,9 @@ open class Shelves(private val app: Context, private val outside: Outside) : Med
     }
 
     /** Why there is nothing to hear. A car shows it for a moment. */
-    fun tell(session: MediaSession, why: NoAnswer) = TELL_AT_MS.forEach { main.postDelayed({ session.sendError(sayWhy(why)) }, it) }
+    fun tell(session: MediaSession, why: NoAnswer) = telling.tell(session, sayWhy(why))
 
-    fun close() = main.removeCallbacksAndMessages(null)
+    fun close() = telling.stop()
 
     override fun onGetChildren(
         session: MediaLibrarySession,
