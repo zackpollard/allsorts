@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/option_menu.dart';
 import 'package:client/screens/guest_sheet.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -228,6 +229,29 @@ void main() {
 
     expect(await result, isTrue);
     expect(find.text('Amy is signed in on Bedroom TV'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('has somebody to choose with large texts on a phone on its side', (tester) async {
+    final ctx = await GuestContext.withGuests(
+      tester,
+      here: ['amy', 'ben'],
+      withPin: {'amy'},
+      phone: const Size(844, 390),
+      edges: const EdgeInsets.fromLTRB(59, 0, 59, 21),
+      textScale: 2,
+    );
+    await ctx.openSheet(places: 2);
+    await ctx.shoot('guests-low');
+
+    await ctx.tap('Amy');
+    expect(ctx.ticked, isEmpty);
+    await ctx.tap('Amy');
+    await tester.scrollUntilVisible(
+      find.textContaining('PINs stay on this phone').hitTestable(),
+      40,
+      scrollable: find.byType(Scrollable).last,
+    );
     await ctx.finish();
   });
 

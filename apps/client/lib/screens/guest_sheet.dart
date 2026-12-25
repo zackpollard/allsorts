@@ -10,6 +10,7 @@ import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
 import '../components/panel.dart';
+import '../components/room.dart';
 import '../components/section_column.dart';
 import '../components/sheet.dart';
 import '../components/single_stop.dart';
@@ -204,21 +205,25 @@ class _GuestSheetState extends State<_GuestSheet> {
           isOpenEnded: true,
           sections: [
             for (final account in _letting.here) _buildPerson(account),
-            if (others.isNotEmpty)
-              Section.flowing(
-                id: 'others',
-                canFocus: false,
-                builder: (_, {required isAutofocused}) => Padding(
-                  padding: const EdgeInsets.fromLTRB(OptionRow.inset, 16, OptionRow.inset, 4),
-                  child: Text(t('guests_others'), style: TextStyles.small),
-                ),
-              ),
+            if (_hasPin && Room.of(context).isLow) _buildLine('pins', _buildNote(t('guests_pin_stays'))),
+            if (others.isNotEmpty) _buildLine('others', Text(t('guests_others'), style: TextStyles.small)),
             for (final account in others) _buildPerson(account),
           ],
         ),
       ),
     ),
   );
+
+  static Section _buildLine(String id, Widget line) => Section.flowing(
+    id: id,
+    canFocus: false,
+    builder: (_, {required isAutofocused}) =>
+        Padding(padding: const EdgeInsets.fromLTRB(OptionRow.inset, 16, OptionRow.inset, 4), child: line),
+  );
+
+  static Widget _buildNote(String text) => Semantics(liveRegion: true, child: Text(text, style: TextStyles.small));
+
+  bool get _hasPin => _chosen.any((account) => account.pin != null);
 
   Section _buildPerson(Account account) => optionSection(
     Option(
@@ -236,22 +241,19 @@ class _GuestSheetState extends State<_GuestSheet> {
     onSelect: () => unawaited(_toggle(account)),
   );
 
-  /// What is worth knowing about those who were chosen, and the one thing to do with them.
+  /// What is worth knowing about those who were chosen, and the one thing to do with them. A low page has room for no
+  /// more than a line above that, so what they are told about PINs scrolls with them there.
   Widget _buildFoot() {
-    final note = switch (_chosen) {
+    final note = switch (_hasPin && !Room.of(context).isLow) {
       _ when _isFull => plural('guests_most', _letting.places),
-      final chosen when chosen.any((account) => account.pin != null) => t('guests_pin_stays'),
-      _ => null,
+      true => t('guests_pin_stays'),
+      false => null,
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (note != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-            child: Semantics(liveRegion: true, child: Text(note, style: TextStyles.small)),
-          ),
+        if (note != null) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 10), child: _buildNote(note)),
         SingleStop(
           focusNode: _button,
           isAutofocused: _chosen.isNotEmpty,

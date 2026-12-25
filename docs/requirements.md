@@ -1864,7 +1864,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-34: letting in several people
 
 - After a code was read, a sheet asks who is to be signed in on that device, by its name. It lists the people on this phone who are on its server. Whoever is watching is ticked already, or the only one there is. When an administrator has chosen somebody on the page before ("For Ben"), it is that person instead, or nobody while they have a PIN to enter here. A tap ticks somebody or takes that back, and one button at the foot says how many: "Sign in 3 people".
-- Whoever has a PIN here enters it when they are ticked, except for the one who is watching. It stays on this phone, and the sheet says that nobody is asked for one on the other device.
+- Whoever has a PIN here enters it when they are ticked, except for the one who is watching. It stays on this phone, and the sheet says that nobody is asked for one on the other device. On a low page that scrolls with the people, so that there is always somebody to choose in sight.
 - Below them are "Others on this server" when one of those people is an administrator: everybody the server knows. An administrator with a PIN has to have entered it for that, unless they are watching.
 - Everybody gets a sign-in of their own. As many fit at once as the code has numbers, six, and the sheet says so when somebody ticks more. With a code that has one number, the next tick takes the place of the first.
 - When somebody was not let in, a message says who and why. The others are in, and those who are not stay ticked for another try. Whoever goes back instead is told who is in. When all numbers were used or have run out, it says that and closes, because the other device shows a new code.
