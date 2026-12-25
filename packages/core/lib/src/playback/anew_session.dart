@@ -8,6 +8,10 @@ abstract class AnewSession implements PlayerSession {
   /// Opens the video from [place] on, or from the last place before it where it can begin. Says which that is.
   Future<({PlayerSession session, Duration start})> openAt(Duration place);
 
+  /// What the player means by the beginning of what is open, which is at [start]. It said [before] there, and [now] as soon
+  /// as it went on.
+  Duration findOrigin({required Duration before, required Duration now, required Duration start}) => before;
+
   final _events = StreamController<PlayerEvent>.broadcast();
   PlayerSession? _inner;
   StreamSubscription<PlayerEvent>? _innerEvents;
@@ -21,8 +25,9 @@ abstract class AnewSession implements PlayerSession {
   Duration _base = Duration.zero;
   Duration _origin = Duration.zero;
 
-  /// Whether nothing of it was played yet.
+  /// Whether nothing of it was played yet, and whether the clock did not go on yet.
   bool _isFresh = false;
+  bool _isClockNew = false;
 
   @override
   Stream<PlayerEvent> get events => _events.stream;
@@ -63,8 +68,14 @@ abstract class AnewSession implements PlayerSession {
 
   @override
   Future<Duration> getPosition() async {
-    final (base, origin) = (_base, _origin);
-    return base + await _requireInner().getPosition() - origin;
+    final (base, origin, inner) = (_base, _origin, _requireInner());
+    final now = await inner.getPosition();
+    if (!_isClockNew || !_isPlaying || now == origin || inner != _inner) {
+      return base + now - origin;
+    }
+
+    _isClockNew = false;
+    return base + now - (_origin = findOrigin(before: origin, now: now, start: base));
   }
 
   @override
@@ -115,6 +126,7 @@ abstract class AnewSession implements PlayerSession {
   Future<void> _replace(Duration place) async {
     final old = _inner;
     _inner = null;
+    _isClockNew = false;
     unawaited(_innerEvents?.cancel());
     await old?.close();
     _requireOpen();
@@ -139,7 +151,7 @@ abstract class AnewSession implements PlayerSession {
     }
     _origin = await inner.getPosition();
     _base = start;
-    _isFresh = true;
+    _isFresh = _isClockNew = true;
   }
 
   void _onEvent(PlayerEvent event) {

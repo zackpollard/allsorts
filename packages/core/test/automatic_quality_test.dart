@@ -181,8 +181,15 @@ void main() {
   });
 
   group('on a TV, whose player is opened again and begins every list at its beginning', () {
-    LineBench newSut(LineShape shape, {required double bitrate, double length = 1200, double? work}) => LineBench(
+    LineBench newSut(
+      LineShape shape, {
+      required double bitrate,
+      double length = 1200,
+      double? work,
+      double Function(double second) findClock = countFromList,
+    }) => LineBench(
       shape,
+      findClock: findClock,
       bitrate: (bitrate * _mbit).round(),
       length: length,
       work: work,
@@ -344,6 +351,27 @@ void main() {
 
       expect(places.single.inSeconds, inInclusiveRange(38, 50));
       expect((sut.asked.length, report.changes), (2, 1));
+    });
+
+    test('a film goes on where it was when the player counts in the time of the film as soon as it plays', () async {
+      final sut = newSut(slowTo(3.5), bitrate: 6.5, findClock: (begins) => begins);
+      final places = <int>[];
+
+      final report = await sut.watch(
+        minutes: 5,
+        onStep: (second) => second % 200 == 40 ? places.add(sut.playback.position.value.inSeconds) : null,
+      );
+
+      expect((report.stops, report.changes), (0, 1));
+      expect(places.last - places.first, inInclusiveRange(196, 200));
+    });
+
+    test('a film is not sent back when nobody knows what the player counts from', () async {
+      final sut = newSut(slowTo(3.5), bitrate: 6.5, findClock: (_) => 10);
+
+      final report = await sut.watch(minutes: 5);
+
+      expect((report.stops, report.changes), (0, 1));
     });
 
     test('away from home a film goes over in time as well', () async {

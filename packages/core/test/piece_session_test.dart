@@ -36,6 +36,27 @@ void main() {
     expect(player.current.log, isNot(contains(startsWith('seek'))));
   });
 
+  for (final (what, before, now) in [
+    ('from the beginning of its list', 0, 1),
+    ('in the time of the video', 6, 7),
+    ('in the time of the video as soon as it plays', 0, 7),
+    ('from the beginning of its list as soon as it plays', 6, 1),
+  ]) {
+    test('knows where it is when the player counts $what', () async {
+      final sut = newSut();
+      player.onOpen = (session) => session.position = _second * before;
+      await sut.prepare(start: _second * 6);
+      await sut.play();
+      expect(await sut.getPosition(), _second * 6);
+
+      player.current.position = _second * now;
+
+      expect(await sut.getPosition(), _second * 7);
+      player.current.position += _second;
+      expect(await sut.getPosition(), _second * 8);
+    });
+  }
+
   test('leaves the player alone when it is sent to where it begins', () async {
     final sut = newSut();
     await sut.prepare(start: _second * 4);
