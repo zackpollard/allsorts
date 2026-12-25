@@ -202,7 +202,7 @@ ItemAction? downloadAction(BuildContext context, BaseItemDto item) => switch (Se
     label: t('download'),
     word: t('download'),
     icon: AppIcons.download,
-    onSelect: () => take(context, item),
+    onSelect: () => take(context, [item]),
   ),
   _ => null,
 };

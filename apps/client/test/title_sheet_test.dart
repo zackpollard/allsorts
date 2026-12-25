@@ -184,7 +184,7 @@ void main() {
   group('to take along', () {
     final asked = <String?>[];
     setUp(asked.clear);
-    void prepare(TestContext ctx) => ctx.services.takeAlong = (_, item) => asked.add(item.id);
+    void prepare(TestContext ctx) => ctx.services.takeAlong = (_, items) => asked.add(items.single.id);
 
     testWidgets('has a tile in the sheet and on the page', (tester) async {
       final ctx = await _open(tester, _series, prepare: prepare);

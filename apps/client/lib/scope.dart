@@ -80,9 +80,9 @@ class Services {
   final ApiSocketConnector socketConnector;
   final FileReader files;
 
-  /// Asks how someone wants to take a title along on this device, and sees to it. Null where nothing does that yet, and
-  /// then nobody is offered it.
-  void Function(BuildContext context, BaseItemDto item)? takeAlong;
+  /// Asks how someone wants to take titles along on this device, and sees to it. There are several where people chose them
+  /// in a list. Null where nothing does that yet, and then nobody is offered it.
+  void Function(BuildContext context, List<BaseItemDto> items)? takeAlong;
 
   /// Null in a copy for development, which nobody replaces with a release.
   final ReleasePage? releases;
