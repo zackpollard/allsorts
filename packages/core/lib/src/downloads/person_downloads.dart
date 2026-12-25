@@ -216,7 +216,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     );
   }
 
-  /// Asks the server what there is to take. Throws [ApiException].
+  /// How long the rest of [wish] takes, or null while nobody can tell.
+  Duration? getTimeLeft(DownloadWish wish) {
+    final (:received, :total, here: _, count: _, phase: _, problem: _) = sumUp(wish);
+    return _downloads.getTimeLeft(wish.titles.map(_nameOf), missing: total - received);
+  }
+
+  /// Asks the server what there is to take. Throws [ApiException] and [PlaceGone].
   Future<DownloadOffer> look(BaseItemDto item, DownloadKind kind) async {
     final finder = _newFinder();
     final titles = await finder.getTitles(item, kind);

@@ -464,6 +464,36 @@ void main() {
     expect(ctx.of().sumUp(wishOf('film')).phase, FetchPhase.done);
   });
 
+  test('says how long the rest takes once it has come for a while', () async {
+    home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 4000);
+    final fetcher = _Recorder([]);
+    ctx
+      ..fetcher = fetcher
+      ..downloads = ctx.newDownloads();
+    await ctx.open();
+    await ctx.take('film');
+    Duration? left() => ctx.of().getTimeLeft(wishOf('film'));
+    Future<void> come(int received, {FetchPhase phase = FetchPhase.running}) async {
+      await ctx.time.pass(const Duration(seconds: 2));
+      fetcher.told.add(FetchReport(name: 'srv-film.mkv', phase: phase, received: received, total: 4000));
+    }
+
+    await come(0);
+    await come(200);
+    expect(left(), isNull);
+    await come(400);
+    expect(left(), const Duration(seconds: 36));
+
+    // Slower for long enough that nothing else counts.
+    for (var received = 410; received <= 600; received += 10) {
+      await come(received);
+    }
+    expect(left(), const Duration(seconds: 680));
+
+    await come(600, phase: FetchPhase.waiting);
+    expect(left(), isNull);
+  });
+
   test('a film that one of two people has wait comes for the other', () async {
     home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000);
     await begin(people: ['ann', 'ben']);

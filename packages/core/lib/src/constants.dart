@@ -909,6 +909,10 @@ const growingListPause = Duration(seconds: 1);
 /// How often to say how much of a file is there.
 const fetchReportInterval = Duration(milliseconds: 500);
 
+/// Over how long the speed of a file is taken, and how long it has to have come before anybody is told of it.
+const fetchPaceSpan = Duration(seconds: 20);
+const fetchPaceLeast = Duration(seconds: 3);
+
 /// How long to wait before a file is tried again: twice as long each time.
 const fetchFirstPause = Duration(seconds: 30);
 const fetchLongestPause = Duration(hours: 1);

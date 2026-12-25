@@ -73,6 +73,9 @@ class Downloads {
   final _present = <String, int>{};
   final _reports = <String, FetchReport>{};
 
+  /// How much there was of each file that comes right now, over the last [fetchPaceSpan].
+  final _pace = <String, List<({DateTime at, int received})>>{};
+
   /// Changes with what is here, or meant to be.
   final revision = Observable(0);
 
@@ -226,6 +229,7 @@ class Downloads {
     final others = _present.keys.where((name) => !named.contains(name) && !name.endsWith(unfinishedEnding)).toList();
     others.forEach(_present.remove);
     _reports.removeWhere((name, _) => !named.contains(name));
+    _pace.removeWhere((name, _) => !named.contains(name));
     return others;
   }
 
@@ -372,6 +376,37 @@ class Downloads {
     for (final account in _accounts.all.value) {
       await of(account).refresh();
     }
+  }
+
+  /// How long the rest of these files takes when they go on as they do. Null while nobody can tell.
+  Duration? getTimeLeft(Iterable<String> names, {required int missing}) {
+    final speed = names.map(_speedOf).fold(0.0, (sum, speed) => sum + speed);
+    return speed <= 0 ? null : Duration(milliseconds: (missing / speed).round());
+  }
+
+  /// In bytes a millisecond.
+  double _speedOf(String name) {
+    final pace = _pace[name];
+    if (pace == null) {
+      return 0;
+    }
+
+    final span = pace.last.at.difference(pace.first.at);
+    return span < fetchPaceLeast ? 0 : (pace.last.received - pace.first.received) / span.inMilliseconds;
+  }
+
+  void _notePace(FetchReport report) {
+    final pace = _pace[report.name] ?? [];
+    final isGoingOn = pace.isEmpty || report.received >= pace.last.received;
+    if (report.phase != FetchPhase.running || !isGoingOn) {
+      _pace.remove(report.name);
+      return;
+    }
+
+    final now = _now();
+    _pace[report.name] = pace
+      ..removeWhere((mark) => now.difference(mark.at) > fetchPaceSpan)
+      ..add((at: now, received: report.received));
   }
 
   void _note(FetchReport report) {
