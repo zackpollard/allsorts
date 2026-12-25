@@ -8,7 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/edges.dart';
 import '../../components/observe.dart';
-import '../../components/option_menu.dart';
+import '../../components/panel.dart';
 import '../../components/pressable.dart';
 import '../../components/row_pull.dart';
 import '../../components/row_taking.dart';
@@ -26,52 +26,73 @@ import 'song_list.dart';
 
 /// The queue as a sheet, or at the side of a page that is wide enough for that. It goes away with the last song.
 Future<void> showQueue(BuildContext context) {
-  final player = SessionScope.of(context).player;
-  return showPanel<void>(
-    context,
-    title: null,
-    builder: (context) => QueuePanel(
-      player: player,
-      onSelect: (entry) => unawaited(player.goTo(entry)),
-      titleStyle: TextStyles.title,
-      isPassing: true,
-    ),
-    foot: (_) => const _QueueFoot(),
-  );
+  return Navigator.of(context).push(OverRoute((_) => const _QueueSheet(), from: context));
 }
 
-/// What can be done with all of it.
-class _QueueFoot extends StatelessWidget {
-  const _QueueFoot();
+class _QueueSheet extends StatefulWidget {
+  const _QueueSheet();
 
   @override
-  Widget build(BuildContext context) {
-    final PlayQueue queue = SessionScope.of(context).player.queue;
-    return Observe(
-      queue.state,
-      builder: (context, state) => ButtonRow(
-        kind: RowKind.tiles,
-        actions: [
-          if (state.current?.item.isSong ?? false) ...[
-            RowAction(
-              label: t('shuffle'),
-              icon: AppIcons.shuffle,
-              isOn: state.isShuffled,
-              onSelect: queue.toggleShuffle,
-            ),
-            RowAction(
-              id: 'repeat',
-              label: describeRepeat(state.repeat).label,
-              word: t('repeat'),
-              icon: describeRepeat(state.repeat).icon,
-              isOn: state.repeat != RepeatMode.repeatNone,
-              onSelect: () => queue.setRepeat(state.repeat.after),
-            ),
-          ],
-          for (final action in wholeQueueActions(context)) action.toButton(),
-        ],
+  State<_QueueSheet> createState() => _QueueSheetState();
+}
+
+class _QueueSheetState extends State<_QueueSheet> {
+  late final QueuePlayer _player = SessionScope.of(context).player;
+  final _songs = FocusNode();
+  final _foot = FocusNode();
+
+  @override
+  void dispose() {
+    _songs.dispose();
+    _foot.dispose();
+    super.dispose();
+  }
+
+  bool _onPress(RemotePress press) {
+    final next = switch (press.key) {
+      RemoteKey.down when _songs.hasFocus && _foot.context != null => _foot,
+      RemoteKey.up when _foot.hasFocus => _songs,
+      _ => null,
+    };
+    next?.requestFocus();
+    return next != null;
+  }
+
+  @override
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: _onPress,
+    child: Panel(
+      title: null,
+      foot: Observe(_player.queue.state, builder: _buildFoot),
+      child: QueuePanel(
+        player: _player,
+        focusNode: _songs,
+        onSelect: (entry) => unawaited(_player.goTo(entry)),
+        titleStyle: TextStyles.title,
+        isPassing: true,
       ),
-    );
+    ),
+  );
+
+  /// What can be done with all of it. That is nothing for the last file of a book.
+  Widget _buildFoot(BuildContext context, QueueState state) {
+    final PlayQueue queue = _player.queue;
+    final actions = [
+      if (state.current?.item.isSong ?? false) ...[
+        RowAction(label: t('shuffle'), icon: AppIcons.shuffle, isOn: state.isShuffled, onSelect: queue.toggleShuffle),
+        RowAction(
+          id: 'repeat',
+          label: describeRepeat(state.repeat).label,
+          word: t('repeat'),
+          icon: describeRepeat(state.repeat).icon,
+          isOn: state.repeat != RepeatMode.repeatNone,
+          onSelect: () => queue.setRepeat(state.repeat.after),
+        ),
+      ],
+      for (final action in wholeQueueActions(context)) action.toButton(),
+    ];
+    return actions.isEmpty ? const SizedBox() : ButtonRow(kind: RowKind.tiles, focusNode: _foot, actions: actions);
   }
 }
 
@@ -104,7 +125,7 @@ class QueuePanel extends StatefulWidget {
   final VoidCallback? onLeave;
   final TextStyle? titleStyle;
 
-  /// Whether it lies over the page, and closes once nothing plays.
+  /// Whether it is an [OverRoute] over the page. Then it takes the remote at once, and leaves when nothing plays any more.
   final bool isPassing;
 
   @override
@@ -350,7 +371,7 @@ class _QueuePanelState extends State<QueuePanel> {
       playingIndex: _indexOf(queue.current?.id),
       movingIndex: _movingId == null ? null : _movingIndex,
       focusNode: _focusNode,
-      isAutofocused: widget.focusNode == null,
+      isAutofocused: widget.focusNode == null || widget.isPassing,
       isFitted: widget.isPassing,
       onPress: _onPress,
       onSelect: (index) => widget.onSelect(_entries[index]),

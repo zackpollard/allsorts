@@ -522,6 +522,38 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has its foot below its last song for keys as well, and its songs above that', (tester) async {
+      final ctx = await _listen(tester);
+      await _openQueue(ctx);
+      QueueState queue() => ctx.session.player.queue.state.value;
+
+      await ctx.press([down, down]);
+      expect(focusedSong(tester), 'Song 3');
+      await ctx.press([down]);
+      expect(focusedSong(tester), isNull);
+      await ctx.press([select]);
+      expect(queue().isShuffled, isTrue);
+      await ctx.press([select, up]);
+      expect(queue().isShuffled, isFalse);
+
+      expect(focusedSong(tester), 'Song 1');
+      await ctx.finish();
+    });
+
+    testWidgets('has nothing below it for keys once only one file of a book is left', (tester) async {
+      final ctx = await _listen(tester, songs: 2, extra: {'Type': 'AudioBook'});
+      await _openQueue(ctx);
+      await ctx.press([down, down, right]);
+
+      await ctx.press([select]);
+      expect(_queue(ctx), ['1']);
+      expect(focusedSong(tester), 'Song 1');
+      await ctx.press([down]);
+
+      expect(focusedSong(tester), 'Song 1');
+      await ctx.finish();
+    });
+
     testWidgets('of hundreds of songs has only those in sight, and begins at the one that plays', (tester) async {
       final ctx = TestContext(tester, MusicServer(songs: 300).all());
       await ctx.start(phone: _phone, edges: _edges);

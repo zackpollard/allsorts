@@ -1619,7 +1619,8 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A song that is pulled by its grip goes to another place, and the others make room. What plays next changes only once it is let go. When another song begins meanwhile, the one under the finger stays there.
 - A song pulled to a side leaves the queue. For seven seconds a word brings it back to where it was, also in the order it has without Shuffle. Once it was shuffled anew meanwhile, it comes anywhere after the song that plays. The song that plays cannot be pulled out.
 - A tap plays a song, and its three dots or holding open its menu.
-- At the foot are Shuffle, Repeat, saving it as a playlist, and clearing it. The song that plays goes on through all of them.
+- At the foot are Shuffle, Repeat, saving it as a playlist, and clearing it. The song that plays goes on through all of them. With keys they come below the last song.
+- It goes away with the last song. Whatever was opened from it since, such as the page of an artist or the line for the name of a playlist, stays.
 - In a group (watching together) the group decides. A song that was pulled out comes back until the group has let it go, and no word promises to undo that.
 - With hundreds of songs it opens and scrolls as quickly as with ten.
 
