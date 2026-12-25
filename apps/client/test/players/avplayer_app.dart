@@ -107,15 +107,15 @@ Future<void> _try() async {
     });
 
     test('shows a film before it has gathered much of it, and goes elsewhere in it as soon while it rests', () async {
-      // Left alone, a real device would take longer than these limits: it first gathers a minute of the film.
+      // Left alone, a real device would take longer than this: it first gathers a minute of the film.
       server.pace = 800 * 1000;
       final session = await open('long.mp4', start: const Duration(seconds: 69)).timeout(const Duration(seconds: 6));
-
-      final buffered = (await session.getArrival()).buffered;
-      await session.seek(const Duration(seconds: 128)).timeout(const Duration(seconds: 4));
-
       // A simulated one gathers nearly 7 seconds.
-      expect(buffered, lessThan(const Duration(milliseconds: 5500)));
+      expect((await session.getArrival()).buffered, lessThan(const Duration(milliseconds: 5500)));
+
+      // Over a quick line it would be there soon enough either way. Left alone, it takes 7 seconds over this one.
+      server.pace = 200 * 1000;
+      await session.seek(const Duration(seconds: 128)).timeout(const Duration(seconds: 4));
     });
 
     test('can be told anything while it still gets a picture ready', () async {
