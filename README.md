@@ -78,6 +78,8 @@ There is no download for it yet. `tool/build_windows.sh` makes it. This is how a
 2. Open it. Windows says "Windows protected your PC", because nobody paid for a certificate that it knows. Press "More info", then "Run anyway".
 3. Press Install. It is only for you, so nobody asks for the password of an administrator, and nothing else is installed. Allsorts is in the start menu after that.
 
+If you made the certificate of your server yourself, add the authority behind it to Windows first. If Allsorts was open then, close it and open it again: it reads those of Windows only when it starts.
+
 The app says when a new version is there, and opens the page to download it from. Install it the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. If Allsorts is open then, Setup has one page more, on which Next closes it. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
 
 If you would rather install nothing, take `allsorts-<version>-windows-x64.zip`, extract all of it to wherever you like, and open `allsorts.exe` in there. The same warning comes once.
