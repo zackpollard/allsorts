@@ -444,6 +444,23 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('are lit where the list ends before their films are at its top', (tester) async {
+      final ctx = await open(tester, films: 78);
+
+      for (final letter in ['Y', 'Z']) {
+        await ctx.fingers.tap(placeOfLetter(tester, letter));
+        await ctx.settle();
+
+        expect(lit(tester), letter);
+      }
+      await ctx.fingers.pull(const Offset(150, 400), const Offset(150, 430));
+      await ctx.settle();
+
+      expect(lit(tester), firstRow(ctx).last[0]);
+      expect(lit(tester), isNot('Z'));
+      await ctx.finish();
+    });
+
     testWidgets('show the one under the finger, and take the list along', (tester) async {
       final ctx = await open(tester);
       final large = find.byWidgetPredicate((widget) => widget is Text && widget.style == _large);

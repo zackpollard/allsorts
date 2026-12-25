@@ -63,8 +63,7 @@ class ItemGrid extends StatefulWidget {
   final RowAction? emptyAction;
   final ValueChanged<BaseItemDto>? onHighlight;
 
-  /// Told what the first row in sight ends with, for whoever says how far the list is. A place that someone went to can be
-  /// anywhere in that row.
+  /// Told where the list is: at the title that someone went to, and otherwise at what the first row in sight ends with.
   final ValueChanged<BaseItemDto>? onPlace;
 
   /// Stands above the cards and scrolls away with them. The remote gets there through whoever shows it.
@@ -111,6 +110,10 @@ class ItemGridState extends State<ItemGrid> {
 
   /// Whether keys brought that into sight, away from the highlight.
   bool _isAtHead = false;
+
+  /// Whether someone went to the highlighted item with [goTo], and nobody moved on since. Near its end, the list does not
+  /// go as far as to begin with that.
+  bool _isAtGoal = false;
 
   /// The highlighted item, to find it again when the list changes around it.
   String? _id;
@@ -167,6 +170,7 @@ class ItemGridState extends State<ItemGrid> {
       if (widget.items.total == null) {
         _index = 0;
         _id = null;
+        _isAtGoal = false;
         _listKey = UniqueKey();
       }
       _listen();
@@ -223,7 +227,7 @@ class ItemGridState extends State<ItemGrid> {
     }
 
     final row = max(0, ((_scroll.offset - _firstRow) / _rowExtent).round());
-    final item = widget.items[min((row + 1) * _columns, _total) - 1];
+    final item = widget.items[_isAtGoal ? _index : min((row + 1) * _columns, _total) - 1];
     if (item != null) {
       widget.onPlace!(item);
     }
@@ -322,18 +326,19 @@ class ItemGridState extends State<ItemGrid> {
     final moves = ++_moves;
     final index = await place;
     if (mounted && moves == _moves && _total > 0) {
-      _highlight(index.clamp(0, _total - 1), duration: Duration.zero);
+      _highlight(index.clamp(0, _total - 1), duration: Duration.zero, isGoal: true);
       _tellPlace();
     }
   }
 
-  void _highlight(int index, {Duration duration = scrollDuration, bool isPointed = false}) {
+  void _highlight(int index, {Duration duration = scrollDuration, bool isPointed = false, bool isGoal = false}) {
     if (isPointed && index == _index) {
       return;
     }
 
     _moves++;
     _isAtHead = false;
+    _isAtGoal = isGoal;
     setState(() => _index = index);
     _id = widget.items[index]?.id;
     unawaited(widget.items.visit(index));
@@ -344,7 +349,7 @@ class ItemGridState extends State<ItemGrid> {
   }
 
   void _stayInSight() {
-    _isAtHead = false;
+    _isAtHead = _isAtGoal = false;
     final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _firstRow + _top);
     _highlight(min(row * _columns + _index % _columns, max(0, _total - 1)), isPointed: true);
   }
