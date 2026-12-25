@@ -233,7 +233,7 @@ class _SettingsViewState extends State<SettingsView> {
                   : _find(context, names);
               return ListHead(
                 head: _buildHead(isEmpty: rows.isEmpty),
-                child: SettingList(focusNode: widget.focusNode, rows: rows),
+                child: SettingList(focusNode: widget.focusNode, rows: rows, search: _typed.text),
               );
             },
           ),

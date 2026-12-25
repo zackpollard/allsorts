@@ -106,6 +106,57 @@ void main() {
       await ctx.finish();
     });
 
+    for (final (name, phone, first, words) in [
+      ('all pages', const Size(360, 640), '', ['p', 'pl', 'pla']),
+      ('what was found', phoneSize, 'playback', ['p', 'pl', 'sub']),
+    ]) {
+      testWidgets('begins at its field again when other words are typed after $name was looked through', (
+        tester,
+      ) async {
+        final ctx = await openAllSettings(tester, phone: phone);
+        final field = tester.getRect(find.byType(DeskField));
+        await search(ctx, first);
+        final (low, high) = (Offset(200, phone.height - 280), const Offset(200, 160));
+        await ctx.fingers.pull(low, high);
+        await ctx.settle();
+        await ctx.fingers.pull(high, low + const Offset(0, 100));
+        await ctx.settle();
+        expect(tester.getRect(find.byType(DeskField)), field);
+        tester.view.viewInsets = FakeViewPadding(bottom: phone.height * 0.4);
+
+        for (final typed in words) {
+          await ctx.fingers.tap(field.center);
+          tester.testTextInput.enterText(typed);
+          for (var frame = 0; frame < 5; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(tester.getRect(find.byType(DeskField)), field, reason: '$typed, frame $frame');
+          }
+          expect(
+            ctx.rows.first,
+            typed == 'sub'
+                ? 'Subtitles'
+                : typed == 'p'
+                ? 'Profile'
+                : 'Playback',
+          );
+        }
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('begins at its field again when a setting that was found was changed before', (tester) async {
+      final ctx = await openAllSettings(tester);
+      final field = tester.getRect(find.byType(DeskField));
+      await search(ctx, 'playback');
+      await ctx.tapRow('Offer the next episode before the end');
+
+      await search(ctx, 'pl');
+
+      expect(find.byType(DeskField), findsOneWidget);
+      expect(tester.getRect(find.byType(DeskField)), field);
+      await ctx.finish();
+    });
+
     testWidgets('shows the same lines when the phone is turned and texts are so large that they go on anew', (
       tester,
     ) async {
@@ -121,6 +172,24 @@ void main() {
       await ctx.settle();
 
       expect(ctx.rows, contains(label));
+      await ctx.finish();
+    });
+
+    testWidgets('begins at its first line for keys that were on others before', (tester) async {
+      final ctx = await openAllSettings(tester, phone: tabletSize);
+      ctx.services.hands!.useKeys();
+      await ctx.settle();
+      await ctx.press([up]);
+      tester.testTextInput.enterText('playback');
+      await ctx.settle();
+      await ctx.press([down, down, up, up]);
+
+      tester.testTextInput.enterText('p');
+      await ctx.settle();
+      expect(ctx.rows.take(2), ['Profile', 'Playback']);
+      await ctx.press([down]);
+
+      expect(ctx.isHighlighted('Profile'), isTrue);
       await ctx.finish();
     });
 

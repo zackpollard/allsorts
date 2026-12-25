@@ -88,6 +88,7 @@ class OptionList<T> extends StatefulWidget {
     this.focusNode,
     this.isAutofocused = false,
     this.rowHeight = defaultRowHeight,
+    this.search,
   });
 
   static const defaultRowHeight = 62.0;
@@ -103,6 +104,9 @@ class OptionList<T> extends StatefulWidget {
   final FocusNode? focusNode;
   final bool isAutofocused;
   final double rowHeight;
+
+  /// What was typed, where these are what was found. With other words the list begins anew.
+  final String? search;
 
   @override
   State<OptionList<T>> createState() => _OptionListState<T>();
@@ -161,6 +165,10 @@ class _OptionListState<T> extends State<OptionList<T>> {
   void didUpdateWidget(OptionList<T> old) {
     super.didUpdateWidget(old);
     _measure();
+    if (widget.search != old.search) {
+      _hasMoved = false;
+      _scroll.beginAnew();
+    }
     final before = _index;
     // Someone who has not moved yet is offered the choice in force, or whatever comes first now.
     _index = _hasMoved
