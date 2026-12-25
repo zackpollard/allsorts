@@ -164,6 +164,7 @@ void main() {
         link: ServerLink(
           client: ctx.session.client,
           events: ctx.session.events,
+          news: SessionNews(events: ctx.session.events),
           userId: ctx.session.account.userId,
           session: session,
           steady: () => Duration.zero,

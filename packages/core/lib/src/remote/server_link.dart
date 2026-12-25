@@ -8,28 +8,29 @@ import '../playback/playback.dart';
 import '../ports.dart';
 import '../realtime/server_events.dart';
 import 'remote_link.dart';
+import 'session_news.dart';
 
 /// To an app that is signed in to the server, which passes everything on.
 class ServerLink implements RemoteLink {
   ServerLink({
     required JellyfinClient client,
     required ServerEvents events,
+    required SessionNews news,
     required String userId,
     required SessionInfoDto session,
     required Duration Function() steady,
     required Logger logger,
   }) : _client = client,
        _events = events,
+       _news = news,
        _userId = userId,
        _session = session,
        _steady = steady,
        _logger = logger;
 
-  /// The server sends at once what is new, but not more than once a second.
-  static const _messageTimes = '0,1000';
-
   final JellyfinClient _client;
   final ServerEvents _events;
+  final SessionNews _news;
   final String _userId;
   final Duration Function() _steady;
   final Logger _logger;
@@ -51,17 +52,12 @@ class ServerLink implements RemoteLink {
   void follow({required RemoteListener onTold, required void Function(RemotePlayerProblem problem) onProblem}) {
     _onTold = onTold;
     _onProblem = onProblem;
-    final sessions = _events.on(SessionMessageType.sessions).listen(_onSessions);
     final looks = Timer.periodic(remoteLookInterval, (_) => _isTold ? null : unawaited(_look()));
     _stops = [
-      () => unawaited(sessions.cancel()),
+      _news.listen((sessions) => _isTold = _receive(sessions)),
       looks.cancel,
-      _events.isConnected.listen((isConnected) {
-        _isTold = false;
-        isConnected ? _listen() : null;
-      }),
+      _events.isConnected.listen((_) => _isTold = false),
     ];
-    _listen();
   }
 
   @override
@@ -74,16 +70,6 @@ class ServerLink implements RemoteLink {
       stop();
     }
     _stops = const [];
-    _events.send(SessionMessageType.sessionsStop);
-  }
-
-  void _listen() => _events.send(SessionMessageType.sessionsStart, _messageTimes);
-
-  void _onSessions(ServerEvent event) {
-    final data = event.data;
-    if (data is List<Object?>) {
-      _isTold = _receive([for (final session in data.whereType<Map<String, Object?>>()) SessionInfoDto(session)]);
-    }
   }
 
   bool _receive(List<SessionInfoDto> sessions) {

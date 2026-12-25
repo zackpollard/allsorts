@@ -15,6 +15,7 @@ import 'casts.dart';
 import 'remote_link.dart';
 import 'remote_player.dart';
 import 'server_link.dart';
+import 'session_news.dart';
 
 class RemoteDeviceNotice {
   const RemoteDeviceNotice(this.problem, {required this.name});
@@ -58,6 +59,7 @@ class RemoteDevices {
 
   /// Null where nothing plays on Chromecasts from here.
   final Casts? _casts;
+  late final _news = SessionNews(events: _events);
 
   /// How it goes with a Chromecast that was chosen, from the first moment on, and what went wrong with it. Null when none
   /// is under way or in use.
@@ -118,6 +120,7 @@ class RemoteDevices {
     final link = ServerLink(
       client: _client,
       events: _events,
+      news: _news,
       userId: _userId,
       session: device,
       steady: _steady,
