@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -14,6 +15,7 @@ import '../playback/device_profile.dart';
 import '../playback/title_copy.dart';
 import '../playback/titles_here.dart';
 import '../playback/track_memory.dart';
+import '../portions.dart';
 import '../ports.dart';
 import '../same_json.dart';
 import 'copy_maker.dart';
@@ -36,6 +38,21 @@ class DownloadOffer {
     this.holder,
     this.parents = const [],
   });
+
+  /// Several, to be shown as one before each is added by itself. A title that is in two of them counts once.
+  factory DownloadOffer.sumUp(List<DownloadOffer> offers) => switch (offers) {
+    [final only] => only,
+    _ => DownloadOffer(
+      kind: DownloadKind.whole,
+      titles: [
+        ...{
+          for (final offer in offers)
+            for (final title in offer.titles) title.item.id: title,
+        }.values,
+      ],
+      room: offers.map((offer) => offer.room).reduce(min),
+    ),
+  };
 
   final DownloadKind kind;
   final List<OfferedTitle> titles;
@@ -270,6 +287,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       parents: await finder.getParents(titles, holder: holder),
     );
   }
+
+  /// The same for several things that somebody chose at once.
+  Future<List<DownloadOffer>> lookAll(List<BaseItemDto> items) async => [
+    for (final some in portionsOf(items, copiesAskedAtOnce))
+      ...await Future.wait([for (final item in some) look(item, DownloadKind.of(item))]),
+  ];
 
   /// Asks the server for copies of what does not play here. [isEachFile] is for when someone may choose among several of
   /// one title. Otherwise the one that plays is enough. [audioIndex] is for one whose sound is known already.

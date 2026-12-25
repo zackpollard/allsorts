@@ -1,7 +1,21 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../library/item_abilities.dart';
+
 /// What someone wants on this device: one title, all of something, or always the next episodes of a series.
-enum DownloadKind { title, whole, next }
+enum DownloadKind {
+  title,
+  whole,
+  next;
+
+  /// What it is for [item] when nobody chooses. Of a series only one season comes as a whole, and there is none to name.
+  static DownloadKind of(BaseItemDto item) => switch (item.type) {
+    BaseItemKind.series => next,
+    BaseItemKind.season || BaseItemKind.musicAlbum || BaseItemKind.playlist => whole,
+    BaseItemKind.audioBook when item.isHolder => whole,
+    _ => title,
+  };
+}
 
 /// Something that one person wants on this device, with all that their pages show of it. So these can be drawn without
 /// the server.

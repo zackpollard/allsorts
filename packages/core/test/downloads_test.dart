@@ -129,6 +129,27 @@ void main() {
       expect(ctx.of().wishes, hasLength(1));
     });
 
+    test('says of several things together what they would take, each title once', () async {
+      home
+        ..addSeries(episodes: 4, bytes: 1000)
+        ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 500)
+        ..mark('s1e1', {'Played': true});
+      final chosen = [
+        for (final id in ['film', 'series', 's1e2']) BaseItemDto(home.items[id]!),
+      ];
+      final offers = await ctx.run(() => ctx.of().lookAll(chosen));
+      expect(offers.map((offer) => (offer.kind, offer.titles.length)), [
+        (DownloadKind.title, 1),
+        (DownloadKind.next, 3),
+        (DownloadKind.title, 1),
+      ]);
+
+      final all = DownloadOffer.sumUp(offers);
+      expect(all.titles.map((title) => title.item.id), ['film', 's1e2', 's1e3', 's1e4']);
+      expect((all.size, all.room, all.isAllowed), (3500, offers.first.room, true));
+      expect(DownloadOffer.sumUp([offers.first]), offers.first);
+    });
+
     test('leaves out of a season what does not play here', () async {
       home
         ..addSeries(episodes: 2)
