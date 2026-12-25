@@ -12,6 +12,7 @@ import 'cast_address.dart';
 import 'cast_link.dart';
 import 'cast_news.dart';
 import 'cast_page.dart';
+import 'cast_server.dart';
 import 'cast_sign_in.dart';
 import 'cast_stage.dart';
 import 'remote_link.dart';
@@ -115,6 +116,7 @@ class Casts {
     required Logger logger,
   }) : _client = client,
        _account = account,
+       _server = CastServer(client: client, userId: account.userId, logger: logger),
        _signIn = signIn,
        _address = address,
        _store = store,
@@ -125,11 +127,9 @@ class Casts {
        _steady = steady,
        _logger = logger;
 
-  /// What the page calls itself at the server.
-  static const _pageClient = 'Chromecast';
-
   final JellyfinClient _client;
   final Account _account;
+  final CastServer _server;
   final CastSignIn _signIn;
   final CastAddress _address;
   final KeyValueStore _store;
@@ -209,7 +209,7 @@ class Casts {
       }
 
       // In another network there may be another device at its address.
-      final isOver = await _isOn() == false;
+      final isOver = await _server.isOn() == false;
       _letIn = isOver && !link.isLeft ? cast : _letIn;
     } on CastException catch (error) {
       _logger.debug('Could not get back to the Chromecast: $error');
@@ -269,9 +269,7 @@ class Casts {
         onChanged: onChanged,
         logger: _logger,
       ),
-      // Nobody waits for a server that does not answer.
-      isReported: (itemId) async => await _isOn(itemId) != true,
-      findRate: _findRate,
+      server: _server,
       onStep: (step) => _tell(link, cast, step: step),
       onTrouble: (trouble) => _tell(link, cast, trouble: trouble),
       // One that took too long to leave has lost its place to another.
@@ -388,33 +386,6 @@ class Casts {
       return finding == ProofFinding.genuine || finding == ProofFinding.outdated ? null : finding.name;
     } on CastRefused catch (error) {
       return '$error';
-    }
-  }
-
-  /// Whether something plays on a Chromecast for this person, or just the title with [itemId], as far as the server
-  /// knows. Null when it does not answer.
-  Future<bool?> _isOn([String? itemId]) async {
-    try {
-      final sessions = await _client.session.getSessions();
-      final titles = sessions
-          .where((session) => session.client == _pageClient && session.userId == _account.userId)
-          .map((session) => session.nowPlayingItem?.id)
-          .nonNulls;
-      return itemId == null ? titles.isNotEmpty : titles.contains(itemId);
-    } on ApiException catch (error) {
-      _logger.debug('Could not ask the server what plays on the Chromecast: $error');
-      return null;
-    }
-  }
-
-  /// How many bits per second a version of a title has. Null when the server does not say.
-  Future<int?> _findRate(String itemId, {String? sourceId}) async {
-    try {
-      final sources = (await _client.library.getItem(itemId: itemId)).mediaSources;
-      return sources.where((source) => source.id == sourceId).firstOrNull?.bitrate;
-    } on ApiException catch (error) {
-      _logger.debug('Could not ask the server how large a film is: $error');
-      return null;
     }
   }
 

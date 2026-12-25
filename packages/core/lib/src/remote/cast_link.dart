@@ -11,6 +11,7 @@ import '../playback/player.dart';
 import '../ports.dart';
 import 'cast_news.dart';
 import 'cast_page.dart';
+import 'cast_server.dart';
 import 'cast_stage.dart';
 import 'remote_link.dart';
 
@@ -55,9 +56,8 @@ class _Film {
 ///
 /// The page is told what to play and does the rest with the server itself, so it plays on without us.
 class CastLink implements RemoteLink {
-  /// [isReported] asks the server whether it knows that a title does not play there any more, and [findRate] how many
-  /// bits per second a version of a title has. [onLeft] hears that the device is let go of, and whether it is done with:
-  /// nothing plays there that was sent from here.
+  /// [onLeft] hears that the device is let go of, and whether it is done with: nothing plays there that was sent from
+  /// here.
   CastLink({
     required this.device,
     required CastStage Function({
@@ -65,16 +65,14 @@ class CastLink implements RemoteLink {
       required void Function(CastChange change) onChanged,
     })
     openStage,
-    required Future<bool> Function(String itemId) isReported,
-    required Future<int?> Function(String itemId, {String? sourceId}) findRate,
+    required CastServer server,
     required void Function(CastStep step) onStep,
     required void Function(CastTrouble trouble) onTrouble,
     required void Function(List<BaseItemDto> items) onSent,
     required Future<void> Function({required bool isDone}) onLeft,
     required Duration Function() steady,
     required Logger logger,
-  }) : _isReported = isReported,
-       _findRate = findRate,
+  }) : _server = server,
        _onStep = onStep,
        _onTrouble = onTrouble,
        _onSent = onSent,
@@ -94,8 +92,7 @@ class CastLink implements RemoteLink {
   ];
 
   final CastNeighbour device;
-  final Future<bool> Function(String itemId) _isReported;
-  final Future<int?> Function(String itemId, {String? sourceId}) _findRate;
+  final CastServer _server;
   final void Function(CastStep step) _onStep;
   final void Function(CastTrouble trouble) _onTrouble;
   final void Function(List<BaseItemDto> items) _onSent;
@@ -664,7 +661,7 @@ class CastLink implements RemoteLink {
     }
 
     final tracks = _tracksOf(film);
-    final rate = await _findRate(_items[film.index].id!, sourceId: tracks.sourceId);
+    final rate = await _server.findRate(_items[film.index].id!, sourceId: tracks.sourceId);
     if (film == _film && film.since != null && rate != null && rate > castLessBitrate) {
       _logger.debug('Nothing comes of $rate bits a second, so the Chromecast gets less');
       _isLess = true;
@@ -889,8 +886,9 @@ class CastLink implements RemoteLink {
     final played = _played;
     final end = _steady() + castReportLimit;
     while (played != null && _steady() < end) {
-      final isReported = await _isReported(played).timeout(end - _steady(), onTimeout: () => true);
-      if (isReported) {
+      final isOn = await _server.isOn(played).timeout(end - _steady(), onTimeout: () => null);
+      if (isOn != true) {
+        // Nobody waits for a server that does not answer.
         return;
       }
 
