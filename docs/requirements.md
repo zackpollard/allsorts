@@ -1211,7 +1211,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 - On a Mac and on Windows, a video in HDR is brighter than the white of the app where the screen can do that: HDR10, HLG, and Dolby Vision that has one of them inside. When the window goes to another screen, the picture follows what that one can do. About names the kinds that the screen shows which the window is on. On Windows someone has to have switched on HDR for that screen, in the settings of Windows. The app never does that by itself.
 - Elsewhere HDR is shown in normal brightness, in the right colours. The playback information says so for a video in HDR, and only then. About says it in the same words.
 - Nothing pauses by itself, whatever other programs do.
-- Whoever can sign in to a server can play from it, also over https with a certificate that someone made at home and added to the computer. On Windows, the server has to speak TLS 1.2 for that, and not only 1.3.
+- Whoever can sign in to a server can play from it, also over https with a certificate that someone made at home and added to the computer. On Windows, the server has to speak TLS 1.2 for that, and not only 1.3. The app has to be started again there after the certificate was added.
 - What breaks off shortly before its end is not taken for watched, and the next one does not start. It goes on from there as soon as the server answers.
 - A computer without speakers or headphones plays everything all the same, and the server has nothing to convert because of that. The app says so once when something starts to play, then in the playback information, and to whoever makes it louder. As soon as there is something to hear it with, the sound comes by itself, also in the middle of a film.
 
