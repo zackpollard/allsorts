@@ -551,7 +551,8 @@ void main() {
         expect(find.text(words), findsOneWidget);
         await ctx.finish();
       }
-    });
+      // Windows has one time zone for all programs.
+    }, skip: Platform.isWindows);
 
     testWidgets('says when nobody answers', (tester) async {
       final ctx = await open(tester);

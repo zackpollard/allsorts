@@ -119,7 +119,7 @@ void main() {
     ]);
 
     expect(heard.single.single.address, 'fe80::1%${network.name}');
-  });
+  }, skip: Platform.isWindows ? 'Networks have numbers there, and this search is for phones and the Mac.' : null);
 
   test('has the system look once for everybody, and only while somebody listens', () async {
     late StreamSubscription<Object?> first, second;

@@ -10,7 +10,7 @@ void main() {
   final swift = {
     for (final folder in ['ios/Runner', 'apple'])
       for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
-        if (file.path.endsWith('.swift')) file.path.split('/').last: file.readAsStringSync(),
+        if (file.path.endsWith('.swift')) file.uri.pathSegments.last: file.readAsStringSync(),
   };
 
   Map<String, List<String>> find(String pattern) => {
