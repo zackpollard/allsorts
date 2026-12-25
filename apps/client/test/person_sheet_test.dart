@@ -37,10 +37,11 @@ void main() {
   Finder onSheet(String text) => find.descendant(of: sheet, matching: find.text(text));
   Finder face(String name) => find.ancestor(of: onSheet(name), matching: find.byType(Column)).first;
 
-  /// Zed is here, and the [others] are signed in as well.
+  /// Zed is here, and the [others] are signed in as well, on another server if it says which.
   Future<TestContext> open(
     WidgetTester tester, {
     List<(String, String, String?)> others = const [],
+    String server = 's1',
     String? ownPin,
     Size? phone = _phone,
     Size? window,
@@ -52,10 +53,16 @@ void main() {
     final store = AccountStore(ctx.platform.store, use: phone == null ? DeviceUse.shared : DeviceUse.carried);
     for (final (id, name, pin) in [...others, ('u1', 'Zed', ownPin)]) {
       await store.signIn(
-        Account(serverId: 's1', serverName: 'Home', userId: id, userName: name, token: 'token-$id'),
+        Account(
+          serverId: name == 'Zed' ? 's1' : server,
+          serverName: name == 'Zed' ? 'Home' : 'Summer house',
+          userId: id,
+          userName: name,
+          token: 'token-$id',
+        ),
         address: Uri.parse('http://server'),
       );
-      await store.update(store.find('s1/$id') ?? store.last!, (known) => known.copyWith(pin: () => pin));
+      await store.update(store.active.value!, (known) => known.copyWith(pin: () => pin));
     }
     await ctx.start(isSignedIn: false, phone: phone, window: window, edges: edges, textScale: textScale);
     return ctx;
@@ -147,6 +154,72 @@ void main() {
         expect(tester.takeException(), isNull);
         await ctx.finish();
       }
+    });
+
+    testWidgets('has everyone first where a page is low or texts are large, and everything else can be scrolled to', (
+      tester,
+    ) async {
+      const lying = EdgeInsets.only(left: 59, right: 59, bottom: 21);
+      const upright = EdgeInsets.only(top: 24, bottom: 24);
+      for (final server in ['s1', 's2']) {
+        for (final (size, edges, textScale) in [
+          (_lying, lying, 1.0),
+          (_lying, lying, 1.2),
+          (_lying, lying, 1.3),
+          (_lying, lying, 2.0),
+          (const Size(667, 375), EdgeInsets.zero, 2.0),
+          (_smallPhone, upright, 2.0),
+        ]) {
+          final ctx = await open(
+            tester,
+            others: [_amy, _tom],
+            server: server,
+            phone: size,
+            edges: edges,
+            textScale: textScale,
+            answers: {
+              'GET /Users/Me': {'Id': 'u1', 'Name': 'Zed', 'Policy': <String, Object?>{}},
+            },
+          );
+          await openSheet(ctx);
+          final where = '$size, $textScale, $server';
+          expect(tester.takeException(), isNull, reason: where);
+          for (final name in ['Amy', 'Tom', 'Add']) {
+            expect(onSheet(name).hitTestable(), findsOneWidget, reason: '$name, $where');
+          }
+          expect(onSheet('Play on another device').hitTestable(), findsOneWidget, reason: where);
+
+          final list = tester.getCenter(onSheet('Play on another device'));
+          for (final name in ['Sign in a TV', "Don't note what I watch", 'Manage people']) {
+            for (var i = 0; i < 5 && onSheet(name).hitTestable().evaluate().isEmpty; i++) {
+              await ctx.fingers.pull(list, list - const Offset(0, 90));
+              await ctx.settle();
+            }
+            expect(onSheet(name).hitTestable(), findsOneWidget, reason: '$name, $where');
+          }
+          expectTargets(tester);
+          await tap(ctx, onSheet('Manage people'));
+          expect(find.byType(PeopleScreen), findsOneWidget, reason: where);
+          await ctx.finish();
+        }
+      }
+    });
+
+    testWidgets('takes the other form when the phone is turned under it', (tester) async {
+      final ctx = await open(tester, others: [_amy]);
+      await openSheet(ctx);
+
+      for (final (size, isInOne) in [(_lying, true), (_phone, false)]) {
+        tester.view.physicalSize = size;
+        await ctx.settle();
+
+        expect(tester.takeException(), isNull);
+        expect(onSheet('Manage people'), isInOne ? findsOneWidget : findsNothing);
+        expect(onSheet('Amy').hitTestable(), findsOneWidget);
+      }
+      await tap(ctx, face('Amy'));
+      expect(personIn(tester), 'Amy');
+      await ctx.finish();
     });
 
     testWidgets('lets seven people scroll by', (tester) async {
@@ -412,6 +485,26 @@ void main() {
       await ctx.press([up, up, up, up]);
       expect(isOn('Settings'), isTrue);
       await ctx.press([down, down, down, down, down, select]);
+
+      expect(ctx.session.account.userName, 'Amy');
+      await ctx.finish();
+    });
+
+    testWidgets('the keys bring everything into sight in a low window', (tester) async {
+      final ctx = await open(tester, others: [_amy, _tom], phone: null, window: const Size(800, 340));
+      await ctx.press([select]);
+      await openSheet(ctx);
+      final lines = tester.widgetList<OptionRow>(find.descendant(of: sheet, matching: find.byType(OptionRow)));
+
+      for (final line in [...lines]) {
+        await ctx.press([down]);
+        final lit = tester.widgetList<OptionRow>(find.byType(OptionRow)).singleWhere((row) => row.isFocused);
+        expect(lit.option.label, line.option.label);
+        expect(onSheet(line.option.label).hitTestable(), findsOneWidget);
+      }
+      await ctx.press([for (final _ in lines) up]);
+      expect(onSheet('Amy').hitTestable(), findsOneWidget);
+      await ctx.press([select]);
 
       expect(ctx.session.account.userName, 'Amy');
       await ctx.finish();

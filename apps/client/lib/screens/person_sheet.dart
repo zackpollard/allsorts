@@ -14,6 +14,7 @@ import '../components/option_menu.dart';
 import '../components/panel.dart';
 import '../components/room.dart';
 import '../components/room_text.dart';
+import '../components/section_column.dart';
 import '../components/sheet.dart';
 import '../i18n.dart';
 import '../icons.dart';
@@ -92,6 +93,9 @@ class _PersonSheetState extends State<_PersonSheet> {
   late final AccountStore _accounts = ServicesScope.of(context).accounts;
   late final bool _hasOthers = _accounts.all.value.length > 1;
 
+  /// What it takes to have everyone at the foot and something above them. Larger texts take that much more.
+  static const _leastHeight = 360.0;
+
   /// From the top.
   final _stops = [for (var i = 0; i < 4; i++) FocusNode()];
 
@@ -102,6 +106,10 @@ class _PersonSheetState extends State<_PersonSheet> {
     }
     super.dispose();
   }
+
+  /// Whether everyone would leave next to no room above them if they stayed at the foot.
+  bool get _isInOne =>
+      Room.of(context).isLow || MediaQuery.heightOf(context) < _leastHeight * RoomText.growthOf(context);
 
   void _leaveFor(VoidCallback next) => Navigator.of(context).pop(next);
 
@@ -115,6 +123,8 @@ class _PersonSheetState extends State<_PersonSheet> {
       ),
     ),
   );
+
+  void _managePeople() => unawaited(managePeople(widget.pages));
 
   void _select(Account? account) => switch (account) {
     null => _leaveFor(() => addPerson(widget.pages)),
@@ -166,95 +176,129 @@ class _PersonSheetState extends State<_PersonSheet> {
               ),
             ],
           ),
-          foot: people.length > 1 ? _buildPeople(people, manage: manage, faces: faces) : null,
-          child: OptionList(
-            focusNode: options,
-            isAutofocused: !_hasOthers,
-            onSelect: (option) => _leaveFor(option.value),
-            options: [
-              ..._together(widget.pages).reversed,
-              Option(
-                value: () => unawaited(openDeviceApproval(widget.pages)),
-                label: t('sign_in_tv'),
-                detail: t('sign_in_tv_detail'),
-                icon: AppIcons.devices,
-              ),
-              ?_unnoted(widget.pages),
-              if (people.length == 1)
-                Option(value: () => addPerson(widget.pages), label: t('add_person'), icon: AppIcons.add),
-            ],
-          ),
+          foot: people.length > 1 && !_isInOne
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _Line(),
+                    const SizedBox(height: 6),
+                    _buildHeading(manage),
+                    const SizedBox(height: 6),
+                    _buildFaces(people, faces, isAutofocused: true),
+                  ],
+                )
+              : null,
+          child: people.length > 1 && _isInOne
+              ? _buildInOne(people, options)
+              : OptionList(
+                  focusNode: options,
+                  isAutofocused: !_hasOthers,
+                  onSelect: (option) => _leaveFor(option.value),
+                  options: _optionsFor(people),
+                ),
         ),
       ),
     );
   }
 
-  Widget _buildPeople(List<Account> people, {required FocusNode manage, required FocusNode faces}) {
+  List<Option<VoidCallback>> _optionsFor(List<Account> people) => [
+    ..._together(widget.pages).reversed,
+    Option(
+      value: () => unawaited(openDeviceApproval(widget.pages)),
+      label: t('sign_in_tv'),
+      detail: t('sign_in_tv_detail'),
+      icon: AppIcons.devices,
+    ),
+    ?_unnoted(widget.pages),
+    if (people.length == 1) Option(value: () => addPerson(widget.pages), label: t('add_person'), icon: AppIcons.add),
+  ];
+
+  /// All of it scrolls as one. Everyone comes first, because that is what most people open it for, and without a heading,
+  /// so that something of what follows is in sight.
+  Widget _buildInOne(List<Account> people, FocusNode node) => SectionColumn(
+    firstNode: node,
+    sections: [
+      Section.flowing(
+        id: 'faces',
+        builder: (node, {required isAutofocused}) => Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: _buildFaces(people, node, isAutofocused: isAutofocused),
+        ),
+      ),
+      Section.flowing(id: 'line', canFocus: false, builder: (_, {required isAutofocused}) => const _Line()),
+      for (final option in [
+        ..._optionsFor(people),
+        Option(value: _managePeople, label: t('manage_people'), icon: AppIcons.person),
+      ])
+        optionSection(option, id: option.label, onSelect: () => _leaveFor(option.value)),
+    ],
+  );
+
+  Widget _buildHeading(FocusNode node) => Row(
+    children: [
+      Expanded(
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(start: _Line.insetIn(context)),
+          child: Text(t('people_title'), style: TextStyles.heading),
+        ),
+      ),
+      ButtonRow(
+        focusNode: node,
+        isQuiet: true,
+        actions: [RowAction(label: t('manage'), onSelect: () => _leaveFor(_managePeople))],
+      ),
+    ],
+  );
+
+  Widget _buildFaces(List<Account> people, FocusNode node, {required bool isAutofocused}) {
     final hasServers = people.map((account) => account.serverId).toSet().length > 1;
-    // A sheet has some of it around its foot already.
-    final inset = Room.of(context).isNarrow ? OptionRow.inset / 2 : OptionRow.inset;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          height: 1,
-          margin: EdgeInsets.symmetric(horizontal: inset),
-          color: Palette.surfaceRaised,
+    return LayoutBuilder(
+      builder: (context, room) => CardRow(
+        focusNode: node,
+        isAutofocused: isAutofocused,
+        margins: EdgeInsetsDirectional.zero,
+        count: people.length + 1,
+        extent: _Face.widthIn(room.maxWidth, count: people.length + 1),
+        height: _Face.heightOf(
+          context,
+          hasDetails: people.any((account) => _detailOf(account, hasServers: hasServers) != null),
         ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: Padding(
-                padding: EdgeInsetsDirectional.only(start: inset),
-                child: Text(t('people_title'), style: TextStyles.heading),
-              ),
-            ),
-            ButtonRow(
-              focusNode: manage,
-              isQuiet: true,
-              actions: [
-                RowAction(label: t('manage'), onSelect: () => _leaveFor(() => unawaited(managePeople(widget.pages)))),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        LayoutBuilder(
-          builder: (context, room) => CardRow(
-            focusNode: faces,
-            isAutofocused: true,
-            margins: EdgeInsetsDirectional.zero,
-            count: people.length + 1,
-            extent: _Face.widthIn(room.maxWidth, count: people.length + 1),
-            height: _Face.heightOf(
-              context,
-              hasDetails: people.any((account) => _detailOf(account, hasServers: hasServers) != null),
-            ),
-            // Whoever opens this with the keys wants somebody else.
-            initialIndex: people.indexWhere((account) => account.id != _session.account.id),
-            idOf: (index) => people.elementAtOrNull(index)?.id ?? '',
-            onSelect: (index) => _select(people.elementAtOrNull(index)),
-            builder: (context, index, {required isFocused}) => switch (people.elementAtOrNull(index)) {
-              final Account account => _Face(
-                name: account.userName,
-                detail: _detailOf(account, hasServers: hasServers),
-                isLocked: account.pin != null,
-                isHere: account.id == _session.account.id,
-                isFocused: isFocused,
-                picture: Avatar(account: account, size: _Face.size),
-              ),
-              null => _Face(name: t('add'), isFocused: isFocused, picture: const _Plus()),
-            },
+        // Whoever opens this with the keys wants somebody else.
+        initialIndex: people.indexWhere((account) => account.id != _session.account.id),
+        idOf: (index) => people.elementAtOrNull(index)?.id ?? '',
+        onSelect: (index) => _select(people.elementAtOrNull(index)),
+        builder: (context, index, {required isFocused}) => switch (people.elementAtOrNull(index)) {
+          final Account account => _Face(
+            name: account.userName,
+            detail: _detailOf(account, hasServers: hasServers),
+            isLocked: account.pin != null,
+            isHere: account.id == _session.account.id,
+            isFocused: isFocused,
+            picture: Avatar(account: account, size: _Face.size),
           ),
-        ),
-      ],
+          null => _Face(name: t('add'), isFocused: isFocused, picture: const _Plus()),
+        },
+      ),
     );
   }
 
   static String? _detailOf(Account account, {required bool hasServers}) =>
       account.isSignedOut ? t('signed_out') : (hasServers ? account.serverName : null);
+}
+
+/// Between those who are here and what is about one of them.
+class _Line extends StatelessWidget {
+  const _Line();
+
+  /// A sheet has some of it around its foot already.
+  static double insetIn(BuildContext context) => Room.of(context).isNarrow ? OptionRow.inset / 2 : OptionRow.inset;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 1,
+    margin: EdgeInsets.symmetric(horizontal: insetIn(context)),
+    color: Palette.surfaceRaised,
+  );
 }
 
 /// Someone who can be chosen, with their name.
