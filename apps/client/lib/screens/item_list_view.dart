@@ -228,6 +228,8 @@ class _ItemListViewState extends State<ItemListView> {
       return _show(_query.copyWith(startsWith: () => letter));
     }
 
+    // Until the list says where it is, which can be the next letter that somebody has.
+    _here.value = letter;
     unawaited(attempt(context, () async => _grid.currentState?.goTo(_library.findLetter(_query, letter))));
   }
 

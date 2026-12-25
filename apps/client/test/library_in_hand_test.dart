@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:client/components/item_card.dart';
@@ -14,6 +15,7 @@ import 'package:client/screens/under_title.dart';
 import 'package:client/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'films_server.dart';
 import 'fingers.dart';
@@ -280,13 +282,32 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('are lit at once, however long their films take', (tester) async {
+      final ctx = await open(tester);
+      final films = ctx.server.answers['GET /Items']! as Object? Function(ApiRequest);
+      final later = Completer<void>();
+      ctx.server.answers['GET /Items'] = (ApiRequest request) => later.future.then((_) => films(request));
+
+      await ctx.fingers.tap(placeOf(tester, 'M'));
+      await tester.pump();
+      expect(lit(tester), 'M');
+      later.complete();
+      await ctx.settle();
+
+      expect(lit(tester), 'M');
+      await ctx.finish();
+    });
+
     testWidgets('that nobody has lead to the next films', (tester) async {
       final ctx = await open(tester);
 
-      await ctx.fingers.tap(placeOf(tester, 'X'));
-      await ctx.settle();
+      for (var i = 0; i < 2; i++) {
+        await ctx.fingers.tap(placeOf(tester, 'X'));
+        await ctx.settle();
 
-      expect(firstRow(ctx), contains(startsWith('Y')));
+        expect(firstRow(ctx), contains(startsWith('Y')));
+        expect(lit(tester), 'Y');
+      }
       await ctx.finish();
     });
 

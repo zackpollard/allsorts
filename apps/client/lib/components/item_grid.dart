@@ -109,9 +109,6 @@ class ItemGridState extends State<ItemGrid> {
   /// Of what stands above the cards, once that was laid out.
   double _headHeight = 0;
 
-  /// What was told last, see [ItemGrid.onPlace].
-  String? _told;
-
   /// The highlighted item, to find it again when the list changes around it.
   String? _id;
   bool _hasFocus = false;
@@ -163,7 +160,7 @@ class ItemGridState extends State<ItemGrid> {
       // One that has loaded is a new version of what was here. Any other starts at its top.
       if (widget.items.total == null) {
         _index = 0;
-        _id = _told = null;
+        _id = null;
         _listKey = UniqueKey();
       }
       _listen();
@@ -221,8 +218,7 @@ class ItemGridState extends State<ItemGrid> {
 
     final row = max(0, ((_scroll.offset - _headHeight) / _rowExtent).round());
     final item = widget.items[min((row + 1) * _columns, _total) - 1];
-    if (item != null && item.id != _told) {
-      _told = item.id;
+    if (item != null) {
       widget.onPlace!(item);
     }
   }
@@ -307,6 +303,7 @@ class ItemGridState extends State<ItemGrid> {
     final index = await place;
     if (mounted && moves == _moves && _total > 0) {
       _highlight(index.clamp(0, _total - 1), duration: Duration.zero);
+      _tellPlace();
     }
   }
 
