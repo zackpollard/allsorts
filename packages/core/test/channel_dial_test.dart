@@ -65,6 +65,70 @@ void main() {
     });
   });
 
+  group('for someone who needs longer for the next digit', () {
+    Future<ChannelDial> typingSlowly(List<String> numbers, String first) async {
+      final sut = await typing(numbers, '9');
+      sut.cancel();
+      await pumpEventQueue();
+      found.clear();
+      unawaited(sut.open(first, goesByItself: false).then((channel) => found.add(channel?.name)));
+      await pumpEventQueue();
+      return sut;
+    }
+
+    test('waits as long as it takes', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final sut = await typingSlowly(['1', '12', '9'], '1');
+
+        await timers.elapse(dialPause * 10);
+        expect(found, isEmpty);
+        expect(sut.state.value!.channel!.name, '1');
+        sut.type('2');
+        await pumpEventQueue();
+
+        expect(found, ['12']);
+      });
+    });
+
+    test('goes there when told to', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final sut = await typingSlowly(['1', '12', '9'], '1');
+
+        sut.confirm();
+        await pumpEventQueue();
+
+        expect(found, ['1']);
+      });
+    });
+
+    test('leaves a wrong number there until the next digit', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final sut = await typingSlowly(['1', '12', '9'], '5');
+        await timers.elapse(dialPause * 10);
+        expect((sut.isOpen, sut.state.value!.isUnknown), (true, true));
+
+        sut.type('9');
+        await pumpEventQueue();
+
+        expect(found, ['9']);
+      });
+    });
+
+    test('goes by itself again the next time', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final sut = await typingSlowly(['1', '12', '9'], '1');
+        open(sut, '1');
+        await timers.elapse(dialPause);
+
+        expect(found, [null, '1']);
+      });
+    });
+  });
+
   test('waits for the end of a number after its dash', () async {
     final sut = await typing(['10', '10-2'], '10-');
 

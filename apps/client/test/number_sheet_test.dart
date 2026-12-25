@@ -196,6 +196,24 @@ void main() {
     });
   });
 
+  testWidgets('waits for the next digit of someone who hears the screen, however long that takes', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      accessibleNavigation: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final ctx = await open(LiveTvServer(tester));
+
+    await dial(ctx, '1');
+    await ctx.settle(dialPause * 5);
+    expect(inSheet('Channel 1'), findsOneWidget);
+    expect(opened(ctx), isEmpty);
+    await dial(ctx, '2');
+    await ctx.settle();
+
+    expect(opened(ctx), ['c12']);
+    await ctx.finish();
+  });
+
   testWidgets('says why it does not know the numbers', (tester) async {
     final server = LiveTvServer(tester);
     final ctx = await open(server);

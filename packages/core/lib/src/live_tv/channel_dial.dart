@@ -49,6 +49,7 @@ class ChannelDial {
   Completer<BaseItemDto?>? _choice;
   Timer? _pause;
   bool _isConfirmed = false;
+  bool _goesByItself = true;
 
   List<BaseItemDto>? _channels;
   DateTime? _channelsAt;
@@ -56,8 +57,12 @@ class ChannelDial {
   bool get isOpen => _choice != null;
 
   /// Starts a number. Completes with the channel, or with null when there is none or the person changed their mind.
-  Future<BaseItemDto?> open(String first) {
+  ///
+  /// Unless it [goesByItself], a pause means nothing: a number that others could follow waits for the next digit, or for
+  /// [confirm]. That is for someone who hears the screen, and has to find each key first.
+  Future<BaseItemDto?> open(String first, {bool goesByItself = true}) {
     cancel();
+    _goesByItself = goesByItself;
     final choice = _choice = Completer();
     type(first);
     return choice.future;
@@ -181,7 +186,9 @@ class ChannelDial {
 
   void _wait() {
     _pause?.cancel();
-    _pause = Timer(dialPause, _settle);
+    if (_goesByItself) {
+      _pause = Timer(dialPause, _settle);
+    }
   }
 
   void _settle() {

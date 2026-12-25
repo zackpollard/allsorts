@@ -1539,12 +1539,13 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 - The key with the digits is beside the channels, above the guide and in the video. It opens a sheet with large digits, and above them what has the number so far, with what is on there.
 - It goes by the rules of LTV-1: to the channel after two seconds, at once when no longer number can match or on "Watch". Where nobody has the number 10, that is the way to 10.1 and 10.2: both are there to tap, and the first one is watched by itself.
+- While a screen reader is on, the sheet never goes by itself after a pause, because finding the next digit takes longer. It waits for that, for "Watch" or for a tap on a channel.
 - A point can be typed, and the last digit taken back. A number that nobody has says so, and the sheet stays for another one. Pulling it down forgets the number.
 - With fingers there is no highlight to move, so a number leads to the channel itself from everywhere. A keyboard types into the open sheet as well, and without the sheet as on a TV.
 - In the video the sheet stays below the picture.
 - A small window of a computer has the same keys for the mouse.
 
-**Check:** with channels 1, 10.1, 10.2 and 11, tap 1 and wait; 1 and 1; 1, 0 and wait; 1, 0 and a tap on the second; 1, 0, point, and see both stay; 2. Type 99, and then a right one. Do it from the list, from the guide and over a channel, on a phone held both ways and on a tablet. Connect a keyboard and type a number without opening the sheet.
+**Check:** with channels 1, 10.1, 10.2 and 11, tap 1 and wait; 1 and 1; 1, 0 and wait; 1, 0 and a tap on the second; 1, 0, point, and see both stay; 2. Type 99, and then a right one. Do it from the list, from the guide and over a channel, on a phone held both ways and on a tablet. Connect a keyboard and type a number without opening the sheet. With TalkBack or VoiceOver on, type 1, wait for ten seconds, and type another 1.
 
 ### PHN-30: music out of sight, on Android
 

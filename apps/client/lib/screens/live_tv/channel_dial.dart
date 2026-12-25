@@ -107,7 +107,11 @@ class _DialScreenState extends State<_DialScreen> {
     super.dispose();
   }
 
-  void _type(String character) => _dial.isOpen ? _dial.type(character) : unawaited(_wait(_dial.open(character)));
+  void _type(String character) => _dial.isOpen
+      ? _dial.type(character)
+      : unawaited(
+          _wait(_dial.open(character, goesByItself: !widget.isSheet || !MediaQuery.accessibleNavigationOf(context))),
+        );
 
   Future<void> _wait(Future<BaseItemDto?> choice) async {
     _isTyping = true;
