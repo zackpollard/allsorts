@@ -113,7 +113,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   late final _scroll = HighlightScroll(
     _offsetIn,
     extentOf: () => _edges?.last ?? _rowHeight,
-    isKept: () => _head != null && !_followsHighlight,
+    isKept: () => _isStill,
     onHand: Hands.follow(context, _stayInSight),
   );
   bool _hasFocus = false;
@@ -132,8 +132,9 @@ class _OptionListState<T> extends State<OptionList<T>> {
   /// Where each row begins then, and where the last one ends. Null while all are equally high.
   List<double>? _edges;
 
-  /// How wide the list was when they were measured. A long one is not measured again for each step of the highlight.
-  double? _measuredWidth;
+  /// How wide the list was when they were measured, and how high a row at least. A long one is not measured again for each
+  /// step of the highlight.
+  (double, double)? _measuredFor;
 
   int get _selectedIndex {
     final index = widget.options.indexWhere((option) => option.value == widget.selected);
@@ -153,7 +154,6 @@ class _OptionListState<T> extends State<OptionList<T>> {
     final isTouched = Hands.canTouch(context);
     _isWrapping = growth > 1 || Room.of(context).isNarrow || isTouched;
     _edges = null;
-    _measuredWidth = null;
     _scroll.lower = WithinEdges.lowerOf(context);
   }
 
@@ -170,7 +170,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
             to: [for (final option in widget.options) option.label],
           )
         : _selectedIndex;
-    if (_index != before) {
+    if (_index != before && !_isStill) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
     }
   }
@@ -223,9 +223,13 @@ class _OptionListState<T> extends State<OptionList<T>> {
     }
   }
 
-  /// Whether the list goes to its highlight when that is lit or what is above it grows. Under a finger or a mouse it stays
-  /// where it is.
-  bool get _followsHighlight => _head != null && (Hands.of(context)?.inUse.value ?? Hand.keys) == Hand.keys;
+  bool get _isByHand => (Hands.of(context)?.inUse.value ?? Hand.keys) != Hand.keys;
+
+  /// Whether the list goes to its highlight when that is lit or what is above it grows.
+  bool get _followsHighlight => _head != null && !_isByHand;
+
+  /// Whether it stays where it is instead, whatever happens to its rows.
+  bool get _isStill => _head != null && _isByHand;
 
   void _onFocusChange(bool hasFocus) {
     setState(() => _hasFocus = hasFocus);
@@ -307,9 +311,14 @@ class _OptionListState<T> extends State<OptionList<T>> {
       child: _isWrapping
           ? LayoutBuilder(
               builder: (_, room) {
-                if (room.maxWidth != _measuredWidth) {
+                final size = (room.maxWidth, _rowHeight);
+                if (_isStill && size != _measuredFor) {
+                  // The same names go on in other lines now, and what was in sight would be elsewhere.
+                  _scroll.beginAnew();
+                }
+                if (_edges == null || size != _measuredFor) {
                   _edges = _edgesIn(room.maxWidth, iconWidth: iconWidth);
-                  _measuredWidth = room.maxWidth;
+                  _measuredFor = size;
                 }
                 return _buildList(iconWidth);
               },

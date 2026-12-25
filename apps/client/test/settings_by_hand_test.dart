@@ -22,6 +22,7 @@ Future<TestContext> _open(
   EdgeInsets edges = _edges,
   double textScale = 1,
   Size? window,
+  String? pin,
 }) async {
   final ctx = TestContext(tester, {
     'POST /Users/Configuration': 204,
@@ -32,9 +33,15 @@ Future<TestContext> _open(
       'Policy': {'EnableUserPreferenceAccess': true},
       'Configuration': const <String, Object?>{},
     },
+    'GET /Localization/Cultures': [
+      {'Name': 'Danish', 'DisplayName': 'Danish', 'ThreeLetterISOLanguageName': 'dan'},
+    ],
   });
   ctx.platform.otherApps = FakeApps();
   await (window == null ? ctx.start(phone: phone, edges: edges, textScale: textScale) : ctx.start(window: window));
+  if (pin != null) {
+    await ctx.services.accounts.update(ctx.session.account, (known) => known.copyWith(pin: () => pin));
+  }
   await ctx.openSettings(page);
   if (window == null) {
     ctx.services.hands!.useFinger();
@@ -102,6 +109,41 @@ void main() {
       await ctx.settle();
 
       expect(find.text('Play the next episode by itself').hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('stays where it is when a setting that was changed adds a line', (tester) async {
+      final ctx = await _open(tester, 'Playback');
+      await ctx.fingers.pull(const Offset(200, 600), const Offset(200, 540));
+      await ctx.settle();
+      const label = 'Preferred audio language';
+      final place = placeOf(tester, label);
+      expect(find.text('Other audio languages'), findsNothing);
+
+      await ctx.fingers.tap(place.center);
+      await ctx.settle();
+      await ctx.fingers.tap(tester.getCenter(find.text('Danish')));
+      await ctx.settle();
+
+      expect(placeOf(tester, 'Other audio languages').top, greaterThan(place.bottom));
+      expect(placeOf(tester, label), place);
+      await ctx.finish();
+    });
+
+    testWidgets('goes no further up than it has to when its last lines go', (tester) async {
+      final ctx = await _open(tester, 'Profile', phone: _smallPhone, pin: '1234');
+      await scrollDown(ctx, phone: _smallPhone);
+      final last = placeOf(tester, 'Sign out');
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Remove PIN')));
+      await ctx.settle();
+      for (final digit in ['1', '2', '3', '4']) {
+        await ctx.fingers.tap(tester.getCenter(find.text(digit)));
+      }
+      await ctx.settle();
+
+      expect(find.text('Set a PIN').hitTestable(), findsOneWidget);
+      expect(placeOf(tester, 'Sign out'), last);
       await ctx.finish();
     });
 

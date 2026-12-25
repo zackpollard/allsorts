@@ -106,6 +106,24 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('shows the same lines when the phone is turned and texts are so large that they go on anew', (
+      tester,
+    ) async {
+      final ctx = await openAllSettings(tester, textScale: 2);
+      await search(ctx, 'e');
+      for (var i = 0; i < 3; i++) {
+        await ctx.fingers.pull(const Offset(200, 600), const Offset(200, 200));
+      }
+      await ctx.settle();
+      final label = ctx.rows.first;
+
+      tester.view.physicalSize = phoneSize.flipped;
+      await ctx.settle();
+
+      expect(ctx.rows, contains(label));
+      await ctx.finish();
+    });
+
     testWidgets('is there for keys above the first page', (tester) async {
       final ctx = await openAllSettings(tester, phone: tabletSize);
       ctx.services.hands!.useKeys();

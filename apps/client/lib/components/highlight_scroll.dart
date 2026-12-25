@@ -120,7 +120,8 @@ class HighlightScroll extends ListScroll {
   /// How much each line takes, for a list where that can change.
   final double Function() _extentOf;
 
-  /// Whether the list stays where it is while its lines do, however much of it is in sight, such as when a keyboard goes.
+  /// Whether the list stays where it is although more or less of it is in sight, such as when a keyboard goes, or its lines
+  /// are others.
   final bool Function() _isKept;
 
   double _offsetFor(double viewport) => _offsetIn(viewport - lower);
@@ -136,6 +137,13 @@ class HighlightScroll extends ListScroll {
     duration == Duration.zero
         ? jumpTo(target)
         : unawaited(animateTo(target, duration: duration, curve: Curves.easeOutCubic));
+  }
+
+  /// Has a list that is about to be laid out begin at its highlight again, whatever would keep it where it is.
+  void beginAnew() {
+    for (final position in positions.cast<_HighlightPosition>()) {
+      position._extent = null;
+    }
   }
 
   @override
@@ -164,7 +172,7 @@ class _HighlightPosition extends ScrollPositionWithSingleContext {
   final double Function() extentOf;
   final bool Function() isKept;
 
-  /// When the list was last put in its place.
+  /// When the list was last laid out. Null while it has yet to be put in its place.
   double? _extent;
 
   /// Whether the list was just put in its place, without knowing yet how long it is.
@@ -173,12 +181,13 @@ class _HighlightPosition extends ScrollPositionWithSingleContext {
   @override
   bool applyViewportDimension(double viewportDimension) {
     final extent = extentOf();
-    if (hasViewportDimension && extent == _extent && (viewportDimension == this.viewportDimension || isKept())) {
+    final stays = _extent != null && (isKept() || extent == _extent && viewportDimension == this.viewportDimension);
+    _extent = extent;
+    if (stays) {
       return super.applyViewportDimension(viewportDimension);
     }
 
     super.applyViewportDimension(viewportDimension);
-    _extent = extent;
     final before = pixels;
     correctPixels(max(0, offsetIn(viewportDimension)));
     _isPlaced = true;
