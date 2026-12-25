@@ -35,7 +35,7 @@ enum CastTrouble {
   /// The server has ended the sign-in of the person.
   signedOut,
 
-  /// It took the film, and gave up before anything of it came.
+  /// It was told what to play, and gave up before anything of it came.
   gaveUp,
 
   /// The film was there, and ended by itself right away or with an error.

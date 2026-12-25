@@ -722,6 +722,34 @@ void main() {
         expect(ctx.news.last, '-');
       });
     }
+
+    check('plays nothing that was over there, whatever was refused after it', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['e1'], from: minute * 39);
+      await ctx.time.pass(minute * 2);
+      expect(ctx.remote.item, isNull);
+      await ctx.player.play(BaseItemDto(newFilm('b', type: 'TvChannel')));
+      await ctx.time.pass(second);
+      expect(ctx.news.last, 'live!');
+
+      unawaited(ctx.sut.takeBack());
+      await ctx.time.pass(second);
+
+      expect(ctx.player.isIdle, isTrue);
+      expect(ctx.sut.current.value, isNull);
+    });
+
+    check('plays what the page never said anything about', (ctx) async {
+      ctx.newPage = () => ctx.makePage(wakes: null);
+      await ctx.cast();
+      await ctx.play(['e1'], from: minute * 5, wait: second * 30);
+      expect(ctx.remote.item, isNull);
+
+      unawaited(ctx.sut.takeBack());
+      await ctx.time.pass(second);
+
+      expect(ctx.playing.playing, 'e1');
+    });
   });
 
   group('coming back', () {

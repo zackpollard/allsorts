@@ -68,7 +68,7 @@ void main() {
       await ctx.cast();
       await ctx.play(['a'], wait: second * 25);
 
-      expect(ctx.news, ['connecting', 'starting', 'ready', 'starting', 'unanswered!']);
+      expect(ctx.news, ['connecting', 'starting', 'ready', 'starting', 'gaveUp!']);
       final words = ctx.device.asked.where((message) => message.words?['command'] == 'PlayNow');
       expect(words, hasLength(castTries));
       await ctx.time.pass(second * 5);

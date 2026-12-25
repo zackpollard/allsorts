@@ -273,6 +273,9 @@ class RemoteDevices {
     }
   }
 
+  /// What was sent to a Chromecast did not come, or broke off.
+  static const _broken = {CastTrouble.outOfReach, CastTrouble.gaveUp, CastTrouble.stopped};
+
   /// Goes on here with what plays there.
   Future<void> takeBack() async {
     final remote = current.value;
@@ -281,7 +284,7 @@ class RemoteDevices {
     }
 
     // What a Chromecast did not manage is what they want to see here.
-    final place = remote.item != null || casting.value?.trouble != null ? remote.place : null;
+    final place = remote.item != null || _broken.contains(casting.value?.trouble) ? remote.place : null;
     final stopped = place == null ? null : remote.stop();
     release();
     if (place == null) {

@@ -643,7 +643,7 @@ class CastLink implements RemoteLink {
       return now - toldAt < castAgainInterval
           ? null
           : isOver
-          ? _giveUp(CastTrouble.unanswered)
+          ? _giveUp(CastTrouble.gaveUp)
           : _tellAgain(film);
     }
 
