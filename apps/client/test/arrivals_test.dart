@@ -11,8 +11,13 @@ import 'harness.dart';
 const _info = {'Id': 's1', 'ServerName': 'Home', 'Version': '12.4.0', 'StartupWizardCompleted': true};
 
 /// A device with nobody on it, at the page with the number.
-Future<(TestContext, QuickConnectServer)> _wait(WidgetTester tester, {Size? phone}) async {
-  final door = QuickConnectServer();
+Future<(TestContext, QuickConnectServer)> _wait(
+  WidgetTester tester, {
+  Size? phone,
+  Size? window,
+  Map<String, String>? people,
+}) async {
+  final door = people == null ? QuickConnectServer() : QuickConnectServer(people: people);
   final ctx = TestContext(
     tester,
     {
@@ -23,7 +28,7 @@ Future<(TestContext, QuickConnectServer)> _wait(WidgetTester tester, {Size? phon
     },
     nearby: [DiscoveredServer(id: 's1', name: 'Home', address: 'http://10.0.0.2:8096')],
   );
-  await ctx.start(isSignedIn: false, phone: phone);
+  await ctx.start(isSignedIn: false, phone: phone, window: window);
   if (phone == null) {
     await ctx.press([select]);
   } else {
@@ -112,6 +117,32 @@ void main() {
         expect(ctx.services.accounts.active.value?.userName, 'Amy');
         await _finish(ctx);
       });
+    });
+  }
+
+  for (final (size, zoom) in const [(Size(1000, 600), 1.0), (Size(1280, 720), 1.25), (Size(1280, 720), 1.5)]) {
+    testWidgets('five people and the button are in sight in a window of $size at $zoom', (tester) async {
+      final ids = ['amy', 'ben', 'cat', 'dan', 'eve'];
+      final (ctx, door) = await _wait(
+        tester,
+        window: size / zoom,
+        people: {for (final id in ids) id: 'Bartholomew ${id.toUpperCase()}'},
+      );
+      final codes = _codesOn(tester);
+      for (final (index, id) in ids.indexed) {
+        door.approve(codes[index + 1], person: id, by: id);
+      }
+      await ctx.settle(quickConnectPollInterval);
+
+      final page = Offset.zero & tester.view.physicalSize;
+      for (final text in [...door.people.values, 'Continue']) {
+        final place = tester.getRect(find.text(text));
+        expect(page.intersect(place), place, reason: '$text is on the page');
+      }
+      await ctx.shoot('arrivals-window-$zoom');
+      await ctx.press([select]);
+      expect(find.byType(HomeShell), findsOneWidget);
+      await _finish(ctx);
     });
   }
 }

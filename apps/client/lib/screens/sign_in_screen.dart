@@ -59,7 +59,8 @@ class _SignInFromAfar extends StatefulWidget {
 }
 
 class _SignInFromAfarState extends State<_SignInFromAfar> {
-  static const _helpWidth = 540.0;
+  /// What the column has on a TV. In a smaller window what is in it shrinks.
+  static const _codeWidth = 540.0;
 
   /// Where there is less room for the picture of the code, the button for the browser is of more use.
   static const _leastPicture = 150.0;
@@ -295,8 +296,15 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
     _quickConnect.arrived,
   ], builder: (context) => _quickConnect.arrived.value.isEmpty ? _buildCode() : _buildArrivals());
 
-  Widget _buildArrivals() =>
-      Arrivals(people: _quickConnect.arrived.value, server: widget.server, onGoOn: _quickConnect.goOn);
+  /// Smaller where there is no room for everybody, so that nobody is out of sight, nor the button.
+  Widget _buildArrivals() => FittedBox(
+    alignment: AlignmentDirectional.topStart,
+    fit: BoxFit.scaleDown,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _codeWidth),
+      child: Arrivals(people: _quickConnect.arrived.value, server: widget.server, onGoOn: _quickConnect.goOn),
+    ),
+  );
 
   Widget _buildCode() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,7 +336,7 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
                 : FittedBox(
                     alignment: AlignmentDirectional.topStart,
                     fit: BoxFit.scaleDown,
-                    child: SizedBox(width: _helpWidth, child: _help()),
+                    child: SizedBox(width: _codeWidth, child: _help()),
                   ),
           ),
         ),
