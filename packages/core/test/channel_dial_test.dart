@@ -211,13 +211,37 @@ void main() {
     });
   });
 
-  test('says when there is no such channel, and lets someone start over', () async {
+  test('says when there is no such channel, also of a number that goes on after that', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final sut = await typing(['7', '70'], '77');
+      expect(sut.state.value!.isUnknown, isTrue);
+      sut.type('7');
+      await pumpEventQueue();
+      expect((sut.state.value!.text, sut.state.value!.isUnknown), ('777', true));
+
+      await timers.elapse(dialPause);
+
+      expect(found, [null]);
+    });
+  });
+
+  test('begins a number after a dash that was typed too early', () async {
+    final sut = await typing(['1', '10-2'], '-');
+    '10-2'.split('').forEach(sut.type);
+    await pumpEventQueue();
+
+    expect(found, ['10-2']);
+  });
+
+  test('lets someone start over who has seen that there is no such channel', () async {
     final timers = HeldTimers();
     await timers.run(() async {
       final sut = await typing(['5', '7'], '9');
       expect(sut.state.value!.isUnknown, isTrue);
       expect(found, isEmpty);
 
+      await timers.elapse(dialRow);
       sut.type('7');
       await pumpEventQueue();
 

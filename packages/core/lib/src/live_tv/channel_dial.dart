@@ -25,7 +25,7 @@ class DialState {
   /// Why nobody can tell what has this number.
   final Exception? failure;
 
-  /// Whether nothing more is waited for, so that the next digit begins another number.
+  /// Whether nothing more is waited for.
   bool get isOver => isUnknown || failure != null;
 
   BaseItemDto? get channel => matches?.elementAtOrNull(index);
@@ -48,6 +48,9 @@ class ChannelDial {
 
   Completer<BaseItemDto?>? _choice;
   Timer? _pause;
+
+  /// Runs for as long as the next digit still belongs to this number.
+  Timer? _row;
   bool _isConfirmed = false;
   bool _goesByItself = true;
 
@@ -71,13 +74,16 @@ class ChannelDial {
   /// Adds a digit or a dash.
   void type(String character) {
     final current = state.value;
-    // After a wrong number, someone starts over.
-    final text = current == null || current.isOver ? '' : current.text;
+    // Who has seen that a number is wrong starts over. Who is still typing has not. A dash alone is no number.
+    final isInRow = (_row?.isActive ?? false) && current?.failure == null && current?.text != _dash;
+    final text = current == null || (current.isOver && !isInRow) ? '' : current.text;
     if (!isOpen || text.length >= dialLimit) {
       return;
     }
 
     _isConfirmed = false;
+    _row?.cancel();
+    _row = Timer(dialRow, () {});
     state.value = DialState(text: '$text$character');
     if (text.isEmpty) {
       unawaited(_load(_choice!));
@@ -208,6 +214,7 @@ class ChannelDial {
 
   void _finish(BaseItemDto? channel) {
     _pause?.cancel();
+    _row?.cancel();
     _isConfirmed = false;
     final choice = _choice;
     _choice = null;
