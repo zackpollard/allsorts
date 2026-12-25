@@ -141,6 +141,19 @@ class _FilterMenu extends StatefulWidget {
 class _FilterMenuState extends State<_FilterMenu> {
   late FilterChoices _choices = widget.initial;
 
+  /// What nobody has seen the number for, because there was none.
+  FilterChoices? _uncounted;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isSeen = Room.of(context).isNarrow;
+    if (_uncounted case final FilterChoices choices when isSeen) {
+      // The number is part of what is being built.
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _count(choices) : null);
+    }
+  }
+
   void _change(FilterChoices choices) {
     setState(() => _choices = choices);
     widget.onChanged(choices);
@@ -151,11 +164,11 @@ class _FilterMenuState extends State<_FilterMenu> {
     _count(_choices);
   }
 
-  /// Nobody asks where nobody would see it.
+  /// Nobody asks where nobody would see it, until the device is held in another way.
   void _count(FilterChoices choices) {
-    if (widget.count case final ChoiceCount count when Room.of(context).isNarrow) {
-      unawaited(count.ask(choices));
-    }
+    final isSeen = Room.of(context).isNarrow;
+    _uncounted = isSeen ? null : choices;
+    isSeen ? unawaited(widget.count?.ask(choices)) : widget.count?.forget();
   }
 
   Future<void> _openGroup(BuildContext context, FilterGroup group) async {

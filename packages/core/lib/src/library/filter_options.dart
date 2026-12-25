@@ -88,10 +88,16 @@ class ChoiceCount {
   final Observable<int?> total;
   int _attempt = 0;
 
+  /// For choices that nobody sees the number of for now. That of earlier ones no longer counts.
+  void forget() {
+    _attempt++;
+    total.value = null;
+  }
+
   /// Only the answer to the last question counts, however late the others come.
   Future<void> ask(FilterChoices choices) async {
-    final attempt = ++_attempt;
-    total.value = null;
+    forget();
+    final attempt = _attempt;
     try {
       final count = await _count(choices);
       if (attempt == _attempt) {

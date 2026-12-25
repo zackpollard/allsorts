@@ -49,6 +49,16 @@ void main() {
     expect(sut.total.value, 40);
   });
 
+  test('no longer says what an answer to a forgotten question says', () async {
+    final asked = sut.ask(unwatched);
+    sut.forget();
+
+    answers.single.complete(12);
+    await asked;
+
+    expect(sut.total.value, isNull);
+  });
+
   test('says nothing when nobody can count', () async {
     final asked = sut.ask(unwatched);
     answers.single.completeError(Exception('No answer'));

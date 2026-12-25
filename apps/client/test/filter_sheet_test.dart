@@ -103,4 +103,20 @@ void main() {
     expect(find.text('Show titles'), findsNothing);
     await ctx.finish();
   });
+
+  testWidgets('filters are counted once the phone is held upright again', (tester) async {
+    final ctx = await open(tester, count: ofFilters);
+    Future<void> turn(Size size) async {
+      tester.view.physicalSize = size;
+      await ctx.settle();
+    }
+
+    await turn(_phone.flipped);
+    await tap(ctx, find.text('Unwatched'));
+    await turn(_phone);
+
+    expect(find.text('Show 12 titles').hitTestable(), findsOneWidget);
+    expect(find.text('Show 1,000 titles'), findsNothing);
+    await ctx.finish();
+  });
 }
