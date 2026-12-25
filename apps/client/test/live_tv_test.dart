@@ -108,6 +108,29 @@ void main() {
     await ctx.finish();
   });
 
+  for (final (textScale, name) in [(1.3, 'the guide'), (2.0, 'the list of channels, because its texts stay small')]) {
+    testWidgets('someone who chose the guide gets $name with texts of $textScale', (tester) async {
+      final server = LiveTvServer(
+        tester,
+        answers: const {
+          'GET /DisplayPreferences/usersettings': {
+            'CustomPrefs': {'landing-livetv': 'guide'},
+          },
+        },
+      );
+      final ctx = await server.open(phone: const Size(390, 844), textScale: textScale);
+      final isLarge = textScale == 2;
+      expect(GuideOnScreen.finder, isLarge ? findsNothing : findsOneWidget);
+      expect(find.byType(ChannelsView), isLarge ? findsOneWidget : findsNothing);
+
+      // It is still there for whoever asks for it.
+      await ctx.fingers.tap(tester.getCenter(find.text(t('guide'))));
+      await ctx.settle();
+      expect(GuideOnScreen.finder, findsOneWidget);
+      await ctx.finish();
+    });
+  }
+
   group('channels', () {
     testWidgets('show what is on, and what comes next', (tester) async {
       final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);

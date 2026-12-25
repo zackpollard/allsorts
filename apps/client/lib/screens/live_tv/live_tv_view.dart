@@ -3,11 +3,13 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/setting_list.dart';
 import '../../components/tabbed_view.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
 import 'channels_view.dart';
+import 'guide_painter.dart';
 import 'guide_view.dart';
 import 'live_shelves.dart';
 import 'recordings_view.dart';
@@ -58,10 +60,17 @@ class LiveTvView extends StatelessWidget {
 
   final FocusNode focusNode;
 
+  /// Where it opens. The setting counts on every device, and one of them can have texts that the guide is too small for.
+  static LiveTvTab? _findStart(BuildContext context) =>
+      switch (SessionScope.of(context).liveTv.settings.landing.value) {
+        LiveTvTab.guide when RoomText.growthOf(context) > GuideMetrics.mostGrowth => LiveTvTab.channels,
+        final tab => tab,
+      };
+
   @override
   Widget build(BuildContext context) => TabbedView(
     focusNode: focusNode,
-    initialId: SessionScope.of(context).liveTv.settings.landing.value?.id,
+    initialId: _findStart(context)?.id,
     tabs: [
       for (final tab in liveTvTabsIn(Room.of(context)))
         ViewTab(

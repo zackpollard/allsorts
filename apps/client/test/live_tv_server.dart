@@ -215,8 +215,14 @@ class LiveTvServer {
 
   /// Opens the app on the live TV library, with the remote on the first of what is there. Without a [tab] it stays where
   /// that begins.
-  Future<TestContext> open({LiveTvTab? tab, Size? window, Size? phone, EdgeInsets edges = EdgeInsets.zero}) async {
-    await context.start(window: window, phone: phone, edges: edges);
+  Future<TestContext> open({
+    LiveTvTab? tab,
+    Size? window,
+    Size? phone,
+    EdgeInsets edges = EdgeInsets.zero,
+    double textScale = 1,
+  }) async {
+    await context.start(window: window, phone: phone, edges: edges, textScale: textScale);
     await context.openPlace('Live TV');
     if (tab == null) {
       return context;

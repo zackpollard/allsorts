@@ -1521,7 +1521,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 ### PHN-21: channels and the guide under a finger
 
-- On a page with less room than a TV, live TV opens with the list of channels, and the guide comes second. Someone who chose in the settings where it opens gets that everywhere.
+- On a page with less room than a TV, live TV opens with the list of channels, and the guide comes second. Someone who chose in the settings where it opens gets that everywhere, except for the guide on a device with very large texts: its own grow by a tenth at most, or hardly anything would fit, so the list of channels opens there. The guide is still one tap away.
 - Each channel has two halves there: number, logo and name with how long it goes on, and what is on with a line for how much of it is over and what comes next. A red sign says that it is recorded. A tap watches the channel, and holding it opens its menu. What is over gives way to the next by itself, and the list stays where it is.
 - None of the parts of live TV asks the server for anything by the clock while a video or another place of the app is in front of it. What came due meanwhile is asked for once when someone is back. This holds on a TV too.
 - The guide of a small page has the number of a channel below its logo, and half an hour is as wide as a name needs. It is pulled with a finger. A pull keeps to the way it began: through the channels or through time. It can be thrown, slows down as a list does, and ends at a whole channel and a whole half hour. A tap on it while it moves holds it and opens nothing.
