@@ -297,7 +297,7 @@ class _Session implements PlayerSession {
         return;
       }
 
-      final rate = asked == null ? bench.bitrate : int.parse(asked['Bitrate']!);
+      final rate = int.parse(asked?['Bitrate'] ?? uri.queryParameters['audioBitRate'] ?? '${bench.bitrate}');
       final from = max(loadedTo, isConverted ? next * _pieceLength.toDouble() : loadedTo);
       final to = min(bench.length, isConverted ? (next + 1) * _pieceLength.toDouble() : from + 0.5);
       next++;
@@ -405,6 +405,7 @@ class _Player implements VideoPlayer {
     bool isGrowing = false,
     ExpectedPicture? picture,
     bool hasSound = false,
+    bool isSoundAlone = false,
   }) async => current = _Session(bench, uri);
 
   @override
@@ -431,6 +432,7 @@ class LineBench {
     this.hasQualities = true,
     this.canConvert = true,
     this.isSong = false,
+    this.isSoundAlone = false,
     this.length = 1200,
   }) : line = _Line(shape),
        _network = FakeNetwork()..way.value = (kind: network, id: 'line'),
@@ -443,6 +445,9 @@ class LineBench {
   /// Whether the server does what it is asked for.
   final bool canConvert;
   final bool isSong;
+
+  /// Whether nobody sees the picture.
+  final bool isSoundAlone;
 
   /// Of a title, in seconds.
   final double length;
@@ -472,7 +477,7 @@ class LineBench {
     'SupportsTranscoding': true,
     'MediaStreams': [
       if (!isSong) {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'BitRate': bitrate},
-      {'Type': 'Audio', 'Index': 1, 'Codec': isSong ? 'flac' : 'aac'},
+      {'Type': 'Audio', 'Index': 1, 'Codec': isSong ? 'flac' : 'aac', 'Channels': 2},
     ],
   };
 
@@ -553,7 +558,8 @@ class LineBench {
       bitrate = shown;
     }
 
-    unawaited(sut.playAll([BaseItemDto(describeTitle('first')), BaseItemDto(describeTitle('second'))]));
+    final queue = [BaseItemDto(describeTitle('first')), BaseItemDto(describeTitle('second'))];
+    unawaited(sut.playAll([for (final title in queue) isSoundAlone ? title.asSound : title]));
     Future<void> pass() {
       line.step();
       return time.pass(const Duration(milliseconds: 100));

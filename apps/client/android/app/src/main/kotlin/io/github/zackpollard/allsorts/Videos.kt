@@ -133,6 +133,7 @@ class Videos(
             isGrowing = call.argument("isGrowing")!!,
             hasPicture = call.argument("hasPicture")!!,
             hasSound = call.argument("hasSound")!!,
+            isSoundAlone = call.argument("isSoundAlone")!!,
             frameRate = call.argument("frameRate"),
         )
         videos.values.forEach { it.setSurface(null) }

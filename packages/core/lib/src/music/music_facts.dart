@@ -1,5 +1,17 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../library/item_facts.dart';
+
+/// What has a picture, and can be listened to all the same.
+const shownKinds = {
+  BaseItemKind.movie,
+  BaseItemKind.episode,
+  BaseItemKind.video,
+  BaseItemKind.musicVideo,
+  BaseItemKind.recording,
+  BaseItemKind.tvChannel,
+};
+
 extension MusicFacts on BaseItemDto {
   bool get isSong => type == BaseItemKind.audio;
 
@@ -12,6 +24,24 @@ extension MusicFacts on BaseItemDto {
 
   /// Is only listened to, so it plays on while other things are on screen. Audiobooks are too.
   bool get isHeard => mediaType == MediaType.audio;
+
+  /// The same title, of which only the sound is to be played, such as for someone who drives. Whoever asks whether it
+  /// [isHeard] takes it for music from then on.
+  BaseItemDto get asSound => isHeard ? this : BaseItemDto({...json, 'MediaType': MediaType.audio.value});
+
+  /// Whether this came from [asSound]. A radio channel has no picture to begin with.
+  bool get isSoundAlone => isHeard && shownKinds.contains(type) && channelType != ChannelType.radio;
+
+  /// What stands below its name where it plays, such as who sings or which episode it is. May be empty.
+  String get playedLine => switch (type) {
+    BaseItemKind.episode => _join([seriesName, episodeCode]),
+    BaseItemKind.recording => _join([episodeCode, episodeTitle]),
+    BaseItemKind.musicVideo => albumArtist ?? artists.firstOrNull ?? '',
+    _ when isHeard => artistLine,
+    _ => '',
+  };
+
+  static String _join(List<String?> facts) => facts.nonNulls.where((fact) => fact.isNotEmpty).join(' · ');
 
   /// Whose song or album it is. Empty when nobody is named.
   String get artistLine {

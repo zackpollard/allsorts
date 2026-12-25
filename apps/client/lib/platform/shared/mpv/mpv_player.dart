@@ -71,7 +71,13 @@ class MpvPlayer implements VideoPlayer {
   void expect(NextSong? next) {}
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
+  Future<PlayerSession> open(
+    Uri uri, {
+    bool isGrowing = false,
+    ExpectedPicture? picture,
+    bool hasSound = false,
+    bool isSoundAlone = false,
+  }) async {
     try {
       // Where there is nothing to draw on when a file is loaded, mpv plays its sound only.
       await (_attaching ??= _attach());

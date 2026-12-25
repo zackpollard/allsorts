@@ -25,6 +25,12 @@ class PlayerRulesTest {
     }
 
     @Test
+    fun `the sound of a film is not missing its picture`() {
+        assertNull(lossOf(UNSEEN, plays))
+        assertEquals(Loss("The sound cannot be decoded"), lossOf(UNSEEN, unknown))
+    }
+
+    @Test
     fun `what the server has found is missed when Media3 finds none`() {
         assertEquals(Loss("There is no picture"), lossOf(lost, plays))
         assertEquals(Loss("There is no sound"), lossOf(plays, lost))

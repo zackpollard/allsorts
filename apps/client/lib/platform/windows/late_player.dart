@@ -25,14 +25,20 @@ class LatePlayer implements VideoPlayer {
   Future<void> load() => _loading;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
+  Future<PlayerSession> open(
+    Uri uri, {
+    bool isGrowing = false,
+    ExpectedPicture? picture,
+    bool hasSound = false,
+    bool isSoundAlone = false,
+  }) async {
     final player = await _loading;
     if (player == null) {
       throw const PlayerMissing();
     }
 
     player.setPictureShape(_shape);
-    return player.open(uri, isGrowing: isGrowing, picture: picture, hasSound: hasSound);
+    return player.open(uri, isGrowing: isGrowing, picture: picture, hasSound: hasSound, isSoundAlone: isSoundAlone);
   }
 
   @override

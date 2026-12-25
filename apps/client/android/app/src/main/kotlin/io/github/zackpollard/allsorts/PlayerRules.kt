@@ -41,6 +41,9 @@ fun chooseBufferBytes(device: Long, app: Long) =
 /** The picture or the sound of a file: whether the server has found it, whether Media3 has, and whether it plays. */
 data class Part(val isExpected: Boolean, val isThere: Boolean, val isPlaying: Boolean)
 
+/** A picture that nobody sees. It is missed neither where it is left out nor where there is none. */
+val UNSEEN = Part(isExpected = false, isThere = false, isPlaying = false)
+
 /**
  * Media3 plays what it can and says nothing of the rest, such as a film without its sound. In some kinds of file it does not
  * even find sound that it would know in others. This says what is missing.

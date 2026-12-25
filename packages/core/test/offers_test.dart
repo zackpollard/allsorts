@@ -331,7 +331,7 @@ void main() {
       test('asks nothing about an audiobook', () async {
         final ctx = newContextWithChapters(const []);
         final item = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
-        ctx.server.answers['GET /Items/e1'] = {...item, 'MediaType': 'Audio'};
+        ctx.server.answers['GET /Items/e1'] = {...item, 'Type': 'AudioBook', 'MediaType': 'Audio'};
         await ctx.sut.play(BaseItemDto(newItem('e1')));
 
         await ctx.wait(Duration.zero);

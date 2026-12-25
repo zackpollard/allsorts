@@ -334,9 +334,13 @@ class QueuePlayer {
     return place - stepBack < earliest ? earliest : place - stepBack;
   }
 
+  /// What comes with [item] is only listened to where that is.
+  static List<BaseItemDto> _likewise(BaseItemDto item, List<BaseItemDto> others) =>
+      item.isSoundAlone ? [for (final other in others) other.asSound] : others;
+
   Future<List<BaseItemDto>> _getFollowing(BaseItemDto item) async {
     try {
-      return await _library.getFollowing(item);
+      return _likewise(item, await _library.getFollowing(item));
     } on Exception catch (error, stack) {
       _logger.error('Could not find out what comes next', error, stack);
       return const [];
@@ -1073,9 +1077,10 @@ class QueuePlayer {
       // Whoever chose a track chose it among those that the server has.
       final found = tracks.hasTrack ? known : playback.describeHere(known);
       // The server names a film that is recorded again after its file, so the name it was chosen by stays.
-      final item = found.type == BaseItemKind.recording
+      final named = found.type == BaseItemKind.recording
           ? BaseItemDto({...found.json, 'Name': ?entry.item.name})
           : found;
+      final item = _likewise(entry.item, [named]).single;
       final limit = await limits;
       final leadingUp = await intros;
       await stopped;
@@ -1193,7 +1198,7 @@ class QueuePlayer {
       _hasIntros(item) ? _leadingUp.take(item.id!, () => _extras.getIntros(item.id!)) : null;
 
   bool _hasIntros(BaseItemDto item) {
-    final isWanted = _person.isCinemaModeOn.value && !queue.isAdopted;
+    final isWanted = _person.isCinemaModeOn.value && !queue.isAdopted && !item.isHeard;
     return isWanted && (item.type == BaseItemKind.movie || item.type == BaseItemKind.episode);
   }
 
@@ -1214,7 +1219,7 @@ class QueuePlayer {
     }
 
     _earliestId = null;
-    final before = await _extras.getEpisodeBefore(entry.item);
+    final before = _likewise(entry.item, await _extras.getEpisodeBefore(entry.item));
     if (before.isNotEmpty && queue.state.value.entries.contains(entry)) {
       _earliestId = queue.addFirst(before).first.id;
     }
@@ -1226,7 +1231,7 @@ class QueuePlayer {
     }
 
     _films[entry.id] = entry;
-    final parts = await _extras.getParts(item.id!);
+    final parts = _likewise(item, await _extras.getParts(item.id!));
     if (parts.isNotEmpty && queue.state.value.current == entry) {
       _lineUpParts(entry, parts);
     } else {
@@ -1378,10 +1383,11 @@ class QueuePlayer {
   }
 
   /// One song that cannot be played does not end the music. Several in a row do. A [director] may
-  /// have others who can play it.
+  /// have others who can play it. An episode is not passed over, because the next one would tell how it ends.
   bool _passOver() {
     final after = queue.state.value.after;
-    if (director != null || !_isHeard || after == null || ++_brokenSongs >= brokenSongLimit) {
+    final isSong = _isHeard && !(state.value.item?.isSoundAlone ?? false);
+    if (director != null || !isSong || after == null || ++_brokenSongs >= brokenSongLimit) {
       return false;
     }
 
@@ -1424,6 +1430,11 @@ class QueuePlayer {
     }
 
     final isAutomatic = _isMovingOnAlone;
+    if (next.item.isSoundAlone && next.item.type == BaseItemKind.episode && !_profile.isAutoplayOn.value) {
+      // Nobody sees a question. Play goes on with that one.
+      return unawaited(stop());
+    }
+
     if (!_isAnnounced(next.item) || _isNextChosen || (wasOffered && isAutomatic)) {
       unawaited(goTo(next));
       return;
@@ -1441,9 +1452,9 @@ class QueuePlayer {
     _prepareNext();
   }
 
-  /// Episodes are worth a pause. Songs, and the parts of one film, run on.
+  /// Episodes are worth a pause, where someone can see what is announced. Songs, and the parts of one film, run on.
   bool _isAnnounced(BaseItemDto next) =>
-      next.type == BaseItemKind.episode && queue.state.value.repeat != RepeatMode.repeatOne;
+      next.type == BaseItemKind.episode && !next.isHeard && queue.state.value.repeat != RepeatMode.repeatOne;
 
   void _count() {
     if (state.value.phase != QueuePhase.upNext || state.value.secondsLeft == null) {

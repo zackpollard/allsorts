@@ -194,7 +194,13 @@ class _LookApps extends FakeApps {
 
 class _ClockPlayer extends FakePlayer {
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
+  Future<PlayerSession> open(
+    Uri uri, {
+    bool isGrowing = false,
+    ExpectedPicture? picture,
+    bool hasSound = false,
+    bool isSoundAlone = false,
+  }) async {
     stdout.writeln('PLAYER opens $uri');
     mark(Moment.answered);
     return _ClockSession(uri);

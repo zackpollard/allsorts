@@ -81,6 +81,7 @@ void main() {
         'isGrowing': false,
         'hasPicture': true,
         'hasSound': true,
+        'isSoundAlone': false,
         'frameRate': 23.976,
         'mayScreenFollow': true,
       });
@@ -94,6 +95,12 @@ void main() {
           containsPair('mayScreenFollow', false),
         ),
       );
+    });
+
+    test('the sound of one that has a picture, which nobody sees', () async {
+      await sut.open(uri, isSoundAlone: true);
+
+      expect(media3.about('open'), allOf(containsPair('hasPicture', false), containsPair('isSoundAlone', true)));
     });
 
     test('a film for which the screen stays as it is, and still says how many pictures to wait for', () async {

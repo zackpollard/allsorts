@@ -1,0 +1,360 @@
+import 'dart:async';
+
+import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/test.dart';
+
+import 'playback_test.dart' show FakePlayer;
+import 'queue_player_test.dart' show TestContext, newItem;
+
+const _picture = {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'BitRate': 8000000};
+const _minute = Duration(minutes: 1);
+
+Map<String, Object?> _sound(int index, {int? channels = 2, bool isDefault = false, bool isExternal = false}) => {
+  'Type': 'Audio',
+  'Index': index,
+  'Codec': 'aac',
+  'Channels': channels,
+  'IsDefault': isDefault,
+  'IsExternal': isExternal,
+};
+
+/// A file on the server, with a picture and these [sounds].
+Map<String, Object?> _newTitle(
+  String id, {
+  String type = 'Episode',
+  List<Map<String, Object?>>? sounds,
+  int heard = 1,
+  bool isGrowing = false,
+}) => {
+  ...newItem(id, type: type),
+  'MediaType': 'Video',
+  'MediaSources': [
+    {
+      'Id': id,
+      'Container': 'mkv',
+      'Protocol': 'File',
+      'RunTimeTicks': isGrowing ? null : const Duration(minutes: 20).inTicks,
+      'IsInfiniteStream': isGrowing,
+      'DefaultAudioStreamIndex': heard,
+      'DefaultSubtitleStreamIndex': 9,
+      'SupportsDirectPlay': true,
+      'TranscodingUrl': '/videos/$id/master.m3u8?VideoBitrate=292000&AudioBitrate=128000&PlaySessionId=$id',
+      'MediaStreams': [
+        _picture,
+        ...sounds ?? [_sound(1)],
+        {'Type': 'Subtitle', 'Index': 9, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
+      ],
+    },
+  ],
+};
+
+TestContext _newContext([Map<String, Object?>? first]) {
+  final ctx = TestContext();
+  for (final title in [first ?? _newTitle('e1'), _newTitle('e2'), _newTitle('e3')]) {
+    final id = title['Id']! as String;
+    ctx.server.answers['GET /Items/$id'] = title;
+    ctx.server.answers['POST /Items/$id/PlaybackInfo'] = {'PlaySessionId': id, 'MediaSources': title['MediaSources']};
+  }
+  ctx.server.answers['DELETE /Videos/ActiveEncodings'] = 204;
+  return ctx;
+}
+
+extension on TestContext {
+  /// Has the sound of a title played, with the others after it.
+  Future<void> listen({Duration? from, List<String> ids = const ['e1', 'e2']}) async {
+    await sut.playAll([
+      for (final id in ids) BaseItemDto(server.answers['GET /Items/$id']! as Map<String, Object?>).asSound,
+    ], from: from);
+    await pumpEventQueue();
+  }
+
+  Uri get opened => player.current.uri;
+
+  Map<String, String> get asked => opened.queryParameters;
+
+  Future<void> allow({bool canConvertSound = true, bool canConvertPicture = true, bool isAutoplayOn = true}) async {
+    server.answers['GET /Users/Me'] = {
+      'Id': 'u',
+      'Configuration': {'EnableNextEpisodeAutoPlay': isAutoplayOn},
+      'Policy': {
+        'EnableMediaPlayback': true,
+        'EnableAudioPlaybackTranscoding': canConvertSound,
+        'EnableVideoPlaybackTranscoding': canConvertPicture,
+      },
+    };
+    await profile.load();
+  }
+}
+
+void main() {
+  test('a title as sound is taken for something to listen to, and stays what it is', () {
+    final film = BaseItemDto(_newTitle('f', type: 'Movie'));
+
+    expect((film.isHeard, film.isSoundAlone), (false, false));
+    expect((film.asSound.isHeard, film.asSound.isSoundAlone, film.asSound.type), (true, true, BaseItemKind.movie));
+    expect(film.asSound.asSound, film.asSound);
+    final song = BaseItemDto.of(id: 's', type: BaseItemKind.audio, mediaType: MediaType.audio);
+    expect((song.isHeard, song.isSoundAlone), (true, false));
+  });
+
+  test('a radio channel is no title without its picture', () {
+    final channel = BaseItemDto(const {'Id': 'r', 'Type': 'TvChannel', 'ChannelType': 'Radio', 'MediaType': 'Audio'});
+
+    expect((channel.isHeard, channel.isSoundAlone), (true, false));
+  });
+
+  for (final (item, line) in const [
+    ({'Type': 'Episode', 'SeriesName': 'Show', 'ParentIndexNumber': 1, 'IndexNumber': 2}, 'Show · S1 E2'),
+    ({'Type': 'Episode'}, ''),
+    ({'Type': 'Recording', 'EpisodeTitle': 'Pilot'}, 'Pilot'),
+    ({'Type': 'MusicVideo', 'AlbumArtist': 'Her'}, 'Her'),
+    ({'Type': 'Movie', 'Album': 'Never said'}, ''),
+  ]) {
+    test('below the name of ${item['Type']} stands "$line", with and without its picture', () {
+      final title = BaseItemDto({...item, 'MediaType': 'Video'});
+
+      expect((title.playedLine, title.asSound.playedLine), (line, line));
+    });
+  }
+
+  group('the sound of a file', () {
+    test('comes by itself from the place on, without a word about the picture', () async {
+      final ctx = _newContext();
+
+      await ctx.listen(from: _minute * 5);
+
+      expect(ctx.opened.path, '/Audio/e1/stream.aac');
+      expect(ctx.asked, containsPair('startTimeTicks', '${(_minute * 5).inTicks}'));
+      expect(ctx.asked, containsPair('mediaSourceId', 'e1'));
+      expect(ctx.asked, containsPair('audioBitRate', '$soundAloneBitrate'));
+      expect((ctx.player.picture, ctx.player.isGrowing), (null, true));
+      expect(ctx.server.to('/Items/e1/PlaybackInfo'), isEmpty);
+      expect((ctx.sut.hasVideo, ctx.sut.playback.state.value.phase), (false, PlaybackPhase.playing));
+    });
+
+    test('is asked for no better than the music on this line', () async {
+      final ctx = _newContext();
+      ctx.device.musicQuality.value = const Quality.upTo(96000);
+
+      await ctx.listen();
+
+      expect(ctx.asked, containsPair('audioBitRate', '96000'));
+    });
+
+    test('tells the server the place in the title, and that it is over', () async {
+      final ctx = _newContext();
+      await ctx.listen(from: _minute * 5, ids: ['e1']);
+      ctx.player.current.position = _minute * 2;
+      await ctx.wait(const Duration(minutes: 2));
+
+      final said = ctx.server.to('/Sessions/Playing/Progress').last.body! as Map<String, Object?>;
+      expect((said['ItemId'], said['PositionTicks']), ('e1', (_minute * 7).inTicks));
+
+      ctx.player.current.position = _minute * 15;
+      await ctx.wait(_minute * 13);
+      ctx.player.current.emit(const PlayerEnded());
+      await pumpEventQueue();
+      final end = ctx.server.to('/Sessions/Playing/Stopped').last.body! as Map<String, Object?>;
+      expect((end['ItemId'], end['PositionTicks']), ('e1', (_minute * 20).inTicks));
+    });
+
+    test('is asked for anew with each jump, by another name', () async {
+      final ctx = _newContext();
+      await ctx.listen();
+      await ctx.playUpTo(_minute);
+      final first = ctx.player.current;
+
+      await ctx.sut.seekBy(const Duration(seconds: 30));
+      await pumpEventQueue();
+
+      expect(first.isClosed, isTrue);
+      expect(ctx.asked, containsPair('startTimeTicks', '${const Duration(seconds: 90).inTicks}'));
+      expect(ctx.asked['playSessionId'], isNot(first.uri.queryParameters['playSessionId']));
+      expect(ctx.player.current.log, ['prepare', 'play']);
+      await ctx.playUpTo(const Duration(seconds: 3));
+      expect(ctx.sut.playback.position.value, const Duration(seconds: 93));
+    });
+
+    test('goes on at its place with speed and loudness after a jump, and stays paused', () async {
+      final ctx = _newContext();
+      await ctx.listen();
+      await ctx.sut.setSpeed(1.5);
+      await ctx.sut.playback.setVolume(const PlaybackVolume(level: 50));
+      await ctx.sut.pause();
+
+      await ctx.sut.seekTo(_minute * 3);
+      await pumpEventQueue();
+
+      expect(ctx.player.current.log, ['prepare', 'volume 0.50', 'speed 1.5']);
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.paused);
+    });
+
+    test('is opened again at its place when the line broke', () async {
+      final ctx = _newContext();
+      await ctx.listen();
+      ctx.player.current.position = _minute * 4;
+      await ctx.wait(_minute * 4);
+
+      ctx.player.current.emit(const PlayerFailed('connection reset'));
+      await pumpEventQueue();
+
+      expect(ctx.opened.path, '/Audio/e1/stream.aac');
+      expect(ctx.asked, containsPair('startTimeTicks', '${(_minute * 4).inTicks}'));
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+    });
+
+    test('goes on from there when a jump does not get through', () async {
+      final ctx = _newContext();
+      await ctx.listen();
+      ctx.player.current.position = _minute;
+      await ctx.wait(_minute);
+      ctx.player.failures.add('no line');
+
+      await ctx.sut.seekTo(_minute * 9);
+      await pumpEventQueue();
+
+      expect(ctx.asked, containsPair('startTimeTicks', '${(_minute * 9).inTicks}'));
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+    });
+
+    test('closed while it opens leaves nothing open', () async {
+      final ctx = _newContext();
+      ctx.player.holdPrepare = Completer();
+      unawaited(ctx.listen());
+      await pumpEventQueue();
+
+      final stopped = ctx.sut.stop();
+      ctx.player.holdPrepare!.completeError(const PlayerException('Closed'));
+      await stopped;
+      await pumpEventQueue();
+
+      expect(ctx.player.sessions.map((session) => session.isClosed), [true]);
+      expect(ctx.sut.isIdle, isTrue);
+    });
+  });
+
+  group('where the server cannot send the sound by itself', () {
+    for (final (name, sounds, heard, isAlone) in [
+      ('the usual track of several', [_sound(1), _sound(2, isDefault: true)], 2, true),
+      ('another than the usual one', [_sound(1, isDefault: true), _sound(2)], 2, false),
+      ('the one with the most channels', [_sound(1), _sound(2, channels: 6)], 2, true),
+      ('the first of equal ones', [_sound(1), _sound(2)], 1, true),
+      ('not the first of equal ones', [_sound(1), _sound(2)], 2, false),
+      ('one of several without known channels', [_sound(1, channels: null), _sound(2)], 1, false),
+      ('the only one without known channels', [_sound(1, channels: null)], 1, true),
+      ('one with a file beside it', [_sound(1), _sound(2, isExternal: true)], 1, false),
+    ]) {
+      test('$name comes ${isAlone ? 'alone' : 'with the smallest picture'}', () async {
+        final ctx = _newContext(_newTitle('e1', sounds: sounds, heard: heard));
+
+        await ctx.listen();
+
+        expect(ctx.opened.path, isAlone ? '/Audio/e1/stream.aac' : '/videos/e1/master.m3u8');
+      });
+    }
+
+    test('it is asked for with a picture as small as a stamp, and without subtitles in it', () async {
+      final ctx = _newContext(_newTitle('e1', sounds: [_sound(1, isDefault: true), _sound(2)], heard: 2));
+
+      await ctx.listen(from: _minute);
+
+      final body = ctx.server.to('/Items/e1/PlaybackInfo').single.body! as Map<String, Object?>;
+      expect((body['AudioStreamIndex'], body['SubtitleStreamIndex']), (2, noSubtitles));
+      expect((body['EnableDirectPlay'], body['AllowVideoStreamCopy']), (false, false));
+      expect(ctx.asked, containsPair('VideoBitrate', '$unseenPictureBitrate'));
+      expect(ctx.asked, containsPair('MaxWidth', '$unseenPictureWidth'));
+      expect(ctx.player.picture, isNull);
+      expect(ctx.player.current.log, ['prepare', 'seek 60', 'play']);
+      expect(ctx.server.requests.where((request) => request.uri.path.contains('Subtitles')), isEmpty);
+    });
+
+    test('someone for whom no sound is converted gets the small picture with it', () async {
+      final ctx = _newContext();
+      await ctx.allow(canConvertSound: false);
+
+      await ctx.listen();
+
+      expect(ctx.opened.path, '/videos/e1/master.m3u8');
+    });
+
+    test('someone for whom nothing is converted gets the file, and does not see its picture', () async {
+      final ctx = _newContext();
+      await ctx.allow(canConvertSound: false, canConvertPicture: false);
+
+      await ctx.listen();
+
+      expect((ctx.opened.path, ctx.asked['static']), ('/Videos/e1/stream.mkv', 'true'));
+      expect(ctx.player.picture, isNull);
+    });
+
+    test('a player that takes neither gets the file in the end', () async {
+      final ctx = _newContext();
+      ctx.player.failures.addAll([FakePlayer.refusal, FakePlayer.refusal]);
+
+      await ctx.listen();
+
+      expect(
+        [for (final session in ctx.player.sessions) session.uri.path],
+        ['/Audio/e1/stream.aac', '/videos/e1/master.m3u8', '/Videos/e1/stream.mkv'],
+      );
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+    });
+
+    test('a channel comes with the smallest picture', () async {
+      final ctx = _newContext(_newTitle('e1', type: 'TvChannel', isGrowing: true));
+
+      await ctx.listen(ids: ['e1']);
+
+      expect(ctx.opened.path, '/videos/e1/master.m3u8');
+      expect(ctx.asked, containsPair('MaxWidth', '$unseenPictureWidth'));
+      expect(ctx.player.isSoundAlone, isTrue);
+    });
+  });
+
+  group('one after the other', () {
+    test('the next episode comes by itself, as sound, with nobody asked', () async {
+      final ctx = _newContext();
+      await ctx.listen();
+
+      await ctx.finishItem();
+
+      expect((ctx.opened.path, ctx.phase, ctx.sut.hasVideo), ('/Audio/e2/stream.aac', QueuePhase.open, false));
+    });
+
+    test('nothing follows by itself for someone who switched that off', () async {
+      final ctx = _newContext();
+      await ctx.allow(isAutoplayOn: false);
+      await ctx.listen();
+
+      await ctx.finishItem();
+
+      expect(ctx.phase, QueuePhase.idle);
+      expect(ctx.sut.lastPlayed.value?.upNext?.id, 'e2');
+    });
+
+    test('what comes before and after an episode is only listened to as well, and no trailer comes first', () async {
+      final ctx = _newContext()..addIntro();
+      ctx.server.answers['GET /Shows/s1/Episodes'] = {
+        'Items': [_newTitle('e2'), _newTitle('e3')],
+      };
+
+      await ctx.sut.play(BaseItemDto(_newTitle('e2')).asSound);
+      await pumpEventQueue();
+
+      final entries = ctx.sut.queue.state.value.entries;
+      expect(entries.map((entry) => entry.item.id), contains('e3'));
+      expect(entries.map((entry) => entry.item.isSoundAlone), everyElement(isTrue));
+      expect(ctx.server.to('/Items/e2/Intros'), isEmpty);
+    });
+
+    test('an episode that fails is not passed over', () async {
+      final ctx = _newContext();
+      ctx.player.failures.addAll(List.filled(3, 'broken'));
+
+      await ctx.listen();
+
+      expect((ctx.playing, ctx.sut.hasFailed), ('e1', true));
+    });
+  });
+}

@@ -25,6 +25,7 @@ import 'quality.dart';
 import 'refused_files.dart';
 import 'reporter.dart';
 import 'shown_ranges.dart';
+import 'sound_session.dart';
 import 'styled/position_clock.dart';
 import 'styled/styled_subtitles.dart';
 import 'subtitle_shifts.dart';
@@ -184,6 +185,9 @@ class Playback {
 
   final JellyfinClient _client;
   final VideoPlayer _player;
+
+  /// Whether what plays has a picture that nobody sees, see [MusicFacts.isSoundAlone].
+  bool get _isSoundAlone => state.value.item?.isSoundAlone ?? false;
 
   /// Null on devices that cannot move around in a video that is still being made.
   final PlaylistRelay? _relay;
@@ -575,6 +579,11 @@ class Playback {
   bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
 
   Delivery _firstDelivery(BaseItemDto? item, MediaSourceInfo? source) {
+    if (_isSoundAlone) {
+      // How the picture looks best is nobody's question then.
+      return Delivery.original;
+    }
+
     if (_wanted case final Delivery wanted) {
       return wanted;
     }
@@ -905,7 +914,7 @@ class Playback {
   /// Where to send a player that has to show [target]. A stream comes in pieces, and players begin with the next piece
   /// instead of the one that [target] is in. Sound can begin anywhere.
   Future<Duration> _findStart(Duration target) async {
-    if (target == Duration.zero || state.value.source?.videoStream == null) {
+    if (target == Duration.zero || _isSoundAlone || state.value.source?.videoStream == null) {
       return target;
     }
 
@@ -921,7 +930,11 @@ class Playback {
 
   Future<WholeList?> _findList(PlaybackPlan? plan) async {
     final relay = _relay;
-    if (plan == null || relay == null || plan.method == PlayMethod.directPlay || state.value.isGrowing) {
+    if (plan == null ||
+        relay == null ||
+        plan.method == PlayMethod.directPlay ||
+        plan.isOneWay ||
+        state.value.isGrowing) {
       return null;
     }
 
@@ -1029,6 +1042,10 @@ class Playback {
 
   /// How many bits a second the video has. What the server converts has no more than it was asked for.
   num get _neededRate {
+    if (_isSoundAlone) {
+      return min(soundAloneBitrate, _bitrateLimit);
+    }
+
     final bitrate = state.value.source?.bitrate ?? double.infinity;
     return _plan?.method == PlayMethod.directPlay ? bitrate : min(bitrate, _bitrateLimit);
   }
@@ -1565,7 +1582,7 @@ class Playback {
 
   /// A device that does not say what it shows is taken to show HDR as HDR, for as long as it gets the picture of the file.
   Future<void> _followRange(PlayerSession session) async {
-    if (!ShownRanges.isHdr(state.value.source)) {
+    if (_isSoundAlone || !ShownRanges.isHdr(state.value.source)) {
       return;
     }
 
@@ -1580,7 +1597,7 @@ class Playback {
   Future<void> _checkLook(PlayerSession session) async {
     final source = state.value.source;
     final isOpen = _look == _HdrLook.unknown || _look == _HdrLook.doubtful;
-    if (_ranges == null || !isOpen || _moved < rangeCheckAfter || !ShownRanges.isHdr(source)) {
+    if (_ranges == null || _isSoundAlone || !isOpen || _moved < rangeCheckAfter || !ShownRanges.isHdr(source)) {
       return;
     }
 
@@ -1849,7 +1866,8 @@ class Playback {
   }) => PlaybackRequest(
     itemId: wanted.item!.id!,
     source: wanted.source!,
-    kind: wanted.item!.mediaType ?? MediaType.video,
+    kind: wanted.item!.isSoundAlone ? MediaType.video : wanted.item!.mediaType ?? MediaType.video,
+    isSoundAlone: wanted.item!.isSoundAlone,
     audioIndex: wanted.audioIndex,
     subtitleIndex: wanted.subtitleIndex,
     areSubtitlesDrawnIn: areSubtitlesDrawnIn,
@@ -1896,14 +1914,19 @@ class Playback {
 
   Future<PlayerSession> _openPlayer(PlaybackPlan plan) async {
     _openedAt = position.value;
+    if (plan.isOneWay) {
+      return SoundSession(uri: plan.uri, player: _player);
+    }
+
     final relay = _relay;
-    final picture = _expectPicture(plan.source);
+    final picture = _isSoundAlone ? null : _expectPicture(plan.source);
     if (relay == null || !state.value.isGrowing) {
       return _player.open(
         await _offerQualities(plan) ?? await _offerList(plan) ?? plan.uri,
         isGrowing: isGrowingList(plan.uri),
         picture: picture,
         hasSound: _hasSound(plan),
+        isSoundAlone: _isSoundAlone,
       );
     }
 
@@ -1914,6 +1937,7 @@ class Playback {
       canPlayerSeek: _planner.canSeekGrowing,
       piecesAhead: _planner.piecesAhead,
       picture: picture,
+      isSoundAlone: _isSoundAlone,
       onBegunLate: () => unawaited(_reporter.endLate(plan)),
       now: _now,
     );
@@ -1924,7 +1948,7 @@ class Playback {
   Future<Uri?> _offerQualities(PlaybackPlan plan) async {
     final (relay, most, source) = (_relay, _automaticBitrate, state.value.source);
     final isMade = plan.method == PlayMethod.transcode && source?.videoStream != null && !state.value.isGrowing;
-    if (relay == null || most == null || !isMade || !_planner.hasQualities) {
+    if (relay == null || most == null || !isMade || _isSoundAlone || !_planner.hasQualities) {
       return null;
     }
     // Its pieces begin elsewhere than those of a picture that the server makes.
@@ -2144,7 +2168,7 @@ class Playback {
 
       final PlaybackState(:item, :source, :isGrowing) = state.value;
       final wasBest = _delivery == _firstDelivery(item, source) || _delivery == _refusedTo;
-      final isOfFile = !isGrowing && _plan?.copy == null;
+      final isOfFile = !isGrowing && !_isSoundAlone && _plan?.copy == null;
       _refusedTo = isRefusal && wasBest && isOfFile && _wanted == null ? next : null;
       _delivery = next;
       _notices.add(PlaybackNotice.deliveryChanged);
@@ -2338,7 +2362,9 @@ class Playback {
 
   int? _findLowerQuality() {
     final current = min(_bitrateLimit, state.value.source?.bitrate ?? _bitrateLimit);
-    return _canLowerQuality ? qualitySteps.where((step) => step <= current * qualityDrop).firstOrNull : null;
+    return _canLowerQuality && !_isSoundAlone
+        ? qualitySteps.where((step) => step <= current * qualityDrop).firstOrNull
+        : null;
   }
 
   int get _bitrateLimit => _foundBitrate ?? state.value.maxBitrate ?? _measuredBitrate ?? qualitySteps.first;
@@ -2380,6 +2406,10 @@ class Playback {
 
   Future<void> _loadSubtitles() async {
     _clearSubtitles();
+    if (_isSoundAlone) {
+      return;
+    }
+
     final change = _subtitleChanges;
     final PlaybackState(:item, :source, subtitleIndex: first, secondSubtitleIndex: second) = state.value;
     bool isWanted() =>

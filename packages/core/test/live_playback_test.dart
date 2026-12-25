@@ -46,6 +46,7 @@ class _RefusingPlayer extends FakePlayer {
     bool isGrowing = false,
     ExpectedPicture? picture,
     bool hasSound = false,
+    bool isSoundAlone = false,
   }) async =>
       refusals-- > 0 ? throw const PlayerException('busy') : super.open(uri, isGrowing: isGrowing, picture: picture);
 }

@@ -10,6 +10,7 @@ class MissingPlayer implements VideoPlayer {
     bool isGrowing = false,
     ExpectedPicture? picture,
     bool hasSound = false,
+    bool isSoundAlone = false,
   }) async => throw const PlayerMissing();
 
   @override

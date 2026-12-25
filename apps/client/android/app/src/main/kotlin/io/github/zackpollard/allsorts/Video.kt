@@ -81,6 +81,8 @@ class Wish(
     val isGrowing: Boolean,
     val hasPicture: Boolean,
     val hasSound: Boolean,
+    /** Nobody sees the picture. Without anything to draw on, its first one would be waited for without end. */
+    val isSoundAlone: Boolean,
     val frameRate: Double?,
 )
 
@@ -173,6 +175,7 @@ class Video(
         trackChoice.setParameters(
             trackChoice.buildUponParameters()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, wish.isSoundAlone)
                 .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true),
         )
         val content = if (wish.hasPicture) C.AUDIO_CONTENT_TYPE_MOVIE else C.AUDIO_CONTENT_TYPE_MUSIC
@@ -422,7 +425,7 @@ class Video(
     }
 
     private fun findLoss(tracks: Tracks) = findLoss(
-        picture = tracks.findPart(C.TRACK_TYPE_VIDEO, isExpected = wish.hasPicture),
+        picture = if (wish.isSoundAlone) UNSEEN else tracks.findPart(C.TRACK_TYPE_VIDEO, isExpected = wish.hasPicture),
         sound = tracks.findPart(C.TRACK_TYPE_AUDIO, isExpected = wish.hasSound),
         isKnownToReceiver = sounds.any { receiver.knows(it.getTrackFormat(0)) },
     )

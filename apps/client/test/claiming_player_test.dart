@@ -36,11 +36,17 @@ class _FakeDevice {
 
 /// Remembers what it was told of the last video.
 class _ToldPlayer extends FakePlayer {
-  ({bool isGrowing, ExpectedPicture? picture, bool hasSound})? told;
+  ({bool isGrowing, ExpectedPicture? picture, bool hasSound, bool isSoundAlone})? told;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) {
-    told = (isGrowing: isGrowing, picture: picture, hasSound: hasSound);
+  Future<PlayerSession> open(
+    Uri uri, {
+    bool isGrowing = false,
+    ExpectedPicture? picture,
+    bool hasSound = false,
+    bool isSoundAlone = false,
+  }) {
+    told = (isGrowing: isGrowing, picture: picture, hasSound: hasSound, isSoundAlone: isSoundAlone);
     return super.open(uri);
   }
 }
@@ -275,9 +281,9 @@ void main() {
   test('passes on what is known of the video', () async {
     const picture = (aspectRatio: 1.5, frameRate: 24.0, mayScreenFollow: true);
 
-    await sut.open(uri, isGrowing: true, picture: picture, hasSound: true);
+    await sut.open(uri, isGrowing: true, picture: picture, hasSound: true, isSoundAlone: true);
 
-    expect(player.told, (isGrowing: true, picture: picture, hasSound: true));
+    expect(player.told, (isGrowing: true, picture: picture, hasSound: true, isSoundAlone: true));
   });
 
   for (final (what, picture) in [

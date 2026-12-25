@@ -171,8 +171,16 @@ abstract interface class VideoPlayer {
   /// [isGrowing] says that the video is still being made, so that it comes in no faster than it is watched and may take
   /// a while to begin. With a [picture], a player that finds none refuses, rather than play only the sound of a film. The
   /// same goes for sound where the server says that the file [hasSound], for players that leave out what they do not know.
+  ///
+  /// Of what [isSoundAlone] nobody sees the picture, if there is one. A player that decodes none meanwhile spares the device.
   /// Throws [PlayerException].
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false});
+  Future<PlayerSession> open(
+    Uri uri, {
+    bool isGrowing = false,
+    ExpectedPicture? picture,
+    bool hasSound = false,
+    bool isSoundAlone = false,
+  });
 
   /// Holds for the video that plays now and all that follow.
   void setPictureShape(PictureShape shape);

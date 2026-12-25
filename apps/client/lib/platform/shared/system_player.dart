@@ -41,7 +41,13 @@ abstract class SystemPlayer implements VideoPlayer {
   void setPictureShape(PictureShape shape) => _shape.value = shape;
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
+  Future<PlayerSession> open(
+    Uri uri, {
+    bool isGrowing = false,
+    ExpectedPicture? picture,
+    bool hasSound = false,
+    bool isSoundAlone = false,
+  }) async {
     mark(Moment.answered);
     _pictureSize.value = null;
     final session = _session = SystemPlayerSession._(
@@ -56,6 +62,7 @@ abstract class SystemPlayer implements VideoPlayer {
       'isGrowing': isGrowing,
       'hasPicture': picture != null,
       'hasSound': hasSound,
+      'isSoundAlone': isSoundAlone,
       'frameRate': picture?.frameRate,
       'mayScreenFollow': picture?.mayScreenFollow ?? false,
     });

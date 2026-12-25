@@ -213,4 +213,14 @@ void main() {
       expect(report.changes, greaterThan(0));
     });
   });
+
+  test('the sound of a film plays through on a line that carries nothing else', () async {
+    final sut = LineBench((_) => 0.4, bitrate: 20 * _mbit, isSoundAlone: true);
+
+    final report = await sut.watch(minutes: 5);
+
+    expect((report.stops, report.changes), (0, 0));
+    expect(report.bitrate, closeTo(soundAloneBitrate / _mbit, 0.01));
+    expect(sut.asked, isEmpty);
+  });
 }

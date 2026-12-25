@@ -171,6 +171,7 @@ class FakePlayer implements VideoPlayer {
   bool? isGrowing;
   ExpectedPicture? picture;
   bool? hasSound;
+  bool? isSoundAlone;
   PictureShape shape = PictureShape.fit;
 
   /// How often it was told that nothing follows.
@@ -197,7 +198,13 @@ class FakePlayer implements VideoPlayer {
   void expect(NextSong? next) => expected.add(next);
 
   @override
-  Future<PlayerSession> open(Uri uri, {bool isGrowing = false, ExpectedPicture? picture, bool hasSound = false}) async {
+  Future<PlayerSession> open(
+    Uri uri, {
+    bool isGrowing = false,
+    ExpectedPicture? picture,
+    bool hasSound = false,
+    bool isSoundAlone = false,
+  }) async {
     if (isMissing) {
       throw const PlayerMissing('no graphics');
     }
@@ -210,6 +217,7 @@ class FakePlayer implements VideoPlayer {
     this.isGrowing = isGrowing;
     this.picture = picture;
     this.hasSound = hasSound;
+    this.isSoundAlone = isSoundAlone;
     final session = FakeSession(uri, this)
       ..position = startsAt
       ..canSeek = canSeek

@@ -487,6 +487,14 @@ const themeVolume = 0.5;
 const themeFadeStep = 0.05;
 const themeFadePause = Duration(milliseconds: 100);
 
+/// What the sound of a film takes when only that is played. Sound with two channels has all it needs then.
+const soundAloneBitrate = 192000;
+const soundAloneChannels = 2;
+
+/// Where the server can only send the sound together with a picture, that is as small as this and nobody sees it.
+const unseenPictureBitrate = 50000;
+const unseenPictureWidth = 160;
+
 /// The steps the official apps offer, best first.
 const qualitySteps = [
   120000000,

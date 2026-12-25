@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -33,6 +34,7 @@ class PlaybackRequest {
     this.isForced = false,
     this.kind = MediaType.video,
     this.areSubtitlesDrawnIn = false,
+    this.isSoundAlone = false,
   });
 
   final String itemId;
@@ -48,6 +50,10 @@ class PlaybackRequest {
 
   /// Whether the server draws in subtitles of every kind, also those the app could draw.
   final bool areSubtitlesDrawnIn;
+
+  /// Whether nobody gets to see the picture of it. Then [delivery] is how far to go to do without one: the sound by itself,
+  /// or beside a picture hardly larger than nothing, or in the end the video as it is.
+  final bool isSoundAlone;
 }
 
 class PlaybackPlan {
@@ -57,10 +63,14 @@ class PlaybackPlan {
     required this.playSessionId,
     required this.source,
     this.isHere = false,
+    this.isOneWay = false,
     this.copy,
   });
 
   final Uri uri;
+
+  /// Whether that sends everything in one go, so that it takes a new question to get to another place. See [SoundSession].
+  final bool isOneWay;
 
   /// Whether that is a file on this device, which the server has no part in.
   final bool isHere;
@@ -94,6 +104,8 @@ class NoPlayableStream implements Exception {
 typedef _Question = ({Uri server, String itemId, String source, String body});
 
 class PlaybackPlanner {
+  static final _random = Random();
+
   PlaybackPlanner({
     required JellyfinClient client,
     required PlaybackCapabilities Function() findCapabilities,
@@ -233,8 +245,9 @@ class PlaybackPlanner {
 
   /// Has the answer ready for [plan]. The server converts nothing before someone fetches the video.
   void askBeforehand(PlaybackRequest request) {
-    if (needsServer(request)) {
-      _early.ask(_describe(request), () => _ask(request)).ignore();
+    if (needsServer(request) && _planSound(request) == null) {
+      final spared = _spare(request);
+      _early.ask(_describe(spared), () => _ask(spared)).ignore();
     }
   }
 
@@ -332,8 +345,12 @@ class PlaybackPlanner {
       return here;
     }
 
+    if (_planSound(request) case final PlaybackPlan sound) {
+      return sound;
+    }
+
     try {
-      return await _planThere(request);
+      return await _planThere(_spare(request));
     } on Exception {
       if (here == null) {
         rethrow;
@@ -342,6 +359,74 @@ class PlaybackPlanner {
       // Better without the subtitles that only the server can draw, or with other sound, than not at all.
       return here;
     }
+  }
+
+  /// The sound of a file by itself, which costs the server and the line next to nothing. Null where it cannot be had: the
+  /// server is not told which track to take, so that has to be the one its converter takes anyway.
+  ///
+  /// It could also send this in pieces, but does not get anywhere with files that have subtitles in them (12.4).
+  PlaybackPlan? _planSound(PlaybackRequest request) {
+    final PlaybackRequest(:itemId, :source, :audioIndex) = request;
+    final isWhole = source.protocol == MediaProtocol.file && !(source.isInfiniteStream ?? false);
+    final isWanted = audioIndex == null || audioIndex == _findSoundOfItself(source);
+    final isAllowed = _findPolicy?.call()?.enableAudioPlaybackTranscoding != false;
+    if (!request.isSoundAlone || request.delivery != Delivery.original || !isWhole || !isWanted || !isAllowed) {
+      return null;
+    }
+
+    // Any name will do for the server, as long as nothing else goes by it.
+    final playSessionId = _random.nextInt(1 << 32).toRadixString(16);
+    return PlaybackPlan(
+      uri: _client.resolveWithToken('/Audio/$itemId/stream.aac', {
+        'mediaSourceId': source.id,
+        'deviceId': _client.identity.deviceId,
+        'playSessionId': playSessionId,
+        'audioCodec': 'aac',
+        'audioBitRate': min(request.maxBitrate, soundAloneBitrate),
+        'maxAudioChannels': soundAloneChannels,
+      }),
+      method: PlayMethod.transcode,
+      playSessionId: playSessionId,
+      source: source,
+      isOneWay: true,
+    );
+  }
+
+  /// The track that FFmpeg takes when nobody says which: the one marked as the usual one, or else that with the most
+  /// channels, or else the first. Null when that is not known for sure.
+  static int? _findSoundOfItself(MediaSourceInfo source) {
+    final tracks = source.audioStreams;
+    final isUnclear = tracks.any((track) => track.channels == null || (track.isExternal ?? false));
+    if (tracks.isEmpty || (tracks.length > 1 && isUnclear)) {
+      return null;
+    }
+
+    final usual = tracks.where((track) => track.isDefault ?? false);
+    return [
+      ...usual.isEmpty ? tracks : usual,
+    ].reduce((best, track) => (track.channels ?? 0) > (best.channels ?? 0) ? track : best).index;
+  }
+
+  /// What to ask for when nobody sees the picture: as little of it as the server can be made to send, and the video as it
+  /// is where that did not work out or is not allowed.
+  PlaybackRequest _spare(PlaybackRequest request) {
+    if (!request.isSoundAlone) {
+      return request;
+    }
+
+    final canConvert = _findPolicy?.call()?.enableVideoPlaybackTranscoding != false;
+    final isTiny = canConvert && request.delivery != Delivery.converted;
+    final asItIs = request.source.isInfiniteStream ?? false ? Delivery.repackaged : Delivery.original;
+    return PlaybackRequest(
+      itemId: request.itemId,
+      kind: request.kind,
+      source: request.source,
+      audioIndex: request.audioIndex,
+      subtitleIndex: null,
+      maxBitrate: isTiny ? min(request.maxBitrate, qualitySteps.last) : request.maxBitrate,
+      delivery: isTiny ? Delivery.converted : asItIs,
+      isSoundAlone: true,
+    );
   }
 
   Future<PlaybackPlan> _planThere(PlaybackRequest request) async {
@@ -382,7 +467,9 @@ class PlaybackPlanner {
       throw NoPlayableStream(answer.errorCode);
     }
 
+    final isUnseen = request.isSoundAlone && !isCopyAllowed && source.videoStream != null;
     final uri = _client.resolveWithToken(transcodingUrl, {
+      if (isUnseen) ...{'VideoBitrate': unseenPictureBitrate, 'MaxWidth': unseenPictureWidth},
       // While tuning in, the server ignores that copying was ruled out, and would send the same stream again.
       if (source.liveStreamId != null && !isCopyAllowed) ...{
         'allowVideoStreamCopy': false,
