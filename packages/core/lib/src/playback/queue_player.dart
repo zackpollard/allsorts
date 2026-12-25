@@ -1192,6 +1192,7 @@ class QueuePlayer {
         automaticBitrate: limit?.automatic,
         findLimit: limits == null || place != _connection.place ? () => _getLimit(isMusic: item.isHeard) : null,
         entryId: entry.id,
+        areTracksChosen: tracks.isAny,
       );
     } on Exception catch (error, stack) {
       if (attempt != _attempt) {

@@ -140,6 +140,24 @@ void main() {
     });
   });
 
+  group('tracks that someone picked on the page', () {
+    for (final (what, tracks, isTold) in [
+      ('a sound', const TrackChoice(audioIndex: 2), true),
+      ('no subtitles', const TrackChoice(subtitleIndex: noSubtitles), true),
+      ('only a version', const TrackChoice(sourceId: 'e1'), false),
+      ('nothing', const TrackChoice(), false),
+    ]) {
+      test('are ${isTold ? '' : 'not '}told at once with $what', () async {
+        final ctx = TestContext();
+
+        await ctx.sut.play(BaseItemDto(newItem('e1')), tracks: tracks);
+        await pumpEventQueue();
+
+        expect(ctx.server.to('/Sessions/Playing/Progress'), hasLength(isTold ? 1 : 0));
+      });
+    }
+  });
+
   group('sleep', () {
     Map<String, Object?> lastStopped(TestContext ctx) =>
         ctx.server.to('/Sessions/Playing/Stopped').last.body! as Map<String, Object?>;

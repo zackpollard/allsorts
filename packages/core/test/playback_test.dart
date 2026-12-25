@@ -1828,6 +1828,38 @@ void main() {
       });
     }
 
+    for (final (what, isDirect, choose, told) in <(String, bool, Future<void> Function(Playback), (String, int))>[
+      ('sound in the file', true, (sut) => sut.selectAudio(2), ('AudioStreamIndex', 2)),
+      ('sound that the server converts', false, (sut) => sut.selectAudio(2), ('AudioStreamIndex', 2)),
+      ('subtitles that the app writes', true, (sut) => sut.selectSubtitle(3), ('SubtitleStreamIndex', 3)),
+      ('subtitles that the server draws', true, (sut) => sut.selectSubtitle(4), ('SubtitleStreamIndex', 4)),
+    ]) {
+      test('are told at once where the server keeps them, with $what', () async {
+        final ctx = TestContext(isDirect: isDirect);
+        await ctx.sut.start(ctx.item);
+
+        await choose(ctx.sut);
+        await ctx.sut.stop();
+        await ctx.settle();
+
+        expect(ctx.bodies('/Sessions/Playing/Progress').single, containsPair(told.$1, told.$2));
+      });
+    }
+
+    test('are told once it plays when someone chose them before', () async {
+      final ctx = TestContext()..player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(ctx.item));
+      await ctx.settle();
+      unawaited(ctx.sut.selectAudio(2));
+      await ctx.settle();
+      expect(ctx.bodies('/Sessions/Playing/Progress'), isEmpty);
+
+      ctx.player.holdPrepare!.complete();
+      await ctx.settle();
+
+      expect(ctx.bodies('/Sessions/Playing/Progress').single, containsPair('AudioStreamIndex', 2));
+    });
+
     test('counts only the tracks the player lists, which leaves out what it cannot play', () async {
       final ctx = TestContext(firstAudio: {'Codec': 'truehd'}, secondAudio: {'Codec': 'ac3'})..player.audioCount = 1;
 
