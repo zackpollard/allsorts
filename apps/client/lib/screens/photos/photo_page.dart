@@ -6,6 +6,7 @@ import '../../components/artwork_image.dart';
 import '../../components/picture_keeper.dart';
 import '../../components/spinner.dart';
 import '../../components/zoom_box.dart';
+import '../../dev/timing.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
@@ -65,8 +66,10 @@ class PhotoPage extends StatelessWidget {
                   semanticLabel: item.name,
                   gaplessPlayback: true,
                   errorBuilder: _hideError,
-                  frameBuilder: (_, child, frame, _) =>
-                      frame == null && small == null ? const Center(child: Spinner(size: 64)) : child,
+                  frameBuilder: (context, child, frame, _) {
+                    markPicture(context, isThere: frame != null);
+                    return frame == null && small == null ? const Center(child: Spinner(size: 64)) : child;
+                  },
                 ),
               if (closer != null) _whole(closer),
             ],

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/spinner.dart';
 import '../../components/zoom_box.dart';
 import '../../constants.dart';
+import '../../dev/timing.dart';
 import '../../icons.dart';
 import '../../theme.dart';
 
@@ -121,18 +122,21 @@ class _Loaded extends StatelessWidget {
   final Widget Function(Size size) builder;
 
   @override
-  Widget build(BuildContext context) => switch (page) {
-    ComicPicture(:final Size size) => builder(size),
-    ComicPicture(:final String problem) => Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          const Icon(AppIcons.photo, size: 64, color: Palette.textMuted),
-          Text(problem, style: TextStyles.body, textAlign: TextAlign.center),
-        ],
+  Widget build(BuildContext context) {
+    markPicture(context, isThere: page.size != null || page.problem != null);
+    return switch (page) {
+      ComicPicture(:final Size size) => builder(size),
+      ComicPicture(:final String problem) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            const Icon(AppIcons.photo, size: 64, color: Palette.textMuted),
+            Text(problem, style: TextStyles.body, textAlign: TextAlign.center),
+          ],
+        ),
       ),
-    ),
-    _ => const Center(child: Spinner(size: 64)),
-  };
+      _ => const Center(child: Spinner(size: 64)),
+    };
+  }
 }
