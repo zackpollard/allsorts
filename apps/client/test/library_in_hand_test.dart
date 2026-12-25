@@ -343,6 +343,35 @@ void main() {
     });
   });
 
+  group('with keys', () {
+    /// A narrow window of a computer.
+    Future<TestContext> openWindow(WidgetTester tester) async {
+      final ctx = TestContext(tester, {'GET /Items': FilmsServer(1000).answer});
+      await ctx.start(window: const Size(560, 900));
+      await ctx.openPlace('Films');
+      return ctx;
+    }
+
+    Finder lit() => find.byWidgetPredicate((widget) => widget is ItemCard && widget.isFocused);
+
+    void expectWhole(TestContext ctx) {
+      final (list, card) = (ctx.placeOf(find.byType(ItemGrid)), ctx.placeOf(lit()));
+      expect(card.top, greaterThanOrEqualTo(list.top));
+      expect(card.bottom, lessThanOrEqualTo(list.bottom));
+    }
+
+    testWidgets('the highlighted film is whole in a window that was narrow', (tester) async {
+      final ctx = await openWindow(tester);
+
+      tester.view.physicalSize = const Size(1280, 900);
+      await ctx.settle();
+      await ctx.press([down, down, down, down, down]);
+
+      expectWhole(ctx);
+      await ctx.finish();
+    });
+  });
+
   group('the letters', () {
     /// The one that is told apart from the others because the list is there.
     String? lit(WidgetTester tester) => tester

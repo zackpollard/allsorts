@@ -122,8 +122,11 @@ class ItemGridState extends State<ItemGrid> {
 
   double get _rowExtent => _cardExtent + _rowGap;
 
+  /// How far down the first row begins. The head goes away where there is more room, and when a finger gives way to keys.
+  double get _firstRow => widget.head == null ? 0 : _headHeight;
+
   /// What stands above the first row is in sight with that.
-  double _offsetOf(int row) => row == 0 ? 0 : _headHeight + row * _rowExtent;
+  double _offsetOf(int row) => row == 0 ? 0 : _firstRow + row * _rowExtent;
 
   @override
   void initState() {
@@ -216,7 +219,7 @@ class ItemGridState extends State<ItemGrid> {
       return;
     }
 
-    final row = max(0, ((_scroll.offset - _headHeight) / _rowExtent).round());
+    final row = max(0, ((_scroll.offset - _firstRow) / _rowExtent).round());
     final item = widget.items[min((row + 1) * _columns, _total) - 1];
     if (item != null) {
       widget.onPlace!(item);
@@ -323,7 +326,7 @@ class ItemGridState extends State<ItemGrid> {
   }
 
   void _stayInSight() {
-    final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _headHeight + _top);
+    final row = _scroll.lineInSight(_index ~/ _columns, extent: _rowExtent, before: _firstRow + _top);
     _highlight(min(row * _columns + _index % _columns, max(0, _total - 1)), isPointed: true);
   }
 
