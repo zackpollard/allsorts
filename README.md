@@ -28,7 +28,7 @@ Install the next version the same way, over the old one, and everybody stays sig
 
 ## Trying it on a Fire TV or Android TV
 
-There is no download for it yet. `tool/build_android.sh` makes it. This is how a download will go. It is for TVs, sticks and boxes with Android TV, Google TV or Fire TV, from Android 7.1 on. It has run on one TV so far, with Android 11, and in emulators. Nobody has tried it on a Fire TV yet, so those steps are only what others describe. The menus can have slightly different names on yours.
+It is for TVs, sticks and boxes with Android TV, Google TV or Fire TV, from Android 7.1 on. It has run on one TV so far, with Android 11, and in emulators. Nobody has tried it on a Fire TV yet, so those steps are only what others describe. The menus can have slightly different names on yours.
 
 On a Fire TV, first see whether it can have the app: open Settings, then "My Fire TV" (on a TV with Fire TV built in, "Device & Software"), then "About". "Software Version" has to say "Fire OS" and 6 or more. If it says "OS" without "Fire", the device takes apps from Amazon's shop alone.
 
@@ -45,13 +45,23 @@ If that does not work, open the address from step 3 in Downloader again: it alwa
 
 If films do not play from a server with `https`, although the menus work: Android before 10, which is Fire OS 6 and 7, needs a server that allows TLS 1.2 and not only 1.3.
 
+## Trying it on an Android phone or tablet
+
+It is for Android 7.1 and later. Phones with real people in front of them are only just beginning to use it, so tell us what is wrong.
+
+1. On the phone, open `https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk`. It is the same file as for a TV.
+2. Open the file. The first time, Android asks whether your browser may install apps. Allow it, then press Install.
+3. If Google Play Protect stops it because it does not know the app, choose to install it anyway.
+
+The app says when a new version is there and installs it over the old one.
+
 ## Trying it in a car
 
 On a phone with Android, music, audiobooks and the sound of films, series and channels also play through Android Auto. That has to be told once that it may show an app from outside of Google's store: [docs/car.md](docs/car.md).
 
 ## Trying it on a Mac
 
-There is no download for it yet. `tool/build_macos.sh` makes it. This is how a download will go. It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.
+It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.
 
 1. Open `everyfin-<version>.dmg` and drag Everyfin onto the folder beside it.
 2. Open Everyfin from your Applications. macOS says that it could not check the app, because nobody paid Apple for that. Press Done, not Move to Bin.
@@ -62,7 +72,7 @@ The app says when a new version is there, and opens the page to download it from
 
 ## Trying it on an iPhone or iPad
 
-There is no download for it yet. `tool/build_ios.sh` makes it, but it has only run on simulated devices so far. This is how a download will go. It is for iOS 15 and iPadOS 15 or later.
+It has run on one iPad and on simulated devices so far. It is for iOS 15 and iPadOS 15 or later.
 
 Apple lets an app from outside its store onto a device only after someone has signed it. [AltStore Classic](https://altstore.io) and [SideStore](https://sidestore.io) do that for free, with an Apple ID. Make one just for this: now and then Apple has locked those that such programs use.
 
@@ -74,7 +84,7 @@ The signature lasts 7 days. AltStore signs again by itself while the computer is
 
 ## Trying it on Windows
 
-There is no download for it yet. `tool/build_windows.sh` makes it. This is how a download will go. It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD.
+It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD.
 
 1. Download `everyfin-<version>-windows-x64-setup.exe`. The browser may say that hardly anybody downloads this file, and wants to be told to keep it. In Edge, point at the file, press the three dots and "Keep", then the arrow beside "Delete" and "Keep anyway".
 2. Open it. Windows says "Windows protected your PC", because nobody paid for a certificate that it knows. Press "More info", then "Run anyway".
@@ -90,7 +100,7 @@ On some PCs that came with Windows 11, Smart App Control is switched on. It bloc
 
 ## Trying it on Linux
 
-There is no download for it yet. `tool/build_linux.sh` makes it. This is how a download will go. It is for PCs with a 64-bit processor from Intel or AMD, and for Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these.
+It is for PCs with a 64-bit processor from Intel or AMD, and for Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these.
 
 1. Download `everyfin-<version>-x86_64.AppImage`, and put it where it can stay, such as a folder `Applications` in your home.
 2. Allow it to run: click it with the other button, choose Properties, and switch on "Executable as Program" or "Is executable". In a terminal that is `chmod +x everyfin-*.AppImage`.
