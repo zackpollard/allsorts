@@ -386,8 +386,38 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('leaves the star beside its number with every size of texts', (tester) async {
-    for (final textScale in [1.0, 1.3, 1.6, 2.0]) {
+  for (final (kind, size) in [
+    ('a film', const Size(360, 640)),
+    ('a film', _phone),
+    ('a series', const Size(360, 640)),
+    ('a series', _phone),
+    ('an episode', _phone),
+  ]) {
+    testWidgets('has the button of $kind in sight on $size with the largest texts', (tester) async {
+      final ctx = await _open(tester, size: size, textScale: 2, {
+        ..._kinds['a film']!,
+        ..._kinds[kind]!,
+        'Name': 'Quiet Engines',
+        'Overview': _sentences(20),
+      });
+
+      expect(tester.getRect(find.byType(BroadButton).first).bottom, lessThan(size.height - _edges.bottom));
+      expect(find.byType(DetailsHeading), findsOneWidget);
+      expect(find.textContaining('Greta Holloway'), findsNothing);
+      await _tap(ctx, find.byType(Story));
+
+      expect(find.textContaining('Time is what you lose'), findsOneWidget);
+      expect(find.textContaining('sentence 20 of a story'), findsOneWidget);
+      await _goToEnd(ctx);
+      await ctx.shoot('about-${kind.split(' ').last}-${size.width.round()}');
+      expect(find.textContaining('Greta Holloway'), findsOneWidget);
+      expect(find.textContaining('94% of critics'), findsOneWidget);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('leaves the star beside its number for as long as there is room for it', (tester) async {
+    for (final textScale in [1.0, 1.3, 1.5]) {
       final ctx = await _open(tester, _kinds['a film']!, textScale: textScale);
 
       final (star, rating) = (find.byIcon(AppIcons.star).first, find.textContaining('8.4').last);

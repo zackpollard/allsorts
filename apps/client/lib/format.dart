@@ -135,6 +135,13 @@ class ShortFact {
   final bool isRating;
 }
 
+/// What people and critics think of something.
+List<ShortFact> describeRatings(BaseItemDto item) => [
+  ?ShortFact.ofRating(item.communityRating),
+  if (item.criticRating case final double critics when critics > 0)
+    ShortFact(t('critics', {'percent': critics.round()})),
+];
+
 /// How good the picture is, in a word for its size and one for its colours.
 List<ShortFact> formatPicture(MediaStream video) => [
   if (formatResolution(video) case final String resolution) ShortFact(resolution),

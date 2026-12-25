@@ -372,8 +372,6 @@ class PictureRow extends StatelessWidget {
     this.isLifted = false,
   });
 
-  /// How large texts can be for a [text] to fit beside a small picture as well. See [RoomText.growthOf].
-  static const _mostForText = 1.3;
   static const _leastHeight = 58.0;
   static const _padding = 9.0;
   static const _border = 3.0;
@@ -407,9 +405,7 @@ class PictureRow extends StatelessWidget {
 
   /// As large as a wide [picture] of such a size can be beside texts of this size.
   static Size fitPicture(BuildContext context, Size picture) =>
-      Room.of(context).isNarrow && RoomText.growthOf(context) > _mostForText
-      ? picture * (_leastHeight / picture.height)
-      : picture;
+      Room.of(context).isNarrow && RoomText.isLarge(context) ? picture * (_leastHeight / picture.height) : picture;
 
   /// How high a row with such a [picture] is, with the gap after it and texts of the usual size.
   static double extentOf(BuildContext context, Size picture) => picture.height + (Room.of(context).isNarrow ? 19 : 34);
@@ -482,7 +478,7 @@ class PictureRow extends StatelessWidget {
 
   /// The name comes first: it may go on in another line, and takes that from the [text]. Large ones leave that no room.
   Widget _buildTightWords(BuildContext context, {required double width}) {
-    if (RoomText.growthOf(context) > _mostForText) {
+    if (RoomText.isLarge(context)) {
       return _buildWords(titleLines: 2, detailLines: 2, textLines: 0, isTight: true);
     }
 

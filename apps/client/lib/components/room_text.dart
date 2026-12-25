@@ -54,6 +54,9 @@ class RoomText extends TextScaler {
     _ => 1,
   };
 
+  /// Whether they are so large that there is only room for what matters most.
+  static bool isLarge(BuildContext context) => growthOf(context) > 1.3;
+
   List<(int, int)> get _sizes => switch (room) {
     Room(isLow: true) => _low,
     Room(step: RoomStep.narrow) => _narrow,

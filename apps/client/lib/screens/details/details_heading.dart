@@ -153,14 +153,16 @@ class _DetailsHeadingState extends State<DetailsHeading> {
     );
   }
 
-  /// As high as its lines are.
+  /// As high as its lines are. Large ones make way for the button below them, and are told with the rest of the story.
   Widget _buildFlowing() {
     final room = Room.of(context);
+    final isLarge = RoomText.isLarge(context);
     final facts = describeFacts(
       _item,
       version: widget.version,
       now: _now(),
       isWaiting: widget.isWaiting,
+      hasRatings: !isLarge,
       hasEnd: !room.isNarrow,
     );
     final tagline = _item.taglines.firstOrNull ?? '';
@@ -171,10 +173,10 @@ class _DetailsHeadingState extends State<DetailsHeading> {
         ?_item.wholeName,
       ])
         if (line.isNotEmpty) Text(line, style: TextStyles.heading, maxLines: 3),
-      if (!room.isLow && (tagline.isNotEmpty || widget.isWaiting && widget.keepsTagline))
+      if (!room.isLow && !isLarge && (tagline.isNotEmpty || widget.isWaiting && widget.keepsTagline))
         Text(tagline, style: TextStyles.body.copyWith(fontStyle: FontStyle.italic), maxLines: 3),
       if (facts.isNotEmpty) FactsLine(facts: facts, isWrapping: true),
-      if (_credits.isNotEmpty) Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 3),
+      if (_credits.isNotEmpty && !isLarge) Text(_credits, style: TextStyles.small.copyWith(fontSize: 16), maxLines: 3),
     ];
     return Padding(
       padding: Room.marginsOf(context, inset: Story.inset).copyWith(bottom: 8),
@@ -204,7 +206,7 @@ class _DetailsHeadingState extends State<DetailsHeading> {
                 if (_hasStory)
                   Story(
                     text: _item.overview,
-                    lineCount: room.isLow || _item.type == BaseItemKind.series ? 2 : 3,
+                    lineCount: isLarge ? 1 : (room.isLow || _item.type == BaseItemKind.series ? 2 : 3),
                     focusNode: widget.focusNode,
                     onSelect: () => openAbout(context, _item),
                   ),
@@ -272,6 +274,7 @@ List<ShortFact> describeFacts(
   required DateTime now,
   BaseItemDto? version,
   bool isWaiting = false,
+  bool hasRatings = true,
   bool hasEnd = true,
 }) {
   final file = version ?? item;
@@ -281,14 +284,12 @@ List<ShortFact> describeFacts(
   // The server counts how far someone has read in time too, but a book takes as long as it takes.
   final hasRuntime = !item.isHolder && !item.isMissing && item.type != BaseItemKind.book;
   final runtime = hasRuntime ? file.runtime : null;
-  final critics = item.criticRating ?? 0;
   return [
     if (item.episodeCode case final String code) ShortFact(code),
     if (_describeAge(item) case final String age) ShortFact(age),
     if (runtime != null) ShortFact(formatRuntime(runtime)),
     if (item.officialRating case final String age when age.isNotEmpty) ShortFact(age),
-    ?ShortFact.ofRating(item.communityRating),
-    if (critics > 0) ShortFact(t('critics', {'percent': critics.round()})),
+    if (hasRatings) ...describeRatings(item),
     if (item.childCount case final int count when !isWaiting) ...[
       if (item.type == BaseItemKind.series) ShortFact(plural('season_count', count)),
       if (_lists.contains(item.type)) ShortFact(plural('items', count)),
