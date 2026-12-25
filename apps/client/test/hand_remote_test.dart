@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/hand_button.dart';
 import 'package:client/components/line_mouse.dart';
 import 'package:client/components/playing_strip.dart';
@@ -268,6 +270,32 @@ void main() {
           if (command['Name'] == 'SendString') (command['Arguments']! as Map<String, Object?>)['String'],
       ];
       expect(typed, ['Har', 'Harbour']);
+      await ctx.finish();
+    });
+
+    testWidgets('writes the last of it also when the field is gone before the TV has answered', (tester) async {
+      final ctx = await control(tester);
+      final answer = Completer<Object?>();
+      final typed = <Object?>[];
+      ctx.server.answers['POST /Sessions/s2/Command'] = (ApiRequest request) {
+        typed.add(((request.body! as Map<String, Object?>)['Arguments']! as Map<String, Object?>)['String']);
+        return typed.length == 1 ? answer.future : 204;
+      };
+
+      await tap(ctx, find.text('Type'));
+      for (final text in ['b', 'bat', 'batman']) {
+        tester.testTextInput.enterText(text);
+        await ctx.settle();
+      }
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await ctx.settle();
+      await ctx.settle();
+      expect(find.text(t('remote_type')), findsNothing);
+      expect(typed, ['b']);
+
+      answer.complete(204);
+      await ctx.settle();
+      expect(typed, ['b', 'batman']);
       await ctx.finish();
     });
 

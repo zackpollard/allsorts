@@ -98,27 +98,10 @@ class _RemoteField extends StatefulWidget {
 class _RemoteFieldState extends State<_RemoteField> {
   final _text = TextEditingController();
 
-  /// What the device was told last. There is never more than one message on its way, or an older one could come last.
-  String _sent = '';
-  bool _isSending = false;
-
   @override
   void dispose() {
     _text.dispose();
     super.dispose();
-  }
-
-  Future<void> _send() async {
-    if (_isSending) {
-      return;
-    }
-
-    _isSending = true;
-    while (mounted && _text.text != _sent) {
-      _sent = _text.text;
-      await widget.remote.type(_sent);
-    }
-    _isSending = false;
   }
 
   @override
@@ -136,7 +119,7 @@ class _RemoteFieldState extends State<_RemoteField> {
         DeskField(
           controller: _text,
           label: t('remote_type'),
-          onChanged: (_) => unawaited(_send()),
+          onChanged: (text) => unawaited(widget.remote.type(text)),
           onDone: () => Navigator.of(context).pop(),
         ),
       ],

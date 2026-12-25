@@ -110,6 +110,10 @@ class RemotePlayer implements PlaybackDirector {
   /// Running while something was asked for. The server says nothing when the device does nothing.
   Timer? _silence;
 
+  /// What is still to be typed there.
+  String? _text;
+  bool _isTyping = false;
+
   /// Counts what it was told to play, or to stop. Only the last of that is to be shown.
   int _requests = 0;
   RemotePlace? _lastPlace;
@@ -381,8 +385,21 @@ class RemotePlayer implements PlaybackDirector {
 
   Future<void> open(Place place) => _obey(_places[place]!);
 
-  /// Puts text into the field that is open there.
-  Future<void> type(String text) => _obey(GeneralCommandType.sendString, arguments: {'String': text});
+  /// Puts text into the field that is open there, in place of what it has. One text at a time is on its way, or an older
+  /// one could come last. Of those that come meanwhile only the newest follows it.
+  Future<void> type(String text) async {
+    _text = text;
+    if (_isTyping) {
+      return;
+    }
+
+    _isTyping = true;
+    for (var next = _text; next != null; next = _text) {
+      _text = null;
+      await _obey(GeneralCommandType.sendString, arguments: {'String': next});
+    }
+    _isTyping = false;
+  }
 
   /// Shows a message there until someone has read it.
   Future<void> tell(String text, {required String title}) =>

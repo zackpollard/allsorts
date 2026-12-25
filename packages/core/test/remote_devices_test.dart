@@ -604,6 +604,26 @@ void main() {
     });
   });
 
+  _check('is told the newest text after the one that is on its way', (ctx) async {
+    await ctx.choose();
+    final answer = Completer<Object?>();
+    ctx.server.answers['POST /Sessions/s1/Command'] = (ApiRequest _) => answer.future;
+
+    final first = ctx.remote.type('b');
+    unawaited(ctx.remote.type('bat'));
+    unawaited(ctx.remote.type('batman'));
+    await ctx.time.settle();
+    expect(ctx.commands, hasLength(1));
+
+    answer.complete(204);
+    await first;
+    await ctx.remote.type('');
+    expect(
+      [for (final command in ctx.commands) ((command! as Map<String, Object?>)['Arguments']! as Map)['String']],
+      ['b', 'batman', ''],
+    );
+  });
+
   group('a wish', () {
     _check('shows at once, and stays until the device has done it', (ctx) async {
       await ctx.choose();
