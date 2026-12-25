@@ -26,7 +26,7 @@ Future<TestContext> _open(
   WidgetTester tester,
   Map<String, Object?> item, {
   int songs = 3,
-  Size phone = _phone,
+  Size? phone = _phone,
   EdgeInsets edges = _edges,
   double textScale = 1,
   Map<String, Object?> answers = const {},
@@ -230,6 +230,32 @@ void main() {
       expect(find.text(first).hitTestable(), findsOneWidget);
       await ctx.finish();
     });
+  });
+
+  testWidgets('a playlist that is started here is among the first in a car, however it was started', (tester) async {
+    const playlist = {'Id': 'list', 'Name': 'Sunday', 'Type': 'Playlist', 'MediaType': 'Audio'};
+    for (final (size, start, noted) in [
+      (_phone, t('play'), ['Sunday']),
+      (_phone, t('shuffle'), ['Sunday']),
+      (null, t('play'), <String>[]),
+    ]) {
+      final ctx = await _open(
+        tester,
+        playlist,
+        phone: size,
+        answers: {
+          'GET /Playlists/list/Items': newPage([newSong(1), newSong(2)]),
+          'GET /Items/list': playlist,
+        },
+      );
+
+      await _tap(ctx, find.text(start).first);
+
+      expect(ctx.session.music.song.value, isNotNull);
+      expect(ctx.session.memory.playlists.map((playlist) => playlist.name), noted);
+      await ctx.finish();
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   group('an artist', () {

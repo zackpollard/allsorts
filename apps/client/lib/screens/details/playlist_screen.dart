@@ -240,6 +240,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
     final Session(:music, :lineups) = SessionScope.of(context);
     final place = _placing == null ? index : await _findPlaced(index);
     if (place != null && mounted) {
+      notePlaylist(context, widget.playlist);
       await (_isMusic
           ? music.playFrom(widget.entries, place)
           : playLineup(context, lineups.inPlaylist(_id, index: place)));

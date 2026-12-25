@@ -26,6 +26,7 @@ String? describePlaying(BaseItemDto episode, {required bool isResuming}) => swit
 /// Plays an item, or what it holds, from where it was left.
 Future<void> playItem(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);
+  notePlaylist(context, item);
   if (item.isMusic) {
     return session.music.play(item);
   }
@@ -76,8 +77,16 @@ bool _play(BuildContext context, BaseItemDto item) {
   return true;
 }
 
+/// The lists of a car begin with the playlists that were started last, and no server says which those were.
+void notePlaylist(BuildContext context, BaseItemDto item) {
+  if (item.type == BaseItemKind.playlist && ServicesScope.of(context).platform.systemPlayer != null) {
+    unawaited(SessionScope.of(context).memory.notePlaylist(item));
+  }
+}
+
 Future<void> shuffleItem(BuildContext context, BaseItemDto item) {
   final session = SessionScope.of(context);
+  notePlaylist(context, item);
   return item.isMusic
       ? session.music.play(item, isShuffled: true)
       : playLineup(context, session.lineups.shuffled(item));
