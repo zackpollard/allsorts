@@ -1700,8 +1700,9 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - In an order other than that of names, a letter shows only its titles, once the finger is lifted.
 - The filters are a sheet, with a button at its foot that says how many titles there will be with what is chosen so far. It leads there from any depth. Going back does the same as ever.
 - Whoever turns the device in the middle of a list keeps the titles they were at in sight. Whoever comes back from a title finds the list where it was.
+- When titles further down cannot be loaded, the foot of the list says why for as long as they are missing. The list goes on under a finger, or as it was thrown, when they fail and when they come.
 
-**Check:** on a phone, open a library of thousands of titles, slide down the letters slowly and quickly, and lift the finger at N. Throw the list, stop it, turn the phone and turn it back. Open a title and go back. Tap the name and choose another library, there again, and go back. Open the filters, tick two genres and "Unwatched", and watch the number: it follows each tick, and an earlier one never comes back. Press it. Do it all on a small phone, on its side, and with the largest texts. The server is asked for the lists that were stayed at, and for none that were passed.
+**Check:** on a phone, open a library of thousands of titles, slide down the letters slowly and quickly, and lift the finger at N. Throw the list, stop it, turn the phone and turn it back. Open a title and go back. Tap the name and choose another library, there again, and go back. Open the filters, tick two genres and "Unwatched", and watch the number: it follows each tick, and an earlier one never comes back. Press it. Take the server away and throw the list on: it does not stop, its foot says that the server cannot be reached, and the titles come once it is back. Do it all on a small phone, on its side, and with the largest texts. The server is asked for the lists that were stayed at, and for none that were passed.
 
 ### PHN-26: the search in the hand
 

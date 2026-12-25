@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/button_row.dart';
+import '../components/edges.dart';
 import '../components/item_card.dart';
 import '../components/item_grid.dart';
 import '../components/kept_page.dart';
@@ -17,6 +18,7 @@ import '../components/room.dart';
 import '../components/room_text.dart';
 import '../components/setting_list.dart';
 import '../components/tabbed_view.dart';
+import '../components/toasts.dart';
 import '../constants.dart';
 import '../format.dart';
 import '../i18n.dart';
@@ -272,7 +274,7 @@ class _ItemListViewState extends State<ItemListView> {
     }
 
     final playable = _query.playable!;
-    final logger = ServicesScope.of(context).logger;
+    final services = ServicesScope.of(context);
     final page = ModalRoute.of(context);
     setState(() {
       _isGathering = true;
@@ -289,15 +291,22 @@ class _ItemListViewState extends State<ItemListView> {
         unawaited(_session.player.playAll(items, isShuffled: isShuffled));
       }
     } on Exception catch (error, stack) {
-      logger.error('Could not play the list', error, stack);
+      services.logger.error('Could not play the list', error, stack);
       failure = error;
     }
-    if (mounted) {
-      setState(() {
-        _isGathering = false;
-        _playFailure = failure;
-      });
+    if (!mounted) {
+      return;
     }
+
+    // Nothing on a small page has room for it.
+    final isInPassing = _areToolsInList;
+    if (failure != null && isInPassing) {
+      services.toasts.show(Toast(describeError(failure), subject: 'attempt'));
+    }
+    setState(() {
+      _isGathering = false;
+      _playFailure = isInPassing ? null : failure;
+    });
   }
 
   Future<void> _surprise() async {
@@ -408,7 +417,12 @@ class _ItemListViewState extends State<ItemListView> {
               )
             : null,
         top: _hasToolsAboveLetters ? fingerRoom * RoomText.growthOf(context) : 0,
-        child: list,
+        child: Stack(
+          children: [
+            Positioned.fill(child: list),
+            if (_failure case final Exception failure when _areToolsInList) _FailureAtFoot(failure),
+          ],
+        ),
       ),
     ),
   );
@@ -417,19 +431,8 @@ class _ItemListViewState extends State<ItemListView> {
   Widget _head() {
     final head = Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          ToolLine(
-            child: ButtonRow(focusNode: _barNode, inset: 12, actions: _fewTools()),
-          ),
-          if (_failure case final Exception failure)
-            Padding(
-              padding: Room.marginsOf(context),
-              child: Text(describeError(failure), style: TextStyles.small),
-            ),
-        ],
+      child: ToolLine(
+        child: ButtonRow(focusNode: _barNode, inset: 12, actions: _fewTools()),
       ),
     );
     // Above the letters it has the room that the cards leave for them.
@@ -567,13 +570,31 @@ class _ItemListViewState extends State<ItemListView> {
   );
 
   /// Where there is nothing at all, the grid says why.
-  Exception? get _failure => _playFailure ?? ((_items.total ?? 0) == 0 ? null : _items.failure);
+  Exception? get _failure => (_items.total ?? 0) == 0 ? null : _items.failure;
 
-  String get _status => switch (_failure) {
+  String get _status => switch (_playFailure ?? _failure) {
     final Exception failure => describeError(failure),
     null => switch (_items.total ?? 0) {
       0 => '',
       final total => plural('items', total),
     },
   };
+}
+
+/// Why titles are missing in a list whose tools go up with it. It stays in sight, and moves nothing.
+class _FailureAtFoot extends StatelessWidget {
+  const _FailureAtFoot(this.failure);
+
+  final Exception failure;
+
+  @override
+  Widget build(BuildContext context) {
+    final margins = Room.marginsOf(context);
+    return PositionedDirectional(
+      start: margins.start,
+      end: margins.end,
+      bottom: 12 + WithinEdges.lowerOf(context),
+      child: IgnorePointer(child: Center(child: Notice(describeError(failure)))),
+    );
+  }
 }

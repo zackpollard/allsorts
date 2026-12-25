@@ -6,13 +6,16 @@ import 'package:client/components/item_grid.dart';
 import 'package:client/components/letter_rail.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/panel.dart';
+import 'package:client/components/places_bar.dart';
 import 'package:client/components/pressable.dart';
+import 'package:client/components/toasts.dart';
 import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/libraries_view.dart';
 import 'package:client/screens/library_view.dart';
 import 'package:client/screens/under_title.dart';
 import 'package:client/theme.dart';
+import 'package:core/core.dart' show retryDelay;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -61,6 +64,13 @@ void main() {
 
   /// The letters are one strip for a finger, although each of them can be pressed.
   final letterKeys = find.descendant(of: find.byType(LetterRail), matching: find.byType(Pressable));
+
+  Rect letters(WidgetTester tester) => tester.getRect(find.byType(LetterRail));
+
+  Offset placeOfLetter(WidgetTester tester, String letter) {
+    final place = letters(tester);
+    return Offset(place.right - 10, place.top + place.height * (alphabet.indexOf(letter) + 0.5) / alphabet.length);
+  }
 
   Future<void> tap(TestContext ctx, Finder what) async {
     await ctx.fingers.tap(ctx.tester.getCenter(what));
@@ -172,6 +182,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('say in passing why nothing can be shuffled', (tester) async {
+      final ctx = await open(tester);
+      ctx.server.answers['GET /Items'] = const ApiResponse(500);
+
+      await tap(ctx, find.byIcon(AppIcons.shuffle));
+      expect(find.text('Something went wrong'), findsOneWidget);
+      await ctx.settle(noticeDuration);
+
+      expect(find.text('Something went wrong'), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('stay above the list on a tablet', (tester) async {
       final ctx = await open(tester, phone: _tablet);
 
@@ -247,14 +269,81 @@ void main() {
     });
   });
 
-  group('the letters', () {
-    Rect letters(WidgetTester tester) => tester.getRect(find.byType(LetterRail));
-
-    Offset placeOf(WidgetTester tester, String letter) {
-      final place = letters(tester);
-      return Offset(place.right - 10, place.top + place.height * (alphabet.indexOf(letter) + 0.5) / alphabet.length);
+  group('titles that do not come', () {
+    /// A list whose films from 120 on are asked for and wait for [later], with the first of them in sight.
+    Future<TestContext> openBefore(WidgetTester tester, Future<void> later) async {
+      final ctx = await open(tester);
+      final films = ctx.server.answers['GET /Items']! as Object? Function(ApiRequest);
+      ctx.server.answers['GET /Items'] = (ApiRequest request) async {
+        if (int.parse(request.uri.queryParameters['startIndex'] ?? '0') >= 120) {
+          await later;
+        }
+        return films(request);
+      };
+      await ctx.fingers.tap(placeOfLetter(tester, 'C'));
+      await ctx.settle();
+      return ctx;
     }
 
+    ScrollPosition list(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find.descendant(of: find.byType(ItemGrid), matching: find.byType(Scrollable, skipOffstage: false)).first,
+        )
+        .position;
+
+    testWidgets('leave the list under the finger, and are named where that is seen', (tester) async {
+      final later = Completer<void>();
+      final ctx = await openBefore(tester, later.future);
+      final finger = await ctx.fingers.touch(const Offset(150, 700));
+      for (var i = 0; i < 3; i++) {
+        await finger.moveBy(const Offset(0, -100));
+        await tester.pump();
+      }
+      expect(find.byType(EmptyCard), findsWidgets);
+      final before = list(tester).pixels;
+
+      later.completeError(const RequestRejected(500, ''));
+      await tester.pump();
+      await tester.pump();
+      await finger.moveBy(const Offset(0, -50));
+      await tester.pump();
+
+      expect(list(tester).pixels, closeTo(before + 50, 0.1));
+      await finger.up();
+      await ctx.settle();
+      expect(find.text('Something went wrong'), findsOneWidget);
+      final (words, bar) = (tester.getRect(find.byType(Notice)), tester.getRect(find.byType(PlacesBar)));
+      expect(words.bottom, inInclusiveRange(bar.top - 20, bar.top));
+      expect(words.right, lessThan(letters(tester).left));
+      await ctx.finish();
+    });
+
+    testWidgets('leave a list alone that was thrown, until they are there', (tester) async {
+      final later = Completer<void>();
+      final ctx = await openBefore(tester, later.future);
+      await ctx.fingers.throwAcross(const Offset(150, 700), const Offset(150, 200));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(EmptyCard), findsWidgets);
+
+      later.completeError(const ServerUnreachable(''));
+      await tester.pump(const Duration(milliseconds: 16));
+      final before = list(tester).pixels;
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(list(tester).isScrollingNotifier.value, isTrue);
+      expect(list(tester).pixels, greaterThan(before + 1));
+      await ctx.settle();
+      expect(find.text("Can't reach your server"), findsOneWidget);
+
+      ctx.server.answers['GET /Items'] = FilmsServer(1000).answer;
+      await ctx.settle(retryDelay * 2);
+      expect(find.text("Can't reach your server"), findsNothing);
+      expect(find.byType(EmptyCard), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  group('the letters', () {
     /// The one that is told apart from the others because the list is there.
     String? lit(WidgetTester tester) => tester
         .widgetList<Text>(find.descendant(of: find.byType(LetterRail), matching: find.byType(Text)))
@@ -274,7 +363,7 @@ void main() {
       final ctx = await open(tester);
       expect(lit(tester), '#');
 
-      await ctx.fingers.tap(placeOf(tester, 'M'));
+      await ctx.fingers.tap(placeOfLetter(tester, 'M'));
       await ctx.settle();
 
       expect(firstRow(ctx), contains(startsWith('M')));
@@ -288,7 +377,7 @@ void main() {
       final later = Completer<void>();
       ctx.server.answers['GET /Items'] = (ApiRequest request) => later.future.then((_) => films(request));
 
-      await ctx.fingers.tap(placeOf(tester, 'M'));
+      await ctx.fingers.tap(placeOfLetter(tester, 'M'));
       await tester.pump();
       expect(lit(tester), 'M');
       later.complete();
@@ -302,7 +391,7 @@ void main() {
       final ctx = await open(tester);
 
       for (var i = 0; i < 2; i++) {
-        await ctx.fingers.tap(placeOf(tester, 'X'));
+        await ctx.fingers.tap(placeOfLetter(tester, 'X'));
         await ctx.settle();
 
         expect(firstRow(ctx), contains(startsWith('Y')));
@@ -315,12 +404,12 @@ void main() {
       final ctx = await open(tester);
       final large = find.byWidgetPredicate((widget) => widget is Text && widget.style == _large);
 
-      final finger = await ctx.fingers.touch(placeOf(tester, 'B'));
+      final finger = await ctx.fingers.touch(placeOfLetter(tester, 'B'));
       await tester.pump();
       expect(tester.widget<Text>(large).data, 'B');
       await ctx.settle();
       expect(firstRow(ctx), contains(startsWith('B')));
-      await finger.moveTo(placeOf(tester, 'T'));
+      await finger.moveTo(placeOfLetter(tester, 'T'));
       await tester.pump();
       expect(tester.widget<Text>(large).data, 'T');
       expect(tester.getRect(large).right, lessThan(letters(tester).left));
@@ -337,12 +426,12 @@ void main() {
 
     testWidgets('leave the list at the one that the finger came back to', (tester) async {
       final ctx = await open(tester);
-      final finger = await ctx.fingers.touch(placeOf(tester, 'B'));
+      final finger = await ctx.fingers.touch(placeOfLetter(tester, 'B'));
       await ctx.settle();
 
-      await finger.moveTo(placeOf(tester, 'T'));
+      await finger.moveTo(placeOfLetter(tester, 'T'));
       await tester.pump(letterDelay ~/ 2);
-      await finger.moveTo(placeOf(tester, 'B'));
+      await finger.moveTo(placeOfLetter(tester, 'B'));
       await ctx.settle();
 
       expect(firstRow(ctx), contains(startsWith('B')));
@@ -352,7 +441,7 @@ void main() {
 
     testWidgets('take the list along under a finger that trembles', (tester) async {
       final ctx = await open(tester);
-      final finger = await ctx.fingers.touch(placeOf(tester, 'T'));
+      final finger = await ctx.fingers.touch(placeOfLetter(tester, 'T'));
 
       for (var i = 0; i < 20; i++) {
         await finger.moveBy(Offset(0, i.isEven ? 2 : -2));
@@ -367,7 +456,7 @@ void main() {
     testWidgets('leave the list where it is when the system takes the finger away', (tester) async {
       final ctx = await open(tester);
 
-      final finger = await ctx.fingers.touch(placeOf(tester, 'T'));
+      final finger = await ctx.fingers.touch(placeOfLetter(tester, 'T'));
       await tester.pump();
       await finger.cancel();
       await ctx.settle();
@@ -387,7 +476,7 @@ void main() {
       expect(shown, hasLength(alphabet.length));
       expect(shown.where((letter) => letter == '·'), isNotEmpty);
 
-      await ctx.fingers.tap(placeOf(tester, 'N'));
+      await ctx.fingers.tap(placeOfLetter(tester, 'N'));
       await ctx.settle();
 
       expect(firstRow(ctx), contains(startsWith('N')));
