@@ -134,12 +134,12 @@ class Outside private constructor(private val app: Context) {
     private fun show(playing: Playing?) {
         player.show(playing)
         locks.isOn = playing?.goesOn == true
+        service?.offer(playing)
         if (playing == null) {
             return letGo()
         }
 
         hasFilm = playing.title.isVideo
-        service?.offer(playing)
         if (!isHeld) {
             isHeld = app.bindService(Intent(app, PlayService::class.java), hold, Context.BIND_AUTO_CREATE)
         }

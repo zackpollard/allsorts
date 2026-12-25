@@ -83,8 +83,8 @@ class PlayService : MediaLibraryService() {
     }
 
     /** Beside what every player has. */
-    fun offer(playing: Playing) {
-        val buttons = findButtons(playing)
+    fun offer(playing: Playing?) {
+        val buttons = playing?.let(::findButtons).orEmpty()
         if (buttons != session.mediaButtonPreferences) {
             session.setMediaButtonPreferences(buttons)
         }
