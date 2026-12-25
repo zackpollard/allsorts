@@ -21,6 +21,10 @@ class MediaControls {
   static constexpr UINT kPlaceMessage = WM_APP + 2;
   void PassOn(UINT message, LPARAM value);
 
+  // Whether this is a media key that Windows brings here by itself, whichever window is in front. If Flutter had it too,
+  // one press would count twice.
+  bool GetsKeyFromWindows(UINT message, WPARAM key, LPARAM facts);
+
  private:
   // In microseconds, and how it goes on from there: a pace of 0 stands still. A length of 0 is not known.
   struct Place {
@@ -46,6 +50,8 @@ class MediaControls {
   // Null until something plays, and where Windows came without anything for media.
   Microsoft::WRL::ComPtr<ABI::Windows::Media::ISystemMediaTransportControls> controls_;
   Place place_ = {};
+  bool is_shown_ = false;
+  bool has_press_ = false;
 };
 
 #endif  // RUNNER_MEDIA_CONTROLS_H_

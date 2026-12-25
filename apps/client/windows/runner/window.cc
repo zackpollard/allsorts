@@ -42,14 +42,18 @@ bool tells_display_is_on(LPARAM low) {
 }
 
 // The part of the window that Flutter draws has the keys, and is asked for the menu that goes with them. It has none, so
-// that is up to the window around it.
-LRESULT CALLBACK pass_commands_on(HWND view, UINT message, WPARAM wide, LPARAM low, UINT_PTR id, DWORD_PTR) {
+// that is up to the window around it. Media keys are up to Windows as long as our [controls] are there.
+LRESULT CALLBACK pass_on(HWND view, UINT message, WPARAM wide, LPARAM low, UINT_PTR id, DWORD_PTR controls) {
   if (message == WM_SYSCOMMAND) {
     return SendMessage(GetParent(view), message, wide, low);
   }
 
+  if (reinterpret_cast<MediaControls*>(controls)->GetsKeyFromWindows(message, wide, low)) {
+    return DefWindowProc(view, message, wide, low);
+  }
+
   if (message == WM_NCDESTROY) {
-    RemoveWindowSubclass(view, pass_commands_on, id);
+    RemoveWindowSubclass(view, pass_on, id);
   }
   return DefSubclassProc(view, message, wide, low);
 }
@@ -127,7 +131,7 @@ void Window::AddFlutter(const WindowPlace& place) {
   controls_ = std::make_unique<MediaControls>(engine->messenger(), handle_);
 
   SetParent(view, handle_);
-  SetWindowSubclass(view, pass_commands_on, 0, 0);
+  SetWindowSubclass(view, pass_on, 0, reinterpret_cast<DWORD_PTR>(controls_.get()));
   MoveWindow(view, 0, 0, area.right, area.bottom, TRUE);
   // The window comes with its first picture, so nobody sees an empty one. That picture may be there already.
   engine->SetNextFrameCallback([this, place] { ShowFirst(place); });

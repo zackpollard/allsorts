@@ -81,8 +81,9 @@ ComPtr<ITypedEventHandler<SystemMediaTransportControls*, Event*>> pass_to(HWND w
 MediaControls::MediaControls(flutter::BinaryMessenger* messenger, HWND window)
     : window_(window), channel_(messenger, "client/controls", &flutter::StandardMethodCodec::GetInstance()) {
   channel_.SetMethodCallHandler([this](const auto& call, auto result) {
-    const HRESULT outcome =
-        call.method_name() == "show" ? Show(std::get<flutter::EncodableMap>(*call.arguments())) : Clear();
+    const bool is_wanted = call.method_name() == "show";
+    const HRESULT outcome = is_wanted ? Show(std::get<flutter::EncodableMap>(*call.arguments())) : Clear();
+    is_shown_ = is_wanted && SUCCEEDED(outcome);
     SUCCEEDED(outcome) ? result->Success() : result->Error("failed", "Windows says " + std::to_string(outcome));
   });
 }
@@ -244,4 +245,17 @@ void MediaControls::PassOn(UINT message, LPARAM value) {
       channel_.InvokeMethod(known.name, nullptr);
     }
   }
+}
+
+bool MediaControls::GetsKeyFromWindows(UINT message, WPARAM key, LPARAM facts) {
+  const bool is_media_key = key >= VK_MEDIA_NEXT_TRACK && key <= VK_MEDIA_PLAY_PAUSE;
+  if (!is_media_key || (message != WM_KEYDOWN && message != WM_KEYUP)) {
+    return false;
+  }
+
+  // Whoever got it when it went down gets the rest of that press as well, whatever began or ended meanwhile.
+  if ((HIWORD(facts) & KF_REPEAT) == 0) {
+    has_press_ = is_shown_;
+  }
+  return has_press_;
 }
