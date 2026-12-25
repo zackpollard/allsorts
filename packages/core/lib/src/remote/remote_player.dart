@@ -17,10 +17,14 @@ import 'remote_link.dart';
 
 /// What another device plays, as far as that is known.
 class RemoteQueue {
-  const RemoteQueue({this.items = const [], this.index = 0});
+  const RemoteQueue({this.items = const [], this.index = 0, this.isWhole = true});
 
   final List<BaseItemDto> items;
   final int index;
+
+  /// False when all that is known is what plays. Newer servers do not say what a device has in its queue, and what comes
+  /// after it is only known here when it was sent from here.
+  final bool isWhole;
 }
 
 /// What a device has on, and how far it has got with it.
@@ -87,7 +91,7 @@ class RemotePlayer implements PlaybackDirector {
 
   final _wishes = <String, _Wish>{};
 
-  /// What was sent from here. Newer servers do not say what a device has in its queue.
+  /// What was sent from here, for a server that names no queue. See [RemoteQueue.isWhole].
   List<BaseItemDto> _sent = const [];
   final _known = <String?, BaseItemDto>{};
   final _asked = <String>{};
@@ -492,19 +496,20 @@ class RemotePlayer implements PlaybackDirector {
     // The same song can be in there twice, and the later one is more likely.
     final later = _sent.indexWhere(isPlaying, queue.value.index);
     final index = later < 0 ? _sent.indexWhere(isPlaying) : later;
-    index < 0 ? _show([playing], 0) : _show(_sent, index);
+    index < 0 ? _show([playing], 0, isWhole: false) : _show(_sent, index);
   }
 
-  void _show(List<BaseItemDto> items, int index) {
+  void _show(List<BaseItemDto> items, int index, {bool isWhole = true}) {
     final shown = queue.value;
     final isSame =
         shown.index == index &&
+        shown.isWhole == isWhole &&
         shown.items.length == items.length &&
         items.indexed.every(
           (entry) => entry.$2.id == shown.items[entry.$1].id && entry.$2.name == shown.items[entry.$1].name,
         );
     if (!isSame) {
-      queue.value = RemoteQueue(items: items, index: max(0, index));
+      queue.value = RemoteQueue(items: items, index: max(0, index), isWhole: isWhole);
     }
   }
 

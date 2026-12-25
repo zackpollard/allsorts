@@ -549,6 +549,7 @@ class Session {
     events: events,
     player: player,
     library: library,
+    music: musicLibrary,
     syncPlay: syncPlay,
     userId: account.userId,
     steady: () => _services.clock.steady,

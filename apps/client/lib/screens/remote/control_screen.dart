@@ -390,13 +390,14 @@ class _ControlsState extends State<_Controls> {
 
     SettingRow order(String label, IconData icon, Future<void> Function() request) =>
         SettingRow(label: label, icon: icon, onSelect: (_) => unawaited(request()));
+    // An episode mostly has others around it, also where nobody knows what is in the queue.
+    final hasOthers = _hasQueue || item.type == BaseItemKind.episode && !_remote.queue.value.isWhole;
     return [
-      if (_hasQueue) ...[
+      if (_hasQueue)
         SettingRow(label: t('queue'), icon: AppIcons.queue, onSelect: (_) => unawaited(_chooseFromQueue())),
-        if (!item.isHeard) ...[
-          order(t('previous'), AppIcons.previous, _remote.previous),
-          order(t('next'), AppIcons.next, _remote.next),
-        ],
+      if (hasOthers && !item.isHeard) ...[
+        order(t('previous'), AppIcons.previous, _remote.previous),
+        order(t('next'), AppIcons.next, _remote.next),
       ],
       SettingRow(
         label: t('favorite'),

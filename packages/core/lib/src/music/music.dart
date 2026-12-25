@@ -379,6 +379,16 @@ class Music {
     }
   }
 
+  /// What comes after a song on its album.
+  Future<List<BaseItemDto>> getFollowing(BaseItemDto song) async {
+    if (song.albumId case final String album) {
+      final tracks = await _getTracks(album);
+      return [...tracks.skipWhile((track) => track.id != song.id).skip(1)];
+    }
+
+    return const [];
+  }
+
   Future<List<BaseItemDto>> _getTracks(String albumId) => _getItems(
     kind: BaseItemKind.audio,
     parentId: albumId,

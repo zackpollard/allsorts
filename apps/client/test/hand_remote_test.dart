@@ -417,6 +417,27 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has the episode after this one also when nobody knows what comes', (tester) async {
+      final ctx = await control(tester, tv: newTv(item: {...newPlayingFilm(3), 'Type': 'Episode'}));
+
+      await tap(ctx, find.text('More'));
+      expect(find.text(t('queue')), findsNothing);
+      await tap(ctx, find.text(t('next')));
+
+      expect(ctx.server.to('/Sessions/s2/Playing/NextTrack'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('does not say that something comes after a film', (tester) async {
+      final ctx = await control(tester);
+
+      await tap(ctx, find.text('More'));
+
+      expect(find.text(t('stop')), findsOneWidget);
+      expect(find.text(t('next')), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('has the buttons of a song for one', (tester) async {
       final ctx = await control(tester, tv: newTv(item: newSong(3)));
 

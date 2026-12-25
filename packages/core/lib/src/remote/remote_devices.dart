@@ -4,6 +4,8 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../library/library.dart';
+import '../music/music.dart';
+import '../music/music_facts.dart';
 import '../observable.dart';
 import '../playback/playback.dart';
 import '../playback/queue_player.dart';
@@ -34,6 +36,7 @@ class RemoteDevices {
     required ServerEvents events,
     required QueuePlayer player,
     required Library library,
+    required Music music,
     required SyncPlay syncPlay,
     required String userId,
     required Duration Function() steady,
@@ -43,6 +46,7 @@ class RemoteDevices {
        _events = events,
        _player = player,
        _library = library,
+       _music = music,
        _syncPlay = syncPlay,
        _userId = userId,
        _steady = steady,
@@ -53,6 +57,7 @@ class RemoteDevices {
   final ServerEvents _events;
   final QueuePlayer _player;
   final Library _library;
+  final Music _music;
   final SyncPlay _syncPlay;
   final String _userId;
   final Duration Function() _steady;
@@ -330,10 +335,30 @@ class RemoteDevices {
     }
 
     await stopped;
-    final (queue: RemoteQueue(:items, :index), :position, :tracks) = place;
-    await (items.length == 1
-        ? _player.play(items.single, from: position, tracks: tracks)
-        : _player.playAll(items, start: index, from: position, tracks: tracks));
+    final (queue: RemoteQueue(:items, :index, :isWhole), :position, :tracks) = place;
+    if (items.length > 1) {
+      return _player.playAll(items, start: index, from: position, tracks: tracks);
+    }
+
+    final started = _player.play(items.single, from: position, tracks: tracks);
+    // A group has a queue of its own.
+    if (!isWhole && items.single.isSong && _player.director == null) {
+      await _goOnWithAlbum();
+    }
+    await started;
+  }
+
+  /// Nobody knows what was to come after the song that has just begun here. It had better not be silence.
+  Future<void> _goOnWithAlbum() async {
+    final song = _player.queue.state.value.current!;
+    try {
+      final songs = await _music.getFollowing(song.item);
+      if (_player.queue.state.value.entries.contains(song)) {
+        _player.queue.add(songs);
+      }
+    } on Exception catch (error, stack) {
+      _logger.error('Could not find out what comes next', error, stack);
+    }
   }
 
   void _onProblem(RemotePlayer remote, RemotePlayerProblem problem) =>

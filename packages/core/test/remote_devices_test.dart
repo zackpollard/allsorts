@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
+import 'package:test/fake.dart';
 import 'package:test/test.dart';
 
 import 'fake_line.dart';
@@ -47,6 +48,20 @@ Map<String, Object?> _device({
   'PlayState': {'PositionTicks': 0, 'IsPaused': false, 'VolumeLevel': 50, 'IsMuted': false, ...play},
 };
 
+/// People who watch together, and decide together what plays.
+class _Group extends Fake implements PlaybackDirector {
+  final played = <String?>[];
+
+  @override
+  Future<void> play(
+    List<BaseItemDto> items, {
+    required int start,
+    Duration from = Duration.zero,
+    TrackChoice tracks = const TrackChoice(),
+    bool isShuffled = false,
+  }) async => played.addAll([for (final item in items) item.id]);
+}
+
 /// Two devices: this one, whose player pretends, and another that is only what the server says of it.
 class _Context {
   _Context(this.time) : playing = queue.TestContext(type: 'Movie') {
@@ -73,6 +88,7 @@ class _Context {
       events: events,
       player: player,
       library: library,
+      music: Music(client: client, library: library, logger: playing.logger, store: MemoryStore(), accountId: 'u1'),
       syncPlay: syncPlay = SyncPlay(
         client: client,
         events: events,
@@ -962,6 +978,99 @@ void main() {
       expect(ctx.player.playback.position.value, _second * 90);
       expect(ctx.player.playback.state.value.audioIndex, 2);
       expect(ctx.player.playback.state.value.subtitleIndex, 3);
+    });
+
+    group('with a song', () {
+      Map<String, Object?> song(int number) => {..._item('e$number'), 'Type': 'Audio', 'AlbumId': 'al1'};
+      List<String?> queue(_Context ctx) => [for (final entry in ctx.player.queue.state.value.entries) entry.item.id];
+
+      _check('goes on with the album where nobody knows what was to come', (ctx) async {
+        ctx.server.answers['GET /Items'] = {
+          'Items': [
+            for (final number in [1, 2, 3, 4]) song(number),
+          ],
+        };
+        ctx.know([
+          _device(item: song(2), play: {'PositionTicks': (_second * 90).inTicks}),
+        ]);
+        final stop = ctx.sut.elsewhere.watch();
+        await ctx.time.settle();
+
+        await ctx.sut.takeBack();
+        await ctx.time.settle();
+
+        expect(queue(ctx), ['e2', 'e3', 'e4']);
+        expect(ctx.player.state.value.item?.id, 'e2');
+        expect(ctx.player.playback.position.value, _second * 90);
+        stop();
+      });
+
+      _check('plays it alone when that is all there is', (ctx) async {
+        ctx.know([
+          _device(
+            item: song(2),
+            queue: [
+              {'Id': 'e2', 'PlaylistItemId': 'q1'},
+            ],
+          ),
+        ]);
+        final stop = ctx.sut.elsewhere.watch();
+        await ctx.time.settle();
+        ctx.server.answers['GET /Items'] = (ApiRequest _) => fail('there is nothing more to find out');
+
+        await ctx.sut.takeBack();
+        await ctx.time.settle();
+
+        expect(queue(ctx), ['e2']);
+        stop();
+      });
+
+      _check('leaves what someone chose meanwhile alone, and plays on without an answer', (ctx) async {
+        final answer = Completer<Object?>();
+        ctx.server.answers['GET /Items'] = (ApiRequest _) => answer.future;
+        ctx.know([_device(item: song(2))]);
+        final stop = ctx.sut.elsewhere.watch();
+        await ctx.time.settle();
+
+        final back = ctx.sut.takeBack();
+        await ctx.time.settle();
+        expect(ctx.player.state.value.item?.id, 'e2');
+        await ctx.player.playAll([BaseItemDto(song(3))]);
+        answer.complete({
+          'Items': [song(2), song(4)],
+        });
+        await back;
+
+        expect(queue(ctx), ['e3']);
+        stop();
+      });
+
+      _check('leaves it to a group what comes after it', (ctx) async {
+        final group = ctx.player.director = _Group();
+        ctx.know([_device(item: song(2))]);
+        final stop = ctx.sut.elsewhere.watch();
+        await ctx.time.settle();
+
+        await ctx.sut.takeBack();
+        await ctx.time.settle();
+
+        expect(group.played, ['e2']);
+        expect(queue(ctx), isEmpty);
+        stop();
+      });
+
+      _check('plays it without the rest where that cannot be had', (ctx) async {
+        ctx.know([_device(item: song(2))]);
+        final stop = ctx.sut.elsewhere.watch();
+        await ctx.time.settle();
+        ctx.server.answers['GET /Items'] = 500;
+
+        await ctx.sut.takeBack();
+
+        expect(queue(ctx), ['e2']);
+        expect(ctx.player.state.value.item?.id, 'e2');
+        stop();
+      });
     });
   });
 }

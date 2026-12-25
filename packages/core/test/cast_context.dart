@@ -372,6 +372,7 @@ class CastContext {
       events: events,
       player: player,
       library: library,
+      music: Music(client: client, library: library, logger: playing.logger, store: MemoryStore(), accountId: 'u1'),
       syncPlay: SyncPlay(
         client: client,
         events: events,

@@ -261,6 +261,31 @@ void main() {
     });
   });
 
+  group('getFollowing', () {
+    test('has what comes after a song on its album', () async {
+      final (sut, server) = newSut({
+        'GET /Items': newPage([_song(1), _song(2), _song(3), _song(4)]),
+      });
+
+      final songs = await sut.getFollowing(BaseItemDto({..._song(2), 'AlbumId': 'al1'}));
+
+      expect([for (final song in songs) song.id], ['s3', 's4']);
+      final query = server.requests.single.uri.queryParametersAll;
+      expect(query['parentId'], ['al1']);
+      expect(query['sortBy'], ['ParentIndexNumber', 'IndexNumber', 'SortName']);
+    });
+
+    test('is empty for a song that is not on one', () async {
+      final (sut, server) = newSut({
+        'GET /Items': newPage([_song(1), _song(3)]),
+      });
+
+      expect(await sut.getFollowing(BaseItemDto(_song(2))), isEmpty);
+      expect(server.requests, isEmpty);
+      expect(await sut.getFollowing(BaseItemDto({..._song(2), 'AlbumId': 'al1'})), isEmpty);
+    });
+  });
+
   group('getLyrics', () {
     test('a song without lyrics is no failure', () async {
       final (sut, _) = newSut(const {'GET /Audio/s1/Lyrics': 404, 'GET /Audio/s2/Lyrics': 500});
