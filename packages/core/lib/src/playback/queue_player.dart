@@ -916,6 +916,15 @@ class QueuePlayer {
   /// The picture of what plays comes back where its sound is by now. What was begun for its sound alone stays that.
   void showPicture() => _turnPicture(isHidden: false);
 
+  /// The picture may be seen again, but what plays and all that follows stays sound until somebody asks for it, see [watch].
+  /// What they begin anew has one.
+  void offerPicture() {
+    if (isPictureHidden.value) {
+      queue.update((item) => item.asSound);
+      isPictureHidden.value = false;
+    }
+  }
+
   void _turnPicture({required bool isHidden}) {
     if (isHidden == isPictureHidden.value) {
       return;
