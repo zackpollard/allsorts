@@ -273,6 +273,18 @@ void main() {
       });
     }
 
+    for (final (share, speed) in [(0.5, 5.0), (0.6, 5.5)]) {
+      test('scenes that need $share of what they may have stay as they are on a line of $speed', () async {
+        final sut = newSut((second) => second < 40 ? 100 : (second < 100 ? 7.5 : speed), bitrate: 26)
+          ..findShare = (_) => share;
+
+        final report = await sut.watch(minutes: 8);
+
+        expect(sut.asked.skip(1), [6]);
+        expect((report.stops, report.changes), (0, 1));
+      });
+    }
+
     for (final speed in [3.0, 6.0]) {
       test('a better quality does not come when the line falls to $speed before it is there', () async {
         var falls = double.infinity;

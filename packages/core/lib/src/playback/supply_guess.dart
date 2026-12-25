@@ -9,9 +9,14 @@ import 'limit.dart';
 class SupplyGuess {
   /// Up to where the video has come at least.
   Duration _supply = Duration.zero;
+  Duration _knownAt = Duration.zero;
   bool _wasResting = false;
   bool _wasStalled = false;
   ({int received, Duration position})? _last;
+
+  /// Whether it was only counted on for so long that the player may have rested unseen. What a server converts has far less
+  /// than it may in quiet scenes, and then the count says that nothing is left although there is plenty.
+  bool get isOld => _last != null && _last!.position - _knownAt > guessLifetime;
 
   /// Takes one look, about every [liveStatsRefresh]. [known] is what somebody else is sure of, [received] counts what reached
   /// the device, [bitrate] is what the video needs, and [ahead] how much of it the player holds when it [isResting].
@@ -33,6 +38,7 @@ class SupplyGuess {
     _wasStalled = isStalled;
     if (known != null || isEmpty || isFull) {
       _supply = position + (known ?? (isFull ? ahead : Duration.zero));
+      _knownAt = position;
     } else {
       final bits = (received - last.received) * 8 / lineOverhead;
       final counted = _supply + Duration(microseconds: (bits / bitrate * Duration.microsecondsPerSecond).round());

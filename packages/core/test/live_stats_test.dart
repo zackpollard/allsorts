@@ -264,6 +264,36 @@ void main() {
       }
     }
 
+    for (final (what, isJudged, isWhole, isResting, looks) in [
+      ('twice as often when no rest was seen for a while', true, false, false, 20),
+      ('once a second while the player rests now and then', true, false, true, 10),
+      ('once a second where nothing is judged by it', false, false, false, 10),
+      ('once a second at a file, which says itself what waits', true, true, false, 10),
+    ]) {
+      test('looks $what', () async {
+        final ctx = newFilm();
+        final (:bitrate, :length, :speed, isWhole: _) = ctx.view.finished!;
+        final film = ctx.view.session! as playback.FakeSession;
+        ctx.view = (
+          videoId: 'm1',
+          session: film,
+          jumps: 0,
+          finished: (bitrate: bitrate, length: length, speed: speed, isWhole: isWhole),
+        );
+
+        for (var tick = 1; tick <= 40; tick++) {
+          ctx.now = ctx.now.add(liveStatsRefresh ~/ 2);
+          film
+            ..position += liveStatsRefresh ~/ 2
+            ..arrival = Arrival(received: (film.arrival.received ?? 0) + (isResting && tick % 8 < 3 ? 0 : 750000));
+          await ctx.sut.keepUp(isJudged: isJudged);
+        }
+
+        final since = ctx.now.subtract(const Duration(seconds: 10));
+        expect(ctx.all((look) => look.at).where((at) => at.isAfter(since)), hasLength(looks));
+      });
+    }
+
     test('lets someone who opens the view see how much there was before', () async {
       final ctx = newFilm();
       await watch(ctx, 700);

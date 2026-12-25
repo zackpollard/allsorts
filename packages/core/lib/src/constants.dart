@@ -267,6 +267,11 @@ const growingStallLimit = Duration(seconds: 45);
 const liveStatsRefresh = Duration(seconds: 1);
 const liveStatsWindow = Duration(seconds: 60);
 
+/// A player that is full rests for a second or more after each piece, on a line that carries half as much again as the video
+/// needs. Looks a second apart can miss all of these rests, because pieces and looks go by the same clock. After this much
+/// of a video without one, there are twice as many looks.
+const guessLifetime = Duration(seconds: 6);
+
 /// For how long the looks at a video are kept that nobody could make sense of yet.
 const liveStatsMemory = Duration(minutes: 10);
 
