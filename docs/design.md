@@ -592,6 +592,15 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 - **What holds the device is given back by one thing** (`ScreenHold`): how it turns, its bars, its brightness. It lives as long as the page of the video.
 - **Full screen turns a phone until somebody holds it that way.** From then on Android turns it by itself again (`Turn.kt`), or the picture would stay on its side for someone who sits up.
 
+### Live TV under a finger
+
+- **One guide with other sizes** (`GuideForm`). Painter, rows and cursor are those of the TV. The form gives how wide half an hour and the channels are, and whether the number stands below the logo. A finger wants a name it can read in each box more than whole half hours at the edge, so there the time in view goes by the width.
+- **A pull has one axis from its first 18 points on** (`GuideHand`). Channels and hours at once would lose both, and nobody pulls quite straight. A throw knows where it ends before it begins, a whole channel and a whole half hour, so what belongs there is asked for at once and not what flies past.
+- **A sheet stands between a finger and a channel** (`ProgrammeSheet`), because each channel takes a tuner and may take it from somebody else. The logo and the list of channels go without one: nobody hits those by mistake.
+- **One dial, two faces.** `ChannelDial` has the rules, `NumberSheet` and the box in the corner show them. So a number means the same on a phone, on a keyboard and on a remote.
+- **On a low page the tabs of a view and its tools share a line** (`ToolLine`), and the name of the place is not said above it, because it stands beside it. With three lines above it, the guide had two channels in sight, now it has five.
+- **Running recordings are not cards on a small page.** There are two ways to watch one, and a card can be pressed for one thing only. Hiding the other behind holding would hide what people come for.
+
 ### Subtitles
 
 Text subtitles are drawn by the app, and so are styled ones and the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.

@@ -56,6 +56,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Over a video it changes the channel. In the guide and the list it moves to that channel, also from the buttons above them.
 - Without an answer from the server the box goes by the numbers it had. If it has none, it says that the server cannot be reached.
 - Not every remote has digits. A button in the guide and over the video opens the same box with keys on the screen.
+- For fingers there is a sheet with large digits, see PHN-22.
 
 **Check:** with channels 1, 10, 10.1 and 10.2, reach each of them from all three places. Type a number that does not exist. Cancel halfway. Reach one of them with the arrows and OK alone.
 
@@ -110,6 +111,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 
 - Going up and down stays at the same time, also past programmes of any length.
 - OK on something that is on watches it. On something that comes later it opens its page.
+- A finger opens a sheet for either of them first (PHN-21): a box is small under one, and watching the wrong channel costs a tuner.
 - What is being recorded asks whether to start at the beginning or live.
 - The play key goes to the highlighted channel, also over a channel that is on, and from the list of channels too. On the channel that is on already it pauses, and carries on.
 - It stays quick with hundreds of channels: only what is on the screen, and a little around it, is asked for.
@@ -1515,6 +1517,31 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Where the device does not let the app do it, the button says so. Where there is no such window, there is no button.
 
 **Check:** play a film with subtitles, go to the home screen and open another app: it plays on in the corner. Come back by the window. Pause and leave: nothing stays. Close the window: the film is paused where it was. Lock the phone while the window is there. Switch it off in the settings and use the button. Forbid it in the settings of Android and press the button.
+
+### PHN-21: channels and the guide under a finger
+
+- On a page with less room than a TV, live TV opens with the list of channels, and the guide comes second. Someone who chose in the settings where it opens gets that everywhere.
+- Each channel has two halves there: number, logo and name with how long it goes on, and what is on with a line for how much of it is over and what comes next. A red sign says that it is recorded. A tap watches the channel, and holding it opens its menu. What is over gives way to the next by itself, and the list stays where it is.
+- The guide of a small page has the number of a channel below its logo, and half an hour is as wide as a name needs. It is pulled with a finger. A pull keeps to the way it began: through the channels or through time. It can be thrown, slows down as a list does, and ends at a whole channel and a whole half hour. A tap on it while it moves holds it and opens nothing.
+- The button with the day has the hours of the evening too: now, 20:00, 22:00 and midnight, and the days after that. On another day the name of that day stands above the channels.
+- A tap on a programme opens a sheet: what it is, when, and since when it is recorded. Its one white button watches it live, or records it when it comes later. From the start, Record, Record the series, Stop and everything else are above that. A tap on the logo of a channel watches at once.
+- On a phone on its side the parts of live TV and the tools share one line, so that the guide has five channels in sight.
+- What is being recorded now stands first among the recordings, with a button for its beginning and one for live. It can be pulled along the line of the video, and the button "Go to live" leads back (LTV-2).
+- A series that is recorded has its settings above what is planned, in one list.
+- The keys and a mouse do in all of this what they do on a TV and at a desk.
+
+**Check:** on a phone, open live TV and tap a channel. Go back, pull the guide askew to the side and up, throw it both ways and tap to stop it. Tap a programme of five minutes, one that is on and one of tomorrow: each opens its own sheet, and only the button watches it. Leave a sheet open until its programme is over. Turn the phone in the middle of tomorrow: the guide is still there. Record something that is on, open the recordings, watch it from the start, pull the line to the middle and press "Go to live". Do it on a tablet held both ways, with the largest texts of the phone, and across midnight.
+
+### PHN-22: a channel by its number, with a finger
+
+- The key with the digits is beside the channels, above the guide and in the video. It opens a sheet with large digits, and above them what has the number so far, with what is on there.
+- It goes by the rules of LTV-1: to the channel after two seconds, at once when no longer number can match or on "Watch". Where nobody has the number 10, that is the way to 10.1 and 10.2: both are there to tap, and the first one is watched by itself.
+- A point can be typed, and the last digit taken back. A number that nobody has says so, and the sheet stays for another one. Pulling it down forgets the number.
+- With fingers there is no highlight to move, so a number leads to the channel itself from everywhere. A keyboard types into the open sheet as well, and without the sheet as on a TV.
+- In the video the sheet stays below the picture.
+- A small window of a computer has the same keys for the mouse.
+
+**Check:** with channels 1, 10.1, 10.2 and 11, tap 1 and wait; 1 and 1; 1, 0 and wait; 1, 0 and a tap on the second; 1, 0, point, 2. Type 99, and then a right one. Do it from the list, from the guide and over a channel, on a phone held both ways and on a tablet. Connect a keyboard and type a number without opening the sheet.
 
 ### PHN-30: music out of sight, on Android
 
