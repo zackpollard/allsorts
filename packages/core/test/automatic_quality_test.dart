@@ -91,7 +91,7 @@ void main() {
     });
 
     test('goes on with another player where that has to be opened again for it, and that is soon there', () async {
-      final sut = LineBench(lines['gets slow after 2 minutes']!, bitrate: 20 * _mbit, hasQualities: false);
+      final sut = LineBench(lines['gets slow after 2 minutes']!, bitrate: 20 * _mbit, player: BenchPlayer.computer);
 
       final report = await sut.watch(minutes: 5);
 
@@ -234,14 +234,17 @@ void main() {
       expect((report.stops, report.changing), (0, 0));
     });
 
-    for (final (what, hasQualities) in [('is opened again', false), ('goes over by itself', true)]) {
+    for (final (what, player) in [
+      ('is opened again', BenchPlayer.computer),
+      ('goes over by itself', BenchPlayer.android),
+    ]) {
       test('at home it was as it is, and gets less before it stops with a player that $what', () async {
         final sut = LineBench(
           lines['gets slow after 2 minutes']!,
           bitrate: 5 * _mbit ~/ 2,
           network: NetworkKind.free,
           isAtHome: true,
-          hasQualities: hasQualities,
+          player: player,
         );
 
         final report = await sut.watch(
