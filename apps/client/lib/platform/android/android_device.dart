@@ -53,7 +53,7 @@ class AndroidFacts {
 }
 
 /// The device, reached through `Device.kt`.
-class AndroidDevice implements OtherApps {
+class AndroidDevice {
   const AndroidDevice();
 
   static const _channel = MethodChannel('client/device');
@@ -63,7 +63,29 @@ class AndroidDevice implements OtherApps {
 
   Future<void> keepScreenOn({required bool isOn}) => _channel.invokeMethod<void>('keepScreenOn', isOn);
 
-  /// In the YouTube app, which knows its own pages only.
-  @override
+  /// The YouTube app knows its own pages only.
+  Future<bool> openInYouTube(Uri page) async => (await _channel.invokeMethod<bool>('openInYouTube', '$page'))!;
+
+  /// In the app that a page belongs to, or else in the browser.
   Future<bool> open(Uri page) async => (await _channel.invokeMethod<bool>('open', '$page'))!;
+}
+
+/// What a TV opens: videos in its YouTube app, and nothing else.
+class TvYouTube implements OtherApps {
+  const TvYouTube(this._device);
+
+  final AndroidDevice _device;
+
+  @override
+  Future<bool> open(Uri page) => _device.openInYouTube(page);
+}
+
+/// What a phone or tablet opens: every page of the web.
+class PagesElsewhere implements OtherApps {
+  const PagesElsewhere(this._device);
+
+  final AndroidDevice _device;
+
+  @override
+  Future<bool> open(Uri page) => _device.open(page);
 }

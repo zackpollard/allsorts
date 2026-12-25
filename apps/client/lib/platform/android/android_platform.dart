@@ -151,7 +151,13 @@ class AndroidPlatform implements ClientPlatform {
   Network? get network => _hand?.network;
 
   @override
-  OtherApps? get otherApps => _facts.hasYouTube ? _device : null;
+  OtherApps? get otherApps {
+    if (isNear) {
+      return PagesElsewhere(_device);
+    }
+
+    return _facts.hasYouTube ? TvYouTube(_device) : null;
+  }
 
   @override
   late final MediaControls mediaControls = AndroidControls(showsQueue: _hand != null);

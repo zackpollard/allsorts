@@ -14,7 +14,7 @@ const _host = 'android/app/src/main/kotlin/io/github/zackpollard/allsorts';
 /// An Android that pretends to be a phone.
 class _Phone {
   _Phone(this._messenger) {
-    _answer('device', {'describe': () => description, 'keepScreenOn': () => null});
+    _answer('device', {'describe': () => description, 'keepScreenOn': () => null, 'open': () => true});
     _answer('abilities', {'describe': () => throw PlatformException(code: 'failed')});
     _answer('surroundings', {'describe': () => around});
     _answer('screen', {'describe': () => screen, 'getBrightness': () => 0.5, 'getVolume': () => 0.25});
@@ -117,6 +117,14 @@ void main() {
     expect(sut.use, DeviceUse.carried);
     expect(sut.atHand.value, (touch: true, pointer: false, keyboard: false));
     expect(sut.windowButtons.value, isNull);
+  });
+
+  test('opens every page elsewhere, also without the YouTube app', () async {
+    phone.description['hasYouTube'] = false;
+    final sut = await phone.load();
+
+    expect(await sut.otherApps!.open(Uri.parse('https://media.example/web/#/quickconnect?code=483992')), isTrue);
+    expect(phone.asked.single, ('open', 'https://media.example/web/#/quickconnect?code=483992'));
   });
 
   test('can look for Chromecasts', () async {

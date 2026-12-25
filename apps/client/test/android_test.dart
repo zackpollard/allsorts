@@ -36,7 +36,7 @@ void main() {
       calls.add(call);
       return switch (call.method) {
         'describe' => description,
-        'open' => call.arguments == 'https://www.youtube.com/watch?v=known',
+        'openInYouTube' => call.arguments == 'https://www.youtube.com/watch?v=known',
         _ => null,
       };
     });

@@ -24,7 +24,8 @@ class Device(private val app: Context, private val front: Front, private val isC
                     keepScreenOn(call.arguments as Boolean)
                     result.success(null)
                 }
-                "open" -> result.success(open(Uri.parse(call.arguments as String)))
+                "openInYouTube" -> result.success(openInYouTube(Uri.parse(call.arguments as String)))
+                "open" -> result.success(front.open(Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String))))
                 else -> result.notImplemented()
             }
         }
@@ -52,7 +53,7 @@ class Device(private val app: Context, private val front: Front, private val isC
     }
 
     /** Only there, and never in a browser: Google allows none on a TV. Returns whether it opened. */
-    private fun open(page: Uri) = findYouTube()?.let { front.open(Intent(Intent.ACTION_VIEW, page).setPackage(it)) } ?: false
+    private fun openInYouTube(page: Uri) = findYouTube()?.let { front.open(Intent(Intent.ACTION_VIEW, page).setPackage(it)) } ?: false
 
     /** Goes with the window: once the app is out of sight, the screen does as it is set. */
     private fun keepScreenOn(isOn: Boolean) = front.want("on") {
