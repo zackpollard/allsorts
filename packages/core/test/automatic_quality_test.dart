@@ -176,6 +176,82 @@ void main() {
     });
   });
 
+  group('a film that goes on along another line', () {
+    test('that costs something as well, gets better with it', () async {
+      final sut = LineBench((second) => second < 60 ? 5 : 40, bitrate: 20 * _mbit);
+
+      final report = await sut.watch(
+        minutes: 5,
+        onStep: (second) => second == 50 ? sut.leaveFor(NetworkKind.costly) : null,
+      );
+
+      expect(sut.asked, [3, 6, 8]);
+      expect((report.stops, report.changing), (0, 0));
+    });
+
+    test('that gets slow, never stops', () async {
+      final sut = LineBench(lines['gets slow after 2 minutes']!, bitrate: 20 * _mbit);
+
+      final report = await sut.watch(
+        minutes: 5,
+        onStep: (second) => second == 90 ? sut.leaveFor(NetworkKind.costly) : null,
+      );
+
+      expect(sut.asked, [3, 8, 1.5]);
+      expect((report.stops, report.changing), (0, 0));
+    });
+
+    test('that is as slow, stays as it is', () async {
+      final sut = LineBench((_) => 1.8, bitrate: 20 * _mbit);
+      var before = 0;
+
+      await sut.watch(
+        minutes: 3,
+        onStep: (second) {
+          if (second == 100) {
+            before = sut.asked.length;
+            sut.leaveFor(NetworkKind.costly);
+          }
+        },
+      );
+
+      expect(sut.asked, hasLength(before));
+      expect(sut.asked.last, 1.5);
+    });
+
+    test('and that nobody has tried out, gets less before it stops', () async {
+      final sut = LineBench(lines['gets slow after 2 minutes']!, bitrate: 20 * _mbit, network: NetworkKind.free);
+
+      final report = await sut.watch(
+        minutes: 5,
+        onStep: (second) => second == 90 ? sut.leaveFor(NetworkKind.free) : null,
+      );
+
+      expect(sut.asked.last, 1.5);
+      expect((report.stops, report.changing), (0, 0));
+    });
+
+    for (final (what, hasQualities) in [('is opened again', false), ('goes over by itself', true)]) {
+      test('at home it was as it is, and gets less before it stops with a player that $what', () async {
+        final sut = LineBench(
+          lines['gets slow after 2 minutes']!,
+          bitrate: 5 * _mbit ~/ 2,
+          network: NetworkKind.free,
+          isAtHome: true,
+          hasQualities: hasQualities,
+        );
+
+        final report = await sut.watch(
+          minutes: 5,
+          onStep: (second) => second == 60 ? sut.leaveFor(NetworkKind.costly) : null,
+        );
+
+        expect(sut.asked, [qualitySteps.first / _mbit, 1.5]);
+        expect((report.stops, report.changes), (0, 1));
+      });
+    }
+  });
+
   test('a number that somebody chose stays, whatever the line carries', () async {
     final sut = LineBench(lines['fast']!, bitrate: 20 * _mbit, chosen: const {'max_bitrate_costly': '1500000'});
 

@@ -580,8 +580,10 @@ class Playback {
     _canLowerQuality = true;
     _patience = stallLimit;
     _droughts.clear();
-    _judge = _automaticBitrate == null ? null : LineJudge(most: _automaticBitrate!, now: _now);
+    _judge = _newJudge();
   }
+
+  LineJudge? _newJudge() => _automaticBitrate == null ? null : LineJudge(most: _automaticBitrate!, now: _now);
 
   bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
 
@@ -1284,6 +1286,8 @@ class Playback {
   void changeLine(Future<BitrateLimit> Function() findLimit) {
     _findLimit = findLimit;
     _isLineOld = true;
+    // It is judged by what comes in from now on.
+    _judge = _newJudge();
   }
 
   /// Keeps to [limit] from here on. What plays is only opened again when that makes it better or worse. Someone who
@@ -1297,11 +1301,13 @@ class Playback {
 
     int cap(int bitrate) => min(bitrate, source?.bitrate ?? bitrate);
     final before = _bitrateLimit;
-    final wasAutomatic = _automaticBitrate != null;
+    final mostBefore = _automaticBitrate;
     _keepTo(limit);
-    // Of one line that costs something as little is known as of the next, and what plays shows soon enough what it carries.
-    if (limit.automatic case final int most when wasAutomatic && before <= most && before > _bitrateLimit) {
-      _foundBitrate = before;
+    // Of one line that costs something as little is known as of the next, and mobile data that was gone for a moment is
+    // another one, too. What plays shows soon enough what it carries.
+    if (limit.automatic case final int most when mostBefore != null && before <= most) {
+      final isAlike = most == mostBefore && _isFollowing;
+      _foundBitrate = isAlike || before > _bitrateLimit ? before : null;
     }
     if (cap(_bitrateLimit) != cap(before)) {
       await _open();
@@ -1562,7 +1568,7 @@ class Playback {
     if (judge == null || plan == null || !_isFollowing) {
       return;
     }
-    if (_isChangingQuality || isSeeking.value || !_canLowerQuality || _isLineOld) {
+    if (_isChangingQuality || isSeeking.value || !_canLowerQuality) {
       return;
     }
 
@@ -1590,7 +1596,7 @@ class Playback {
 
     _isChangingQuality = true;
     try {
-      await _changeQuality(next, session: session, before: plan);
+      await _changeQuality(next, session: session, judge: judge, before: plan);
     } finally {
       if (session == _session) {
         _isChangingQuality = false;
@@ -1599,7 +1605,12 @@ class Playback {
   }
 
   /// Has everything ready for another quality while what is on still plays.
-  Future<void> _changeQuality(int bitrate, {required PlayerSession session, required PlaybackPlan before}) async {
+  Future<void> _changeQuality(
+    int bitrate, {
+    required PlayerSession session,
+    required LineJudge judge,
+    required PlaybackPlan before,
+  }) async {
     final PlaybackPlan plan;
     final qualities = _qualities;
     try {
@@ -1614,11 +1625,12 @@ class Playback {
     if (session == _session && !isInPlace) {
       await _warmUp(plan, from: position.value);
     }
-    if (session != _session || _isLineOld || (!isInPlace && isSeeking.value)) {
+    // Another line has another judge.
+    if (session != _session || judge != _judge || (!isInPlace && isSeeking.value)) {
       return _reporter.abandon(plan);
     }
 
-    _logger.debug('The line carries ${_judge?.speed?.usable} bits a second, so on with $bitrate');
+    _logger.debug('The line carries ${judge.speed?.usable} bits a second, so on with $bitrate');
     _foundBitrate = bitrate;
     if (!isInPlace) {
       return _open(given: plan);
@@ -1771,8 +1783,12 @@ class Playback {
       position.value = reach.value = Duration.zero;
     }
 
-    // Again when the line changed meanwhile.
-    for (var find = _findLimit; find != null && _planner.needsServer(_describe(_bitrateLimit)); find = _findLimit) {
+    // Again when the line changed meanwhile. What the server has said beforehand is for this one.
+    for (
+      var find = _findLimit;
+      given == null && find != null && _planner.needsServer(_describe(_bitrateLimit));
+      find = _findLimit
+    ) {
       final limit = await find();
       if (isStale()) {
         return;

@@ -517,6 +517,22 @@ void main() {
     });
   }
 
+  test('begins on another mobile network as if nothing was known, because nothing shows what that carries', () async {
+    const limit = (chosen: null, measured: costlyBitrate, automatic: mostCostlyBitrate);
+    final ctx = newContext();
+    await ctx.sut.start(_channel, measuredBitrate: limit.measured, automaticBitrate: limit.automatic);
+    await ctx.advance(at(20));
+    await ctx.advance(stallLimit, isMoving: false);
+
+    await ctx.sut.adaptTo(limit);
+
+    expect(ctx.bodies('/Items/item1/PlaybackInfo').map((body) => body['MaxStreamingBitrate']), [
+      costlyBitrate,
+      1500000,
+      costlyBitrate,
+    ]);
+  });
+
   test('opens a recording that stands still far from its end again, however slowly it comes in', () async {
     final ctx = newContext();
     await ctx.sut.start(_recording, maxBitrate: qualitySteps.last);

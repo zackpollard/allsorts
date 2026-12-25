@@ -435,11 +435,11 @@ class LineBench {
     this.isSoundAlone = false,
     this.length = 1200,
   }) : line = _Line(shape),
-       _network = FakeNetwork()..way.value = (kind: network, id: 'line'),
+       network = FakeNetwork()..way.value = (kind: network, id: 'line'),
        _device = DevicePreferences(MemoryStore(chosen));
 
   final int bitrate;
-  final bool isAtHome;
+  bool isAtHome;
   final bool hasQualities;
 
   /// Whether the server does what it is asked for.
@@ -452,7 +452,7 @@ class LineBench {
   /// Of a title, in seconds.
   final double length;
   final _Line line;
-  final FakeNetwork _network;
+  final FakeNetwork network;
   final DevicePreferences _device;
   final time = FakeTime();
   final logger = MemoryLogger();
@@ -504,7 +504,7 @@ class LineBench {
       library: Library(client: client, logger: logger),
       extras: VideoExtras(client: client, logger: logger),
       profile: profile,
-      connection: Connection(client: client, device: _device, logger: logger, network: _network, now: time.now),
+      connection: Connection(client: client, device: _device, logger: logger, network: network, now: time.now),
       device: _device,
       person: PersonPreferences(MemoryStore(), 'p'),
       logger: logger,
@@ -533,6 +533,12 @@ class LineBench {
         now: time.now,
       ),
     );
+  }
+
+  /// The device goes out to the server another way. How much comes in along it is up to the [LineShape].
+  void leaveFor(NetworkKind kind, {String id = 'other line'}) {
+    isAtHome = false;
+    network.way.value = (kind: kind, id: id);
   }
 
   /// Watches for some minutes, [first] one title and then the other. [onStep] hears where in the time that is.
