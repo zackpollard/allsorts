@@ -197,6 +197,43 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('asks for a password when somebody has one by now', (tester) async {
+      final ctx = await _start(tester, answers: {'POST /Users/AuthenticateByName': 401});
+      await ctx.tap('Home');
+      ctx.server.answers['GET /Users/Public'] = [
+        {..._amy, 'HasPassword': true},
+      ];
+
+      await ctx.tap('Amy');
+      expect(find.text('Home refused “Amy” without a password.'), findsOneWidget);
+      expect(tester.widget<DeskField>(_field('Password')).focusNode!.hasFocus, isTrue);
+      await ctx.shoot('has_password_by_now');
+
+      await ctx.back();
+      expect(find.textContaining('refused'), findsNothing);
+      await ctx.tap('Amy');
+      expect(_field('Password'), findsOneWidget);
+      expect(ctx.server.to('/Users/AuthenticateByName'), hasLength(1), reason: 'the list says so now');
+      await ctx.finish();
+    });
+
+    testWidgets('leaves whoever types a name alone when somebody else is refused', (tester) async {
+      final answer = Completer<Object?>();
+      final ctx = await _start(tester, answers: {'POST /Users/AuthenticateByName': answer});
+      await ctx.tap('Home');
+      await ctx.tap('Amy');
+      await ctx.tap('Add someone');
+      await ctx.fill('Name', 'To');
+
+      answer.completeError(const RequestRejected(401, '/Users/AuthenticateByName'));
+      await ctx.settle();
+
+      expect(_textIn(tester, 'Name'), 'To');
+      await ctx.back();
+      expect(find.text('Home refused “Amy” without a password.'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('says so when nothing was typed', (tester) async {
       final ctx = await _start(tester);
       await ctx.tap('Home');

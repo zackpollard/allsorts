@@ -69,7 +69,9 @@ class _SignInByHandState extends State<SignInByHand> {
 
   /// Who is let in without a password at this moment.
   String? _busyId;
-  Exception? _problem;
+
+  /// Why that did not work.
+  String? _problem;
 
   @override
   void initState() {
@@ -106,6 +108,9 @@ class _SignInByHandState extends State<SignInByHand> {
       _isUnheard = people == null;
     });
   }
+
+  /// Whether this page is what someone looks at.
+  bool _isInFront() => mounted && (ModalRoute.isCurrentOf(context) ?? false);
 
   /// Whether the server is where this page asks it. The page is there meanwhile, because it almost always is.
   Future<bool> _isFound() async {
@@ -160,10 +165,15 @@ class _SignInByHandState extends State<SignInByHand> {
   void _openCode() =>
       unawaited(Navigator.of(context).push(screenRoute<void>(_CodeScreen(door: _door), hasPerson: false)));
 
-  Future<void> _openForm([UserDto? person]) async {
+  /// With a [refusal] they have been refused already, without a password.
+  Future<void> _openForm({UserDto? person, String? refusal}) async {
     await Navigator.of(context).push(
       screenRoute<void>(
-        person == null ? _buildFormPage(others: const []) : _PersonPage(form: _buildForm(person: person)),
+        person == null
+            ? _buildFormPage(others: const [])
+            : _PersonPage(
+                form: _buildForm(person: person, refusal: refusal),
+              ),
         hasPerson: false,
       ),
     );
@@ -177,24 +187,37 @@ class _SignInByHandState extends State<SignInByHand> {
     }
 
     if (person.hasPassword ?? true) {
-      return _openForm(person);
+      return _openForm(person: person);
     }
 
+    final name = person.name ?? '';
     setState(() {
       _busyId = person.id;
       _problem = null;
     });
-    Exception? problem;
+    String? refusal;
+    var hasPassword = false;
     try {
-      await _enter(person.name ?? '', '', isWanted: () => mounted);
+      await _enter(name, '', isWanted: () => mounted);
     } on Exception catch (error) {
-      problem = error;
+      refusal = _door.describeRefusal(error, name: name, password: '');
+      hasPassword = error is RequestRejected && error.isUnauthorized;
     }
-    if (mounted) {
-      setState(() {
-        _busyId = null;
-        _problem = problem;
-      });
+    if (!mounted) {
+      return;
+    }
+
+    final isAsked = hasPassword && _isInFront();
+    setState(() {
+      _busyId = null;
+      _problem = isAsked ? null : refusal;
+    });
+    if (hasPassword) {
+      // The list was from before they had one.
+      unawaited(_load());
+    }
+    if (isAsked) {
+      await _openForm(person: person, refusal: refusal);
     }
   }
 
@@ -269,7 +292,7 @@ class _SignInByHandState extends State<SignInByHand> {
           picture: _door.faceOf(people[index], size: size),
         ),
       ),
-      if (_problem case final Exception problem) ProblemText(_door.describeRefusal(problem), align: TextAlign.center),
+      if (_problem case final String problem) ProblemText(problem, align: TextAlign.center),
       ButtonRow(
         kind: RowKind.steps,
         actions: [RowAction(label: t('add_person'), icon: AppIcons.add, onSelect: () => unawaited(_openForm()))],
@@ -285,10 +308,11 @@ class _SignInByHandState extends State<SignInByHand> {
     child: _buildForm(others: others),
   );
 
-  Widget _buildForm({UserDto? person, List<UserDto> others = const []}) => _SignInForm(
+  Widget _buildForm({UserDto? person, String? refusal, List<UserDto> others = const []}) => _SignInForm(
     // Another server knows other people.
     key: ObjectKey(_door),
     person: person,
+    refusal: refusal,
     others: others,
     faceOf: _door.faceOf,
     notice: _buildNotice(),
@@ -321,6 +345,7 @@ class _SignInForm extends StatefulWidget {
   const _SignInForm({
     super.key,
     required this.person,
+    required this.refusal,
     required this.others,
     required this.faceOf,
     required this.notice,
@@ -332,6 +357,9 @@ class _SignInForm extends StatefulWidget {
   });
 
   final UserDto? person;
+
+  /// Why they were not let in before this was there.
+  final String? refusal;
 
   /// Who else the server knows. A press on one of them fills in their name.
   final List<UserDto> others;
@@ -368,7 +396,10 @@ class _SignInFormState extends State<_SignInForm> {
       autofillHints: const [AutofillHints.password],
     ),
   ]);
-  FormProblem? _problem;
+  late FormProblem? _problem = switch (widget.refusal) {
+    final String refusal => FormProblem(refusal),
+    null => null,
+  };
 
   /// While they are being let in, and from then on.
   bool _isBusy = false;
