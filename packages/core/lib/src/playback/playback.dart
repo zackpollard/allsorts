@@ -753,9 +753,15 @@ class Playback {
     _moved = Duration.zero;
     _showSubtitle();
     if (_isStarted) {
-      await _jumpTo(landing);
+      await _jumpTo(_isEndFound ? target : landing);
     }
   }
+
+  /// Whether the player's session finds out by itself how close to live there is a place by the time that it goes there.
+  bool get _isEndFound => switch (_session) {
+    GrowingSession(:final canPlayerSeek) => canPlayerSeek,
+    _ => false,
+  };
 
   Future<void> _jumpTo(Duration target) async {
     _seeks++;
@@ -806,6 +812,9 @@ class Playback {
         }
 
         await locate();
+      } else if (session is GrowingSession && _seekTarget == null) {
+        // Less may have come than was due, and then it went less far.
+        position.value = session.position;
       }
     }
     if (session != _session) {

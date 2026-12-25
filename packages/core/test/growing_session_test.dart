@@ -336,6 +336,37 @@ void main() {
     expect(await sut.getPosition(), at(4));
   });
 
+  group('how far a jump gets', () {
+    for (final (name, canPlayerSeek, before, waited, after, expected) in [
+      ('in a channel that has just begun', true, [4.0], 8, [4.0, 2.0, 4.0, 2.0], 0.0),
+      ('in a channel that has just begun, opened again', false, [4.0], 8, [4.0, 4.0, 4.0], 0.0),
+      ('by pieces that are all alike', true, List.filled(10, 4.0), 9, List.filled(12, 4.0), 36.0),
+      ('by pieces that are nearly so long', true, List.filled(10, 3.84), 8, List.filled(12, 3.84), 34.08),
+      ('by long and short pieces', true, [4.0, 2.0, 4.0, 2.0, 4.0], 8, [4.0, 2.0, 4.0, 2.0, 4.0, 2.0, 4.0, 2.0], 8.0),
+      ('past a piece that is hardly there', true, [0.1, 4.0, 4.0, 4.0], 9, [0.1, 4.0, 4.0, 4.0, 4.0, 4.0], 5.1),
+      ('opened again on what must have come', false, [2.0, 2.0], 9, List.filled(6, 2.0), 6.0),
+      ('opened again on what nobody has seen yet', false, [1.0, 1.0], 9, List.filled(11, 1.0), 8.0),
+    ]) {
+      test('is known $name, and never further than it then does', () async {
+        final ctx = _Context();
+        ctx.relay.seconds = before;
+        final sut = ctx.session(canPlayerSeek: canPlayerSeek);
+        await sut.prepare();
+        sut.reach;
+        await pumpEventQueue();
+
+        ctx.now = ctx.now.add(at(waited));
+        final farthest = sut.farthest!;
+        ctx.relay.seconds = after;
+        await sut.play();
+        await sut.seek(farthest);
+
+        expect(farthest.inMilliseconds, expected * 1000);
+        expect(sut.position, farthest);
+      });
+    }
+  });
+
   group('where the player can move around by itself', () {
     /// Has been playing for a while, and is at [position].
     Future<GrowingSession> playing(_Context ctx, {int position = 0}) async {
@@ -365,6 +396,16 @@ void main() {
         expect(ctx.player.current.log, expected);
       });
     }
+
+    test('shows the last seconds of a recording that ends while someone goes to live', () async {
+      final ctx = _Context();
+      final sut = await playing(ctx);
+      ctx.relay.isComplete = true;
+
+      await sut.seek(at(125));
+
+      expect(ctx.player.current.log, ['seek 108']);
+    });
 
     test('knows how far a jump gets when the clock of the device was put back', () async {
       final ctx = _Context();

@@ -59,6 +59,9 @@ class GrowingSession implements PlayerSession {
   /// Where the player's list starts, and what the player says at its start. Broadcasts have clocks of their own.
   Duration _base = Duration.zero;
   Duration _origin = Duration.zero;
+
+  /// Where the last jump led, or where the player has been seen since.
+  Duration get position => _position;
   Duration _position = Duration.zero;
 
   /// Where to go once playing, also when that is the beginning. Left alone, such players start near the end of
@@ -109,20 +112,26 @@ class GrowingSession implements PlayerSession {
     return _reach = _longest(_reach, list.length + grown);
   }
 
-  /// How far ahead a jump gets, going by when the next pieces are due. Null until the server has said what there is.
+  /// How far ahead a jump gets, going by the pieces that must have come since the last look at the list. Never further
+  /// than it then does, as long as they do come. Null until the server has said what there is.
   Duration? get farthest {
     final list = _list;
     if (list == null || list.count == 0) {
       return null;
     }
 
-    final last = canPlayerSeek ? _keepOffEnd(list.length) : list.startOf(_lastStart(list));
-    if (list.isComplete || _isLagging(list, list.longest)) {
-      return last;
+    if (list.isComplete) {
+      return canPlayerSeek ? list.length : list.startOf(_lastStart(list.count));
     }
 
-    final waited = _now().difference(_arrivals.last.at).inSeconds.clamp(0, growingListLifetime.inSeconds);
-    return last + list.longest * (waited ~/ list.longest.inSeconds);
+    final waited = _isLagging(list, list.longest) ? Duration.zero : _now().difference(_arrivals.last.at);
+    final span = waited > growingListLifetime ? growingListLifetime : _longest(waited, Duration.zero);
+    if (canPlayerSeek) {
+      return _findLast(list.length + list.growthDue(span));
+    }
+
+    final first = _lastStart(list.count + list.countDue(span));
+    return list.startOf(first) + list.shortestPiece * max(0, first - list.count);
   }
 
   /// The newest there is on the server. Where [reach] goes on for the timeline, this stands still as soon as the
@@ -295,13 +304,16 @@ class GrowingSession implements PlayerSession {
 
   Duration _keepOffEnd(Duration position) {
     final list = _list;
-    if (list == null || list.isComplete) {
+    if (list == null || list.isComplete && position <= list.length) {
       return position;
     }
 
-    final last = _longest(list.length - growingLiveDistance, Duration.zero);
+    final last = _findLast(list.length);
     return position < last ? position : last;
   }
+
+  /// How close to live a player that jumps by itself can be in what is so long by now.
+  Duration _findLast(Duration length) => _longest(length - growingLiveDistance, Duration.zero);
 
   @override
   Future<bool> selectAudio(int? Function(int count) find) => _requireInner().selectAudio(find);
@@ -353,7 +365,7 @@ class GrowingSession implements PlayerSession {
   Future<void> _openAt(Duration position) async {
     await _waitFor(position);
     final list = _list!;
-    final last = _lastStart(list);
+    final last = _lastStart(list.count);
     var first = min(list.nearest(position), last);
     // A jump ahead has to get somewhere, however long the pieces are.
     if (position > _position && list.startOf(first) <= _position && first < last) {
@@ -373,7 +385,7 @@ class GrowingSession implements PlayerSession {
   }
 
   /// Starting on the very last piece, the picture would stop and wait at once.
-  int _lastStart(GrowingList list) => max(0, list.count - growingStartPieces);
+  int _lastStart(int count) => max(0, count - growingStartPieces);
 
   /// After opening, the server needs a moment to get to where the video is by now.
   Future<void> _waitFor(Duration position) async {

@@ -117,6 +117,8 @@ class GrowingList {
   String? _lastName;
   int _lastAt = 0;
   int _longestSeconds = 1;
+  Duration? _shortestPiece;
+  Duration _longestPiece = Duration.zero;
 
   /// Nothing more will come.
   bool get isComplete => _isComplete;
@@ -136,6 +138,18 @@ class GrowingList {
 
   /// How long its longest piece is, in whole seconds.
   Duration get longest => Duration(seconds: _longestSeconds);
+
+  /// How many pieces come at least while the clock goes on by [span], if they are as long as those before.
+  int countDue(Duration span) =>
+      _longestPiece == Duration.zero ? 0 : span.inMicroseconds ~/ _longestPiece.inMicroseconds;
+
+  Duration get shortestPiece => _shortestPiece ?? Duration.zero;
+
+  /// How much comes at least in that time. Never is more than one piece still on its way.
+  Duration growthDue(Duration span) {
+    final (pieces, rest) = (shortestPiece * countDue(span), span - _longestPiece);
+    return pieces > rest ? pieces : rest;
+  }
 
   /// The pieces that make up the last [span] of it, the newest first.
   Iterable<VideoPiece> newest(Duration span) => _pieces.reversed.takeWhile((piece) => piece.start >= length - span);
@@ -167,6 +181,8 @@ class GrowingList {
       } else if (entry.isNotEmpty && !entry.startsWith('#')) {
         _pieces.add(VideoPiece(start: length, length: pieceLength, uri: uri.resolve(entry)));
         _longestSeconds = max(_longestSeconds, (pieceLength.inMilliseconds / Duration.millisecondsPerSecond).round());
+        _shortestPiece = _shortestPiece == null || pieceLength < _shortestPiece! ? pieceLength : _shortestPiece;
+        _longestPiece = pieceLength > _longestPiece ? pieceLength : _longestPiece;
         _lastName = entry;
       }
     }

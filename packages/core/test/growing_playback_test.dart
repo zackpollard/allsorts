@@ -191,6 +191,60 @@ void main() {
     });
   }
 
+  test('goes from the beginning of a channel that was just opened to where live really is', () async {
+    final ctx = newContext(capabilities: _seekingCapabilities);
+    final relay = ctx.relay! as FakeRelay..seconds = [4];
+    await ctx.sut.start(_channel);
+    await ctx.advance(at(1));
+    relay.seconds = [4, 2, 4, 2];
+    await ctx.advance(at(7));
+    await ctx.sut.seekTo(Duration.zero);
+    await ctx.advance(at(1));
+
+    await ctx.sut.catchUp();
+    expect(ctx.sut.position.value, at(1), reason: 'There is no more than twelve seconds of it');
+
+    relay.seconds = [4, 2, 4, 2, 4, 2, 4, 2];
+    await ctx.advance(at(9));
+    await ctx.sut.seekTo(Duration.zero);
+    await ctx.sut.catchUp();
+    expect(ctx.sut.position.value, greaterThanOrEqualTo(at(6)));
+    expect(ctx.player.current.position, ctx.sut.position.value);
+  });
+
+  test('gets as close to live as there is by now, also when less of that was certain', () async {
+    final ctx = newContext(capabilities: _seekingCapabilities);
+    final relay = ctx.relay! as FakeRelay
+      ..seconds = [
+        for (var i = 0; i < 10; i++) ...const [4, 2],
+      ];
+    await ctx.sut.start(_channel);
+    await ctx.advance(at(1));
+    await ctx.sut.seekTo(Duration.zero);
+    await ctx.advance(at(6));
+    relay.seconds = [...relay.seconds, 4, 2];
+
+    final jump = ctx.sut.catchUp();
+    expect(ctx.sut.position.value, at(50));
+    await jump;
+
+    expect((ctx.player.current.position, ctx.sut.position.value), (at(54), at(54)));
+  });
+
+  test('shows where a jump really ended up when less has come than was due', () async {
+    final ctx = newContext(capabilities: _seekingCapabilities);
+    await ctx.sut.start(_channel);
+    for (final seconds in const [1, 1, 2, 5]) {
+      await ctx.advance(at(seconds));
+    }
+
+    final jump = ctx.sut.catchUp();
+    expect(ctx.sut.position.value, at(114));
+    await jump;
+
+    expect((ctx.player.current.position, ctx.sut.position.value), (at(108), at(108)));
+  });
+
   test('says so when a recording starts elsewhere than it should', () async {
     final timers = HeldTimers();
     await timers.run(() async {
