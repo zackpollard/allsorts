@@ -50,6 +50,9 @@ class Profile {
 
   bool get canManageCollections => isAdministrator || (policy?.enableCollectionManagement ?? false);
 
+  /// Whether they may take titles along on their devices. As long as nobody knows, the server says it when it is asked.
+  bool get canDownload => policy?.enableContentDownloading ?? true;
+
   bool get canManageSubtitles => isAdministrator || (policy?.enableSubtitleManagement ?? false);
 
   /// Whether the server lets this person play anything. Assumed until it has said so.

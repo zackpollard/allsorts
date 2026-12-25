@@ -1,8 +1,11 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../downloads/here_groups.dart';
+import '../downloads/person_downloads.dart';
 import '../once.dart';
 import '../ports.dart';
+import '../words.dart';
 import 'item_query.dart';
 import 'item_source.dart';
 import 'shelf.dart';
@@ -33,13 +36,18 @@ const _everywhere = [BaseItemKind.person, BaseItemKind.studio];
 
 const _suggested = [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.musicArtist];
 
-/// Finds things by name, in everything or in one [library].
+/// The ID of a library that stands for what is on this device, for whoever wants to search in that.
+const hereLibraryId = 'here';
+
+/// Finds things by name, in everything or in one [library]. With [here] that is what is on this device, and nobody has to
+/// be asked.
 class Search {
   Search({
     required JellyfinClient client,
     required Logger logger,
     required DateTime Function() now,
     this.library,
+    this.here,
     this.beyond,
   }) : _client = client,
        _logger = logger,
@@ -48,6 +56,7 @@ class Search {
        _source = ItemSource(client, fields: [...cardFields, if (beyond != null) ItemFields.providerIds]);
 
   final BaseItemDto? library;
+  final PersonDownloads? here;
 
   /// The row for what the library does not have, below what it has.
   final Shelf? Function(String term, List<Shelf> above)? beyond;
@@ -59,6 +68,16 @@ class Search {
 
   /// Something to pick without typing: favourites first, then whatever comes up.
   Future<List<Shelf>> getSuggestions() async {
+    if (here case final PersonDownloads here) {
+      return [
+        Shelf.of(
+          [...groupTitles(here).map((group) => group.item).take(shelfLimit)],
+          id: 'suggestions here',
+          kind: ShelfKind.suggestions,
+        ),
+      ];
+    }
+
     final kinds = await _getKinds();
     final suggested = [..._suggested.where(kinds.contains)];
     return [
@@ -90,6 +109,10 @@ class Search {
 
   /// A row for each kind that a library here can hold.
   Future<List<Shelf>> find(String term) async {
+    if (here case final PersonDownloads here) {
+      return _findHere(here, term);
+    }
+
     final kinds = await _getKinds();
     final rows = [
       for (final row in _rows)
@@ -97,6 +120,33 @@ class Search {
           _row(term, ItemQuery(term: term, kinds: found, parentId: _parentId)),
     ];
     return [...rows, ?beyond?.call(term, rows)];
+  }
+
+  /// Titles, and what they belong to.
+  List<Shelf> _findHere(PersonDownloads here, String term) {
+    final found = [
+      for (final item in {for (final group in groupTitles(here)) group.item, ...here.parents, ...here.titles})
+        if (hasWords([
+          ?item.name,
+          ?item.seriesName,
+          ?item.album,
+          for (final artist in item.artistItems) ?artist.name,
+        ], term))
+          item,
+    ];
+    final seen = <String>{};
+    final items = [...found.where((item) => seen.add(item.id!))];
+    return [
+      for (final row in _rows)
+        if ([...items.where((item) => row.contains(item.type))] case final List<BaseItemDto> some when some.isNotEmpty)
+          Shelf(
+            id: ['here', row.first.value, term].join(' '),
+            kind: ShelfKind.itemKind,
+            logger: _logger,
+            all: ItemQuery(term: term, kinds: row),
+            load: () async => some,
+          ),
+    ];
   }
 
   Shelf _row(String term, ItemQuery query) {

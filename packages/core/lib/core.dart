@@ -37,6 +37,7 @@ export 'src/downloads/copy_maker.dart' show CopyRefusal;
 export 'src/downloads/download_wish.dart';
 export 'src/downloads/downloads.dart';
 export 'src/downloads/here_client.dart';
+export 'src/downloads/here_groups.dart';
 export 'src/downloads/person_downloads.dart';
 export 'src/downloads/plain_fetcher.dart';
 export 'src/downloads/title_files.dart';

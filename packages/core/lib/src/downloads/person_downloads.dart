@@ -136,6 +136,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// Oldest first.
   List<DownloadWish> get wishes => _downloads.wishesOf(_account.id);
 
+  bool get hasAny => wishes.isNotEmpty;
+
+  /// How many bytes all of it has so far.
+  int get size => {
+    for (final wish in wishes)
+      for (final title in wish.titles) _nameOf(title): reportOf(title).received,
+  }.values.fold(0, (sum, size) => sum + size);
+
   _Known get _known {
     final revision = _downloads.revision.value;
     if (_index case final index? when index.revision == revision) {
@@ -186,6 +194,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     null => _known.others[id],
   };
 
+  /// [title] with what has happened to it here, or null when its file is not here.
+  BaseItemDto? findHere(BaseItemDto title) => _isHere(title) ? _withNote(title) : null;
+
   /// What the titles belong to: seasons and series, albums and artists.
   Iterable<BaseItemDto> get parents => _known.others.values;
 
@@ -213,6 +224,30 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         _ => FetchPhase.failed,
       },
       problem: wish.isPaused ? null : reports.map((report) => report.problem).nonNulls.firstOrNull,
+    );
+  }
+
+  /// How it stands with [item], by itself or with what it was chosen with. Null when it is not to be here. Of a series only
+  /// the next episodes can be.
+  DownloadProgress? progressOf(BaseItemDto item) {
+    final own = wishes.where((wish) => wish.item.id == item.id).firstOrNull;
+    if (own != null) {
+      return sumUp(own);
+    }
+
+    final title = _known.titles[item.id];
+    if (title == null) {
+      return null;
+    }
+
+    final FetchReport(:phase, :received, :total, :problem) = reportOf(title);
+    return (
+      here: phase == FetchPhase.done ? 1 : 0,
+      count: 1,
+      received: received,
+      total: total ?? received,
+      phase: phase,
+      problem: problem,
     );
   }
 

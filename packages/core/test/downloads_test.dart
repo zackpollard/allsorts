@@ -527,6 +527,49 @@ void main() {
     expect(home.source.asked.where((question) => question.contains('Download')), hasLength(1));
   });
 
+  test('what is here stands together by what it belongs to, the last one first', () async {
+    home
+      ..addSeries(episodes: 2)
+      ..addAlbum(2, bytes: 30)
+      ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 70);
+    await ctx.take('s2e1');
+    await ctx.time.pass(const Duration(minutes: 1));
+    await ctx.take('season1', kind: DownloadKind.whole);
+    await ctx.time.pass(const Duration(minutes: 1));
+    await ctx.take('album', kind: DownloadKind.whole);
+    await ctx.time.pass(const Duration(minutes: 1));
+    await ctx.take('s1e1');
+    await ctx.time.pass(const Duration(minutes: 1));
+    await ctx.take('film');
+    await ctx.run(() => ctx.clientOf().userData.markPlayedItem(itemId: 'film'));
+
+    expect(
+      [
+        for (final group in groupTitles(ctx.of()))
+          (group.item.id, group.titles.map((title) => title.id).join(' '), group.size, group.isHolder, group.isHeard),
+      ],
+      [
+        ('film', 'film', 70, false, false),
+        ('series', 's1e1 s1e2 s2e1', 300, true, false),
+        ('album', 'song1 song2', 60, true, true),
+      ],
+    );
+    expect(groupTitles(ctx.of()).map((group) => group.isWatched), [true, false, false]);
+  });
+
+  test('tells how it stands with one thing', () async {
+    home
+      ..addSeries(episodes: 2)
+      ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+    home.source.statuses['/Items/s1e2/Download'] = 503;
+    await ctx.take('season1', kind: DownloadKind.whole);
+    FetchPhase? phaseOf(String id) => ctx.of().progressOf(BaseItemDto(home.items[id]!))?.phase;
+    expect(phaseOf('s1e1'), FetchPhase.done);
+    expect(phaseOf('s1e2'), isNot(FetchPhase.done));
+    expect(phaseOf('season1'), isNot(FetchPhase.done));
+    expect((phaseOf('film'), phaseOf('series')), (null, null));
+  });
+
   group('taking away', () {
     setUp(() async {
       home.addSeries(episodes: 3);
