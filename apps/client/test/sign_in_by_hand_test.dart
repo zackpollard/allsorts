@@ -707,6 +707,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('keeps nothing that nobody has confirmed', (tester) async {
+      final ctx = await _start(tester, answers: {'POST /Users/AuthenticateByName': Completer<Object?>()});
+      await ctx.tap('Home');
+      await ctx.tap('Zed');
+      await ctx.fill('Password', 'perhaps');
+
+      expect(
+        await keptBy(ctx, () async {
+          await ctx.tap('Sign in');
+          await ctx.back();
+        }),
+        [false],
+      );
+      await ctx.finish();
+    });
+
     testWidgets('knows whose password a page asks for', (tester) async {
       final ctx = await _start(tester);
       await ctx.tap('Home');

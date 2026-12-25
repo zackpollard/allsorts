@@ -263,7 +263,7 @@ void main() {
         expectWhole(tester, find.byType(SignInByHand), find.byType(Face));
         await ctx.press([down, select]);
         await ctx.shoot('sign_in_form-${window.width.round()}');
-        expectWhole(tester, find.byType(AutofillGroup), find.byType(DeskField));
+        expectWhole(tester, find.bySubtype<AutofillGroup>(), find.byType(DeskField));
         expect(find.widgetWithText(BroadButton, 'Sign in').hitTestable(), findsOneWidget);
         return ctx.finish();
       }

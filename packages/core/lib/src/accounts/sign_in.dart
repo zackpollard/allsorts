@@ -18,6 +18,10 @@ class SignIn {
   final AccountStore _accounts;
   final Wait _wait;
   bool _isCancelled = false;
+  bool _isIn = false;
+
+  /// Whether the server has let someone in who still wanted that. It is so before the app hears of them.
+  bool get isIn => _isIn;
 
   /// Leaves whoever is watching alone, even when an answer still comes in.
   void cancel() => _isCancelled = true;
@@ -87,6 +91,7 @@ class SignIn {
       return null;
     }
 
+    _isIn = true;
     await _accounts.signIn(account, address: server.baseUrl, isProven: isProven);
     return account;
   }

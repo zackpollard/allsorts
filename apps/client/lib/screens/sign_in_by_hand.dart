@@ -293,6 +293,7 @@ class _SignInByHandState extends State<SignInByHand> {
     faceOf: _door.faceOf,
     notice: _buildNotice(),
     onEnter: _enter,
+    isIn: () => _entry?.isIn ?? false,
     describe: _door.describeRefusal,
     onForgotten: _reset,
     onCode: _hasCode ? _openCode : null,
@@ -324,6 +325,7 @@ class _SignInForm extends StatefulWidget {
     required this.faceOf,
     required this.notice,
     required this.onEnter,
+    required this.isIn,
     required this.describe,
     required this.onForgotten,
     required this.onCode,
@@ -338,6 +340,9 @@ class _SignInForm extends StatefulWidget {
 
   /// Returns whether they are in, and throws why not.
   final Future<bool> Function(String name, String password, {required bool Function() isWanted}) onEnter;
+
+  /// See [SignIn.isIn].
+  final bool Function() isIn;
 
   /// See [ServerDoor.describeRefusal].
   final String Function(Exception error, {String? name, String? password}) describe;
@@ -459,9 +464,8 @@ class _SignInFormState extends State<_SignInForm> {
   }
 
   @override
-  Widget build(BuildContext context) => AutofillGroup(
-    // Only what let someone in is worth keeping.
-    onDisposeAction: _isBusy ? AutofillContextAction.commit : AutofillContextAction.cancel,
+  Widget build(BuildContext context) => _KeptOnceIn(
+    isIn: widget.isIn,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -533,6 +537,17 @@ class _SignInFormState extends State<_SignInForm> {
             ),
           ),
   );
+}
+
+/// Has a password manager keep what was typed when this goes, but only what let someone in. Then all pages go at once, so
+/// there is no frame left to tell the group in.
+class _KeptOnceIn extends AutofillGroup {
+  const _KeptOnceIn({required this.isIn, required super.child});
+
+  final bool Function() isIn;
+
+  @override
+  AutofillContextAction get onDisposeAction => isIn() ? AutofillContextAction.commit : AutofillContextAction.cancel;
 }
 
 /// Tells a password manager whose password a page asks for, where nobody types the [name]. It keeps a new one under it.

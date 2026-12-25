@@ -1043,6 +1043,16 @@ void main() {
       expect(transport.requests.single.body, {'Username': 'zed', 'Pw': 'pw'});
     });
 
+    test('knows that someone is in before anybody hears of them', () async {
+      final (sut, accounts, _) = newSut({'POST /Users/AuthenticateByName': session});
+      final heard = <bool>[];
+      accounts.active.listen((_) => heard.add(sut.isIn));
+
+      await sut.withPassword(username: 'zed', password: 'pw');
+
+      expect(heard, [true]);
+    });
+
     test('takes the space of a suggested word off the name, and leaves the password as it is', () async {
       final (sut, _, transport) = newSut({'POST /Users/AuthenticateByName': session});
 
@@ -1077,6 +1087,7 @@ void main() {
         held.complete(answer);
 
         expect(await result, isNull);
+        expect(sut.isIn, isFalse);
         expect(accounts.active.value?.userId, 'u2');
         expect(accounts.all.value, hasLength(1));
       });
