@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.View
 import androidx.annotation.RequiresApi
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.RenderMode
@@ -45,6 +46,8 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         program.show(this)
         setFrameworkHandlesBack(handlesBack)
+        // Under a finger Android gives that to nothing by itself, and then keeps the keys at the side of a phone to itself.
+        findViewById<View>(FLUTTER_VIEW_ID).requestFocus()
     }
 
     override fun provideFlutterEngine(context: Context) = program.engine
