@@ -1713,14 +1713,21 @@ class Playback {
       return true;
     }
 
-    liveStats.hear(
-      await VideoExtras(client: _client, logger: _logger).getConversion(),
-      asked: view,
-    );
+    await _askProgress(view);
+    if (liveStats.conversion.made == null) {
+      // One that is done says nothing, and so does any other now and then.
+      await Future<void>.delayed(conversionSilence);
+      await _askProgress(view);
+    }
     final wanted = position.value + room.pieces + serverLead;
     final made = liveStats.conversion.made;
     return made != null && made >= (wanted < state.value.duration ? wanted : state.value.duration);
   }
+
+  Future<void> _askProgress(LiveView view) async => liveStats.hear(
+    await VideoExtras(client: _client, logger: _logger).getConversion(),
+    asked: view,
+  );
 
   /// The list of the pieces comes with another quality, and that of a long film is large.
   ChangeCost get _changeCost => switch (_changeTook) {
