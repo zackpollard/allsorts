@@ -5,6 +5,7 @@ data "cloudflare_zones" "everyfin_org" {
 }
 
 locals {
+  account      = one(data.cloudflare_zones.everyfin_org.result[*].account.id)
   everyfin_org = one(data.cloudflare_zones.everyfin_org.result[*].id)
 }
 

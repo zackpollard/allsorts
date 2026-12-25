@@ -4,8 +4,8 @@
 
 | Folder | What it looks after | Its key |
 | --- | --- | --- |
-| `domain` | The records of everyfin.org | The one that `access` makes: this domain, its records, nothing else |
-| `access` | That key | One of the account that may make others. Only needed when something in this folder changes |
+| `domain` | The records of everyfin.org, and the files of `site/public` there | The one that `access` makes: the records of this domain, the files of this Worker, nothing else |
+| `access` | That key, the Worker that hands out the files, and its tie to the domain | One of the account that may make others. Only needed when something in this folder changes |
 
 ```sh
 export AWS_ENDPOINT_URL_S3=… AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…   # The bucket with the states
