@@ -67,6 +67,9 @@ class Hands {
   static bool areFingers(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_FingersScope>()?.areInUse ?? false;
 
+  /// Whether the device has a touchscreen, whatever is in use right now.
+  static bool canTouch(BuildContext context) => ServicesScope.maybeOf(context)?.platform.atHand.value.touch ?? false;
+
   bool get hasMouse => inUse.value == Hand.mouse;
 
   bool get hasFinger => inUse.value == Hand.finger;

@@ -224,7 +224,7 @@ class BackArrow extends StatefulWidget {
   /// Without a ground of its own, where everything around it stands on one shade.
   final bool isBare;
 
-  static double sizeIn(BuildContext context) => ServicesScope.of(context).platform.atHand.value.touch ? 48 : 40;
+  static double sizeIn(BuildContext context) => Hands.canTouch(context) ? 48 : 40;
 
   /// Beside what the system has there. A low page [hasColumn] unless it fills the screen.
   static ({double start, double top}) placeIn(BuildContext context, {bool hasColumn = false}) {

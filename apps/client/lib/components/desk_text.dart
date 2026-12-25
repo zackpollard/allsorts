@@ -2,8 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../input/front_screen.dart';
+import '../input/hands.dart';
 import '../input/shortcuts.dart';
-import '../scope.dart';
 import '../theme.dart';
 import 'edit_menu.dart';
 
@@ -232,7 +232,7 @@ class _DeskTextState extends State<DeskText> {
 
   /// What is not to be seen has keys of its own on the page for a finger, and the keyboard of a phone would lie over them.
   TextInputType get _keyboard {
-    if (widget.isUnseen && ServicesScope.of(context).platform.atHand.value.touch) {
+    if (widget.isUnseen && Hands.canTouch(context)) {
       return TextInputType.none;
     }
 

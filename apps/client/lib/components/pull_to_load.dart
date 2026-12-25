@@ -7,7 +7,6 @@ import '../constants.dart';
 import '../icons.dart';
 import '../input/hands.dart';
 import '../input/scrolling.dart';
-import '../scope.dart';
 import '../screens/attempt.dart';
 import '../theme.dart';
 import 'edges.dart';
@@ -164,7 +163,7 @@ class _PullState extends State<_Pull> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => ScrollConfiguration(
-    behavior: ListBehavior(hands: widget.hands, isPulled: ServicesScope.of(context).platform.atHand.value.touch),
+    behavior: ListBehavior(hands: widget.hands, isPulled: Hands.canTouch(context)),
     child: NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: NotificationListener<OverscrollIndicatorNotification>(

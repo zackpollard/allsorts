@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
-import '../scope.dart';
 import '../theme.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
@@ -116,7 +115,7 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
     _growth = RoomText.growthOf(context);
     _head = ListHead.of(context);
     _scroll.lower = WithinEdges.lowerOf(context);
-    _hasGrips = ServicesScope.maybeOf(context)?.platform.atHand.value.touch ?? false;
+    _hasGrips = Hands.canTouch(context);
   }
 
   @override

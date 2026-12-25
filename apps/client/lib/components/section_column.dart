@@ -7,7 +7,6 @@ import '../constants.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
-import '../scope.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'room.dart';
@@ -173,7 +172,7 @@ class _SectionColumnState extends State<SectionColumn> {
     super.didChangeDependencies();
     _noteRoom(widget.sections);
     _scroll.lower = WithinEdges.lowerOf(context);
-    _isTouched = ServicesScope.maybeOf(context)?.platform.atHand.value.touch ?? false;
+    _isTouched = Hands.canTouch(context);
   }
 
   @override

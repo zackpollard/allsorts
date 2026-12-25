@@ -6,7 +6,6 @@ import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
-import '../scope.dart';
 import '../theme.dart';
 import 'avatar.dart';
 import 'edges.dart';
@@ -143,7 +142,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   void _measure() {
     final growth = RoomText.growthOf(context);
     _rowHeight = widget.rowHeight * growth;
-    final isTouched = ServicesScope.maybeOf(context)?.platform.atHand.value.touch ?? false;
+    final isTouched = Hands.canTouch(context);
     _isWrapping = growth > 1 || Room.of(context).isNarrow || isTouched;
     _edges = null;
     _measuredWidth = null;
