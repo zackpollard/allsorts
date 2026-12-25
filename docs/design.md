@@ -683,6 +683,15 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 - **The keys at the side** come to the page before the system uses them, on devices that say so (`DeviceVolume.lendsKeys`), and it keeps them only while it is in front.
 - **One text at a time is on its way** while someone types. Each says all that is in the field, so whatever comes in between can be left out, and none can overtake another.
 
+### Photos and books under a finger
+
+- **One place knows all the fingers** (`PageHand`), for photos, comics and text. A pull, a pinch and two taps want the same touch, so none of them can be a layer of its own. It holds the pages beside the one shown and moves them, and only the page that comes to rest is built anew.
+- **Two fingers win at once**, also against a list, the edge that goes back and the pull that closes. One finger is for the pinch only while the picture is close, and otherwise free for whatever is around it.
+- **How large a picture is shown is a number** (`PictureZoom.scale`) and no longer a step. A remote still goes in two steps, to the pixel where it went before.
+- **The reading says what is beside a page** (`peek`), because it knows spreads, strips and chapters. Null with `hasMore` means that it is not ready, and then something empty is pulled in rather than nothing.
+- **Days are lines, not lists** (`PhotoDays`). The server gives photos by the hundred and knows no days, so a line begins where the date changes, as far as the photos are known. Where nobody has been yet, there is no line yet either. That is why a jump to the end of 5,000 photos loads what lies between.
+- **What is over a page belongs to the page** (`PassingArrow`): the arrow, the buttons and the bars of the system come and go together. `ScreenHold` keeps a list of whoever wants the bars away, because a video can lie over photos, and one book can follow another.
+
 ### Signing in with a finger
 
 A page for a hand asks for one thing (`StepPage`): a title, what there is to choose or to type, and buttons over the whole line, in one column that scrolls as one. Choosing a server, its address, a password and every other line of text have that form (`form_screen.dart`). Everything about a server that somebody signs in to is in one place, for the page of a TV as well (`ServerDoor`): who is on it, their faces, the number, and why somebody was refused.

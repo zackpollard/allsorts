@@ -1730,6 +1730,21 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** play a film on a TV and open the app of the same person on a phone: the TV is at the lower edge within a few seconds. Pause it from there. Open the remote and use every button, also a held arrow through a long list, and type into the search of the TV. Go to a channel by its number and open the guide. Press the keys for the loudness on that page and on another one. Continue on the phone, and send it back to the TV from the video. Stop the film with the remote of the TV: it goes from the phone. Do it with two TVs, with a channel, with a song, and pull the plug of the TV while the page is open.
 
+### PHN-29: photos and books under a finger
+
+- Photos stand three beside each other on a phone, from one edge to the other, under the day they were taken on. With more room there are more of them. They begin with the newest, and with days for as long as the list goes by time. Everything above them goes up with them.
+- A photo fills the screen with nothing over it, also nothing of the phone. A touch brings its name, its buttons and the way back, and the next one takes them away.
+- A pull takes the photo along, with the next one at its side. A short one lets it come back, a quick one is enough. At the first and the last it gives way only a little.
+- Two fingers make a photo larger around the place they touch, as smoothly as they move, and one then moves it about. At its edge the next pull turns to the next photo. Two taps come close to that place, and two more show all of it. It is sharp there after a moment.
+- Pulled down, the photo goes, and the list is where it was. When someone has gone far through the photos, it is at the one seen last.
+- A video among them has a mark in its middle, which plays it.
+- Turned with the phone, a photo stays the one it is, as large as it was, and is asked for in the size of that screen.
+- A book turns with a pull, and with a touch at a side of the page. A touch in the middle brings the line through the book, Contents, Text size and Colours. In a book or a comic that is read from right to left, all of it goes the other way round.
+- The text is as large as the phone wants its texts, until someone chooses another size. No line lies under the camera or under what the phone has at its lower edge, and none moves when the buttons come.
+- A comic grows between two fingers like a photo. On a tablet on its side it is an open book with two pages, until someone wants one. A strip is as wide as the phone and goes along with the finger, and on to the next page past its end.
+
+**Check:** open an album with thousands on a phone, throw it far, open a photo, pull through ten of them, and pull it down. Pinch one, move to its edge, and go on. Turn the phone there. Play a video between two photos and come back. Read a chapter with pulls and with touches, change the size of the text in the settings of the phone, and turn the phone. Read a comic from right to left, one on a tablet on its side, and a strip.
+
 ## On an iPhone or iPad
 
 ### IOS-1: starting and leaving
