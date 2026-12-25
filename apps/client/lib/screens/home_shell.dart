@@ -9,6 +9,7 @@ import '../components/button_row.dart';
 import '../components/clock.dart';
 import '../components/highlight.dart';
 import '../components/item_card.dart';
+import '../components/kept_page.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
 import '../components/places_bar.dart';
@@ -489,7 +490,7 @@ class _TabsState extends State<_Tabs> {
           children: [
             for (final (index, tab) in _tabs.indexed)
               if (index == _index || _pages.containsKey(tab.id))
-                _Shown(key: ValueKey(tab.id), isShown: index == _index, child: _buildPage(tab)),
+                KeptPage(key: ValueKey(tab.id), isShown: index == _index, child: _buildPage(tab)),
           ],
         )
       : _buildPage(_tabs[_index]);
@@ -611,22 +612,5 @@ class _TabsState extends State<_Tabs> {
       ),
       const CornerSpace.beside(),
     ],
-  );
-}
-
-/// A page beside others that are kept. Nothing moves on one that is not [isShown], and the remote does not get there.
-class _Shown extends StatelessWidget {
-  const _Shown({super.key, required this.isShown, required this.child});
-
-  final bool isShown;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Offstage(
-    offstage: !isShown,
-    child: TickerMode(
-      enabled: isShown,
-      child: ExcludeFocus(excluding: !isShown, child: child),
-    ),
   );
 }

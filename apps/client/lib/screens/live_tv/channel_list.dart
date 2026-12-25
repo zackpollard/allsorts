@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/channel_logo.dart';
 import '../../components/clock.dart';
 import '../../components/item_card.dart';
+import '../../components/kept_page.dart';
 import '../../components/load_view.dart';
 import '../../components/pull_to_load.dart';
 import '../../components/quiet_panel.dart';
@@ -67,12 +68,8 @@ class ChannelListState extends State<ChannelList> {
     _listenToChannels();
     _stops = [
       _cursor.place.listen((_) => _refresh()),
-      _guide.revision.listen((_) => _refresh()),
-      _guide.channels.listen((_) {
-        _stopChannels();
-        _listenToChannels();
-        _refresh();
-      }),
+      _guide.revision.listen((_) => KeptPage.whenShown(context, _refresh)),
+      _guide.channels.listen((_) => KeptPage.whenShown(context, _onOtherList)),
     ];
     if (widget.startId ?? _session.watch.last?.id case final String id) {
       unawaited(_cursor.goToChannel(id));
@@ -98,7 +95,13 @@ class ChannelListState extends State<ChannelList> {
 
   void _listenToChannels() {
     unawaited(_channels.ensure(0));
-    _stopChannels = _channels.revision.listen((_) => _refresh());
+    _stopChannels = _channels.revision.listen((_) => KeptPage.whenShown(context, _refresh));
+  }
+
+  void _onOtherList() {
+    _stopChannels();
+    _listenToChannels();
+    _refresh();
   }
 
   void _refresh() {

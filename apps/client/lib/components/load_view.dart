@@ -12,6 +12,7 @@ import '../screens/requests/request_texts.dart';
 import '../screens/send_report.dart';
 import '../theme.dart';
 import 'button_row.dart';
+import 'kept_page.dart';
 import 'markable.dart';
 import 'panel.dart';
 import 'pull_to_load.dart';
@@ -89,7 +90,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
     _around?._inside.add(this);
     _stop = widget.reloadOn?.listen((_) => _onChange());
     if (widget.interval case final Duration interval) {
-      _again = Timer.periodic(interval, (_) => _isLoaded ? _load() : null);
+      _again = Timer.periodic(interval, (_) => _isLoaded ? _loadLater() : null);
     }
     _load();
   }
@@ -120,8 +121,11 @@ class _LoadViewState<T> extends State<LoadView<T>> {
     if (widget.update case final update? when _isLoaded) {
       setState(() => _data = update(_data as T));
     }
-    _load();
+    _loadLater();
   }
+
+  /// Once somebody sees it, for what nobody has asked for.
+  void _loadLater() => KeptPage.whenShown(context, _load);
 
   Future<void> _load() async {
     final attempt = ++_attempt;
@@ -147,7 +151,7 @@ class _LoadViewState<T> extends State<LoadView<T>> {
       }
       setState(() => _error = error);
       if (error is ServerUnreachable && !_isLoaded) {
-        _next = Timer(retryDelay, _load);
+        _next = Timer(retryDelay, _loadLater);
       }
     }
   }

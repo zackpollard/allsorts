@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../components/kept_page.dart';
 import '../components/load_view.dart';
 import '../scope.dart';
 import 'shelves_view.dart';
@@ -30,7 +31,10 @@ class _ShelvesPageState extends State<ShelvesPage> {
   @override
   void initState() {
     super.initState();
-    _stop = _library.revision.listen((_) => unawaited(_shelves.refresh(_library.change)));
+    _stop = _library.revision.listen((_) {
+      _shelves.note(_library.change);
+      KeptPage.whenShown(context, _shelves.catchUp);
+    });
   }
 
   @override

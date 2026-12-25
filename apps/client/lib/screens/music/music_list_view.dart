@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/item_card.dart';
 import '../../components/item_grid.dart';
+import '../../components/kept_page.dart';
 import '../../components/letter_rail.dart';
 import '../../components/observe.dart';
 import '../../components/pull_to_load.dart';
@@ -98,7 +99,7 @@ class _MusicListViewState extends State<MusicListView> {
   @override
   void initState() {
     super.initState();
-    _stopLibrary = _session.library.revision.listen((_) => _refresh());
+    _stopLibrary = _session.library.revision.listen((_) => KeptPage.whenShown(context, _refresh));
   }
 
   @override

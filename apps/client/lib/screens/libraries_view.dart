@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../app.dart';
 import '../components/item_card.dart';
+import '../components/kept_page.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
 import '../components/picture_card.dart';
@@ -70,7 +71,7 @@ class _LibrariesViewState extends State<LibrariesView> {
   void didUpdateWidget(LibrariesView old) {
     super.didUpdateWidget(old);
     if (old.views != widget.views) {
-      unawaited(_countAll());
+      KeptPage.whenShown(context, _countAll);
     }
   }
 

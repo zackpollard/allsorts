@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/button_row.dart';
 import '../components/item_card.dart';
 import '../components/item_grid.dart';
+import '../components/kept_page.dart';
 import '../components/letter_rail.dart';
 import '../components/load_view.dart';
 import '../components/observe.dart';
@@ -128,7 +129,7 @@ class _ItemListViewState extends State<ItemListView> {
   void initState() {
     super.initState();
     _stops = [
-      _library.revision.listen((_) => _items.refresh()),
+      _library.revision.listen((_) => KeptPage.whenShown(context, _refresh)),
       _isWide.listen((isWide) => setState(() => _settings?.isWide = isWide)),
       _hasTitles.listen((_) => setState(() {})),
     ];
@@ -152,6 +153,8 @@ class _ItemListViewState extends State<ItemListView> {
     _letterNode.dispose();
     super.dispose();
   }
+
+  void _refresh() => _items.refresh();
 
   void Function() _listenToItems() => _items.revision.listen((_) => _leaveEmptyGrid());
 

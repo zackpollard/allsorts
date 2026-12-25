@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../app.dart';
 import '../../components/button_row.dart';
+import '../../components/kept_page.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
 import '../../components/pull_to_load.dart';
@@ -85,7 +86,7 @@ class _PhotoListState extends State<PhotoList> {
   void initState() {
     super.initState();
     _stops = [
-      _session.library.revision.listen((_) => unawaited(_load())),
+      _session.library.revision.listen((_) => KeptPage.whenShown(context, _load)),
       _photos.preferences.order.listen((_) => _startOver()),
     ];
     unawaited(_load());
@@ -118,7 +119,7 @@ class _PhotoListState extends State<PhotoList> {
     if (items.failure case final Exception error) {
       setState(() => _failure = error);
       if (error is ServerUnreachable) {
-        _again = Timer(retryDelay, _load);
+        _again = Timer(retryDelay, () => KeptPage.whenShown(context, _load));
       }
       return;
     }

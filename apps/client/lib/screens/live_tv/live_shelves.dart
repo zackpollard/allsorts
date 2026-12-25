@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/kept_page.dart';
 import '../../components/section_column.dart';
 import '../../components/while_in_front.dart';
 import '../../constants.dart';
@@ -46,10 +47,17 @@ class _LiveShelvesState extends State<LiveShelves> {
     final (:liveTv, :library) = (liveTv: _session.liveTv, library: _session.library);
     _shelves.show(widget.list(liveTv));
     _stops = [
-      liveTv.revision.listen((_) => unawaited(_shelves.load())),
-      library.revision.listen((_) => unawaited(_shelves.refresh(library.change))),
+      liveTv.revision.listen((_) => _note(const LibraryChange.anything())),
+      library.revision.listen((_) => _note(library.change)),
     ];
   }
+
+  void _note(LibraryChange change) {
+    _shelves.note(change);
+    KeptPage.whenShown(context, _shelves.catchUp);
+  }
+
+  void _renew() => unawaited(_shelves.renewProgrammes(_session.liveTv.now()));
 
   @override
   void dispose() {
@@ -64,7 +72,7 @@ class _LiveShelvesState extends State<LiveShelves> {
   Widget build(BuildContext context) => WhileInFront(
     every: programmeTick,
     catchesUp: true,
-    onTurn: () => unawaited(_shelves.renewProgrammes(_session.liveTv.now())),
+    onTurn: () => KeptPage.whenShown(context, _renew),
     child: ShelvesView(
       shelves: _shelves,
       emptyMessage: widget.emptyMessage,

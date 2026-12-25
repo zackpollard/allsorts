@@ -8,6 +8,7 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/clock.dart';
 import '../../components/item_card.dart';
+import '../../components/kept_page.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
@@ -62,8 +63,8 @@ class _RowsAboveState extends State<_RowsAbove> {
   void initState() {
     super.initState();
     _stops = [
-      _session.liveTv.revision.listen((_) => unawaited(_load())),
-      _session.library.revision.listen((_) => unawaited(_load())),
+      for (final revision in [_session.liveTv.revision, _session.library.revision])
+        revision.listen((_) => KeptPage.whenShown(context, _load)),
     ];
     unawaited(_load());
   }
@@ -80,7 +81,7 @@ class _RowsAboveState extends State<_RowsAbove> {
   void _renew() {
     final now = _session.liveTv.now();
     if (_running.any((timer) => Programme.ofTimer(timer)?.isOverAt(now) ?? true)) {
-      unawaited(_load());
+      KeptPage.whenShown(context, _load);
     }
   }
 

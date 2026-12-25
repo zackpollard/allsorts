@@ -491,6 +491,28 @@ void main() {
       expect(shown(sut), ['a', 'b']);
     });
 
+    test('catches up once with all changes that were noted, where they could show', () async {
+      final loads = <String>[];
+      Shelf newCounted(String library) => newShelf(library, kind: ShelfKind.latest, view: newItem(library), () async {
+        loads.add(library);
+        return [newItem('of $library')];
+      });
+      final sut = Shelves()..show([newCounted('films'), newCounted('series'), newCounted('music')]);
+      await pumpEventQueue();
+      loads.clear();
+
+      sut
+        ..note(const LibraryChange.content({'films'}))
+        ..note(const LibraryChange.marked({'of series'}))
+        ..note(const LibraryChange.content({'films'}));
+      expect(loads, isEmpty);
+      await sut.catchUp();
+      expect(loads, ['films', 'series']);
+
+      await sut.catchUp();
+      expect(loads, hasLength(2));
+    });
+
     test('loads rows of a kind again, also empty ones', () async {
       final loads = <String>[];
       Shelf newCounted(String id, ShelfKind kind) => newShelf(id, kind: kind, () async {

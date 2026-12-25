@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../components/backdrop.dart';
 import '../components/item_card.dart';
+import '../components/kept_page.dart';
 import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/section_column.dart';
@@ -40,7 +41,7 @@ class _HomeViewState extends State<HomeView> {
     super.initState();
     _home.renew();
     // What is on now moves on while nobody touches anything.
-    _clock = Timer.periodic(programmeTick, (_) => _home.renew());
+    _clock = Timer.periodic(programmeTick, (_) => KeptPage.whenShown(context, _home.renew));
   }
 
   @override

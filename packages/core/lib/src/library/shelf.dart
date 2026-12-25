@@ -263,6 +263,7 @@ class Shelves {
 
   List<Shelf> _all = const [];
   List<void Function()> _stops = const [];
+  LibraryChange? _noted;
   var _answer = Completer<void>();
 
   /// Null until there is something to show, or nothing to wait for.
@@ -320,6 +321,20 @@ class Shelves {
 
   Future<void> refresh(LibraryChange change) => Future.wait([for (final shelf in _all) shelf.refresh(change)]);
 
+  /// Remembers a change until [catchUp], for as long as nobody sees the rows.
+  void note(LibraryChange change) => _noted = switch (_noted) {
+    final LibraryChange before => before + change,
+    null => change,
+  };
+
+  /// Loads once what all the changes since the last time could show in.
+  Future<void> catchUp() async {
+    if (_noted case final LibraryChange change) {
+      _noted = null;
+      await refresh(change);
+    }
+  }
+
   /// Loads what is missing or out of date because the server could not be reached.
   Future<void> retry() => Future.wait([
     for (final shelf in _all)
@@ -335,7 +350,8 @@ class Shelves {
   /// Programmes end while nobody touches anything.
   Future<void> renewProgrammes(DateTime now) => Future.wait([
     for (final shelf in _all)
-      if (shelf.isOutdatedAt(now)) shelf.load(),
+      // One that is on its way already brings what is on now.
+      if (shelf.isOutdatedAt(now)) shelf.retry(),
   ]);
 
   void dispose() {

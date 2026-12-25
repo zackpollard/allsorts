@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../app.dart';
 import '../components/button_row.dart';
 import '../components/desk_field.dart';
+import '../components/kept_page.dart';
 import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/section_column.dart';
@@ -95,8 +96,10 @@ class _SearchViewState extends State<SearchView> {
     super.initState();
     _stops = [
       _session.library.revision.listen((_) {
-        unawaited(_offered.refresh(_session.library.change));
-        unawaited(_found.refresh(_session.library.change));
+        for (final shelves in [_offered, _found]) {
+          shelves.note(_session.library.change);
+          KeptPage.whenShown(context, shelves.catchUp);
+        }
       }),
       // The row for what the library does not have comes or goes.
       _session.seerr.state.listen((_) => _searched.isEmpty ? null : unawaited(_find(_term))),

@@ -10,6 +10,7 @@ import '../../components/channel_logo.dart';
 import '../../components/desk_text.dart';
 import '../../components/edges.dart';
 import '../../components/kept.dart';
+import '../../components/kept_page.dart';
 import '../../components/load_view.dart';
 import '../../components/message_panel.dart';
 import '../../components/observe.dart';
@@ -136,11 +137,8 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     _listenToChannels();
     _stops = [
       _cursor.place.listen((_) => _onPlace()),
-      _guide.revision.listen((_) {
-        mark(Moment.cards);
-        _arrange();
-      }),
-      _guide.channels.listen((_) => _onOtherList()),
+      _guide.revision.listen((_) => KeptPage.whenShown(context, _onProgrammes)),
+      _guide.channels.listen((_) => KeptPage.whenShown(context, _onOtherList)),
       _session.watch.channel.listen((channel) => channel == null ? null : unawaited(_cursor.goToChannel(channel.id!))),
       for (final setting in _liveTv.settings.lookSettings) setting.listen((_) => _arrange()),
     ];
@@ -181,9 +179,14 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  void _onProgrammes() {
+    mark(Moment.cards);
+    _arrange();
+  }
+
   void _listenToChannels() {
     unawaited(_channels.ensure(0));
-    _stopChannels = _channels.revision.listen((_) => _arrange());
+    _stopChannels = _channels.revision.listen((_) => KeptPage.whenShown(context, _arrange));
   }
 
   void _onOtherList() {

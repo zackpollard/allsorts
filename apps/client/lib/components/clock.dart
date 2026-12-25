@@ -6,6 +6,7 @@ import '../format.dart';
 import '../i18n.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'kept_page.dart';
 import 'observe.dart';
 
 /// Builds again at the start of every minute, and when it turns out to be another time.
@@ -42,7 +43,8 @@ class _EveryMinuteState extends State<EveryMinute> {
     setState(_wait);
   }
 
-  void _wait() => _next = Timer(Duration(seconds: 60 - _services.now().second), () => setState(_wait));
+  void _wait() =>
+      _next = Timer(Duration(seconds: 60 - _services.now().second), () => KeptPage.whenShown(context, _start));
 
   @override
   Widget build(BuildContext context) => widget.builder(context, _services.now());

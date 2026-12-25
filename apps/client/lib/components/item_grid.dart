@@ -15,6 +15,7 @@ import 'button_row.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
 import 'item_card.dart';
+import 'kept_page.dart';
 import 'load_view.dart';
 import 'message_panel.dart';
 import 'picture_card.dart';
@@ -156,7 +157,7 @@ class ItemGridState extends State<ItemGrid> {
   }
 
   void _listen() {
-    _stop = widget.items.revision.listen((_) => _onItems());
+    _stop = widget.items.revision.listen((_) => KeptPage.whenShown(context, _onItems));
     unawaited(widget.items.ensure(_index));
   }
 
