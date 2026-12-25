@@ -12,11 +12,11 @@ class Fingers {
 
   final WidgetTester tester;
 
-  Future<void> tap(Offset place) async => (await _touch(place)).up();
+  Future<void> tap(Offset place) async => (await touch(place)).up();
 
   /// Stays there for long enough to count as holding.
   Future<void> hold(Offset place) async {
-    final finger = await _touch(place);
+    final finger = await touch(place);
     await tester.pump(kLongPressTimeout + kPressTimeout);
     await finger.up();
   }
@@ -40,8 +40,9 @@ class Fingers {
     );
   }
 
-  /// As devices tell of it: every finger that comes down is a new one.
-  Future<TestGesture> _touch(Offset place) async {
+  /// Leaves it to the caller where the finger goes and when it is lifted. As devices tell of it, every one that comes down
+  /// is a new one.
+  Future<TestGesture> touch(Offset place) async {
     final finger = await tester.createGesture();
     await finger.addPointer(location: place);
     await finger.down(place);
@@ -54,7 +55,7 @@ class Fingers {
     bool rests = false,
     Future<void> Function()? meanwhile,
   }) async {
-    final fingers = [for (final (from, _) in ways) await _touch(from)];
+    final fingers = [for (final (from, _) in ways) await touch(from)];
     var time = Duration.zero;
     for (var i = 1; i <= _steps; i++) {
       time += step;

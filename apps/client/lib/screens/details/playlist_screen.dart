@@ -403,7 +403,11 @@ class _PlaylistViewState extends State<_PlaylistView> {
       onHold: _isMoving ? null : _onHold,
       onPlay: _onPlayKey,
       pull: widget.access.canEdit && _total > 1
-          ? RowPull(onLift: _liftAt, onDrop: () => _isMoving ? unawaited(_drop()) : null, onCancel: _cancelMove)
+          ? RowPull(
+              onLift: _liftAt,
+              onDrop: () => _isMoving ? unawaited(_drop()) : null,
+              onCancel: () => mounted ? _cancelMove() : null,
+            )
           : null,
       builder: (context, index, {required isFocused}) {
         unawaited(widget.entries.ensure(_sourceOf(index)));

@@ -89,12 +89,12 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
   /// Of what the list begins with, once that was laid out.
   double _headHeight = 0;
 
-  /// The row that the mouse brought the highlight to. The list stays where it is for that.
+  /// The row that the mouse or a finger brought the highlight to. The list stays where it is for that.
   int? _pointed;
 
   PulledRow get _pulled => _pulledRow ??= PulledRow(
     vsync: this,
-    pullOf: () => widget.pull,
+    lift: _lift,
     boxOf: () =>
         (box: context.findRenderObject()! as RenderBox, height: _scroll.position.viewportDimension - _scroll.lower),
     topOf: (index) => _top + index * _extent - _scroll.offset,
@@ -169,10 +169,20 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
     }
   }
 
+  RowPull? _lift(int index) {
+    final pull = widget.pull;
+    if (pull == null || !pull.onLift(index)) {
+      return null;
+    }
+
+    _pointed = index;
+    return pull;
+  }
+
   /// Whichever row the pulled one lies on most gives way to it.
   void _pullTo(double top) {
     final place = ((top + _scroll.offset - _top) / _extent).round().clamp(0, widget.count - 1);
-    if (place != widget.index) {
+    if (place != _pointed) {
       _highlight(place, isPointed: true);
     }
   }

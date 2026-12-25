@@ -8,6 +8,7 @@ import 'package:client/screens/open_item.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/title_sheet.dart';
 import 'package:core/core.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'music_server.dart';
+import 'test_mouse.dart';
 
 const _playlist = <String, Object?>{'Id': 'list', 'Name': 'Sunday', 'Type': 'Playlist', 'CanDelete': true};
 
@@ -368,6 +370,8 @@ void main() {
       WidgetTester tester, {
       int films = 5,
       bool canEdit = true,
+      Size size = const Size(390, 844),
+      Completer<void>? isDone,
       Map<String, Object?> answers = const {},
     }) async {
       final order = [for (var i = 1; i <= films; i++) i];
@@ -385,14 +389,22 @@ void main() {
             'Shares': const <Object?>[],
             'ItemIds': [for (final film in order) 'm$film'],
           },
+          for (final film in [...order])
+            for (var to = 0; to < films; to++)
+              'POST /Playlists/list/Items/m$film/Move/$to': (ApiRequest _) async {
+                await isDone?.future;
+                order
+                  ..remove(film)
+                  ..insert(to, film);
+              },
         },
         ...answers,
       });
-      await ctx.start(phone: const Size(390, 844), edges: const EdgeInsets.only(top: 47, bottom: 34));
+      await ctx.start(phone: size, edges: const EdgeInsets.only(top: 47, bottom: 34));
       ctx.services.hands!.useFinger();
       openItem(tester.element(find.byType(HomeShell)), const BaseItemDto(_playlist));
       await ctx.settle();
-      await ctx.fingers.pull(const Offset(100, 700), const Offset(100, 400));
+      await ctx.fingers.pull(Offset(size.width - 200, 700), Offset(size.width - 200, 400));
       await ctx.settle();
       return ctx;
     }
@@ -446,6 +458,150 @@ void main() {
       expect(find.byType(TitleSheet), findsNothing);
       expect(find.byType(PlayerScreen), findsNothing);
       expect(_rows(tester).where((row) => row.isLifted), isEmpty);
+      await ctx.finish();
+    });
+
+    for (final (form, size) in [('a phone', const Size(390, 844)), ('a tablet on its side', const Size(1180, 820))]) {
+      testWidgets('the list stays where it is while someone lifts a line of it on $form', (tester) async {
+        final ctx = await onPhone(tester, films: 40, size: size);
+        // Whoever was on the lines before has the highlight there.
+        await ctx.fingers.hold(tester.getCenter(find.text('Film 5')));
+        await ctx.settle();
+        await ctx.back();
+        final offset = tester.getTopLeft(find.text('Film 4')).dy;
+        final (from, to) = (gripOf(tester, 'Film 6'), gripOf(tester, 'Film 5'));
+
+        final still = await ctx.fingers.touch(from);
+        await ctx.settle();
+        await still.moveBy(const Offset(0, 2));
+        await still.up();
+        await ctx.settle();
+        expect(moves(ctx), isEmpty);
+        expect(tester.getTopLeft(find.text('Film 4')).dy, offset);
+
+        final finger = await ctx.fingers.touch(from);
+        await ctx.settle();
+        await finger.moveTo(to);
+        await ctx.settle();
+        expect(tester.getTopLeft(find.text('Film 4')).dy, offset);
+        await finger.up();
+        await ctx.settle();
+        expect(moves(ctx), ['/Playlists/list/Items/m6/Move/4']);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('a grip only moves its line, also while the server is busy with the one before', (tester) async {
+      final isDone = Completer<void>();
+      final ctx = await onPhone(tester, isDone: isDone);
+      await ctx.fingers.pull(gripOf(tester, 'Film 2'), gripOf(tester, 'Film 3'));
+      await ctx.settle();
+      final offset = tester.getTopLeft(find.text('Film 1')).dy;
+      final (from, to) = (gripOf(tester, 'Film 1'), gripOf(tester, 'Film 3'));
+
+      await ctx.fingers.tap(from);
+      final finger = await ctx.fingers.touch(from);
+      await finger.moveTo(to);
+      await ctx.settle();
+      expect(tester.getTopLeft(find.text('Film 1')).dy, offset, reason: 'neither the line nor the list moves');
+      isDone.complete();
+      await ctx.settle();
+      await finger.moveBy(const Offset(0, 2));
+      await finger.up();
+      await ctx.settle();
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(moves(ctx), ['/Playlists/list/Items/m2/Move/2', '/Playlists/list/Items/m1/Move/1']);
+      expect(_inOrder(tester), ['Film 3', 'Film 1', 'Film 2', 'Film 4', 'Film 5']);
+      await ctx.finish();
+    });
+
+    testWidgets('a second finger on a grip changes nothing', (tester) async {
+      final ctx = await onPhone(tester);
+      final other = gripOf(tester, 'Film 5');
+
+      await ctx.fingers.pull(
+        gripOf(tester, 'Film 2'),
+        gripOf(tester, 'Film 3'),
+        meanwhile: () async {
+          final second = await ctx.fingers.touch(other);
+          await second.moveBy(const Offset(0, -300));
+          await tester.pump();
+          await second.up();
+          await tester.pump();
+        },
+      );
+      await ctx.settle();
+
+      expect(moves(ctx), ['/Playlists/list/Items/m2/Move/2']);
+      expect(find.byType(PlayerScreen), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('a line goes back when the system takes the finger away', (tester) async {
+      final ctx = await onPhone(tester);
+
+      final finger = await ctx.fingers.touch(gripOf(tester, 'Film 2'));
+      await finger.moveTo(gripOf(tester, 'Film 4'));
+      await tester.pump();
+      expect(_inOrder(tester).indexOf('Film 2'), 3);
+      await finger.cancel();
+      await ctx.settle();
+
+      expect(moves(ctx), isEmpty);
+      expect(_inOrder(tester).take(4), ['Film 1', 'Film 2', 'Film 3', 'Film 4']);
+      expect(_rows(tester).where((row) => row.isLifted), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('a line goes back when the list takes another form under the finger', (tester) async {
+      final ctx = await onPhone(tester, size: const Size(1180, 820));
+
+      final finger = await ctx.fingers.touch(gripOf(tester, 'Film 2'));
+      await finger.moveTo(gripOf(tester, 'Film 4'));
+      await tester.pump();
+      tester.view.physicalSize = const Size(820, 1180);
+      await ctx.settle();
+      await finger.up();
+      await ctx.settle();
+
+      expect(moves(ctx), isEmpty);
+      expect(_inOrder(tester), ['Film 1', 'Film 2', 'Film 3', 'Film 4', 'Film 5']);
+      expect(_rows(tester).where((row) => row.isLifted), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('someone can leave with a line in their hand', (tester) async {
+      final ctx = await onPhone(tester);
+
+      final finger = await ctx.fingers.touch(gripOf(tester, 'Film 2'));
+      await finger.moveTo(gripOf(tester, 'Film 4'));
+      await tester.pump();
+      Navigator.pop(tester.element(find.byType(PlaylistScreen)));
+      await ctx.settle();
+      await finger.up();
+      await ctx.settle();
+
+      expect(find.byType(PlaylistScreen), findsNothing);
+      expect(moves(ctx), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('the other button of a mouse opens the menu of a line, on its grip as well', (tester) async {
+      final ctx = await onPhone(tester);
+      final mouse = TestMouse(ctx);
+
+      await mouse.moveTo(gripOf(tester, 'Film 2'));
+      await mouse.press(button: kSecondaryButton);
+      expect(find.text('Remove from this playlist'), findsOneWidget);
+      await ctx.back();
+
+      expect(_rows(tester).where((row) => row.isLifted), isEmpty);
+      final hand = await mouse.hold(gripOf(tester, 'Film 2'));
+      await hand.moveTo(gripOf(tester, 'Film 3'));
+      await hand.release();
+      await ctx.settle();
+      expect(moves(ctx), ['/Playlists/list/Items/m2/Move/2']);
       await ctx.finish();
     });
 
@@ -513,7 +669,7 @@ void main() {
 }
 
 /// The row with that title and its grip.
-Finder _lineOf(String title) => find.ancestor(of: find.text(title), matching: find.byType(Row)).last;
+Finder _lineOf(String title) => find.ancestor(of: find.text(title), matching: find.byType(Row)).at(1);
 
 /// The titles as they stand below each other.
 List<String> _inOrder(WidgetTester tester) => [
