@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/option_menu.dart';
 import '../../components/setting_list.dart';
+import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -101,6 +102,13 @@ class PlaybackSettings extends StatelessWidget {
           device.hasLevelPulls,
           label: t(care.volume == null ? 'level_pulls_light' : 'level_pulls'),
           icon: AppIcons.brightness,
+        ),
+      if (platform.castSearch != null)
+        SettingRow.flag(
+          device.usesCasts,
+          label: t('casts'),
+          icon: AppIcons.cast,
+          about: t('casts_about', {'app': appName}),
         ),
       SettingRow(label: t('device_formats'), icon: AppIcons.display, onSelect: openDeviceFormats),
     ];

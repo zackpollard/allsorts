@@ -76,7 +76,11 @@ class SessionKeeper {
     _session.commands.start();
     _session.syncPlay.start();
     _session.devices.start();
+    _comeBackToCast();
   }
+
+  /// To what this person left playing on a Chromecast. It costs nothing when there is none.
+  void _comeBackToCast() => _isSeen() ? unawaited(_session.devices.rejoinCast()) : null;
 
   /// This person is no longer the one here.
   void end() {
@@ -126,7 +130,12 @@ class SessionKeeper {
     // First, because the player tells of every step on the way.
     _isLeaving = true;
     _session.controls?.stop();
-    final suspended = [_hangUp(_player.suspend()), _session.theme.stop(), ?_session.comeback?.leave()].wait;
+    final suspended = [
+      _hangUp(_player.suspend()),
+      _session.theme.stop(),
+      _session.devices.rest(),
+      ?_session.comeback?.leave(),
+    ].wait;
     _follow();
     await suspended;
   }
@@ -140,6 +149,7 @@ class SessionKeeper {
     _isAsleep = false;
     _resume();
     _session.devices.show();
+    _comeBackToCast();
     _followCar();
     unawaited(_session.comeback?.comeBack());
   }
@@ -191,6 +201,7 @@ class SessionKeeper {
     _follow();
     _session.controls?.start();
     _session.events.open();
+    _session.devices.wake();
   }
 
   /// Something may be asked for while nobody sees the app, or while it asks who is there. Music has all it needs back

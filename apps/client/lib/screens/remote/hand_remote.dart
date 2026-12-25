@@ -36,6 +36,7 @@ class HandRemote extends StatelessWidget {
     super.key,
     required this.remote,
     required this.item,
+    required this.news,
     required this.onName,
     required this.onSubtitles,
     required this.onAudio,
@@ -81,6 +82,9 @@ class HandRemote extends StatelessWidget {
 
   /// What it has on, with all that is known about it. Null while there is nothing.
   final BaseItemDto? item;
+
+  /// What is to be said about the device itself, which comes before when a film ends. Null for most of them.
+  final String? news;
 
   /// Leads to the other devices.
   final VoidCallback onName;
@@ -329,7 +333,7 @@ class HandRemote extends StatelessWidget {
         height: _smallPicture.height,
         child: Center(
           child: Text(
-            t('device_idle'),
+            news ?? t('device_idle'),
             style: TextStyles.body.copyWith(color: Palette.textMuted),
             textAlign: TextAlign.center,
           ),
@@ -360,7 +364,7 @@ class HandRemote extends StatelessWidget {
               RemoteClock(
                 remote: remote,
                 builder: (context) => Text(
-                  [programme == null ? detail : title, _describeEnd(context)].nonNulls.join('  ·  '),
+                  news ?? [programme == null ? detail : title, _describeEnd(context)].nonNulls.join('  ·  '),
                   style: TextStyles.small,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

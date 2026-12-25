@@ -1,0 +1,611 @@
+import 'dart:async';
+
+import 'package:client/components/option_menu.dart';
+import 'package:client/components/question.dart';
+import 'package:client/components/spinner.dart';
+import 'package:client/running.dart';
+import 'package:client/screens/player_screen.dart';
+import 'package:client/screens/remote/control_screen.dart';
+import 'package:client/screens/remote/device_panel.dart';
+import 'package:client/screens/remote/device_strip.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'cast_context.dart';
+import 'fingers.dart';
+import 'harness.dart';
+import 'live_tv_server.dart';
+import 'other_device.dart';
+
+const _phone = Size(390, 844);
+const _edges = EdgeInsets.only(top: 47, bottom: 34);
+const _titleOfList = 'Play on another device';
+const _sameNetwork = 'Chromecasts have to be on the same network as this phone.';
+
+void main() {
+  Future<CastContext> newContext(
+    WidgetTester tester, {
+    Map<String, Object?> answers = const {},
+    Size? phone = _phone,
+    Size? window,
+    double textScale = 1,
+  }) async {
+    final ctx = CastContext(tester, {
+      for (var i = 1; i <= 3; i++) ...{
+        'GET /Items/m$i': newFilm(i),
+        'POST /Items/m$i/PlaybackInfo': {'PlaySessionId': 'p$i', 'MediaSources': newFilm(i)['MediaSources']},
+      },
+      ...answers,
+    });
+    await ctx.start(phone: phone, window: window, edges: _edges, textScale: textScale);
+    return ctx;
+  }
+
+  Future<void> tap(TestContext ctx, Finder what, {Duration wait = const Duration(seconds: 1)}) async {
+    await ctx.fingers.tap(ctx.tester.getCenter(what));
+    await ctx.settle(wait);
+    await ctx.settleMessages();
+    await ctx.settle(const Duration(milliseconds: 100));
+  }
+
+  /// Leaves the list open, with whatever is found by then.
+  Future<void> openList(CastContext ctx, {List<CastNeighbour> found = const [den]}) async {
+    unawaited(openDevices(ctx.tester.element(find.byType(Navigator).first)));
+    await ctx.settle();
+    ctx.search.show(found);
+    await ctx.settle();
+    expect(find.text(_titleOfList), findsOneWidget);
+  }
+
+  Finder row(String label) => find.widgetWithText(OptionRow, label);
+
+  List<String> rowsOf(WidgetTester tester) => [
+    for (final row in tester.widgetList<OptionRow>(find.byType(OptionRow))) row.option.label,
+  ];
+
+  String? detailOf(WidgetTester tester, String label) => tester.widget<OptionRow>(row(label)).option.detail;
+
+  /// Long enough for the page to be there and to take the film.
+  const connected = Duration(seconds: 6);
+
+  /// Chooses it and says yes: no pretended device can show that it is real.
+  Future<void> choose(CastContext ctx, {Duration wait = connected}) async {
+    await tap(ctx, row('Den'));
+    await tap(ctx, find.text('Play there'), wait: wait);
+  }
+
+  group('the list', () {
+    testWidgets('has what is found at its end, and looks only while it is open', (tester) async {
+      final ctx = await newContext(
+        tester,
+        answers: {
+          'GET /Sessions': [newDevice()],
+        },
+      );
+      expect(ctx.search.isRunning, isFalse);
+
+      await openList(ctx, found: const []);
+      expect(ctx.search.isRunning, isTrue);
+      expect(find.text('Looking for Chromecasts and speakers'), findsOneWidget);
+
+      ctx.search.show(const [den, kitchen]);
+      await ctx.settle();
+
+      expect(rowsOf(tester), ['This phone', 'Bedroom', 'Den', 'Kitchen']);
+      expect(detailOf(tester, 'Den'), 'Chromecast');
+      expect(detailOf(tester, 'Kitchen'), 'Speaker');
+      expect(find.text('Looking for Chromecasts and speakers'), findsNothing);
+
+      await ctx.back();
+      expect(ctx.search.isRunning, isFalse);
+      expect(ctx.lines, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('moves nothing that is under a finger when more is found', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx);
+      final place = tester.getCenter(row('Den'));
+
+      ctx.search.show([den, kitchen]);
+      ctx.server.answers['GET /Sessions'] = [newDevice()];
+      await ctx.settle(const Duration(seconds: 6));
+
+      expect(rowsOf(tester), ['This phone', 'Den', 'Kitchen', 'Bedroom']);
+      expect(tester.getCenter(row('Den')), place);
+      await ctx.finish();
+    });
+
+    testWidgets('says after a while what it takes to find any', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx, found: const []);
+      expect(find.textContaining(_sameNetwork), findsNothing);
+
+      await ctx.settle(const Duration(seconds: 8));
+
+      expect(find.textContaining(_sameNetwork), findsOneWidget);
+      expect(find.textContaining('No other device can play anything right now.'), findsOneWidget);
+      ctx.search.show(const [den]);
+      await ctx.settle();
+      expect(find.textContaining(_sameNetwork), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('leads to the settings where the owner said no', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx, found: const []);
+      var opened = 0;
+      ctx.search.refuse(SearchRefused(openSettings: () async => opened++));
+      await ctx.settle();
+      expect(find.text("Everyfin isn't allowed to look for Chromecasts here."), findsOneWidget);
+
+      await tap(ctx, row('Open the settings'));
+      expect(opened, 1);
+
+      ctx.search.show(const [den]);
+      await ctx.settle();
+      expect(rowsOf(tester), ['This phone', 'Den']);
+      await ctx.finish();
+    });
+
+    testWidgets('stops looking while nobody sees the app', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx);
+
+      hideApp(tester);
+      await ctx.settle();
+      expect(ctx.search.isRunning, isFalse);
+
+      showApp(tester);
+      await ctx.settle();
+      expect(ctx.search.isRunning, isTrue);
+      expect(rowsOf(tester), ['This phone', 'Den']);
+      await ctx.finish();
+    });
+
+    testWidgets('has a TV once where an app is open on it', (tester) async {
+      final ctx = await newContext(
+        tester,
+        answers: {
+          'GET /Sessions': [
+            {...newDevice(), 'RemoteEndPoint': den.address},
+          ],
+        },
+      );
+      await openList(ctx);
+
+      expect(rowsOf(tester), ['This phone', 'Bedroom']);
+      await ctx.finish();
+    });
+
+    testWidgets('tells two with one name apart by what they are', (tester) async {
+      final ctx = await newContext(tester);
+      const twin = (id: 'twin', name: 'Den', model: 'Hub', address: '192.168.1.9', port: 8009, hasPicture: true);
+      await openList(ctx, found: const [den, twin]);
+
+      final details = [for (final row in tester.widgetList<OptionRow>(find.byType(OptionRow))) row.option.detail];
+      expect(details, [null, 'Chromecast  ·  Chromecast', 'Chromecast  ·  Hub']);
+      await ctx.finish();
+    });
+
+    testWidgets('is as before where nothing of it can be used', (tester) async {
+      final ctx = CastContext(tester)..platform.castSearch = null;
+      await ctx.start();
+      await openList(ctx);
+
+      expect(find.textContaining('No other device can play anything right now.'), findsOneWidget);
+      expect(rowsOf(tester), ['This TV']);
+      await ctx.finish();
+    });
+  });
+
+  group('choosing a Chromecast', () {
+    testWidgets('says how far it is in its line, and closes the list once it is there', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx);
+
+      await choose(ctx, wait: const Duration(milliseconds: 100));
+      expect(detailOf(tester, 'Den'), 'Starting');
+      expect(find.descendant(of: row('Den'), matching: find.byType(Spinner)), findsOneWidget);
+
+      await ctx.settle(const Duration(seconds: 3));
+      expect(find.text(_titleOfList), findsNothing);
+      expect(find.text('What you play now goes to Den'), findsOneWidget);
+      expect(find.byType(DeviceStrip), findsOneWidget);
+      expect(find.text('Nothing is playing there'), findsOneWidget);
+
+      await openList(ctx);
+      expect(find.descendant(of: row('Den'), matching: find.byType(Spinner)), findsNothing);
+      expect(tester.widget<OptionRow>(row('Den')).isSelected, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('takes along what plays here, and brings its controls up in place of the list', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.play(newFilm(1), from: const Duration(minutes: 5));
+      await openList(ctx);
+
+      await choose(ctx);
+
+      expect(ctx.playing, 'm1');
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(find.byType(ControlScreen), findsOneWidget);
+      expect(find.text(_titleOfList), findsNothing);
+      expect(find.text('Film 1'), findsOneWidget);
+
+      await ctx.back();
+      expect(find.byType(ControlScreen), findsNothing);
+      expect(find.byType(DeviceStrip), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('goes on without the list, and says so', (tester) async {
+      final ctx = await newContext(tester);
+      ctx.device.proofTime = const Duration(seconds: 2);
+      await openList(ctx);
+      await tap(ctx, row('Den'), wait: const Duration(milliseconds: 300));
+
+      await ctx.back();
+      expect(find.text('Connecting to Den'), findsOneWidget);
+
+      await ctx.settle(const Duration(seconds: 2));
+      await tap(ctx, find.text('Play there'), wait: const Duration(seconds: 3));
+      expect(find.text('Connecting to Den'), findsNothing);
+      expect(find.text('What you play now goes to Den'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('that does not answer leaves the list open, which says why', (tester) async {
+      final ctx = await newContext(tester);
+      ctx.device.isAway = true;
+      await openList(ctx, found: const [den, kitchen]);
+
+      await tap(ctx, row('Den'));
+
+      expect(find.text("Den doesn't answer"), findsOneWidget);
+      expect(detailOf(tester, 'Den'), 'Chromecast');
+      expect(ctx.session.devices.current.value, isNull);
+
+      ctx.device.isAway = false;
+      await choose(ctx);
+      expect(find.text(_titleOfList), findsNothing);
+      expect(ctx.session.devices.current.value!.name, 'Den');
+      await ctx.finish();
+    });
+
+    testWidgets('says the same without the list', (tester) async {
+      final ctx = await newContext(tester);
+      ctx.device.isStuck = true;
+      await openList(ctx);
+      await tap(ctx, row('Den'), wait: const Duration(milliseconds: 300));
+      await ctx.back();
+
+      await ctx.settle(const Duration(seconds: 12));
+
+      expect(find.text("Den doesn't answer"), findsOneWidget);
+      ctx.device.isStuck = false;
+      await ctx.finish();
+    });
+
+    testWidgets('says that a channel cannot go there, and leaves it on here', (tester) async {
+      final ctx = CastContext(tester)..platform.relay = FakeRelay();
+      ctx.server.answers.addAll(LiveTvServer(tester).context.server.answers);
+      await ctx.start(phone: _phone, edges: _edges);
+      await ctx.play(newChannel(2));
+      await ctx.settle();
+      await openList(ctx);
+
+      await tap(ctx, row('Den'));
+
+      expect(find.text("Chromecasts can't play channels from here yet"), findsOneWidget);
+      expect(ctx.lines, isEmpty);
+      expect(ctx.session.player.isIdle, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('this phone leaves what plays there alone', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.cast();
+      await ctx.play(newFilm(1));
+      await ctx.settle(connected);
+      await openList(ctx);
+      expect(detailOf(tester, 'Den'), 'Chromecast  ·  Film 1');
+
+      await tap(ctx, row('This phone'));
+      hideApp(tester);
+      await ctx.settle();
+      showApp(tester);
+      await ctx.settle();
+
+      expect(ctx.playing, 'm1');
+      expect(ctx.session.devices.current.value, isNull);
+      expect(find.byType(DeviceStrip), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('one title is sent from its menu, and what plays here ends only then', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.play(newFilm(1));
+      final page = tester.element(find.byType(PlayerScreen));
+      unawaited(playOnDevice(page, BaseItemDto(newFilm(2))));
+      await ctx.settle();
+      ctx.search.show(const [den]);
+      await ctx.settle();
+
+      await choose(ctx, wait: const Duration(milliseconds: 100));
+      expect(ctx.session.player.isIdle, isFalse);
+      await ctx.settle(connected);
+
+      expect(ctx.session.player.isIdle, isTrue);
+      expect(ctx.playing, 'm2');
+      expect(find.byType(ControlScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  group('a device that does not show that it is real', () {
+    final question = find.byType(QuestionPanel);
+
+    testWidgets('is asked about, and used after a yes', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx);
+      await tap(ctx, row('Den'));
+      expect(find.textContaining("It can't show that it is a real Chromecast"), findsOneWidget);
+      expect(ctx.server.to('/QuickConnect/Initiate'), isEmpty);
+
+      await tap(ctx, find.text('Play there'), wait: connected);
+
+      expect(question, findsNothing);
+      expect(ctx.session.devices.current.value!.name, 'Den');
+      await ctx.finish();
+    });
+
+    testWidgets('gets nothing after a no, and the list is still there', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx);
+      await tap(ctx, row('Den'));
+
+      await tap(ctx, find.text('Cancel'));
+
+      expect(question, findsNothing);
+      expect(find.text(_titleOfList), findsOneWidget);
+      expect(find.byType(Spinner), findsNothing);
+      expect(ctx.session.devices.current.value, isNull);
+      expect(ctx.server.to('/QuickConnect/Initiate'), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('takes the question along when it goes away', (tester) async {
+      final ctx = await newContext(tester);
+      await openList(ctx);
+      await tap(ctx, row('Den'));
+      expect(question, findsOneWidget);
+
+      ctx.device.isAway = true;
+      ctx.device.cutLines();
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(question, findsNothing);
+      expect(find.text("Den doesn't answer"), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('is asked about without the list as well', (tester) async {
+      final ctx = await newContext(tester);
+      ctx.device.proofTime = const Duration(seconds: 2);
+      await openList(ctx);
+      await tap(ctx, row('Den'), wait: const Duration(milliseconds: 300));
+      await ctx.back();
+      expect(find.text(_titleOfList), findsNothing);
+
+      await ctx.settle(const Duration(seconds: 3));
+      await tap(ctx, find.text('Play there'), wait: connected);
+
+      expect(ctx.session.devices.current.value!.name, 'Den');
+      await ctx.finish();
+    });
+  });
+
+  group('a Chromecast in use', () {
+    Future<CastContext> play(WidgetTester tester, {Duration wait = connected}) async {
+      final ctx = await newContext(tester);
+      await ctx.cast();
+      await ctx.play(newFilm(1), from: const Duration(minutes: 5));
+      await ctx.settle(wait);
+      return ctx;
+    }
+
+    testWidgets('has no buttons but those that work', (tester) async {
+      final ctx = await play(tester);
+      expect(find.byType(ControlScreen), findsOneWidget);
+
+      expect(find.text('Type'), findsNothing);
+      expect(find.text('Number'), findsNothing);
+      expect(find.text('Guide'), findsNothing);
+      await tap(ctx, find.text('More'));
+
+      expect(rowsOf(tester), ['Favourite', 'Mute', 'Stop']);
+      await ctx.finish();
+    });
+
+    testWidgets('goes on here from the same place, and stops there', (tester) async {
+      final ctx = await play(tester);
+
+      await tap(ctx, find.text('Continue on this phone'), wait: const Duration(seconds: 3));
+
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(ctx.session.player.playback.position.value.inMinutes, 5);
+      expect(ctx.playing, isNull);
+      expect(ctx.session.devices.current.value, isNull);
+      await ctx.finish();
+    });
+
+    testWidgets('says that the server is not ready yet', (tester) async {
+      final ctx = await newContext(tester);
+      ctx.takes = (_) => const Duration(seconds: 40);
+      await ctx.cast();
+      await ctx.play(newFilm(1));
+
+      await ctx.settle(const Duration(seconds: 2));
+      expect(find.text('Starting'), findsOneWidget);
+      await ctx.settle(const Duration(seconds: 26));
+      expect(find.text('Your server is still getting it ready'), findsOneWidget);
+      await ctx.back();
+      expect(find.text('Your server is still getting it ready'), findsOneWidget);
+
+      await ctx.settle(const Duration(seconds: 15));
+      expect(find.text('Your server is still getting it ready'), findsNothing);
+      await ctx.finish();
+    });
+
+    /// The server hands out nothing more.
+    Future<void> breakOff(CastContext ctx) async {
+      ctx.isStreamless = true;
+      unawaited(ctx.session.devices.current.value!.seekTo(const Duration(minutes: 20)));
+      await ctx.settle();
+    }
+
+    testWidgets('that gives up says so on its page, which offers to play it here', (tester) async {
+      final ctx = await play(tester);
+
+      await breakOff(ctx);
+      expect(find.text('Den stopped by itself'), findsOneWidget);
+
+      await tap(ctx, find.text('Continue on this phone'), wait: const Duration(seconds: 3));
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      expect(ctx.session.player.state.value.item!.id, 'm1');
+      await ctx.finish();
+    });
+
+    testWidgets('that gives up says so on every other page as well', (tester) async {
+      final ctx = await play(tester);
+      await ctx.back();
+
+      await breakOff(ctx);
+
+      expect(find.text('Den stopped by itself'), findsNWidgets(2));
+      await ctx.finish();
+    });
+
+    testWidgets('that somebody else takes is gone, and says so', (tester) async {
+      final ctx = await play(tester);
+
+      ctx.device.leavePage();
+      await ctx.settle();
+
+      expect(find.byType(ControlScreen), findsNothing);
+      expect(find.text('Den is no longer connected'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('is there again when the app begins anew', (tester) async {
+      final ctx = await play(tester);
+      await tester.pumpWidget(const SizedBox());
+      ctx.running!.close();
+      await ctx.leave();
+      expect(ctx.device.lines, 0);
+      expect(ctx.playing, 'm1');
+
+      ctx.running = Running(ctx.services);
+      await ctx.openApp();
+      await ctx.settle();
+
+      expect(find.byType(DeviceStrip), findsOneWidget);
+      expect(find.descendant(of: find.byType(DeviceStrip), matching: find.textContaining('Film 1')), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has no line while nobody sees the app, and is right again after that', (tester) async {
+      final ctx = await play(tester);
+
+      hideApp(tester);
+      await ctx.leave();
+      expect(ctx.device.lines, 0);
+      ctx.page.asked.clear();
+      await ctx.settle(const Duration(minutes: 3));
+      showApp(tester);
+      await ctx.settle();
+
+      expect(ctx.device.lines, 1);
+      expect(find.byType(ControlScreen), findsOneWidget);
+      expect(ctx.session.devices.current.value!.position, greaterThan(const Duration(minutes: 8)));
+      await ctx.finish();
+    });
+  });
+
+  group('for whoever switches it off', () {
+    testWidgets('it looks for nothing and speaks with nobody', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.cast();
+      await ctx.play(newFilm(1));
+      await ctx.settle(connected);
+      await ctx.back();
+
+      ctx.services.preferences.usesCasts.value = false;
+      await ctx.leave();
+      expect(find.byType(DeviceStrip), findsNothing);
+      expect(ctx.device.lines, 0);
+      expect(ctx.playing, 'm1');
+
+      ctx.lines.clear();
+      await openList(ctx);
+      expect(rowsOf(tester), ['This phone']);
+      expect(ctx.search.isRunning, isFalse);
+      await ctx.back();
+      hideApp(tester);
+      await ctx.settle();
+      showApp(tester);
+      await ctx.settle();
+      unawaited(ctx.session.signOut());
+      await ctx.leave();
+
+      expect(ctx.lines, isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('there is a switch under Playback', (tester) async {
+      final ctx = await newContext(tester);
+      await ctx.openSettings('Playback');
+      await tester.scrollUntilVisible(row('Chromecasts and speakers'), 200);
+      await ctx.settle();
+      expect(detailOf(tester, 'Chromecasts and speakers'), startsWith('On  ·  Finds them on your network'));
+
+      await tap(ctx, row('Chromecasts and speakers'));
+
+      expect(ctx.services.preferences.usesCasts.value, isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('a TV has no such switch', (tester) async {
+      final ctx = CastContext(tester)..platform.castSearch = null;
+      await ctx.start();
+      await ctx.openSettings('Playback');
+
+      expect(row('Chromecasts and speakers'), findsNothing);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('a panel at the side works with keys alone', (tester) async {
+    final ctx = await newContext(tester, phone: null, window: const Size(1280, 800));
+    await openList(ctx, found: const [den, kitchen]);
+
+    await ctx.press([down, select]);
+    await ctx.settle(connected);
+    await tap(ctx, find.text('Play there'), wait: connected);
+
+    expect(ctx.session.devices.current.value!.name, 'Den');
+    await ctx.finish();
+  });
+
+  testWidgets('its rows are large enough for a thumb, also with large texts', (tester) async {
+    final ctx = await newContext(tester, textScale: 2);
+    await openList(ctx, found: const [den, kitchen]);
+    ctx.services.hands!.useFinger();
+
+    expectTargets(tester);
+    await ctx.finish();
+  });
+}

@@ -57,6 +57,9 @@ const titleRefresh = Duration(seconds: 30);
 /// How often a panel asks again for what the server does not tell about, such as groups that begin.
 const panelRefresh = Duration(seconds: 5);
 
+/// How long a search for Chromecasts goes on before it says that there are none. It goes on after that.
+const castSearchPatience = Duration(seconds: 8);
+
 /// How long a picture for the whole screen may take to come, and how long nothing may come of any other one. After that
 /// the connection is taken for lost.
 const pictureLimit = Duration(seconds: 30);

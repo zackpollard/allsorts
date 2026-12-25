@@ -765,8 +765,6 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
 
 ### Chromecasts
 
-No page of the app offers them yet. All that is behind such a page is there: finding them, playing on one, and going on with that later.
-
 `packages/cast` speaks with Chromecasts by itself, without Google's code. So nothing of Google's runs in the app, and the same line serves every platform. The page that plays on the TV is Jellyfin's, the one that the server names (`CastReceiverId`).
 
 - **A line** (`CastLine`) is TLS on port 8009, with messages that have a length and seven fields. Google only describes what is said on it, so the numbers of the fields are from [Chromium](https://chromium.googlesource.com/openscreen/+/refs/heads/main/cast/common/channel/proto/cast_channel.proto).
@@ -814,6 +812,15 @@ No page of the app offers them yet. All that is behind such a page is there: fin
   - A page that comes up late is ended when it is there, also when the line has nothing else to do any more. It takes up to 20 seconds, and nobody waits for it.
   - A line that is cut while the page comes up is not made again to end that. The page ends by itself after some minutes without a film.
 - **Coming back** joins what plays and starts nothing. When nothing plays there for the person as far as the server knows either, the app forgets it and ends the token. A device that does not answer, or another one at its address, changes nothing: they may only be in another network.
+
+**On the pages** one is like any other device: `RemoteDevices.current` is what plays there, with the same strip and the same remote.
+
+- **One list for all** (`DeviceList`), which adds newcomers at its end. A TV is there once when an app is open on it, known by its address. A speaker is never taken for one, because a group of speakers has the address of its first member, which may be that TV.
+- **`casting` has the words**, from choosing to the end (`describeCast`): the line of the device while somebody waits in front of the list, the remote and the strip after that, and a message only where neither is in sight.
+- **Choosing goes on without the list.** The question about a device that shows no proof comes over whatever page is there by then, and goes with the device.
+- **Out of sight a line only seems to be there**, because the program may stand still. So it is cut once what was asked for has arrived (`Casts.rest`), and made again when somebody is back. What was over by then is no news.
+- **Who chose to leave a device is not brought back to it** (`isLeft`), while its sign-in and what plays there go on until something else is chosen or somebody signs out.
+- **The switch is asked at the only two ways out** (`Casts.open` and `Casts.rejoin`), and by the list, which has no search then. Every other way needs a line that these two have made.
 
 **Finding them** is a port as well (`CastSearch`), null on TVs. It looks for exactly as long as somebody listens, and then nothing is left: no socket, no timer. What devices say about themselves comes from strangers, so whatever is damaged, makes no sense, or is only made to keep the app busy counts as not said (`Mdns`, `CastNotices`).
 

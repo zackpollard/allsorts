@@ -18,6 +18,7 @@ import '../../scope.dart';
 import '../live_tv/live_tv_view.dart';
 import '../music/music_strip.dart';
 import '../open_item.dart';
+import 'cast_texts.dart';
 import 'control_screen.dart';
 import 'device_panel.dart';
 import 'group_panel.dart';
@@ -54,6 +55,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
   late final StreamSubscription<GroupNotice> _groupNotices;
   late final void Function() _stopAside;
   late final StreamSubscription<RemoteDeviceNotice> _deviceNotices;
+  late final void Function() _stopCasting;
   late final StreamSubscription<void> _starts;
   final _messages = <RemoteMessage>[];
   late final SightListener _sight;
@@ -80,6 +82,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     _groupNotices = _session.syncPlay.notices.listen(_onGroupNotice);
     _stopAside = _session.syncPlay.isAside.listen(_onAside);
     _deviceNotices = _session.devices.notices.listen(_onDeviceNotice);
+    _stopCasting = _session.devices.casting.listen(_onCastNews);
     _starts = _session.devices.started.listen((_) => openControls(_navigator));
     _sight = SightListener(_services.platform, onHide: _watchElsewhere, onShow: _watchElsewhere);
     _stopHands = _services.platform.atHand.listen((_) => _watchElsewhere());
@@ -115,6 +118,7 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
     _sight.dispose();
     _stopHands();
     unawaited(_deviceNotices.cancel());
+    _stopCasting();
     unawaited(_starts.cancel());
     _stopAside();
     unawaited(_groupNotices.cancel());
@@ -318,18 +322,24 @@ class _RemoteHostState extends State<RemoteHost> implements RemoteScreen {
 
   void _onDeviceNotice(RemoteDeviceNotice notice) {
     final values = {'name': notice.name};
-    _toasts.show(
-      Toast(
-        switch (notice.problem) {
-          RemotePlayerProblem.gone => t('device_gone', values),
-          RemotePlayerProblem.notAllowed => t('device_not_allowed', values),
-          RemotePlayerProblem.failed => t('device_failed', values),
-        },
-        icon: AppIcons.cast,
-        subject: deviceSubject,
-      ),
-    );
+    _tellOfDevice(switch (notice.problem) {
+      RemotePlayerProblem.gone => t('device_gone', values),
+      RemotePlayerProblem.notAllowed => t('device_not_allowed', values),
+      RemotePlayerProblem.failed => t('device_failed', values),
+    });
   }
+
+  /// What goes wrong with a Chromecast in use. Whoever chooses one hears of it there, and what ends a film stands on the
+  /// page about the device.
+  void _onCastNews(CastNews? news) {
+    final trouble = news?.trouble;
+    final isUsed = news?.device.id == _session.devices.current.value?.session.value.id;
+    if (trouble == CastTrouble.gone || trouble != null && isUsed && !(trouble.isEnd && areControlsInFront)) {
+      _tellOfDevice(describeCast(news!)!);
+    }
+  }
+
+  void _tellOfDevice(String text) => _toasts.show(Toast(text, icon: AppIcons.cast, subject: deviceSubject));
 
   /// Leaving a video usually ends it, and this time it does not.
   void _onAside(bool isAside) {

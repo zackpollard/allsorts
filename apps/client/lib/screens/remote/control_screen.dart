@@ -25,6 +25,7 @@ import '../../theme.dart';
 import '../attempt.dart';
 import '../live_tv/channel_dial.dart';
 import '../track_options.dart';
+import 'cast_texts.dart';
 import 'control_menu.dart';
 import 'control_timeline.dart';
 import 'device_panel.dart';
@@ -32,6 +33,9 @@ import 'hand_pad.dart';
 import 'hand_remote.dart';
 
 Route<void>? _shown;
+
+/// Whether somebody has them in front of them, and sees there how the device is.
+bool get areControlsInFront => _shown?.isCurrent ?? false;
 
 /// Brings up the controls of the device chosen, or goes back to them.
 void openControls(NavigatorState navigator) {
@@ -150,6 +154,7 @@ class _ControlsState extends State<_Controls> {
     _stops = [
       _remote.session.listen((_) => _refresh()),
       _remote.queue.listen((_) => _refresh()),
+      _session.devices.casting.listen((_) => setState(() {})),
       _session.library.revision.listen((_) => unawaited(_loadDetails())),
     ];
     FocusManager.instance.addEarlyKeyEventHandler(_onVolumeKey);
@@ -337,8 +342,11 @@ class _ControlsState extends State<_Controls> {
   bool get _hasSubtitles =>
       _remote.subtitleStreams.isNotEmpty && _remote.can(GeneralCommandType.setSubtitleStreamIndex);
 
+  /// What is to be said about the device, where that is a Chromecast.
+  String? get _news => describeCastOf(_remote, _session.devices);
+
   List<RowAction> get _ways => [
-    if (_remote.item != null)
+    if (_session.devices.canTakeBack)
       RowAction(
         label: t('watch_here'),
         // A narrow page gives it the whole line, and more than one of them.
@@ -351,8 +359,8 @@ class _ControlsState extends State<_Controls> {
       RowAction(
         label: t('disconnect'),
         icon: AppIcons.disconnect,
-        isIconOnly: _isInHand && _remote.item != null,
-        onSelect: _session.devices.release,
+        isIconOnly: _isInHand && _session.devices.canTakeBack,
+        onSelect: () => _session.devices.release(isChosen: true),
       ),
   ];
 
@@ -494,7 +502,7 @@ class _ControlsState extends State<_Controls> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Device(session: _remote.session.value),
+                  _Device(session: _remote.session.value, news: item == null ? null : _news),
                   const SizedBox(height: 56),
                   Expanded(
                     child: Row(
@@ -519,6 +527,7 @@ class _ControlsState extends State<_Controls> {
 
   Widget _buildInHand(BaseItemDto? item) => HandRemote(
     remote: _remote,
+    news: _news,
     item: item == null || _details?.id != item.id ? item : _details,
     onName: () => unawaited(openDevices(context)),
     onSubtitles: _hasSubtitles ? () => unawaited(_chooseSubtitles()) : null,
@@ -555,7 +564,7 @@ class _ControlsState extends State<_Controls> {
       height: item == null ? 120 : 200,
       canFocus: false,
       builder: (_, {required isAutofocused}) => item == null
-          ? Text(t('device_idle'), style: TextStyles.title, maxLines: 2)
+          ? Text(_news ?? t('device_idle'), style: TextStyles.title, maxLines: 2)
           : ItemHeading(item: _onNow(_details?.id == item.id ? _details! : item)),
     ),
     if (item != null) ...[
@@ -591,9 +600,12 @@ class _ControlsState extends State<_Controls> {
 }
 
 class _Device extends StatelessWidget {
-  const _Device({required this.session});
+  const _Device({required this.session, required this.news});
 
   final SessionInfoDto session;
+
+  /// Shown instead of what kind of app it is.
+  final String? news;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -601,7 +613,7 @@ class _Device extends StatelessWidget {
     children: [
       const Icon(AppIcons.cast, size: 26, color: Palette.accent),
       Text(session.deviceName ?? '', style: TextStyles.heading),
-      Text(session.client ?? '', style: TextStyles.small),
+      Text(news ?? session.client ?? '', style: TextStyles.small),
     ],
   );
 }

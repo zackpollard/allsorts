@@ -1088,6 +1088,57 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** play a film, an episode, a song and a channel, and look at the controls of the device each time: the title, the second line, the picture and the length are right, and the channel has none. Use every button there, move the mark, and choose another speed for the film. Pause, jump and go to the next song here, and see it change there. Leave a song alone for three minutes: the place there is still right. Open the page of a film with a theme song: nothing appears. Sign out while something plays, then do it again with a PIN by leaving the app out of sight for more than a minute: nothing is left there, and the play key of the keyboard starts nothing. Where playing goes on out of sight, play something, hide the window and remove the device in the dashboard of the server: within a minute it is silent and nothing is left there. Turn on "Don't note what I watch": the title goes. Look through what the device tells other programs, such as with `playerctl metadata` on Linux or `adb shell dumpsys media_session` on Android: the address of the server is not in it. On Linux, close the window in the middle of a film, and do it again by ending the process: `$XDG_RUNTIME_DIR/<ID of the app>` has no picture of it, the second time once the app was opened again. On a Fire TV, say "Alexa, pause", "play" and "rewind 30 seconds" during a film and during a channel: each is done within a second, and a pause stays one after she has spoken.
 
+## Chromecasts and speakers
+
+On phones, tablets and computers. A TV has none of it, and no setting for it.
+
+### CST-1: one list
+
+- "Play on another device" (DEV-2) also has the Chromecasts, TVs with Google Cast and speakers at home. This device comes first, then the apps that are signed in to the server, then those in the order they are found. Whatever comes later goes to the end, so nothing moves under a finger.
+- Below its name stands what it is, "Chromecast" or "Speaker", and what is sent there from here. Of two with one name the model stands there as well. A TV on which a Jellyfin app is open is there once, as that app, because it can do more.
+- They are looked for exactly while the list is open and somebody sees it. When none has been found after eight seconds, the list says that they have to be in the same network. Where the system does not let the app look, it says that, with the way to the settings.
+- The one that was chosen says in its line how far it is, and the list closes once it is there. Whoever closes it earlier hears at the edge of the page how it went, and what plays here plays on until then.
+- A device that cannot show that it is a real one is asked about once each time it is chosen. It gets nothing before a yes.
+
+**Check:** with a Chromecast and a speaker at home, open the list over a film: both appear within a few seconds. Choose the Chromecast: the film goes on there from the same second, and its remote is open here. Open the Jellyfin app on a TV with Google Cast: it is in the list once. Switch the Wi-Fi of the phone off, open the list, and wait for the sentence. Pull the plug of the Chromecast and choose it before it goes from the list.
+
+### CST-2: nothing of Google's, and a switch
+
+- There is no code of Google Cast in the app, on any device. It talks to Chromecasts by itself, and tells Google nothing.
+- "Chromecasts and speakers" is a setting of the device under Playback, on at first. When it is off, the app looks for none, connects to none and takes no lock for it, also not for coming back to one and not for signing out. Switching it off lets go of the one in use at once, and what plays there plays on.
+- What a Chromecast tells Google by itself is not up to the app: it gets its player from there.
+
+**Check:** `tool/check.sh` looks for Google's packages in the file for Android. Switch it off while a film plays on a Chromecast: the film goes on, the strip here is gone. Open the list, leave the app and come back, and sign out, all while the network is watched: nobody asks for `_googlecast._tcp`, and nothing goes to port 8009.
+
+### CST-3: the same as on any other device
+
+- What plays here goes there with its queue, its place and its tracks, "Continue here" brings it back the same way, and the next episode follows by itself. The remote (PHN-28) has only the buttons that work: no arrows, no typing, no repeat.
+- A button shows what it does at once. Another track, or a place far away in the queue, begins the title there anew at the same second.
+- On a speaker there is only what is heard. Channels and recordings that still run stay here, and the list says why.
+
+**Check:** send the fourth of ten episodes in the middle, choose other subtitles and another sound, go to the next episode, and to one far down in the queue. Bring it back: the same second, the same tracks. Do it with an album on a speaker. Choose a Chromecast while a channel is on: the channel stays here.
+
+### CST-4: it goes on without this device
+
+- Whoever sent something there may leave the app, close it or switch the phone off. It plays on there, and the server learns the place.
+- Coming back finds it as it is by then, also after the app was closed: the strip is there within a second or two. Somebody who has chosen to play here again, or to leave the device, is not brought back.
+- Nothing is started there by coming back.
+
+**Check:** send a film, close the app for good, and wait for ten minutes. The film plays on, and the server has its place. Open the app: the film is at the lower edge at the right second. Tap "Disconnect", leave the app and come back: nothing of it is there.
+
+### CST-5: when it does not work, it says so
+
+- Within half a minute somebody knows what is wrong, in words: the device does not answer, it cannot reach the server at this address, it stopped by itself, somebody else has taken it. While the server is still converting, that is said instead, for as long as it takes.
+- What did not work there can be gone on with here from the same place.
+
+**Check:** choose a Chromecast that has no power any more. Use a server that only this computer can reach. Block the Chromecast in the dashboard of the server while a film plays. Start something else on it with another app.
+
+### CST-6: a sign-in of its own
+
+- Each cast has a sign-in of its own at the server, and never the one of the person. It ends when somebody signs out here, and with it what plays there. An administrator can take it away alone.
+
+**Check:** in the dashboard of the server there is one more device while something plays there. Sign out on the phone: the film stops, its place is kept, and the device is gone from the dashboard.
+
 ## On Android TV
 
 ### ATV-1: starting and leaving
