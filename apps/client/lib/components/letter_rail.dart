@@ -91,10 +91,10 @@ class LetterRail extends StatefulWidget {
     _ => _Letter._size,
   };
 
-  /// What a list leaves them. On a small page a finger that comes down on the edge of a card there is on them, because the
+  /// What a list leaves them. On a narrow page a finger that comes down on the edge of a card there is on them, because the
   /// cards need all that is left.
   static double _roomIn(BuildContext context) =>
-      Hands.canTouch(context) && Room.of(context).isTight ? 40 : widthIn(context);
+      Hands.canTouch(context) && Room.of(context).isNarrow ? 40 : widthIn(context);
 
   @override
   State<LetterRail> createState() => _LetterRailState();
