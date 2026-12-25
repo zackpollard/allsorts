@@ -13,6 +13,7 @@ import 'package:tizen_window_manager/tizen_window_manager.dart';
 
 import '../video_player_platform_interface.dart';
 import 'ffi_messages.dart';
+import 'native_players.dart';
 import 'player_line.dart';
 import 'tracks.dart';
 
@@ -26,7 +27,9 @@ class _SeekOperation {
 /// An implementation of [VideoPlayerPlatform] that uses FFI for all methods.
 class VideoPlayerTizen extends VideoPlayerPlatform {
   /// Create a new VideoPlayerTizen instance.
-  VideoPlayerTizen() : super();
+  VideoPlayerTizen({NativePlayers native = const NativePlayers()}) : _native = native, super();
+
+  final NativePlayers _native;
 
   final VideoPlayerVideoholeFFIApi _ffiApi = VideoPlayerVideoholeFFIApi();
 
@@ -73,7 +76,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   @override
   Future<void> init() async {
-    final int result = _ffiApi.initialize();
+    final int result = _native.initialize();
     if (result != 0) {
       throw PlatformException(
         code: 'FFI_INITIALIZE_FAILED',
@@ -100,7 +103,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     }
 
     final PlayerLine? line = _lines.remove(playerId);
-    if (_ffiApi.retire(playerId) != 0 || line == null) {
+    if (_native.retire(playerId) != 0 || line == null) {
       return;
     }
 
@@ -115,9 +118,9 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   Future<void> _finish(int playerId, PlayerLine line) async {
     try {
-      await line.run('dispose', _Calls.dispose(playerId));
+      await line.run('dispose', _Calls.dispose(_native, playerId));
     } finally {
-      _ffiApi.release(playerId);
+      _native.release(playerId);
       await line.close();
     }
   }
@@ -148,7 +151,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     message.windowGeometry = await _getWindowGeometry();
     await Future.wait(_disposals.toList());
 
-    final int playerId = _ffiApi.create(message);
+    final int playerId = _native.create(message);
 
     if (playerId < 0) {
       unawaited(line.close());
@@ -164,13 +167,11 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   @override
   Future<void> prepare(int playerId) async {
-    await _tell(playerId, 'prepare', 'FFI_PREPARE_FAILED', _Calls.prepare(playerId));
+    await _tell(playerId, 'prepare', 'FFI_PREPARE_FAILED', _Calls.prepare(_native, playerId));
   }
 
   void _ensureEventPortRegistered() {
     if (_eventPort == null) {
-      ffiInitializeApiDL();
-
       _eventPort = RawReceivePort();
 
       _eventPort!.handler = (dynamic message) {
@@ -220,18 +221,18 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
         }
       };
 
-      ffiRegisterEventPort(_eventPort!.nativePort);
+      _native.listen(_eventPort!);
     }
   }
 
   @override
   Future<void> setLooping(int playerId, bool looping) async {
-    await _tell(playerId, 'setLooping', 'FFI_SET_LOOPING_FAILED', _Calls.setLooping(playerId, looping));
+    await _tell(playerId, 'setLooping', 'FFI_SET_LOOPING_FAILED', _Calls.setLooping(_native, playerId, looping));
   }
 
   @override
   Future<void> play(int playerId) async {
-    await _tell(playerId, 'play', 'FFI_PLAY_FAILED', _Calls.play(playerId));
+    await _tell(playerId, 'play', 'FFI_PLAY_FAILED', _Calls.play(_native, playerId));
   }
 
   @override
@@ -260,18 +261,18 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   @override
   Future<void> pause(int playerId) async {
-    await _tell(playerId, 'pause', 'FFI_PAUSE_FAILED', _Calls.pause(playerId));
+    await _tell(playerId, 'pause', 'FFI_PAUSE_FAILED', _Calls.pause(_native, playerId));
   }
 
   @override
   Future<void> setVolume(int playerId, double volume) async {
-    await _tell(playerId, 'setVolume', 'FFI_SET_VOLUME_FAILED', _Calls.setVolume(playerId, volume));
+    await _tell(playerId, 'setVolume', 'FFI_SET_VOLUME_FAILED', _Calls.setVolume(_native, playerId, volume));
   }
 
   @override
   Future<void> setPlaybackSpeed(int playerId, double speed) async {
     assert(speed > 0);
-    await _tell(playerId, 'setPlaybackSpeed', 'FFI_SET_PLAYBACK_SPEED_FAILED', _Calls.setPlaybackSpeed(playerId, speed));
+    await _tell(playerId, 'setPlaybackSpeed', 'FFI_SET_PLAYBACK_SPEED_FAILED', _Calls.setPlaybackSpeed(_native, playerId, speed));
   }
 
   @override
@@ -296,7 +297,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   @override
   Future<List<VideoTrack>> getVideoTracks(int playerId) async {
-    final TrackMessage message = await _run(playerId, 'getTrackInfo', _Calls.getTrackInfo(playerId, 'video'));
+    final TrackMessage message = await _run(playerId, 'getTrackInfo', _Calls.getTrackInfo(_native, playerId, 'video'));
 
     final videoTracks = <VideoTrack>[];
     for (final Map<Object?, Object?>? trackMap in message.tracks) {
@@ -320,7 +321,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   @override
   Future<List<AudioTrack>> getAudioTracks(int playerId) async {
-    final TrackMessage message = await _run(playerId, 'getTrackInfo', _Calls.getTrackInfo(playerId, 'audio'));
+    final TrackMessage message = await _run(playerId, 'getTrackInfo', _Calls.getTrackInfo(_native, playerId, 'audio'));
 
     final audioTracks = <AudioTrack>[];
     for (final Map<Object?, Object?>? trackMap in message.tracks) {
@@ -344,7 +345,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   @override
   Future<List<TextTrack>> getTextTracks(int playerId) async {
-    final TrackMessage message = await _run(playerId, 'getTrackInfo', _Calls.getTrackInfo(playerId, 'text'));
+    final TrackMessage message = await _run(playerId, 'getTrackInfo', _Calls.getTrackInfo(_native, playerId, 'text'));
 
     final textTracks = <TextTrack>[];
     for (final Map<Object?, Object?>? trackMap in message.tracks) {
@@ -359,13 +360,13 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   @override
   Future<bool> setTrackSelection(int playerId, Track track) async {
-    await _tell(playerId, 'setTrackSelection', 'FFI_SET_TRACK_SELECTION_FAILED', _Calls.setTrackSelection(playerId, track.trackId, track.trackType.name));
+    await _tell(playerId, 'setTrackSelection', 'FFI_SET_TRACK_SELECTION_FAILED', _Calls.setTrackSelection(_native, playerId, track.trackId, track.trackType.name));
     return true;
   }
 
   @override
   Future<DurationRange> getDuration(int playerId) async {
-    final DurationMessage message = await _run(playerId, 'getDuration', _Calls.getDuration(playerId));
+    final DurationMessage message = await _run(playerId, 'getDuration', _Calls.getDuration(_native, playerId));
     return DurationRange(
       Duration(milliseconds: message.durationRange?[0] ?? 0),
       Duration(milliseconds: message.durationRange?[1] ?? 0),
@@ -386,7 +387,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   Future<int> _askPosition(int playerId) async {
     try {
-      return await _run(playerId, 'getPosition', _Calls.getPosition(playerId));
+      return await _run(playerId, 'getPosition', _Calls.getPosition(_native, playerId));
     } finally {
       _positions.remove(playerId)?.ignore();
     }
@@ -482,7 +483,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     int width,
     int height,
   ) async {
-    await _tell(playerId, 'setDisplayGeometry', 'FFI_SET_DISPLAY_GEOMETRY_FAILED', _Calls.setDisplayGeometry(playerId, x, y, width, height));
+    await _tell(playerId, 'setDisplayGeometry', 'FFI_SET_DISPLAY_GEOMETRY_FAILED', _Calls.setDisplayGeometry(_native, playerId, x, y, width, height));
   }
 
   @override
@@ -557,7 +558,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     _activeSeeks[playerId] = seek;
 
     try {
-      final int result = await _run(playerId, 'seekTo', _Calls.seekTo(playerId, position.inMilliseconds));
+      final int result = await _run(playerId, 'seekTo', _Calls.seekTo(_native, playerId, position.inMilliseconds));
       if (result != 0) {
         if (identical(_activeSeeks[playerId], seek)) {
           _activeSeeks.remove(playerId);
@@ -663,32 +664,30 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 /// The calls that a [PlayerLine] makes. Made here, because a function takes along everything that is around it where it
 /// is written, and the plugin itself cannot be sent to another isolate.
 abstract final class _Calls {
-  static VideoPlayerVideoholeFFIApi get _api => VideoPlayerVideoholeFFIApi();
-
-  static int Function() prepare(int id) =>
-      () => _api.prepare(id);
-  static int Function() play(int id) =>
-      () => _api.play(id);
-  static int Function() pause(int id) =>
-      () => _api.pause(id);
-  static int Function() seekTo(int id, int milliseconds) =>
-      () => _api.seekTo(id, milliseconds);
-  static int Function() getPosition(int id) =>
-      () => _api.getPosition(id);
-  static DurationMessage Function() getDuration(int id) =>
-      () => _api.duration(id);
-  static int Function() setVolume(int id, double volume) =>
-      () => _api.setVolume(id, volume);
-  static int Function() setPlaybackSpeed(int id, double speed) =>
-      () => _api.setPlaybackSpeed(id, speed);
-  static int Function() setLooping(int id, bool isLooping) =>
-      () => _api.setLooping(id, isLooping);
-  static int Function() setDisplayGeometry(int id, int x, int y, int width, int height) =>
-      () => _api.setDisplayGeometry(id, x, y, width, height);
-  static TrackMessage Function() getTrackInfo(int id, String type) =>
-      () => _api.getTrackInfo(id, type);
-  static int Function() setTrackSelection(int id, int trackId, String type) =>
-      () => _api.setTrackSelection(id, trackId, type);
-  static int Function() dispose(int id) =>
-      () => _api.dispose(id);
+  static int Function() prepare(NativePlayers native, int id) =>
+      () => native.prepare(id);
+  static int Function() play(NativePlayers native, int id) =>
+      () => native.play(id);
+  static int Function() pause(NativePlayers native, int id) =>
+      () => native.pause(id);
+  static int Function() seekTo(NativePlayers native, int id, int milliseconds) =>
+      () => native.seekTo(id, milliseconds);
+  static int Function() getPosition(NativePlayers native, int id) =>
+      () => native.getPosition(id);
+  static DurationMessage Function() getDuration(NativePlayers native, int id) =>
+      () => native.getDuration(id);
+  static int Function() setVolume(NativePlayers native, int id, double volume) =>
+      () => native.setVolume(id, volume);
+  static int Function() setPlaybackSpeed(NativePlayers native, int id, double speed) =>
+      () => native.setPlaybackSpeed(id, speed);
+  static int Function() setLooping(NativePlayers native, int id, bool isLooping) =>
+      () => native.setLooping(id, isLooping);
+  static int Function() setDisplayGeometry(NativePlayers native, int id, int x, int y, int width, int height) =>
+      () => native.setDisplayGeometry(id, x, y, width, height);
+  static TrackMessage Function() getTrackInfo(NativePlayers native, int id, String type) =>
+      () => native.getTrackInfo(id, type);
+  static int Function() setTrackSelection(NativePlayers native, int id, int trackId, String type) =>
+      () => native.setTrackSelection(id, trackId, type);
+  static int Function() dispose(NativePlayers native, int id) =>
+      () => native.dispose(id);
 }
