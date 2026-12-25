@@ -272,6 +272,14 @@ void main() {
       });
     }
 
+    test('a film gets better again once the server is done with it and says nothing more', () async {
+      final sut = newSut((second) => second < 40 || second > 150 ? 90 : 5, bitrate: 10, length: 1100);
+
+      await sut.watch(minutes: 7);
+
+      expect(sut.asked.skip(1), [3, 10]);
+    });
+
     test('nothing changes on a good line', () async {
       final sut = newSut((_) => 60, bitrate: 26);
 
