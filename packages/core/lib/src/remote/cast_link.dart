@@ -135,6 +135,9 @@ class CastLink implements RemoteLink {
   /// The server did not keep up with what was sent last, so the page gets [castLessBitrate] at most.
   bool _isLess = false;
 
+  /// Titles that the page has yet to begin, each as often as it was told to. It may not have heard all of that.
+  final _due = <String>[];
+
   /// A title that nobody wants any more, but that the page may still begin.
   String? _unwanted;
 
@@ -321,6 +324,7 @@ class CastLink implements RemoteLink {
       film
         ..since = null
         ..hasMoved = film.hasMoved || (place - film.from).abs() >= castMoved;
+      film.hasMoved ? _due.clear() : null;
       _onStep(CastStep.ready);
     } else {
       film.since ??= _steady();
@@ -331,12 +335,13 @@ class CastLink implements RemoteLink {
   /// The page has something new on.
   void _onBegun(String id) {
     final film = _film;
+    _due.remove(id);
     _played = _isOurs ? id : _played;
     if (id == _unwanted && _isOurs) {
       return unawaited(_ask(CastCommand.stop).onError<CastException>((_, _) {}));
     }
 
-    if (film != null && id == _items[film.index].id) {
+    if (film != null && film.isUnderway && id == _items[film.index].id) {
       film.takenAt = _steady();
       return;
     }
@@ -369,16 +374,15 @@ class CastLink implements RemoteLink {
       return;
     }
 
-    if (film.tries > 1 && !film.hasMoved && _playing.end != CastEnd.failed) {
-      // Told twice, it begins twice.
-      film
-        ..tries -= 1
-        ..takenAt = null;
+    final isBroken = _playing.end == CastEnd.failed;
+    if (!isBroken && film.hasMoved) {
+      _film = null;
       return;
     }
 
-    if (film.hasMoved && _playing.end != CastEnd.failed) {
-      _film = null;
+    if (!isBroken && _due.contains(_items[film.index].id)) {
+      // Told twice, it begins twice.
+      film.takenAt = null;
       return;
     }
 
@@ -391,6 +395,7 @@ class CastLink implements RemoteLink {
     }
 
     _film = null;
+    _due.clear();
     _onTrouble(trouble);
   }
 
@@ -499,7 +504,7 @@ class CastLink implements RemoteLink {
     try {
       await launch();
       await _until(() => _playing.hasSpoken, limit: castAgainInterval);
-      await _makeRoom();
+      await _makeRoom(film);
       // Something else may have been asked for meanwhile.
       if (_film == film) {
         _onSent(items);
@@ -517,8 +522,17 @@ class CastLink implements RemoteLink {
 
   /// Ends what is on. Without a moment to itself after that, the page lays what it shows with nothing on over the next
   /// film.
-  Future<void> _makeRoom() async {
+  Future<void> _makeRoom(_Film film) async {
     await _end();
+    await _settle();
+    if (_film == film && _playing.phase != CastPhase.idle) {
+      // Meanwhile it has begun with what it was told before.
+      await _end();
+      await _settle();
+    }
+  }
+
+  Future<void> _settle() async {
     if (_idleSince case final Duration since when _steady() - since < castSettle) {
       await Future<void>.delayed(since + castSettle - _steady());
     }
@@ -542,6 +556,7 @@ class CastLink implements RemoteLink {
     film
       ..tries += 1
       ..toldAt = _steady();
+    _due.add(item.id!);
     return _ask(CastCommand.play, {
       'items': [for (final item in _items) shortenForCast(item)],
       'startIndex': film.index,
@@ -655,8 +670,9 @@ class CastLink implements RemoteLink {
   /// Nobody wants to see any more what was on or should have been.
   void _withdraw() {
     final film = _film;
+    final id = film == null || film.isTaken ? null : _items[film.index].id;
     // The page may still be on its way to it, and hears no stop until it is there.
-    _unwanted = film == null || film.isTaken || film.toldAt == null ? null : _items[film.index].id;
+    _unwanted = _due.contains(id) ? id : null;
     _film = null;
   }
 
@@ -681,6 +697,7 @@ class CastLink implements RemoteLink {
       ..tries = 1
       ..toldAt = _steady();
     _index = index;
+    _due.add(_items[index].id!);
     _tell();
     _wait();
     await _ask(command);

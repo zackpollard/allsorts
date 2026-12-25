@@ -264,6 +264,37 @@ void main() {
       expect(ctx.page.isOn, isFalse);
     });
 
+    for (final (what, prepare) in <(String, Future<void> Function(CastContext ctx))>[
+      (
+        'the page has not heard every word',
+        (ctx) async {
+          ctx.newPage = () => ctx.makePage(deaf: 1);
+          await ctx.cast();
+          await ctx.play(['a'], wait: second * 12);
+        },
+      ),
+      (
+        'the page did not get it at first',
+        (ctx) async {
+          await ctx.cast();
+          ctx.isStreamless = true;
+          await ctx.play(['a'], wait: second * 12);
+          ctx.isStreamless = false;
+        },
+      ),
+    ]) {
+      check('that stops right away is a trouble at once, also when $what', (ctx) async {
+        await prepare(ctx);
+        ctx
+          ..page.stopsAtOnce = true
+          ..news.clear();
+
+        await ctx.play(['a']);
+
+        expect(ctx.news.last, 'stopped!');
+      });
+    }
+
     check('gives way to the one asked for after it', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], wait: Duration.zero);
@@ -519,6 +550,98 @@ void main() {
 
       expect(ctx.remote.position, greaterThanOrEqualTo(minute * 7));
       expect(ctx.page.place, greaterThanOrEqualTo(7 * 60));
+    });
+
+    group('pressed before the page has done the last', () {
+      Future<void> expectFine(CastContext ctx, String id, {Duration? from, int audio = 1, int subtitle = -1}) async {
+        await ctx.time.pass(second * 8);
+
+        expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+        expect(ctx.last!.step, CastStep.ready);
+        expect((ctx.page.itemId, ctx.page.state), (id, 'PLAYING'));
+        expect((ctx.page.stream!.audio, ctx.page.stream!.subtitle), (audio, subtitle));
+        expect(ctx.page.place, greaterThanOrEqualTo((from ?? Duration.zero).inSeconds));
+        expect(ctx.remote.item!.id, id);
+      }
+
+      for (final millis in [100, 300, 500, 700, 900, 1100]) {
+        final pause = Duration(milliseconds: millis);
+
+        check('jump $millis ms after the next title', (ctx) async {
+          await ctx.cast();
+          await ctx.play(['a', 'b']);
+          unawaited(ctx.remote.next());
+          await ctx.time.pass(pause);
+
+          unawaited(ctx.remote.seekTo(minute * 7));
+
+          await expectFine(ctx, 'b', from: minute * 7);
+          // Never over something else, as the page may lay "Ready to cast" on it then.
+          expect(ctx.told.skip(2), millis < 1000 ? ['Stop', 'PlayNow'] : ['Seek']);
+        });
+
+        check('choose subtitles $millis ms after the next title', (ctx) async {
+          await ctx.cast();
+          await ctx.play(['a', 'b']);
+          unawaited(ctx.remote.next());
+          await ctx.time.pass(pause);
+
+          unawaited(ctx.remote.selectSubtitle(3));
+
+          await expectFine(ctx, 'b', subtitle: 3);
+        });
+
+        for (final answer in [150, 400]) {
+          check('jump $millis ms after a film that a server needs $answer ms for', (ctx) async {
+            ctx.answerTime = Duration(milliseconds: answer);
+            await ctx.cast();
+            await ctx.play(['a'], wait: pause);
+
+            unawaited(ctx.remote.seekTo(minute * 7));
+
+            await expectFine(ctx, 'a', from: minute * 7);
+          });
+
+          check('choose subtitles ${millis + 1000} ms after a sound that a server needs $answer ms for', (ctx) async {
+            ctx.answerTime = Duration(milliseconds: answer);
+            await ctx.cast();
+            await ctx.play(['a']);
+            unawaited(ctx.remote.selectAudio(2));
+            await ctx.time.pass(pause + second);
+
+            unawaited(ctx.remote.selectSubtitle(3));
+
+            await expectFine(ctx, 'a', audio: 2, subtitle: 3);
+          });
+        }
+
+        check('stop $millis ms after the next title and a jump in it', (ctx) async {
+          await ctx.cast();
+          await ctx.play(['a', 'b']);
+          unawaited(ctx.remote.next());
+          await ctx.time.pass(const Duration(milliseconds: 100));
+          unawaited(ctx.remote.seekTo(minute * 7));
+          await ctx.time.pass(pause);
+
+          unawaited(ctx.remote.stop());
+          await ctx.time.pass(second * 10);
+
+          expect(ctx.page.isOn, isFalse);
+          expect(ctx.remote.item, isNull);
+          expect(ctx.news.last, 'ready');
+        });
+
+        check('play the same $millis ms after it was stopped on its way', (ctx) async {
+          await ctx.cast();
+          await ctx.play(['a'], wait: const Duration(milliseconds: 100));
+          unawaited(ctx.remote.stop());
+          await ctx.time.pass(pause);
+
+          await ctx.play(['a'], from: minute * 5, wait: Duration.zero);
+
+          await expectFine(ctx, 'a', from: minute * 5);
+        });
+      }
     });
 
     check('are those that the page has', (ctx) async {
