@@ -265,6 +265,28 @@ Films, series and channels are in the tree as sound (`MediaVideos`). `asSound` m
 
 On this PC, from a Jellyfin with 20,000 songs, 490 songs of 50 albums are here after 4.6 s, and the app knows them again within 0.3 s of a start. A film of 93 MB breaks off in the middle, goes on from there with a new app, and is the same byte for byte.
 
+### Downloads on a phone
+
+`TitleKeeping` is what a system has to have for that: folders, a `Fetcher`, and a way to go on without a page. It is null on TVs and computers, and nothing of downloads is made there, not even an object. `DownloadKeeper` stands between it and `Downloads`, whoever is watching. It says how far everything is once a second at the most, tells what a server has missed, and looks every five seconds for one that is away while somebody looks at the app.
+
+- **Nothing comes before the first page.** What is here is read a second after the start. Only for somebody who has something here is the server looked for first, for a second at the most, and when it is not there, the folder is read at once. The store knows whether they have (`has_downloads`), because the folder would have to be read for that.
+- **Dart fetches, Android only lets it.** The same `PlainFetcher` runs everywhere, and `Titles.kt` keeps the program for it. That leaves one set of rules for breaks, for room and for copies. Android's own `DownloadManager` could not make those copies, and its files would not be ours.
+- **How long a program may go on is another thing on each Android:**
+
+| Android | What keeps it | What brings it back |
+| --- | --- | --- |
+| 14 and later | A [job that somebody has started](https://developer.android.com/develop/background-work/background-tasks/uidt) (`setUserInitiated`). It has no limit in time | The same job, also after a restart |
+| 12 and 13 | A service in front (`dataSync`) | An ordinary job. A service in front may not begin without a page there, so that one goes on for the ten minutes of a job at a time |
+| Before | The same service | The same job, with the service |
+
+- A job that somebody has started may only be made while they look. What was made otherwise, such as after a restart, takes the ordinary way until the page is there again. Telling Android of a job once more ends the one that runs, so that is only done for another kind of network.
+- **Two jobs tell a server what it has missed.** Android keeps an ordinary job back for hours on mobile data and on battery, even one for any network. A quick one (`setExpedited`) runs with the first network. But it may not be tried again later: one with a delay is written down, and thrown away when the phone starts (`An expedited job cannot have a time delay`). So the quick one is tried once, and when the server does not answer then, a patient one takes over.
+- **Nobody waits for a server that is away.** A list by the server says so in place of what it would have, and comes again by `session.changes` once it is back.
+- **Two people with a PIN and one phone:** the line of the phone is seen by everybody, so it has titles only for people without a PIN.
+- **Names are drawn smaller before they are cut off** (`FittedLine`), down to about two thirds, where a line cannot be two. At twice the size of text, "On this phone" was "On this…".
+
+Measured on emulators (2 GB of memory, a server on this PC): a film of 2 GB came whole with the app swiped away, plane mode in its middle, and a restart. A favourite marked in plane mode was told 1.6 s after there was a network again, over Wi-Fi and over mobile data, and the program was gone afterwards. On Android 11 that took 1.7 s, also after a restart.
+
 ### The icon of the app
 
 `tool/icon.json` has its shape, its six sets of colours and the name as a path, and nothing else has them. `tool/make_icons.py` makes every file from that: the drawings of Android, the layers for Apple, the pictures for Windows, Linux, macOS and Samsung, `docs/icon.svg`, and `app_icon.dart` for the app itself. `tool/check.sh` compares them all. Pictures are not drawn again for that, because two versions of a program never draw exactly the same. Each has a line in it instead with the checksum of what it was made from.

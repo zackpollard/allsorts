@@ -50,7 +50,7 @@ The column for phones is that of Android, tried on emulated ones. An iPhone and 
 | 4K and the kind of HDR on the page of a title | Yes | Yes |
 | Media information, refreshing, deleting, splitting versions | Yes | Yes, also joining files as versions of one title |
 | Editing metadata and pictures, identifying | No, administration | In the browser, with a way there from the menu of a title |
-| Downloading, sharing | No, of no use on a TV | Downloads are being built. Sharing: no, the official app for Android has it neither |
+| Downloading, sharing | No, of no use on a TV | Downloads: yes, on Android. Sharing: no, the official app for Android has it neither |
 
 ## Beyond the library
 
@@ -114,7 +114,7 @@ The official app has none of this. It needs Seerr beside the server.
 | The app itself on the screen of a car | No | Yes, a picture only while it is parked |
 | Chromecast | Only in the version from Google Play | Yes, without any of Google's code |
 | What another device plays, on the lock screen | Yes | Yes |
-| Downloads, and the app without its server | Films and episodes play in the app, all else in others. What was watched is not told | Being built: the rules are there, the pages are not |
+| Downloads, and the app without its server | Films and episodes play in the app, all else in others. What was watched is not told | Yes, on Android: everything plays in the app, also in the car, and what was watched is told without opening it. Not yet on an iPhone |
 | Pages about a title elsewhere, such as IMDb | Yes | Yes |
 
 What the official app has on a phone and Everyfin leaves out:

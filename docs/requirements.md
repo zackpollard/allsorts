@@ -508,10 +508,39 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - Where someone stopped, what they have watched and what they marked as a favourite is written down here at once, and shown everywhere on this device. The server hears of it at once when it is there, and otherwise as soon as it is back, with the day and time it happened.
 - When the same title was watched elsewhere meanwhile, the later one holds, in both directions. A clock of the device that is wrong changes nothing about that.
 - A film or episode that was watched before and is only looked at stays watched.
+- On a phone it is told without anybody opening the app, see OFF-4.
 - None of it is lost when the app is ended, the device is started again or the title is taken away before the server is back.
 - A server that says nothing for a second counts as away for what is here. Nobody has to choose between "online" and "offline".
 
 **Check:** switch the network off, watch half of a film, a whole episode and mark a song. End the app, start it, and switch the network on: a TV goes on at the same place, and the dashboard has the right times. Switch it off again, watch a quarter of a film here, then half of it on a TV, and switch it on: both go on in the middle. Do it the other way round. Set the clock of the device back by a day and do it once more.
+
+### OFF-3: On this phone
+
+- "Download" is on the page and in the menu of everything that can be taken along, and for several titles that were chosen in a list. Where nothing is to be chosen, one tap is all, and a line says that it is on its way. Otherwise a sheet comes first, with the versions of a film and their size, the sound where there are several, whether it may only come over Wi-Fi, what the server makes of it, and how much is free. It also comes when something will be missing, when there is no room, and on mobile data.
+- A series that is chosen among others means the next three episodes of it, and the sheet says so.
+- **On this phone** (On this tablet) is behind the picture of whoever is watching. As soon as they have something here, it is also a line above the libraries and a place that the search can look in. It shows how much room is left and what these downloads take of it, what is on its way, films and series, and music and books, each with its size.
+- What is on its way has a line that fills up, how much there is of it, and how long it still takes. When it waits, it says for what: Wi-Fi, a network, the server, its turn, room, or the card. Beside it is one button, to have it wait or go on, or to take away what will not come. Its menu lets it come over mobile data after all, or only over Wi-Fi again, for this one alone.
+- An episode or a song that is here has a small sign in its list, which a screen reader says too. On the page of a title, a season, an album and a playlist, and in the menu, the button says whether it is on its way or here, and then takes it away again.
+- "Remove what you've watched" has the size that it frees. By itself that only happens when somebody has switched it on, only for what was watched since it was taken along, and never while something plays.
+- Among the settings: mobile data, off until somebody wants it, where files go when there is a card, what was watched, and removing everything. Files that were on another place stay there and play from there.
+- When the card is taken out, the list stays, says that it waits for the card, and goes on once it is back. Nothing is fetched anew in the meantime.
+- It goes on when the app is put away, swiped away or ended by the phone, and after the phone was started again. A line of the phone shows what comes and how far it is, with "Pause". Pressing it opens On this phone. The phone is asked whether that line may be shown at the first download, and a no changes nothing else.
+- What somebody with a PIN takes along nobody else gets to see: not on this page, not in the search, and that line has only their number in it.
+- There is none of this on TVs and computers.
+
+**Check:** on a phone, take a film with two versions, a season, an album and a playlist along. Swipe the app away and look at the line of the phone, press "Pause" there, and press the line. Go on, switch to plane mode in the middle and back, and start the phone again in the middle. Turn Wi-Fi off: everything waits, except what was allowed to come. Choose the card, take a season along, and take the card out in the middle. Fill the phone up. Do it as somebody with a PIN, and then look for a trace of it as somebody else. Hold a series and two films, and take them along together. Look at everything on a small phone, one on its side and a tablet, in large texts and with a screen reader.
+
+### OFF-4: without the server
+
+- Whoever has something here sees the first page of the app within a second, whether the server is there or not. It is On this phone when the server is not.
+- "No connection to …" stands at the top of the places, above what is still here. A press on it tries again. The other places say in a sentence that they need the server, instead of waiting for it. What somebody had open before stays.
+- The search finds what is here, and says that it looks only there.
+- Everything here plays as it always does: on the page of a title, in the queue, as a mix, from the lock screen and in the car, where On this phone comes first then. Its pages have their texts and pictures.
+- The app sees by itself that the server is back, within five seconds, also when nobody presses anything, and everything is as before. A page that somebody is reading does not go away.
+- When a film was watched meanwhile, or something marked, its page says "Your server hears of this once it can be reached". That goes once the server has it. **Nobody has to open the app for that:** the phone tells the server as soon as it has any network, also over mobile data, because it is so little. When the server does not answer then, it tries again after ten minutes, and then after ten minutes more each time, also after a restart of the phone. When everything is told, the app is ended again.
+- Whoever has nothing here sees what they always saw.
+
+**Check:** put the phone into plane mode and end the app. Open it: the first page is there within a second, and a film from it plays. Mark another as a favourite and go to its page. Swipe the app away and end plane mode, on mobile data and without the charger: within a few seconds the film is a favourite in a browser, with the app still closed. Do the same with the server switched off, start the phone again, and switch the server on after a quarter of an hour: it is told within half an hour more. With the app open, unplug the server and plug it in again without touching the phone. Start the car without the server and play an album from it.
 
 ## People
 
