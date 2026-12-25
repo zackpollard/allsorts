@@ -12,6 +12,7 @@ import 'package:client/screens/music/song_list.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -214,6 +215,26 @@ void main() {
         await ctx.finish();
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('plays from the song that the keys are on with the play key, which then belongs to the music', (
+      tester,
+    ) async {
+      final ctx = await _open(tester, newAlbum(1), edges: EdgeInsets.zero);
+      ctx.services.hands!.useKeys();
+      await ctx.settle();
+      await ctx.press([down, down, down]);
+      expect(focusedSong(tester), 'Song 2');
+
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+      expect(ctx.session.music.song.value?.id, 's2');
+      expect(ctx.playing.log, isNot(contains('pause')));
+      expect(ctx.session.music.isOn, isTrue);
+      await ctx.press([LogicalKeyboardKey.mediaPlayPause]);
+
+      expect(ctx.session.music.isOn, isFalse);
+      expect(ctx.session.music.song.value?.id, 's2');
+      await ctx.finish();
     });
 
     for (final (name, upright) in const [('phone', _phone), ('tablet', Size(820, 1180))]) {

@@ -82,10 +82,11 @@ class _SongLine extends StatelessWidget {
         onHold: onHold,
         // While music plays, the key belongs to that.
         onPlay: () {
-          if (player.isIdle) {
+          final isFree = player.isIdle;
+          if (isFree) {
             onSelect();
           }
-          return player.isIdle;
+          return isFree;
         },
         builder: (context, {required isFocused}) => SongRow(
           song: song,
