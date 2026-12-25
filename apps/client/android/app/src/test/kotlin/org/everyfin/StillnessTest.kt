@@ -110,6 +110,36 @@ class StillnessTest {
     }
 
     @Test
+    fun `has not moved where it lies still from the start`() {
+        lie(30.0)
+
+        assertFalse(sut.hasMoved)
+    }
+
+    @Test
+    fun `has moved after a road, though it was never still before`() {
+        lie(10.0, swing(1.0, perSecond = 1.5))
+        lie(9.0)
+
+        assertTrue(sut.isStill)
+        assertTrue(sut.hasMoved)
+    }
+
+    @Test
+    fun `has moved once it set off, and for all that nobody knows after a silence`() {
+        lie(9.0)
+        lie(5.0) { 1.0 }
+        assertTrue(sut.hasMoved)
+
+        val other = Stillness()
+        repeat(3 * RATE) { other.feel(Pull(0f, 0f, EARTH), pass()) }
+        now += 5_000_000_000L
+        repeat(9 * RATE) { other.feel(Pull(0f, 0f, EARTH), pass()) }
+        assertTrue(other.isStill)
+        assertTrue(other.hasMoved)
+    }
+
+    @Test
     fun `knows nothing after a silence`() {
         lie(9.0)
         now += 1_500_000_000L

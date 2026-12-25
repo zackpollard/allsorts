@@ -144,7 +144,7 @@ class AndroidPlatform implements ClientPlatform {
   late final SmallWindow? smallWindow = _hand != null && _facts.hasSmallWindow ? AndroidSmallWindow() : null;
 
   @override
-  Observable<CarState>? get car => _car?.state;
+  Car? get car => _car;
 
   @override
   AppMenus? get menus => null;

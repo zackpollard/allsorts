@@ -190,7 +190,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
   }
 
   Widget _whenParked(Widget child) => switch (_services.platform.car) {
-    final Observable<CarState> car => ParkedGate(car: car, child: child),
+    final Car car => ParkedGate(car: car.state, child: child),
     null => child,
   };
 

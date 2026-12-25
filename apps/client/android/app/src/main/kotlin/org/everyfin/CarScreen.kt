@@ -15,19 +15,6 @@ private const val CONNECTION_STATE = "CarConnectionState"
 private const val NOT_CONNECTED = 0
 
 /**
- * What a phone knows of the car on whose screen it shows the app. Android Auto does so while that is parked and takes the app out of
- * sight once it is not, but never says why. So the [isSeen] page is one half, and that the phone [isStill] is the other. After it
- * [hasMoved] in front of everybody's eyes the car may as well wait at a light.
- */
-fun readCarScreen(isThere: Boolean, isSeen: Boolean, isStill: Boolean, hasMoved: Boolean) = when {
-    !isThere -> CarState.AWAY
-    !isSeen -> CarState.UNKNOWN
-    !isStill -> CarState.MOVING
-    hasMoved -> CarState.STILL
-    else -> CarState.PARKED
-}
-
-/**
  * The screen of a car that a phone brings this app to, with Android Auto. On a phone without one this only looks which screen the page
  * is on, and [onPlace] hears whenever that is in a car or no longer. [onPicture] hears before Dart does whether anybody may see a
  * picture. The names are those of `android_car.dart`.
@@ -40,6 +27,7 @@ class CarScreen(
     private val onPicture: (maySee: Boolean) -> Unit,
 ) : CarNews {
     private val channel = MethodChannel(messenger, "client/car")
+    private val stay = CarStay()
     private val main = Handler(Looper.getMainLooper())
     private val stillness = StillnessWatch(app, ::onStillness)
     private val displays = app.getSystemService(DisplayManager::class.java)
@@ -51,6 +39,7 @@ class CarScreen(
         override fun onDisplayRemoved(id: Int) {
             if (id == place) {
                 isGone = true
+                stay.leave()
                 renew()
             }
         }
@@ -62,11 +51,23 @@ class CarScreen(
 
     /** Whether that screen is no more. The page may be over by then, or lie on the phone where nobody sees it. */
     private var isGone = false
-    private var hasMoved = false
 
     override var state = CarState.AWAY
         private set
     override val takesPage get() = front.isInCar
+
+    init {
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "ask" -> {
+                    stay.ask()
+                    renew()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
 
     override fun onChange() {
         if (isSeen) {
@@ -79,6 +80,7 @@ class CarScreen(
         if (isSeen && (isGone || front.screen.displayId != place)) {
             move(front.screen.displayId)
         }
+        stay.see(isSeen)
         renew()
     }
 
@@ -86,6 +88,7 @@ class CarScreen(
         displays.unregisterDisplayListener(goings)
         place = to
         isGone = false
+        stillness.isOn = false
         // Any other screen counts as that of a car until Android Auto has said that it has none.
         settle(isInCar = to != Display.DEFAULT_DISPLAY)
         if (front.isInCar) {
@@ -104,6 +107,7 @@ class CarScreen(
     }
 
     private fun settle(isInCar: Boolean) {
+        if (isInCar) stay.arrive() else stay.leave()
         if (isInCar != front.isInCar) {
             front.isInCar = isInCar
             onPlace()
@@ -123,17 +127,13 @@ class CarScreen(
     }
 
     private fun onStillness() {
-        hasMoved = hasMoved || !stillness.isStill
+        stay.feel(stillness.isStill, stillness.hasMoved)
         renew()
     }
 
     private fun renew() {
-        val isThere = front.isInCar && !isGone
-        if (!isThere || !isSeen) {
-            hasMoved = false
-        }
-        stillness.isOn = isThere && isSeen
-        val next = readCarScreen(isThere, isSeen, stillness.isStill, hasMoved)
+        stillness.isOn = stay.isWatched
+        val next = stay.state
         if (next == state) {
             return
         }
@@ -144,6 +144,7 @@ class CarScreen(
     }
 
     override fun close() {
+        channel.setMethodCallHandler(null)
         stillness.isOn = false
         displays.unregisterDisplayListener(goings)
     }

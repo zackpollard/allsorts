@@ -1,5 +1,6 @@
 import 'package:client/components/way_back.dart';
 import 'package:client/i18n.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/photos/day_grid.dart';
 import 'package:client/screens/photos/photo_controls.dart';
 import 'package:client/screens/photos/photo_grid.dart';
@@ -54,8 +55,10 @@ void main() {
     EdgeInsets edges = _edges,
     double textScale = 1,
     Map<String, Object?> extra = const {},
+    CarState? car,
   }) async {
     final ctx = TestContext(tester, {...(server ?? _Album()).answers, ...extra})..servePictures();
+    ctx.platform.car = car == null ? null : FakeCar(car);
     await ctx.start(phone: phone, edges: edges, textScale: textScale);
     await ctx.openPlace('Photos');
     await ctx.settlePictures();
@@ -511,6 +514,24 @@ void main() {
       await tap(ctx, tester.getCenter(find.bySemanticsLabel(t('pause'))));
       await ctx.settle(const Duration(seconds: 20));
       expect(pages(tester).single, isIn(['Photo 2', 'Photo 3']));
+      await ctx.finish();
+    });
+
+    testWidgets('that is a video of a slideshow is only heard where a car may wait at a light', (tester) async {
+      final ctx = await openAlbum(
+        tester,
+        server: _Album(videos: const {1}),
+        car: CarState.moving,
+      );
+      ctx.platform.car!.state.value = CarState.still;
+      final isSound = <bool>{};
+      ctx.session.player.state.listen((now) => isSound.addAll([?now.item?.isSoundAlone]));
+
+      await ctx.fingers.tap(tester.getCenter(find.bySemanticsLabel(t('slideshow'))));
+      await ctx.settlePictures();
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(isSound, {true});
       await ctx.finish();
     });
 

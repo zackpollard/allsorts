@@ -38,11 +38,21 @@ enum CarState {
   /// The phone has moved, or did not lie still for long enough yet.
   moving,
 
-  /// The phone has moved and lies still again. The car can be parked or wait at a light.
+  /// The phone lies still, but has moved before, or the car has shown something else meanwhile. It can be parked or wait at a
+  /// light, so there is no picture until somebody asks for it, see [Car.ask].
   still;
 
   /// Whether the app is on the screen of a car.
   bool get isInCar => this != away;
+}
+
+/// The car on whose screen the app is, or may be brought to.
+abstract interface class Car {
+  Observable<CarState> get state;
+
+  /// Somebody wants to see the picture where nobody can tell whether the car is parked. That counts as their word that it is,
+  /// for as long as nothing moves.
+  void ask();
 }
 
 /// What Back does on the first page.
@@ -267,8 +277,8 @@ abstract interface class ClientPlatform {
   /// Null where the device has none.
   SmallWindow? get smallWindow;
 
-  /// The car whose screen the app is on, or may be brought to. Null where no car can have it.
-  Observable<CarState>? get car;
+  /// Null where no car can have the app.
+  Car? get car;
 
   /// Null where the app has none outside of its window.
   AppMenus? get menus;

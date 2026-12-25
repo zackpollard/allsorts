@@ -13,7 +13,7 @@ enum class CarState {
     val word = name.lowercase()
 
     /** Whether anybody may see a picture that moves. As long as nobody knows, there is none. */
-    val maySee get() = this == AWAY || this == PARKED || this == STILL
+    val maySee get() = this == AWAY || this == PARKED
 }
 
 /** Who finds that out. */

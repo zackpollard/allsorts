@@ -128,7 +128,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       _player.isUnnoted.listen((_) => _refresh()),
       _player.playback.state.listen((_) => _refresh()),
       _player.playback.notices.listen(_onNotice).cancel,
-      if (_services.platform.car case final Observable<CarState> car) car.listen((_) => _refresh()),
+      if (_services.platform.car?.state case final Observable<CarState> car) car.listen((_) => _refresh()),
       _services.idle.protect(musicRestDelay),
     ];
   }
@@ -218,7 +218,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     if (_hasChapters)
       TransportButton(label: t('chapters'), icon: AppIcons.chapters, onSelect: () => unawaited(chooseChapter(context))),
     // What somebody has listened to in a car, once they are out of it or parked.
-    if (_player.canWatch) TransportButton(label: t('watch'), icon: AppIcons.movie, onSelect: _player.watch),
+    if (_session.canAskForPicture)
+      TransportButton(label: t('watch'), icon: AppIcons.movie, onSelect: _session.askForPicture),
     TransportButton(label: t('queue'), icon: AppIcons.queue, isOn: _hasQueue, onSelect: _toggleQueue),
     if (_isSong) _shuffleButton,
     ..._middleButtons,
@@ -264,8 +265,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         isFaint: !_hasLyrics,
         onSelect: _hasLyrics ? _toggleLyrics : () {},
       ),
-    if (_player.canWatch)
-      RowAction(isIconOnly: isIconOnly, label: t('watch'), icon: AppIcons.movie, onSelect: _player.watch),
+    if (_session.canAskForPicture)
+      RowAction(isIconOnly: isIconOnly, label: t('watch'), icon: AppIcons.movie, onSelect: _session.askForPicture),
     if (_hasChapters)
       RowAction(
         isIconOnly: isIconOnly,
@@ -574,10 +575,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   };
 
   /// What went wrong, or how there is a picture.
-  PlayingNote? get _note => switch (_services.platform.car?.value) {
+  PlayingNote? get _note => switch (_services.platform.car?.state.value) {
     _ when _music.hasFailed => (text: describeMusicFailure(_session), sign: AppIcons.error),
     CarState.moving when _song.isSoundAlone => (text: t('car_moves'), sign: AppIcons.movie),
-    CarState.still || CarState.parked when _player.canWatch => (text: t('car_still'), sign: AppIcons.movie),
+    CarState.still || CarState.parked when _session.canAskForPicture => (text: t('car_still'), sign: AppIcons.movie),
     _ => null,
   };
 

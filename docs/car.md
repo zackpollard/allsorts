@@ -51,7 +51,7 @@ It takes a phone with Android 15 or newer and a computer:
 4. While the car is parked, look for "Everyfin video" among the apps on its screen. "Everyfin" beside it is what was there before: lists and sound. If it is not there, look under "Customize launcher" in the settings of Android Auto.
 5. If it is not there either: some people say that newer versions of Android Auto want an app that came from Google's store. Install it once more with `adb install -r -i com.android.vending everyfin-car.apk`, which writes that down, and plug the phone in anew. Whether that is needed is not certain.
 
-Put the phone where it lies still: in the tray, not in your hand or your pocket. The picture comes eight seconds after nothing has moved any more. Until then, and whenever the phone moves, there is only the sound. That is how Everyfin makes sure that nobody sees a film while the car drives, because Android Auto does not tell it whether it does. After the phone has moved, touch the sign for "Watch" to have the picture back, and do that only when the car is parked.
+Put the phone where it lies still: in the tray, not in your hand or your pocket. The picture comes eight seconds after nothing has moved any more. Until then, and whenever the phone moves, there is only the sound. That is how Everyfin makes sure that nobody sees a film while the car drives, because Android Auto does not tell it whether it does. After the phone has moved, or after a look at something else on the car's screen, touch the sign for "Watch" to have the picture back, and do that only when the car is parked.
 
 This file does not look for new versions. Make and install the next one the same way. To go back to the usual Everyfin, install its file over this one.
 

@@ -265,6 +265,17 @@ class FakePictures implements PictureStore {
   Future<void> removeServer(String serverId) async => removed.add(serverId);
 }
 
+/// A car that believes everybody who asks.
+class FakeCar implements Car {
+  FakeCar(CarState state) : state = Observable(state);
+
+  @override
+  final Observable<CarState> state;
+
+  @override
+  void ask() => state.value = state.value == CarState.still ? CarState.parked : state.value;
+}
+
 /// Opens nothing, but remembers what it was asked for.
 class FakeApps implements OtherApps {
   final opened = <Uri>[];
@@ -616,7 +627,7 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   FakeTreeHost? mediaTree;
 
   @override
-  Observable<CarState>? car;
+  FakeCar? car;
 
   @override
   Observable<bool>? hasSoundOutput;

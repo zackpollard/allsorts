@@ -417,6 +417,18 @@ class Session {
     return true;
   }
 
+  Car? get _car => _services.platform.car;
+
+  /// Whether what is only heard has a picture that somebody may ask for.
+  bool get canAskForPicture =>
+      player.canWatch || _car?.state.value == CarState.still && (player.state.value.item?.isSoundAlone ?? false);
+
+  /// Goes on with that picture, and so does all that follows.
+  void askForPicture() {
+    _car?.ask();
+    player.watch();
+  }
+
   /// What was left halfway when the device ended the app. Null where it does not say that it did.
   late final Comeback? comeback = _services.platform.isComingBack == null
       ? null

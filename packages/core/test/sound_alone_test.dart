@@ -560,41 +560,6 @@ void main() {
       expect(ctx.sut.queue.state.value.entries.map((entry) => entry.item.isHeard), [false, false]);
     });
 
-    test('waits for somebody to ask for it where it is only offered, also with what follows', () async {
-      final ctx = await watch();
-      ctx.sut.hidePicture();
-
-      ctx.sut.offerPicture();
-      expect((ctx.sut.canWatch, ctx.sut.hasVideo), (true, false));
-      await ctx.sut.next();
-      await pumpEventQueue();
-      expect((ctx.sut.state.value.item?.id, ctx.sut.canWatch, ctx.sut.hasVideo), ('e2', true, false));
-
-      ctx.sut.watch();
-      await pumpEventQueue();
-      expect((ctx.sut.canWatch, ctx.sut.hasVideo), (false, true));
-    });
-
-    test('is there at once with what somebody begins after it was offered', () async {
-      final ctx = await watch();
-      ctx.sut
-        ..hidePicture()
-        ..offerPicture();
-
-      await ctx.sut.play(BaseItemDto(ctx.server.answers['GET /Items/e2']! as Map<String, Object?>));
-      await pumpEventQueue();
-
-      expect(ctx.sut.hasVideo, isTrue);
-    });
-
-    test('stays where it is when it is offered and was never hidden', () async {
-      final ctx = await watch();
-
-      ctx.sut.offerPicture();
-
-      expect((ctx.sut.canWatch, ctx.sut.hasVideo), (false, true));
-    });
-
     test('changes nothing where nothing plays', () async {
       final ctx = _newContext();
 

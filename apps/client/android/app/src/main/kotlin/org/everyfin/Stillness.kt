@@ -71,6 +71,10 @@ class Stillness {
 
     val isStill get() = rest != null
 
+    /** Whether it was not still at some time since the start, or nobody knows. A start is what comes before the first eight seconds. */
+    var hasMoved = false
+        private set
+
     fun feel(pull: Pull, atNs: Long) {
         if (atNs - lastNs > SILENCE_MS * 1_000_000) {
             forget()
@@ -95,6 +99,7 @@ class Stillness {
     }
 
     private fun wake() {
+        hasMoved = hasMoved || isStill || steps.isNotEmpty()
         rest = null
         steps.clear()
         isFar.clear()
@@ -117,6 +122,8 @@ class Stillness {
         val middle = steps.reduce(Pull::plus) * (1f / steps.size)
         if (steps.all { (it - middle).size < STILL }) {
             rest = middle
+        } else {
+            hasMoved = true
         }
         steps.removeFirst()
     }
@@ -135,11 +142,11 @@ class Stillness {
     }
 }
 
-/** Asks the phone itself while [isOn], and says when that is still or no longer. It needs no permission. */
+/** Asks the phone itself while [isOn], and says when that is still or no longer. Each time begins anew. It needs no permission. */
 class StillnessWatch(app: Context, private val onChange: () -> Unit) : SensorEventListener {
     private val main = Handler(Looper.getMainLooper())
-    private val stillness = Stillness()
-    private val silence = Runnable { change(stillness::forget) }
+    private var stillness = Stillness()
+    private val silence = Runnable { change { stillness.forget() } }
 
     /** The screen of a car can count as a device of its own, with other sensors or none, and Android then has all of the app ask that. */
     private val sensors by lazy {
@@ -148,6 +155,7 @@ class StillnessWatch(app: Context, private val onChange: () -> Unit) : SensorEve
     }
 
     val isStill get() = stillness.isStill
+    val hasMoved get() = stillness.hasMoved
 
     var isOn = false
         set(value) {
@@ -156,7 +164,7 @@ class StillnessWatch(app: Context, private val onChange: () -> Unit) : SensorEve
             }
 
             field = value
-            stillness.forget()
+            stillness = Stillness()
             main.removeCallbacks(silence)
             if (value) {
                 // A phone without one is never still.

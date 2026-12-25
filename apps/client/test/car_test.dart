@@ -50,18 +50,18 @@ extension on TestContext {
     platform
       ..takeInHand(const Size(1408, 792))
       ..whileHidden = WhileHidden.music
-      ..car = Observable(car);
+      ..car = FakeCar(car);
     await start();
   }
 
   Future<void> drive() async {
-    platform.car!.value = CarState.driving;
+    platform.car!.state.value = CarState.driving;
     hideApp(tester);
     await settle();
   }
 
   Future<void> park() async {
-    platform.car!.value = CarState.parked;
+    platform.car!.state.value = CarState.parked;
     showApp(tester);
     await settle();
   }
@@ -97,7 +97,7 @@ void main() {
     await ctx.startInCar();
     await ctx.play(_film);
 
-    ctx.platform.car!.value = CarState.driving;
+    ctx.platform.car!.state.value = CarState.driving;
     await ctx.settle();
 
     expect(find.text('Everyfin is back on this screen once you have parked'), findsOneWidget);
@@ -106,7 +106,7 @@ void main() {
     expect(find.byType(NowPlayingScreen, skipOffstage: false), findsOneWidget);
     expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
 
-    ctx.platform.car!.value = CarState.parked;
+    ctx.platform.car!.state.value = CarState.parked;
     await ctx.settle();
     expect(find.byType(ParkedGate), findsOneWidget);
     expect(find.textContaining('once you have parked'), findsNothing);
@@ -118,7 +118,7 @@ void main() {
     final ctx = _newContext(tester);
     await ctx.startInCar();
     await ctx.play(_film);
-    ctx.platform.car!.value = CarState.driving;
+    ctx.platform.car!.state.value = CarState.driving;
     await ctx.settle();
 
     await ctx.press([select]);
@@ -137,7 +137,7 @@ void main() {
     expect(_video, findsNothing);
     expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
 
-    ctx.platform.car!.value = CarState.parked;
+    ctx.platform.car!.state.value = CarState.parked;
     await ctx.settle();
     expect(_video, findsOneWidget);
     await ctx.finish();
@@ -149,7 +149,7 @@ void main() {
     await ctx.play(_film);
     await ctx.drive();
 
-    ctx.platform.car!.value = CarState.parked;
+    ctx.platform.car!.state.value = CarState.parked;
     await ctx.settle();
     expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
 
@@ -168,7 +168,7 @@ void main() {
     hideApp(tester);
     await ctx.settle();
 
-    ctx.platform.car!.value = CarState.driving;
+    ctx.platform.car!.state.value = CarState.driving;
     await ctx.settle();
     expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.paused, false));
 
@@ -191,7 +191,7 @@ void main() {
     await ctx.settle();
     expect(find.byIcon(AppIcons.movie), findsNothing);
 
-    ctx.platform.car!.value = CarState.parked;
+    ctx.platform.car!.state.value = CarState.parked;
     await ctx.settle();
     expect(_listening, findsOneWidget);
     expect(find.text(_ready), findsOneWidget);
@@ -217,14 +217,14 @@ void main() {
       final ctx = await watch(tester, CarState.away);
       expect(_video, findsOneWidget);
 
-      ctx.platform.car!.value = CarState.unknown;
+      ctx.platform.car!.state.value = CarState.unknown;
       await ctx.settle();
-      ctx.platform.car!.value = CarState.moving;
+      ctx.platform.car!.state.value = CarState.moving;
       await ctx.settle();
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
       expect(find.text(moves), findsOneWidget);
 
-      ctx.platform.car!.value = CarState.parked;
+      ctx.platform.car!.state.value = CarState.parked;
       await ctx.settle();
       expect(_video, findsOneWidget);
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
@@ -234,13 +234,13 @@ void main() {
     testWidgets('has no picture once it moves, says why, and has it back when somebody asks', (tester) async {
       final ctx = await watch(tester);
 
-      ctx.platform.car!.value = CarState.moving;
+      ctx.platform.car!.state.value = CarState.moving;
       await ctx.settle();
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
       expect(find.text(moves), findsOneWidget);
       expect(find.byIcon(AppIcons.movie), findsOneWidget, reason: 'that of the sentence, and no button');
 
-      ctx.platform.car!.value = CarState.still;
+      ctx.platform.car!.state.value = CarState.still;
       await ctx.settle();
       expect(_listening, findsOneWidget);
       expect(find.text(moves), findsNothing);
@@ -251,6 +251,45 @@ void main() {
       await ctx.settle();
       expect(_video, findsOneWidget);
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+      await ctx.finish();
+    });
+
+    for (final (who, how) in [
+      ('the app', (TestContext ctx) => unawaited(ctx.session.player.play(BaseItemDto(_film)))),
+      (
+        'a group',
+        (TestContext ctx) => ctx.session.player
+          ..queue.adopt([QueueEntry(id: 'theirs', item: BaseItemDto(_film))], index: 0)
+          ..goTo(ctx.session.player.queue.state.value.current),
+      ),
+    ]) {
+      testWidgets('has no picture either with what $who goes on to before somebody asks', (tester) async {
+        final ctx = await watch(tester);
+        ctx.platform.car!.state.value = CarState.moving;
+        await ctx.settle();
+        ctx.platform.car!.state.value = CarState.still;
+        await ctx.settle();
+
+        how(ctx);
+        await ctx.settle();
+
+        expect(ctx.session.player.hasVideo, isFalse);
+        expect(_video, findsNothing);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('has a picture for what was begun for its sound, too, once somebody asks', (tester) async {
+      final ctx = _newContext(tester);
+      ctx.server.answers['GET /Items/f1'] = _film;
+      await ctx.startInCar(CarState.still);
+      unawaited(ctx.session.player.playAll([BaseItemDto(_film).asSound]));
+      await ctx.settle();
+
+      await tester.tap(find.byIcon(AppIcons.movie).last);
+      await ctx.settle();
+
+      expect((_video.evaluate().length, ctx.phase, ctx.session.player.hasVideo), (1, PlaybackPhase.playing, true));
       await ctx.finish();
     });
 
@@ -269,17 +308,17 @@ void main() {
     ) async {
       final ctx = await watch(tester);
 
-      ctx.platform.car!.value = CarState.unknown;
+      ctx.platform.car!.state.value = CarState.unknown;
       hideApp(tester);
       await ctx.settle();
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
 
       showApp(tester);
-      ctx.platform.car!.value = CarState.moving;
+      ctx.platform.car!.state.value = CarState.moving;
       await ctx.settle();
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
 
-      ctx.platform.car!.value = CarState.parked;
+      ctx.platform.car!.state.value = CarState.parked;
       await ctx.settle();
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
       await ctx.finish();
@@ -287,11 +326,11 @@ void main() {
 
     testWidgets('pauses when the car is gone, and has the film at its place for whoever opens the app', (tester) async {
       final ctx = await watch(tester);
-      ctx.platform.car!.value = CarState.unknown;
+      ctx.platform.car!.state.value = CarState.unknown;
       hideApp(tester);
       await ctx.settle();
 
-      ctx.platform.car!.value = CarState.away;
+      ctx.platform.car!.state.value = CarState.away;
       await ctx.settle();
       expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.paused, false));
 
@@ -317,7 +356,7 @@ void main() {
     for (final (car, hasButton) in [(CarState.away, true), (CarState.parked, false)]) {
       testWidgets('has ${hasButton ? 'a' : 'no'} small window while it is ${car.name}', (tester) async {
         final ctx = _newContext(tester);
-        ctx.platform.car = Observable(car);
+        ctx.platform.car = FakeCar(car);
         await ctx.start(phone: const Size(540, 960));
         await ctx.play(_film);
 
@@ -340,4 +379,23 @@ void main() {
 
     expect(sut.state.value, CarState.driving);
   });
+
+  for (final (before, after) in [(CarState.still, CarState.parked), (CarState.moving, CarState.moving)]) {
+    test(
+      'Android ${before == after ? 'does not hear' : 'hears'} of who asks for a picture while it is ${before.name}',
+      () {
+        final asked = <String>[];
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('client/car'),
+          (call) async => asked.add(call.method),
+        );
+        final sut = AndroidCar(Observable(before));
+
+        sut.ask();
+
+        expect(sut.state.value, after);
+        expect(asked, [if (before != after) 'ask']);
+      },
+    );
+  }
 }

@@ -1081,7 +1081,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         onPress: _player.toggleMute,
       ),
     HandTool(icon: AppIcons.cast, label: t('play_on'), onPress: () => unawaited(_openMenu(openDevices))),
-    if (_small != null && _services.platform.car?.value.isInCar != true)
+    if (_small != null && _services.platform.car?.state.value.isInCar != true)
       HandTool(
         icon: AppIcons.smallWindow,
         label: t('small_window'),

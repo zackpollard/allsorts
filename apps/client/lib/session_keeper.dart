@@ -58,7 +58,7 @@ class SessionKeeper {
         _stayAwake();
       }),
       _player.playback.interruption.listen((_) => _waitForMusic()),
-      if (_platform.car case final Observable<CarState> car) car.listen((_) => _followCar()),
+      if (_platform.car?.state case final Observable<CarState> car) car.listen((_) => _followCar()),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.isConnected.listen((isConnected) => isConnected ? _onConnected() : null),
       _session.events.all.listen(_onEvent).cancel,
@@ -145,18 +145,16 @@ class SessionKeeper {
   }
 
   /// In a car there is only a picture while that is known to be parked, and else the sound of everything. The picture comes back
-  /// once somebody looks at the app.
+  /// once somebody looks at the app, and in [CarState.still] once they ask for it.
   void _followCar() {
-    switch (_platform.car?.value) {
-      case CarState.unknown || CarState.driving || CarState.moving:
+    switch (_platform.car?.state.value) {
+      case CarState.unknown || CarState.driving || CarState.moving || CarState.still:
         _player.hidePicture();
       case CarState.away when !_isSeen() && _player.isPictureHidden.value:
         // The car is gone, and nobody wants to hear the rest from the phone in their pocket.
         unawaited(_player.pause());
       case _ when !_isSeen():
         break;
-      case CarState.still:
-        _player.offerPicture();
       case null || CarState.away || CarState.parked:
         _player.showPicture();
     }

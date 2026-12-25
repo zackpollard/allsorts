@@ -204,7 +204,7 @@ void main() {
   });
 
   test('is on the phone itself until it says that a car has it', () async {
-    expect((await phone.load()).car!.value, CarState.away);
+    expect((await phone.load()).car!.state.value, CarState.away);
   });
 
   test('has no small window where Android has none', () async {
