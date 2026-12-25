@@ -33,11 +33,16 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 
   final VideoPlayerVideoholeFFIApi _ffiApi = VideoPlayerVideoholeFFIApi();
 
-  /// The players that are still being disposed. A TV has decoders for one or two, so the next one waits for them.
+  /// The players that are still being disposed. A TV has decoders for one or two, so the next one waits for them. One
+  /// that is made beside them slows the whole TV down, for as long as it is there.
   final Set<Future<void>> _disposals = <Future<void>>{};
 
-  /// How long. One that hangs may take a minute, and then the TV has to take from it what the next one needs.
-  static const Duration _disposalLimit = Duration(seconds: 3);
+  /// How long. A player that waits for a server lets go after 30 seconds. From one that hangs for longer the TV has to
+  /// take what the next one needs.
+  static const Duration _disposalLimit = Duration(seconds: 40);
+
+  /// Whether this TV takes the window only from the thread that draws. Nobody could try that on every version of Tizen.
+  bool _needsThisThread = false;
 
   final Map<int, PlayerLine> _lines = <int, PlayerLine>{};
 
@@ -108,12 +113,10 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     }
 
     final Future<void> disposal = _finish(playerId, line).timeout(_disposalLimit, onTimeout: () {});
-    _disposals.add(disposal);
-    try {
-      await disposal;
-    } finally {
-      _disposals.remove(disposal);
-    }
+    final Future<void> end = disposal.then<void>((_) {}, onError: (_) {});
+    _disposals.add(end);
+    unawaited(end.whenComplete(() => _disposals.remove(end)));
+    await disposal;
   }
 
   Future<void> _finish(int playerId, PlayerLine line) async {
@@ -149,10 +152,11 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     }
 
     message.windowGeometry = await _getWindowGeometry();
-    await Future.wait(_disposals.toList());
+    while (_disposals.isNotEmpty) {
+      await Future.wait(_disposals.toList());
+    }
 
-    final int playerId = _native.create(message);
-
+    final int playerId = await _make(line, message);
     if (playerId < 0) {
       unawaited(line.close());
       throw PlatformException(
@@ -162,6 +166,20 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
     }
 
     _lines[playerId] = line;
+    return playerId;
+  }
+
+  /// Makes a dozen calls to the TV, so the thread that draws leaves it to [line].
+  Future<int> _make(PlayerLine line, CreateMessage message) async {
+    if (!_needsThisThread) {
+      final int playerId = await line.run('create', _Calls.create(_native, message));
+      if (playerId >= 0) {
+        return playerId;
+      }
+    }
+
+    final int playerId = _native.create(message);
+    _needsThisThread = playerId >= 0;
     return playerId;
   }
 
@@ -664,6 +682,8 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
 /// The calls that a [PlayerLine] makes. Made here, because a function takes along everything that is around it where it
 /// is written, and the plugin itself cannot be sent to another isolate.
 abstract final class _Calls {
+  static int Function() create(NativePlayers native, CreateMessage message) =>
+      () => native.create(message);
   static int Function() prepare(NativePlayers native, int id) =>
       () => native.prepare(id);
   static int Function() play(NativePlayers native, int id) =>
