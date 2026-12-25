@@ -85,13 +85,16 @@ class Search {
     enableTotalRecordCount: false,
   )).items;
 
+  /// Nothing else has channels, and Jellyfin 10.11 finds none of them inside of Live TV.
+  String? get _parentId => library?.collectionType == CollectionType.livetv ? null : library?.id;
+
   /// A row for each kind that a library here can hold.
   Future<List<Shelf>> find(String term) async {
     final kinds = await _getKinds();
     final rows = [
       for (final row in _rows)
         if ([...row.where(kinds.contains)] case final List<BaseItemKind> found when found.isNotEmpty)
-          _row(term, ItemQuery(term: term, kinds: found, parentId: library?.id)),
+          _row(term, ItemQuery(term: term, kinds: found, parentId: _parentId)),
     ];
     return [...rows, ?beyond?.call(term, rows)];
   }

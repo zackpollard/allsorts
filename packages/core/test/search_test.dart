@@ -122,6 +122,19 @@ void main() {
     });
   });
 
+  test('finds channels in Live TV, which older servers do not look for there', () async {
+    final ctx = _newContext({
+      'GET /Items': _newPage(const []),
+    }, library: BaseItemDto(_newView('tv', CollectionType.livetv)));
+
+    final rows = await ctx.sut.find('ha');
+    await rows.last.load();
+
+    final query = ctx.server.requests.single.uri.queryParameters;
+    expect((query['includeItemTypes'], query['parentId']), ('LiveTvChannel', null));
+    expect(rows.last.all!.parentId, isNull, reason: 'and neither does all of the row');
+  });
+
   group('what the library does not have', () {
     final films = _newPage([_newView('films', CollectionType.movies)]);
 
