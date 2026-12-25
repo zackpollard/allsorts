@@ -5,8 +5,12 @@ import UIKit
 private let watchInterval: TimeInterval = 1
 /// A server that has a file answers sooner. For a piece that it has to make first it may take longer.
 private let filePatience: TimeInterval = 10
-/// What waits to be decoded is enough for a picture.
-private let enoughForPicture: TimeInterval = 2
+/// With this much of a video there has to be a picture. Each piece of a list begins with a whole one. In a file the
+/// last whole one can be far before the place that was asked for, and AVPlayer does not say how much has come from there.
+private let enoughOfList: TimeInterval = 2
+private let enoughOfFile: TimeInterval = 20
+/// The sound and the picture of a video seldom end together.
+private let lastBit: TimeInterval = 1
 /// Sound often goes on after the last picture. Nobody can say of a list of pieces how long the picture in it is.
 private let longestTail: TimeInterval = 60
 
@@ -50,7 +54,8 @@ final class Video {
   private var clock: Timer?
   private var pictureWatch: Watch
   private var fileWatch = Watch(patience: filePatience)
-  private var start = CMTime.zero
+  /// Where it was last sent to.
+  private var place = CMTime.zero
   private var preparing: Answer?
   private var jumps: [Answer] = []
   private var jumpCount = 0
@@ -93,12 +98,12 @@ final class Video {
 
   func prepare(from milliseconds: Int, _ answer: @escaping Answer) {
     preparing = answer
-    start = CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
+    place = CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
     observe()
     // Left alone, AVPlayer begins near the end of what is still growing. Told so before it has anything, it never shows
     // another place.
     if wish.isGrowing || milliseconds > 0 {
-      item.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
+      item.seek(to: place, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil)
     }
     isUnderWay ? settle() : player.replaceCurrentItem(with: item)
   }
@@ -176,9 +181,8 @@ final class Video {
     jumpCount += 1
     isEndTold = false
     let number = jumpCount
-    player.seek(
-      to: CMTime(value: CMTimeValue(milliseconds), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero
-    ) { [weak self] _ in
+    place = CMTime(value: CMTimeValue(milliseconds), timescale: 1000)
+    player.seek(to: place, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
       // The last of several answers for all of them.
       guard let self, number == jumpCount else { return }
 
@@ -300,7 +304,7 @@ final class Video {
   }
 
   /// Nothing is shown there.
-  private var isPastEnd: Bool { item.duration.isNumeric && start >= item.duration }
+  private var isPastEnd: Bool { item.duration.isNumeric && place >= item.duration }
 
   /// AVPlayer plays what it can of a video, and says nothing about the rest. Sound that it has no name for is not even
   /// among the tracks.
@@ -328,16 +332,20 @@ final class Video {
       return
     }
 
+    // Over a slow line the picture may still be on its way, and then nothing is wrong with the video.
+    let enough = wish.isFile ? enoughOfFile : enoughOfList
     let isDue: Bool
     let isThere: Bool
     if preparing != nil {
       isThere = layer.isReadyForDisplay
-      isDue = item.loadedTimeRanges.contains { $0.timeRangeValue.duration.seconds >= enoughForPicture }
+      let whole = (item.duration - place).seconds - lastBit
+      isDue = item.loadedTimeRanges.contains { ($0.timeRangeValue.end - place).seconds >= min(enough, whole) }
     } else {
+      let played = (item.currentTime() - place).seconds
       let left = (item.duration - item.currentTime()).seconds
       isThere = findTracks(.video).contains { $0.currentVideoFrameRate > 0 }
       hasMoved = hasMoved || isThere
-      isDue = player.timeControlStatus == .playing && (!hasMoved || !(left < longestTail))
+      isDue = player.timeControlStatus == .playing && played >= enough && (!hasMoved || !(left < longestTail))
     }
     if pictureWatch.isStuck(isDue: isDue, isThere: isThere) {
       fail(Failure("No picture came out of AVPlayer", isRefusal: true))

@@ -68,8 +68,36 @@ Future<void> _try() async {
       });
     }
 
-    test('refuses a film that it says it can decode, when no picture comes of it', () async {
-      await expectLater(open('dark.mp4'), isRefused());
+    for (final (where, start) in [
+      ('at its beginning', Duration.zero),
+      ('close to its end', const Duration(seconds: 50)),
+    ]) {
+      test('refuses a film that it says it can decode, when no picture comes of it $where', () async {
+        await expectLater(open('dark.mp4', start: start), isRefused());
+      });
+    }
+
+    test('waits for a picture that takes long over a slow line, rather than refuse the film', () async {
+      server.pace = 112 * 1000;
+
+      // The last whole picture is 9 seconds before this one, and all of them in between have to come first.
+      await expectLater(open('long.mp4', start: const Duration(seconds: 69)), completes);
+    });
+
+    test('bears with a picture that comes late after a jump, while the sound goes on already', () async {
+      // Enough for the sound never to stop, which would hide the fault.
+      server.pace = 250 * 1000;
+      final session = await open('long.mp4');
+      final events = <PlayerEvent>[];
+      session.events.listen(events.add);
+      await session.play();
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+
+      // The last whole picture is 19 seconds before this one. The jump is over long before all of them have come.
+      await session.seek(const Duration(seconds: 119));
+      await Future<void>.delayed(const Duration(seconds: 10));
+
+      expect(events, isEmpty);
     });
 
     test('shows a film before it has gathered much of it, and goes elsewhere in it as soon while it rests', () async {
