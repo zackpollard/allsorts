@@ -83,7 +83,15 @@ class UnderListHead extends StatelessWidget {
     final head => CustomScrollView(
       slivers: [
         SliverToBoxAdapter(child: ListHead._none(child: head)),
-        SliverFillRemaining(hasScrollBody: false, child: child),
+        // As a SliverFillRemaining, but that asks how high the child would like to be, and a row of buttons cannot say.
+        SliverLayoutBuilder(
+          builder: (_, room) => SliverToBoxAdapter(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: max(0, room.viewportMainAxisExtent - room.precedingScrollExtent)),
+              child: child,
+            ),
+          ),
+        ),
       ],
     ),
   };

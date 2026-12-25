@@ -162,6 +162,35 @@ void main() {
     });
   });
 
+  for (final (name, phone, edges, textScale) in [
+    ('upright', _phone, _edges, 1.0),
+    ('small, with the largest texts', _smallPhone, _edges, 2.0),
+    ('on its side', _lying, const EdgeInsets.symmetric(horizontal: 59), 1.0),
+  ]) {
+    testWidgets('libraries that fail to load are said to below the name of the page, and tried again: $name', (
+      tester,
+    ) async {
+      final ctx = await _open(tester, 'Home', phone: phone, edges: edges, textScale: textScale);
+      ctx.server.answers['GET /UserViews'] = 500;
+      await ctx.choose('Libraries');
+      ctx.services.hands!.useFinger();
+      await ctx.settle();
+      expect(placeOf(tester, 'Libraries').bottom, lessThan(tester.getRect(find.text('Try again')).top));
+
+      ctx.server.answers['GET /UserViews'] = newPage([
+        {'Id': 'films', 'Name': 'Films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+      ]);
+      await tester.ensureVisible(find.text('Try again'));
+      await ctx.settle();
+      await ctx.fingers.tap(tester.getCenter(find.text('Try again').hitTestable()));
+      await ctx.settle();
+
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Films').hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
+  }
+
   group('subtitles', () {
     Rect sampleOf(WidgetTester tester) =>
         tester.getRect(find.ancestor(of: find.byType(SubtitleView), matching: find.byType(ClipRRect)).first);
