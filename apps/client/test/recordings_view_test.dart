@@ -1,6 +1,8 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/line_mouse.dart';
 import 'package:client/i18n.dart';
+import 'package:client/screens/live_tv/channel_screen.dart';
+import 'package:client/screens/live_tv/programme_screen.dart';
 import 'package:client/screens/live_tv/programme_sheet.dart';
 import 'package:client/screens/player/timeline.dart';
 import 'package:core/core.dart';
@@ -32,8 +34,9 @@ void main() {
     Size phone = _phone,
     EdgeInsets edges = _edges,
     double textScale = 1,
+    LiveTvTab tab = LiveTvTab.recordings,
   }) async {
-    final ctx = await server.open(tab: LiveTvTab.recordings, phone: phone, edges: edges);
+    final ctx = await server.open(tab: tab, phone: phone, edges: edges);
     setDevice(ctx.tester, edges: edges, textScale: textScale);
     ctx.services.hands!.useFinger();
     await ctx.settle();
@@ -127,6 +130,46 @@ void main() {
       ctx.server.answers['GET $timersPath'] = newPage(const []);
       await server.say(SessionMessageType.timerCancelled);
       expect(find.text(t('recording_now')), findsNothing);
+      await ctx.finish();
+    });
+
+    for (final (tab, choice, page) in [
+      (LiveTvTab.recordings, 'open_details', ProgrammeScreen),
+      (LiveTvTab.schedule, 'channel_open', ChannelScreen),
+    ]) {
+      testWidgets('leaves its sheet open when it goes from ${tab.name}, and that still leads on', (tester) async {
+        final server = newServer(tester);
+        final ctx = await open(server, tab: tab);
+        await tap(ctx, find.text('Show 2-0'));
+
+        server.changed.remove('2-0');
+        ctx.server.answers['GET $timersPath'] = newPage(const []);
+        await server.say(SessionMessageType.timerCancelled);
+        await ctx.settle(const Duration(minutes: 1));
+        final sheet = find.byType(ProgrammeSheet);
+        expect(find.text('Show 2-0'), findsOneWidget, reason: 'Its row is gone');
+        expect(find.descendant(of: sheet, matching: find.text('Show 2-0')), findsOneWidget);
+
+        await tap(ctx, find.text(t(choice)));
+        expect(sheet, findsNothing);
+        expect(find.byType(page), findsOneWidget);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('leaves its menu open for the keys as well, and that still leads on', (tester) async {
+      final server = newServer(tester);
+      final ctx = await server.open(tab: LiveTvTab.schedule);
+      await ctx.hold(select);
+      await ctx.settle();
+
+      server.changed.remove('2-0');
+      ctx.server.answers['GET $timersPath'] = newPage(const []);
+      await server.say(SessionMessageType.timerCancelled);
+      expect(find.text(t('schedule_empty')), findsOneWidget);
+      await ctx.press([for (var i = ctx.choices.indexOf(t('open_details')); i > 0; i--) down, select]);
+
+      expect(find.byType(ProgrammeScreen), findsOneWidget);
       await ctx.finish();
     });
 

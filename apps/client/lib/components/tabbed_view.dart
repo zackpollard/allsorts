@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'button_row.dart';
 import 'room.dart';
 import 'way_back.dart';
+import 'whole_view.dart';
 
 class ViewTab {
   const ViewTab({required this.id, required this.label, required this.builder, this.count = 0, this.hasTools = false});
@@ -173,7 +174,7 @@ class _TabbedViewState extends State<TabbedView> {
             child: _SharedLine(
               tabs: isShared ? _buildRow() : null,
               direction: Directionality.of(context),
-              child: KeyedSubtree(key: ValueKey(tab.id), child: tab.builder(_content)),
+              child: WholeView(key: ValueKey(tab.id), child: tab.builder(_content)),
             ),
           ),
         ),

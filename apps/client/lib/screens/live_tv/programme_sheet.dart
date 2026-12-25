@@ -10,6 +10,7 @@ import '../../components/clock.dart';
 import '../../components/question.dart';
 import '../../components/room.dart';
 import '../../components/server_picture.dart';
+import '../../components/whole_view.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -23,8 +24,9 @@ import 'live_tv_texts.dart';
 /// What a programme is about, and what to do about it, for a finger. A box in the guide is small under one, and to watch
 /// the wrong one costs a tuner.
 Future<void> showProgrammeSheet(BuildContext context, Programme programme) async {
-  final chosen = await showOver<ItemAction>(context, (_) => ProgrammeSheet(programme: programme, page: context));
-  if (chosen != null && context.mounted) {
+  final page = WholeView.around(context);
+  final chosen = await showOver<ItemAction>(page, (_) => ProgrammeSheet(programme: programme, page: page));
+  if (chosen != null && page.mounted) {
     await chosen.onSelect();
   }
 }

@@ -9,6 +9,7 @@ import '../../components/dialog.dart';
 import '../../components/option_menu.dart';
 import '../../components/question.dart';
 import '../../components/toasts.dart';
+import '../../components/whole_view.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -278,9 +279,12 @@ List<ItemAction> channelActions(BuildContext context, BaseItemDto channel, {bool
   ];
 }
 
-Future<void> showProgrammeMenu(BuildContext context, Programme programme) => _isByFinger(context)
-    ? showProgrammeSheet(context, programme)
-    : showActionMenu(context, title: programme.name, actions: programmeActions(context, programme));
+Future<void> showProgrammeMenu(BuildContext context, Programme programme) {
+  final page = WholeView.around(context);
+  return _isByFinger(context)
+      ? showProgrammeSheet(page, programme)
+      : showActionMenu(page, title: programme.name, actions: programmeActions(page, programme));
+}
 
 /// For something on TV that is shown among other things. Returns whether [item] is that.
 bool showBroadcastMenu(BuildContext context, BaseItemDto item) {
