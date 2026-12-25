@@ -105,10 +105,13 @@ void main() {
       final sut = LineBench(lines['fast']!, canConvert: false);
       sut.profile.user.value = UserDto({'Policy': UserPolicy.of(enableVideoPlaybackTranscoding: false).json});
 
-      final report = await sut.watch(minutes: 1);
+      final report = await sut.watch(
+        minutes: 1,
+        onStep: (second) => second == 30 ? unawaited(sut.sut.setQuality(Quality.automatic)) : null,
+      );
 
-      expect(report.bitrate, closeTo(8, 0.01));
-      expect(sut.asked, [qualitySteps.first / _mbit]);
+      expect(report.bitrate, closeTo(8, 0.1));
+      expect(sut.asked, everyElement(qualitySteps.first / _mbit));
     });
 
     test('goes on as it is when the server has no other quality of it', () async {
@@ -250,6 +253,19 @@ void main() {
         expect((report.stops, report.changes), (0, 1));
       });
     }
+
+    test('stays as it is for someone for whom the server converts nothing', () async {
+      final sut = LineBench(lines['fast']!, network: NetworkKind.free, isAtHome: true, canConvert: false);
+      sut.profile.user.value = UserDto({'Policy': UserPolicy.of(enableVideoPlaybackTranscoding: false).json});
+
+      final report = await sut.watch(
+        minutes: 2,
+        onStep: (second) => second == 60 ? sut.leaveFor(NetworkKind.costly) : null,
+      );
+
+      expect(sut.asked, [qualitySteps.first / _mbit]);
+      expect((report.stops, report.changes, sut.reportedStarts), (0, 0, 1));
+    });
   });
 
   test('a file below what mobile data may take comes as it is after a while, which is seen once', () async {

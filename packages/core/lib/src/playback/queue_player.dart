@@ -303,7 +303,7 @@ class QueuePlayer {
       // The server first has to hear how far the last video was watched.
       await playback.reported;
       final found = await _titles.ask(_describe(item.id!), () => _library.getItem(item.id!));
-      if (await _connection.getKnownLimit() case final BitrateLimit limit) {
+      if (await _getKnownLimit(isMusic: false) case final BitrateLimit limit) {
         _askHowToPlay(found, limit: limit, tracks: tracks, previous: previous);
       }
     } on Exception catch (error) {
@@ -669,7 +669,7 @@ class QueuePlayer {
     final attempt = _attempt;
     final setting = await _connection.getQuality();
     setting.value = quality ?? setting.initial;
-    final limit = await _connection.getLimit();
+    final limit = await _getLimit(isMusic: false);
     if (attempt == _attempt && !isIdle) {
       await playback.setMaxBitrate(limit.chosen, measuredBitrate: limit.measured, automaticBitrate: limit.automatic);
     }
@@ -955,24 +955,20 @@ class QueuePlayer {
       secondsLeft: secondsLeft,
       isAskingToGoOn: isAskingToGoOn,
     );
-    unawaited(playback.turnInto(turned, findLimit: () => _getLimit(turned)));
+    unawaited(playback.turnInto(turned, findLimit: () => _getLimit(isMusic: turned.isHeard)));
   }
 
   /// How a title of the queue is played for now.
   BaseItemDto _dress(BaseItemDto item) => isPictureHidden.value ? item.asSound : item;
 
-  /// To those it converts no sound for, the server refuses songs above a limit. It belongs to the device, so someone
-  /// else may have chosen it.
-  bool get _hasMusicLimit => _profile.policy?.enableAudioPlaybackTranscoding ?? true;
-
   Future<void> _onMusicQuality() async {
-    if (!_isHeard || !_hasMusicLimit) {
+    if (!_isHeard) {
       return;
     }
 
     final attempt = _attempt;
     // The line is not tried out while a song comes in along it.
-    final limit = await _connection.getKnownLimit(isMusic: true) ?? _noLimit;
+    final limit = await _getKnownLimit(isMusic: true) ?? _noLimit;
     if (attempt == _attempt) {
       await playback.adaptTo(limit);
     }
@@ -988,23 +984,32 @@ class QueuePlayer {
     }
 
     final attempt = _attempt;
-    playback.changeLine(() => _getLimit(item));
-    final limit = item.isHeard ? null : await _connection.getKnownLimit();
+    playback.changeLine(() => _getLimit(isMusic: item.isHeard));
+    final limit = item.isHeard ? null : await _getKnownLimit(isMusic: false);
     if (limit != null && attempt == _attempt) {
       await playback.adaptTo(limit);
     }
   }
 
-  Future<BitrateLimit> _getLimit(BaseItemDto item) async {
-    if (item.isHeard && !_hasMusicLimit) {
-      return _noLimit;
-    }
+  Future<BitrateLimit> _getLimit({required bool isMusic}) async =>
+      isMusic && !_hasMusicLimit ? _noLimit : _allow(await _connection.getLimit(isMusic: isMusic), isMusic: isMusic);
 
-    final limit = await _connection.getLimit(isMusic: item.isHeard);
-    // For whom the server converts no video, it refuses all that is above a limit.
-    final isFixed = !item.isHeard && _profile.policy?.enableVideoPlaybackTranscoding == false;
-    return isFixed && limit.automatic != null ? _noLimit : limit;
+  /// See [Connection.getKnownLimit].
+  Future<BitrateLimit?> _getKnownLimit({required bool isMusic}) async =>
+      switch (await _connection.getKnownLimit(isMusic: isMusic)) {
+        final BitrateLimit limit => _allow(limit, isMusic: isMusic),
+        null => null,
+      };
+
+  /// Nobody whom the server converts nothing for gets a limit that they did not choose, because it refuses all that is above
+  /// it.
+  BitrateLimit _allow(BitrateLimit limit, {required bool isMusic}) {
+    final isAsItIs = _profile.policy?.enableVideoPlaybackTranscoding == false && limit.automatic != null;
+    return (isMusic ? _hasMusicLimit : !isAsItIs) ? limit : _noLimit;
   }
+
+  /// That of music belongs to the device, so someone else may have chosen it.
+  bool get _hasMusicLimit => _profile.policy?.enableAudioPlaybackTranscoding ?? true;
 
   static const BitrateLimit _noLimit = (chosen: null, measured: null, automatic: null);
 
@@ -1073,7 +1078,7 @@ class QueuePlayer {
   Future<void> _expect(BaseItemDto song) async {
     try {
       final found = await _titles.ask(_describe(song.id!), () => _library.getItem(song.id!));
-      final limit = await _getLimit(found);
+      final limit = await _getLimit(isMusic: found.isHeard);
       if (_expected?.entry.item == song) {
         await playback.expect(
           found,
@@ -1126,7 +1131,7 @@ class QueuePlayer {
 
     final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(chosen) : null;
     final place = _connection.place;
-    final limits = playback.isHere(chosen.id!) ? null : _getLimit(chosen);
+    final limits = playback.isHere(chosen.id!) ? null : _getLimit(isMusic: chosen.isHeard);
     // What is known of the title is nearly always still true, so both questions go out together.
     if (limits != null) {
       unawaited(
@@ -1176,7 +1181,7 @@ class QueuePlayer {
         maxBitrate: limit?.chosen,
         measuredBitrate: limit?.measured,
         automaticBitrate: limit?.automatic,
-        findLimit: limits == null || place != _connection.place ? () => _getLimit(item) : null,
+        findLimit: limits == null || place != _connection.place ? () => _getLimit(isMusic: item.isHeard) : null,
         entryId: entry.id,
       );
     } on Exception catch (error, stack) {
