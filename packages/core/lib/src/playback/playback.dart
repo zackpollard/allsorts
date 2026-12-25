@@ -1667,8 +1667,10 @@ class Playback {
     final hasMore =
         _leastWaiting > waiting + pieceLength * piecesBeforeChange ||
         LineJudge.keepsUp(liveStats.samples.value, speed: state.value.speed);
-    final hasRecovered = _next != null && isLess && hasMore && !_isNearlyDry;
-    if (isStale() || (!isInPlace && hasRecovered)) {
+    // And what the server or the line does not bring would not come for the player either.
+    final next = _next;
+    final isGivenUp = next != null && !_isNearlyDry && (next.hasFailed || (isLess && hasMore));
+    if (isStale() || (!isInPlace && isGivenUp)) {
       if (session == _session) {
         _dropNext();
         _list = list;

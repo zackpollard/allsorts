@@ -259,8 +259,12 @@ class _Relay implements PlaylistRelay {
   @override
   Future<String?> readFrom(Uri uri, int from) async => null;
 
+  /// Whether it gets nothing beforehand.
+  bool isBroken = false;
+
   @override
-  Future<PieceAhead> fetch(Uri uri) async => _here['${uri.replace(host: 'here')}'] = _Piece(bench, uri);
+  Future<PieceAhead> fetch(Uri uri) async =>
+      isBroken ? throw const PlayerException('Broken') : _here['${uri.replace(host: 'here')}'] = _Piece(bench, uri);
 
   /// The pieces that this device has fetched by itself.
   final _here = <String, _Piece>{};

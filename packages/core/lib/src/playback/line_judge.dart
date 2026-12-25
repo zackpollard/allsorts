@@ -148,7 +148,7 @@ class LineJudge {
 
   /// A player that is full holds this much of a video at least, and up to [_full] less than its most now and then.
   static const _leastFull = Duration(seconds: 10);
-  static const _full = Duration(milliseconds: 500);
+  static const _full = Duration(seconds: 1);
 
   /// Pieces do not come evenly, so less than this may be missing for a moment and means nothing.
   static const _least = Duration(seconds: 1);
@@ -207,7 +207,7 @@ class LineJudge {
     final came = looks.last.loaded! - looks.first.loaded!;
     // Where only a guess says how much there is, it is wrong as soon as it says that nothing is left. What came is not.
     final isGuess = looks.last.buffered == null && looks.last.least == Duration.zero;
-    final lost = speed - (isGuess ? min(rate, 1) : _secondsOf(came) / passed);
+    final lost = speed - (isGuess ? rate : _secondsOf(came) / passed);
     return lost * passed >= _secondsOf(_least) && _secondsOf(looks.last.least!) < findReserve(lost);
   }
 

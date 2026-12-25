@@ -145,6 +145,17 @@ void main() {
       expect(ctx.wait(60, incoming: [3.4], buffered: 0).next, isNull);
     });
 
+    test('is let be at twice the speed while a guess says that nothing is left and enough comes', () {
+      final ctx = TestContext()
+        ..isSeen = true
+        ..isGuess = true
+        ..isMade = false
+        ..speed = 2;
+
+      expect(ctx.wait(10, incoming: [6.6], buffered: 0).next, isNull);
+      expect(ctx.wait(10, incoming: [4.5], buffered: 0).next, 1.5);
+    });
+
     test('keeps up again when as much comes as is watched', () {
       bool keepsUp(double change, {double buffered = 5}) {
         final ctx = TestContext()..wait(6, incoming: [3], buffered: buffered, change: change);
