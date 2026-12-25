@@ -8,12 +8,19 @@ import 'harness.dart';
 
 const phoneSize = Size(390, 844);
 
+/// A TV that has asked for so many numbers, and shows them all.
+DeviceRequest newRequest(QuickConnectServer door, {int places = 1}) => DeviceRequest(
+  server: Uri.parse('http://server'),
+  codes: [for (var i = 0; i < places; i++) door.giveCode()],
+  device: 'Bedroom TV',
+);
+
 /// A phone with people of a server that gives out numbers. Everybody's token is their ID.
 class GuestContext extends TestContext {
   GuestContext(super.tester, this.door, super.answers);
 
   /// Those [here] are signed in, and the first of them is watching. They have the PIN 1234 where they are among
-  /// [withPin].
+  /// [withPin]. The app was opened with the address of [linkOf], if there is one.
   static Future<GuestContext> withGuests(
     WidgetTester tester, {
     List<String> here = const ['amy'],
@@ -22,18 +29,22 @@ class GuestContext extends TestContext {
     EdgeInsets edges = const EdgeInsets.only(top: 47, bottom: 34),
     double textScale = 1,
     bool hasCamera = true,
+    bool isAskedWho = false,
+    String Function(QuickConnectServer door)? linkOf,
   }) async {
     final door = QuickConnectServer();
     final ctx = GuestContext(tester, door, door.answers);
     if (hasCamera) {
       ctx.platform.codeReader = FakeCodeReader();
     }
+    ctx.platform.links = FakeLinks()..first = linkOf?.call(door);
     final store = AccountStore(ctx.platform.store, use: DeviceUse.carried);
     for (final id in [...here.skip(1), here.first]) {
       final account = Account(serverId: 's1', serverName: 'Home', userId: id, userName: door.people[id]!, token: id);
       await store.signIn(account, address: Uri.parse('http://server'));
       await store.update(account, (known) => known.copyWith(pin: () => withPin.contains(id) ? '1234' : null));
     }
+    DevicePreferences(ctx.platform.store, use: DeviceUse.carried).isAskingWho.value = isAskedWho;
     await ctx.begin(isSignedIn: false, phone: phone);
     setDevice(tester, edges: edges, textScale: textScale);
     await ctx.openApp();
@@ -46,12 +57,7 @@ class GuestContext extends TestContext {
 
   BuildContext get home => tester.element(find.byType(HomeShell));
 
-  /// A TV that has asked for so many numbers, and shows them all.
-  DeviceRequest askFor(int places) => DeviceRequest(
-    server: Uri.parse('http://server'),
-    codes: [for (var i = 0; i < places; i++) door.giveCode()],
-    device: 'Bedroom TV',
-  );
+  DeviceRequest askFor(int places) => newRequest(door, places: places);
 
   Future<void> show(DeviceRequest request) async {
     camera.show('${request.getAddress(overDoorstep: false)}');

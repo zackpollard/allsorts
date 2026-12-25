@@ -433,6 +433,7 @@
   "guests_most_one": "One person fits at once",
   "guests_most_other": "{count} people fit at once",
   "guests_no_place": "no place was left",
+  "guests_nobody": "Nobody here is on that server",
   "guests_none_in": "Nobody was signed in",
   "guests_other_server": "This code is for another server, {server}. Nobody here is signed in to it.",
   "guests_others": "Others on this server",

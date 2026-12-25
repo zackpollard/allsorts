@@ -28,6 +28,7 @@ import 'running.dart';
 import 'scope.dart';
 import 'screens/connect_screen.dart';
 import 'screens/exit_dialog.dart';
+import 'screens/guest_host.dart';
 import 'screens/home_shell.dart';
 import 'screens/music/music_strip.dart';
 import 'screens/people_screen.dart';
@@ -201,21 +202,26 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 
   Widget _navigate(Widget first) => FrontScreen(
     navigator: _navigator,
-    child: KeyboardRoom(
-      child: PullBack(
-        navigator: _navigator,
-        child: Navigator(
-          key: _navigator,
-          observers: [
-            if (devBridgeUrl.isNotEmpty) PageObserver(),
-            if (_services.hands case final Hands hands) HandsOnPages(hands),
-          ],
-          // What the first page has at its lower edge, it puts there itself.
-          onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false, hasStrip: false),
+    child: _withGuests(
+      KeyboardRoom(
+        child: PullBack(
+          navigator: _navigator,
+          child: Navigator(
+            key: _navigator,
+            observers: [
+              if (devBridgeUrl.isNotEmpty) PageObserver(),
+              if (_services.hands case final Hands hands) HandsOnPages(hands),
+            ],
+            // What the first page has at its lower edge, it puts there itself.
+            onGenerateRoute: (_) => screenRoute<void>(first, hasPerson: false, hasStrip: false),
+          ),
         ),
       ),
     ),
   );
+
+  Widget _withGuests(Widget child) =>
+      _services.platform.links == null ? child : GuestHost(navigator: _navigator, child: child);
 }
 
 /// Every screen has a corner with who is watching, and the music that plays there or at its lower edge, except those that

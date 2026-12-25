@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Everyfin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<style>
+  html { height: 100%; background: #0a0c12; color: #eef1f8; font: 18px/1.5 system-ui, sans-serif }
+  body { min-height: 100%; margin: 0; padding: 32px; box-sizing: border-box; display: grid; place-content: center }
+  main { max-width: 26em }
+  main[hidden] { display: none }
+  h1 { font-size: 1.6em; margin: 0 0 .5em }
+  p { margin: 0 0 1em; color: #a7afc4 }
+</style>
+</head>
+<body>
+<!--
+  Where the QR code leads that Everyfin shows on a TV: https://everyfin.org/in#<server>?code=<six digits>&…
+  A phone with the app opens that there and never comes here, see .well-known/assetlinks.json. Any other goes on to the page
+  that the server itself has for the number, at once and without a word.
+  What stands behind the # never leaves the browser. This page keeps nothing, sends nothing and asks nobody.
+-->
+<main id="help" hidden>
+  <h1>This is where the code of a TV leads</h1>
+  <p>Everyfin shows a QR code when a TV is to be signed in. Scan that code, and this page takes you to your server.</p>
+  <p>Or enter the six digits beside it: in Jellyfin, choose your profile and then Quick Connect.</p>
+</main>
+<noscript>
+  <p>Enter the six digits that stand beside the code: in Jellyfin, choose your profile and then Quick Connect.</p>
+</noscript>
+<script>
+  // Some cameras hand on an address with its signs written as numbers.
+  function read(text) {
+    return /^(https?:\/\/[^\/?#@\\\s]+(?:\/[^?#@\\\s]*)?)\?(?:.*&)?code=(\d{6})(?:&|$)/i.exec(text);
+  }
+
+  function find(text) {
+    try {
+      return read(text) || read(decodeURIComponent(text));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  const found = find(location.hash.slice(1));
+  if (found) {
+    // Back does not lead here again.
+    location.replace(found[1].replace(/\/+$/, '') + '/web/#/quickconnect?code=' + found[2]);
+  } else {
+    document.getElementById('help').hidden = false;
+  }
+</script>
+</body>
+</html>

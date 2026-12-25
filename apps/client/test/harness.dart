@@ -456,6 +456,21 @@ class FakeCodeReader implements CodeReader {
   Future<void> close() async => _onCode = _onEnd = null;
 }
 
+/// Another app, which opens what a test says.
+class FakeLinks implements AppLinks {
+  /// What the app was opened with.
+  String? first;
+  void Function(String address)? open;
+
+  @override
+  Future<void> begin(void Function(String address) onOpen) async {
+    open = onOpen;
+    if (first case final String first) {
+      onOpen(first);
+    }
+  }
+}
+
 class FakeSmallWindow implements SmallWindow {
   @override
   final isOn = Observable(false);
@@ -674,6 +689,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeCodeReader? codeReader;
+
+  @override
+  FakeLinks? links;
 
   @override
   FakeNetwork? network;

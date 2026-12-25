@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.everyfin",
+      "sha256_cert_fingerprints": [
+        "9A:B3:57:46:89:90:F6:3A:7A:12:03:0B:8C:31:09:41:00:5D:D3:7B:1E:BB:9F:33:10:39:2A:D2:4D:35:D9:9E"
+      ]
+    }
+  }
+]

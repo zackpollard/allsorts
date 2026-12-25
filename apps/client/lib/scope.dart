@@ -58,6 +58,7 @@ class Services {
       _noteSecrets();
       _forgetServers();
     });
+    platform.links?.begin((address) => guestRequest.value = DeviceRequest.tryParse(address) ?? guestRequest.value);
     journal
       ..now = now
       ..hidden = _findSecrets;
@@ -69,6 +70,9 @@ class Services {
   /// What a report to the server is made of.
   final Journal journal;
   final ApiTransport transport;
+
+  /// What another app has opened in this one, until somebody is asked about it. See [GuestHost].
+  final guestRequest = Observable<DeviceRequest?>(null);
 
   /// For the service that gets what is missing, whose clock may be another one than the server's.
   final ApiTransport requestsTransport;

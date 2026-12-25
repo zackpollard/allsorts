@@ -157,6 +157,10 @@ class IosPlatform implements ClientPlatform {
   @override
   CodeReader? get codeReader => null;
 
+  /// Apple lets an address open an app only with a paid membership.
+  @override
+  AppLinks? get links => null;
+
   /// A simulated device asks the Mac around it.
   @override
   late final CastSearch castSearch = SystemCastSearch(

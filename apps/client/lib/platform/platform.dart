@@ -187,6 +187,12 @@ abstract interface class CodeReader {
   Future<void> close();
 }
 
+/// Addresses of ours that another app opens in this one, such as the camera of the phone.
+abstract interface class AppLinks {
+  /// From now on [onOpen] gets each of them, and first the one that the app was opened with.
+  Future<void> begin(void Function(String address) onOpen);
+}
+
 /// What the app does itself of what its menus offer.
 enum MenuChoice { settings, undo, redo, cut, copy, paste, selectAll, search, zoomReset, zoomIn, zoomOut }
 
@@ -333,6 +339,9 @@ abstract interface class ClientPlatform {
 
   /// Null where there is no camera, or nobody could point it at anything.
   CodeReader? get codeReader;
+
+  /// Null where no other app opens anything in this one.
+  AppLinks? get links;
 
   /// Null where no car can have the app.
   Car? get car;

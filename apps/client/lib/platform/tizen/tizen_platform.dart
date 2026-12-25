@@ -163,6 +163,9 @@ class TizenPlatform implements ClientPlatform {
   CodeReader? get codeReader => null;
 
   @override
+  AppLinks? get links => null;
+
+  @override
   Network? get network => null;
 
   @override

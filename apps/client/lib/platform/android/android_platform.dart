@@ -11,6 +11,7 @@ import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/host_code_reader.dart';
+import '../shared/host_links.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
@@ -146,6 +147,9 @@ class AndroidPlatform implements ClientPlatform {
 
   @override
   late final CodeReader? codeReader = _hand != null && _facts.hasCamera ? HostCodeReader() : null;
+
+  @override
+  late final AppLinks? links = _hand == null ? null : HostLinks();
 
   @override
   Car? get car => _car;

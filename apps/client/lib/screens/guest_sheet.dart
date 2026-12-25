@@ -35,7 +35,7 @@ Future<bool> letGuestsIn(BuildContext context, DeviceRequest request, {required 
     request: request,
     serverId: serverId,
     accounts: services.accounts,
-    clientOf: (account) => services.createClient(services.accounts.addressesOf(serverId)!, token: account.token),
+    clientOf: services.clientOf,
     logger: services.logger,
   );
   final people = await Navigator.of(context).push(OverRoute<List<Account>>((_) => _GuestSheet(letting), from: context));

@@ -57,7 +57,18 @@
             android:taskAffinity=""
             android:configChanges="allKnown"
             android:supportsPictureInPicture="true"
-            android:windowSoftInputMode="adjustResize"/>
+            android:windowSoftInputMode="adjustResize">
+            <!-- The code of a TV, read by the camera of the phone itself. Our page there says that this app may have the address,
+                 see the folder "site". Without that Android opens the page, and that leads on to the server. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="everyfin.org" android:path="/in"/>
+            </intent-filter>
+            <!-- Links.kt sees to it. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+        </activity>
         <!-- What is on the home screen: one door to the same page for each icon, of which AppIcons.kt has one open. Android
              remembers by its name which one that is, also through an update. So none of them may ever go or be renamed, or
              whoever chose it would find no app at all. -->

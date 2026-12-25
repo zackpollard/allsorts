@@ -20,6 +20,7 @@ class _Phone {
     _answer('screen', {'describe': () => screen, 'getBrightness': () => 0.5, 'getVolume': () => 0.25});
     _answer('small_window', {'enter': () => true});
     _answer('network', {'describe': () => way});
+    _answer('links', {'begin': () => link});
     _answer('codes', {
       'isAllowed': () => true,
       'ask': () => 'never',
@@ -49,6 +50,9 @@ class _Phone {
   Map<String, Object?> around = {'hasPage': true, 'hasTouch': true, 'hasPointer': false, 'hasKeyboard': false};
   Map<String, Object?> screen = {'canTurn': true, 'hasVolume': true};
   Map<String, Object?> way = {'kind': 'free', 'id': '100 [1]'};
+
+  /// What it was opened with.
+  String? link;
 
   /// Null when it does not start.
   Map<String, Object?>? camera = {'picture': 3, 'width': 1280, 'height': 720, 'quarters': 1};
@@ -96,6 +100,7 @@ void main() {
     ('android/android_small_window', 'SmallWindow'),
     ('android/android_network', 'Network'),
     ('shared/host_code_reader', 'CodeReader'),
+    ('shared/host_links', 'Links'),
   ]) {
     test('$kotlin.kt answers all that $dart.dart asks', () {
       final asked = find(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/$dart.dart');
@@ -245,6 +250,16 @@ void main() {
 
     await phone.say('network', 'change', {'kind': 'none', 'id': ''});
     expect(sut.way.value.kind, NetworkKind.none);
+  });
+
+  test('hears what other apps open in it, first of what it was opened with', () async {
+    phone.link = 'https://everyfin.org/in#one';
+    final sut = (await phone.load()).links!;
+    final opened = <String>[];
+    await sut.begin(opened.add);
+    await phone.say('links', 'open', 'https://everyfin.org/in#two');
+
+    expect(opened, ['https://everyfin.org/in#one', 'https://everyfin.org/in#two']);
   });
 
   group('the camera', () {
