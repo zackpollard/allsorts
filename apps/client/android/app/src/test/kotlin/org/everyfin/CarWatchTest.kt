@@ -8,7 +8,7 @@ import org.junit.Test
 class CarWatchTest {
     @Test
     fun `is parked only where the car says so`() {
-        assertEquals(listOf("parked", "driving", "unknown"), listOf(false, true, null).map(::readCar))
+        assertEquals(listOf(CarState.PARKED, CarState.DRIVING, CarState.UNKNOWN), listOf(false, true, null).map(::readCar))
     }
 
     /** `getCarManager` with a class came with Android 14, and in older cars the app would end at its start. */

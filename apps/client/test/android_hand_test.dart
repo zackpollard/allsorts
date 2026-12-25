@@ -37,7 +37,7 @@ class _Phone {
     'cache': '${_home.path}/cache',
     'hasYouTube': true,
     'hasSmallWindow': true,
-    'isCar': false,
+    'car': 'away',
     'isComingBack': false,
   };
   Map<String, Object?> around = {'hasPage': true, 'hasTouch': true, 'hasPointer': false, 'hasKeyboard': false};
@@ -201,6 +201,10 @@ void main() {
     await phone.say('small_window', 'change', false);
 
     expect(said, [true, false]);
+  });
+
+  test('is on the phone itself until it says that a car has it', () async {
+    expect((await phone.load()).car!.value, CarState.away);
   });
 
   test('has no small window where Android has none', () async {

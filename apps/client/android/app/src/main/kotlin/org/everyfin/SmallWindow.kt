@@ -42,7 +42,7 @@ class SmallWindow(private val front: Front, private val picture: Picture, messen
                     offer(size?.let { (width, height) -> shapeOf(width as Double, height as Double) })
                     result.success(null)
                 }
-                "enter" -> result.success(front.page?.let(::enter) ?: false)
+                "enter" -> result.success(front.page?.takeUnless { front.isInCar }?.let(::enter) ?: false)
                 else -> result.notImplemented()
             }
         }
@@ -55,18 +55,21 @@ class SmallWindow(private val front: Front, private val picture: Picture, messen
 
     private fun renew() = front.want("small window") { it.setPictureInPictureParams(describe()) }
 
+    /** Android would have it on the phone, or before what the car shows while it drives. */
+    private val mayOpen get() = shape != null && !front.isInCar
+
     /** From 12 on Android goes there by itself, and lets the window grow out of the place that the picture has. */
     private fun describe() = PictureInPictureParams.Builder().apply {
         shape?.let(::setAspectRatio)
         picture.bounds?.let(::setSourceRectHint)
         if (Build.VERSION.SDK_INT >= 31) {
-            setAutoEnterEnabled(shape != null)
+            setAutoEnterEnabled(mayOpen)
         }
     }.build()
 
     /** Somebody is leaving the app for another one. */
     fun onLeaving(page: Activity) {
-        if (Build.VERSION.SDK_INT < 31 && shape != null) {
+        if (Build.VERSION.SDK_INT < 31 && mayOpen) {
             enter(page)
         }
     }

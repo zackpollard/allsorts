@@ -27,6 +27,8 @@
         <package android:name="com.google.android.youtube.tv"/>
         <package android:name="com.amazon.firetv.youtube"/>
         <package android:name="com.google.android.youtube"/>
+        <!-- Whether Android Auto shows something in a car. Only asked when the app is on another screen than that of the phone. -->
+        <provider android:authorities="androidx.car.app.connection"/>
     </queries>
     <!-- What is kept here signs people in, so it is copied to nowhere: neither to the cloud nor to the next device, which
          newer versions ask about separately. Back is told beforehand whether the app wants it, which Android 13 to 15 have to be

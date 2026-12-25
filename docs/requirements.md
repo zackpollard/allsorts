@@ -461,9 +461,22 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - When a film is over while the car drives, the next episode follows as sound, and has its picture once the car is parked. Where nothing follows, the app is as it was before the film.
 - After ten seconds of driving only the sound comes over the line, as in CAR-5, and the player decodes no picture from the start. The change may be heard as a short break. A channel and a recording that is still being made stay as they are, because they would have to begin anew.
 - What was begun in the car's own lists stays sound when the car is parked, until somebody presses "Watch" in the app (CAR-5).
-- With Android Auto, where a phone does the work, there are only lists and sound: the app is not offered on that screen, because a phone cannot tell whether the car is parked.
+- With Android Auto, where a phone does the work, there are only lists and sound, unless somebody has installed the file of CAR-7.
 
 **Check:** begin a film while the car is parked, drive off, listen for a minute and park. Drive off while a film still loads, right after a jump, while it is paused, with a channel, and with a recording that is still running. Leave the film for the car's map, drive off, press play on the wheel, park and open the app. Drive off a minute before the end of an episode. Drive off on the home page after a film was on. Without a car: [car.md](car.md).
+
+### CAR-7: the app on the screen of a car, from a phone
+
+- Android Auto can have the app with all its pages on the car's screen while that is parked, films in their picture included. Google does not support that for films, so it needs a file of its own that people make and install by hand ([car.md](car.md)). What everybody gets, and what a shop would get, is not offered there. Phones with Android 15 or newer.
+- There is one app and not two: it goes over to the car as it is, with its page, the film, its place and the queue, and the phone shows its home screen. Opened on the phone it comes back the same way. When the cable is pulled, the film is paused, and the phone has it at its place.
+- Its pages take the room that they get, low, wide or upright, and all of it works with a finger. There is no small window and no button to turn the screen. The file does not look for new versions, because those would take the screen of the car away again.
+- Never is there a moving picture while the car drives. Two things have to be so for one, and neither knows of the other: Android Auto shows the app and nothing in front of it, and the phone has lain still for eight seconds. When one of them is not so, or nobody can tell, there is only the sound, which goes on where it is. The pages themselves only Android Auto keeps from whoever drives, because the phone cannot tell a car from a hand.
+- The app needs no permission for that, and asks for none. Whoever holds the phone in their hand gets no picture either, and the page of what plays says so.
+- When the car had put something in front of the app, the picture is back by itself, eight seconds after the app is. When the phone has moved in front of everybody's eyes, it only comes back once somebody asks for it with "Watch", because a car that waits at a light is as still as a parked one.
+- While the car shows something else, whatever that is, the sound goes on, as in CAR-6. Music, and what was begun in the car's own lists, is as it is in CAR-3 and CAR-5.
+- On any other screen, such as a monitor, nothing of this happens. On a phone without a car nothing is asked and nothing listens.
+
+**Check:** begin a film on the phone, plug it into a parked car and open the app on its screen: the sound goes on, the picture follows, and the phone shows its home screen. Take the phone into your hand: the picture is gone and a sentence says why. Put it down, and touch "Watch" when it is offered. Open the car's map and come back. Pull the cable and open the app on the phone. Then with a passenger who watches the screen: put the car in gear, drive off, wait at a light, and park again. At no moment of that is there a picture that moves, and the sound does not stop. Without a car: [car.md](car.md).
 
 ## Without the server
 

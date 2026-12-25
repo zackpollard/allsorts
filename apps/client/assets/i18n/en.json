@@ -115,6 +115,8 @@
   "broken_view_on_tv": "Something went wrong here. Press Back to leave this page.",
   "cancel": "Cancel",
   "car_drives": "{app} is back on this screen once you have parked",
+  "car_moves": "The picture comes once the car is parked and the phone has been still for a few seconds",
+  "car_still": "Once the car is parked, touch this sign below for the picture",
   "cast_and_crew": "Cast and crew",
   "channel": "Channel",
   "channel_down": "Previous channel",

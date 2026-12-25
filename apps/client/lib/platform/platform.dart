@@ -24,8 +24,26 @@ abstract interface class PictureStore {
 /// What goes on while nobody can see the app.
 enum WhileHidden { nothing, music, everything }
 
-/// What a car says of itself. Some never say anything.
-enum CarState { unknown, parked, driving }
+/// What is known of the car on whose screen the app is. A car with Android built in says so itself. A phone that brings the app
+/// there hears nothing from the car, and goes by whether it lies still.
+enum CarState {
+  /// The app is on the phone itself.
+  away,
+
+  /// The car does not say, or a phone cannot tell because the car shows something else.
+  unknown,
+  parked,
+  driving,
+
+  /// The phone has moved, or did not lie still for long enough yet.
+  moving,
+
+  /// The phone has moved and lies still again. The car can be parked or wait at a light.
+  still;
+
+  /// Whether the app is on the screen of a car.
+  bool get isInCar => this != away;
+}
 
 /// What Back does on the first page.
 enum BackAtStart {
@@ -249,7 +267,7 @@ abstract interface class ClientPlatform {
   /// Null where the device has none.
   SmallWindow? get smallWindow;
 
-  /// The car that has the app on its own screen. Null anywhere else.
+  /// The car whose screen the app is on, or may be brought to. Null where no car can have it.
   Observable<CarState>? get car;
 
   /// Null where the app has none outside of its window.

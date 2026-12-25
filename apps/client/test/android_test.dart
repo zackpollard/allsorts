@@ -32,7 +32,7 @@ void main() {
       'cache': '${home.path}/cache',
       'hasYouTube': true,
       'hasSmallWindow': true,
-      'isCar': false,
+      'car': null,
       'isComingBack': false,
     };
     messenger.setMockMethodCallHandler(channel, (call) async {
@@ -126,7 +126,14 @@ void main() {
   test('asks a TV for nothing that only a device in a hand has', () async {
     final sut = await load();
 
-    expect([sut.screenCare, sut.smallWindow, sut.network, sut.castSearch, sut.hasWindow], everyElement(isNull));
+    expect([
+      sut.screenCare,
+      sut.smallWindow,
+      sut.network,
+      sut.castSearch,
+      sut.hasWindow,
+      sut.car,
+    ], everyElement(isNull));
     expect(sut.isNear, isFalse);
     expect(sut.use, DeviceUse.shared);
     expect(sut.atHand.value, (touch: false, pointer: false, keyboard: false));

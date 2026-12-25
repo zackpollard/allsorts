@@ -144,13 +144,21 @@ class SessionKeeper {
     unawaited(_session.comeback?.comeBack());
   }
 
-  /// In a car there is only a picture while that says it is parked, and else the sound of everything. The picture comes back
+  /// In a car there is only a picture while that is known to be parked, and else the sound of everything. The picture comes back
   /// once somebody looks at the app.
   void _followCar() {
-    if ((_platform.car?.value ?? CarState.parked) != CarState.parked) {
-      _player.hidePicture();
-    } else if (_isSeen()) {
-      _player.showPicture();
+    switch (_platform.car?.value) {
+      case CarState.unknown || CarState.driving || CarState.moving:
+        _player.hidePicture();
+      case CarState.away when !_isSeen() && _player.isPictureHidden.value:
+        // The car is gone, and nobody wants to hear the rest from the phone in their pocket.
+        unawaited(_player.pause());
+      case _ when !_isSeen():
+        break;
+      case CarState.still:
+        _player.offerPicture();
+      case null || CarState.away || CarState.parked:
+        _player.showPicture();
     }
   }
 

@@ -24,6 +24,9 @@ class Front(private val app: Context) {
         get() = page?.windowManager?.defaultDisplay
             ?: app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
 
+    /** Whether that is in a car, its own or one that a phone brings the app to. What would lie beside the app has no place there. */
+    var isInCar = isInCar(app)
+
     fun take(page: Activity) {
         this.page = page
         renew()

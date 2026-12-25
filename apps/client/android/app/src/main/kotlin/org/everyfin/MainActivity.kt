@@ -56,7 +56,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onPostResume() {
         super.onPostResume()
-        program.hand?.onResume()
+        program.onResume()
     }
 
     override fun onPause() {
@@ -66,7 +66,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onConfigurationChanged(now: Configuration) {
         super.onConfigurationChanged(now)
-        program.hand?.onChange()
+        program.onChange()
     }
 
     override fun onUserLeaveHint() {

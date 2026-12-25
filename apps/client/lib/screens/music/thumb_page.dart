@@ -45,6 +45,9 @@ enum PlayingForm {
   }
 }
 
+/// Something that whoever listens has to know, with a sign before it.
+typedef PlayingNote = ({String text, IconData sign});
+
 /// What plays, on a page that is upright or low: the cover takes what the rest leaves, so that every button is always in
 /// sight.
 class ThumbPage extends StatelessWidget {
@@ -53,7 +56,7 @@ class ThumbPage extends StatelessWidget {
     required this.form,
     required this.song,
     required this.place,
-    required this.problem,
+    required this.note,
     required this.lyrics,
     required this.timeline,
     required this.buttons,
@@ -97,7 +100,7 @@ class ThumbPage extends StatelessWidget {
   final Widget place;
 
   /// Why there is no sound. Null while there is, or will be.
-  final String? problem;
+  final PlayingNote? note;
 
   /// The words that take the place of the cover. Null without them.
   final Widget? lyrics;
@@ -297,7 +300,7 @@ class ThumbPage extends StatelessWidget {
         (count * measureText('', style, context, (text) => text.preferredLineHeight)).ceilToDouble();
     final name = lines(_styleOfName(context, isSmall: isSmall), isScarce ? 1 : 2);
     final played = lines(isSmall ? TextStyles.small : TextStyles.heading);
-    final rest = switch (problem) {
+    final rest = switch (note) {
       null => played + (isScarce ? 0 : lines(TextStyles.small)),
       _ => lines(TextStyles.small, 2) + (isScarce ? 0 : played),
     };
@@ -322,14 +325,14 @@ class ThumbPage extends StatelessWidget {
                 spacing: _spaceOfWords(isSmall),
                 children: [
                   _text(song.name ?? '', _styleOfName(context, isSmall: isSmall), lines: isScarce ? 1 : 2),
-                  if (song.playedLine.isNotEmpty && !(isScarce && problem != null))
+                  if (song.playedLine.isNotEmpty && !(isScarce && note != null))
                     _text(song.playedLine, isSmall ? TextStyles.small : TextStyles.heading),
-                  if (problem case final String problem)
+                  if (note case final PlayingNote note)
                     Row(
                       spacing: 8,
                       children: [
-                        const Icon(AppIcons.error, size: 20, color: Palette.text),
-                        Expanded(child: _text(problem, TextStyles.small.copyWith(color: Palette.text), lines: 2)),
+                        Icon(note.sign, size: 20, color: Palette.text),
+                        Expanded(child: _text(note.text, TextStyles.small.copyWith(color: Palette.text), lines: 2)),
                       ],
                     )
                   else if (!isScarce && song.albumLine.isNotEmpty)

@@ -103,7 +103,7 @@ class PlayService : MediaLibraryService() {
      */
     override fun onUpdateNotificationAsync(session: MediaSession, startInForegroundRequired: Boolean): ListenableFuture<Void?> {
         val playing = outside.player.playing
-        if (playing?.title?.isVideo == true && !isInCar(this)) {
+        if (playing?.title?.isVideo == true && !outside.isInCar) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             getSystemService(NotificationManager::class.java).cancel(NOTICE)
             return Futures.immediateFuture(null)

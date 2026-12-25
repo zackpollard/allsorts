@@ -16,32 +16,28 @@ fun isInCar(app: Context) = app.packageManager.hasSystemFeature(PackageManager.F
 /** Older cars tell apps in another way, that no one here could try. Of them nobody knows. */
 private val canAsk get() = Build.VERSION.SDK_INT >= 30
 
-private const val UNKNOWN = "unknown"
-private const val PARKED = "parked"
-
 /** The car wants only what is made for driving on its screen while it drives. Null as long as it has not said. */
 fun readCar(isRestricted: Boolean?) = when (isRestricted) {
-    null -> UNKNOWN
-    true -> "driving"
-    false -> PARKED
+    null -> CarState.UNKNOWN
+    true -> CarState.DRIVING
+    false -> CarState.PARKED
 }
 
 /**
  * Whether the car is parked. It says so itself, in what it allows on its screen: Google wants no app to work that out from the
- * gear or the speed. As long as nobody knows, there is no picture. [onChange] hears of it before Dart does. The names are those
+ * gear or the speed. As long as nobody knows, there is no picture. [onPicture] hears of it before Dart does. The names are those
  * of `android_car.dart`.
  */
-class CarWatch(private val app: Context, messenger: BinaryMessenger, private val onChange: (isParked: Boolean) -> Unit) {
+class CarWatch(private val app: Context, messenger: BinaryMessenger, private val onPicture: (maySee: Boolean) -> Unit) :
+    CarNews {
     private val channel = MethodChannel(messenger, "client/car")
-    private var state = UNKNOWN
+    override var state = CarState.UNKNOWN
+        private set
     private var car: Car? = null
     private var restrictions: CarUxRestrictionsManager? = null
 
     init {
-        channel.setMethodCallHandler { call, result ->
-            if (call.method == "describe") result.success(state) else result.notImplemented()
-        }
-        onChange(false)
+        onPicture(state.maySee)
         if (canAsk) {
             connect()
         }
@@ -61,7 +57,13 @@ class CarWatch(private val app: Context, messenger: BinaryMessenger, private val
     }
 
     /** Asks once more: a page can hear that something covers it before the news of why has come. */
-    fun look() = hear(restrictions?.currentCarUxRestrictions)
+    override fun onSight(isSeen: Boolean) {
+        if (!isSeen) {
+            look()
+        }
+    }
+
+    private fun look() = hear(restrictions?.currentCarUxRestrictions)
 
     private fun hear(now: CarUxRestrictions?) {
         val next = readCar(now?.isRequiresDistractionOptimization)
@@ -70,12 +72,11 @@ class CarWatch(private val app: Context, messenger: BinaryMessenger, private val
         }
 
         state = next
-        onChange(next == PARKED)
-        channel.invokeMethod("change", next)
+        onPicture(next.maySee)
+        channel.invokeMethod("change", next.word)
     }
 
-    fun close() {
-        channel.setMethodCallHandler(null)
+    override fun close() {
         restrictions?.unregisterListener()
         car?.disconnect()
     }

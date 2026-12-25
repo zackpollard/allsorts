@@ -15,7 +15,13 @@ import io.flutter.plugin.common.MethodChannel
 private val YOUTUBE = listOf("com.google.android.youtube.tv", "com.amazon.firetv.youtube", "com.google.android.youtube")
 
 /** Says what Dart cannot find out, and does what it cannot do. */
-class Device(private val app: Context, private val front: Front, private val icons: AppIcons, private val isComingBack: Boolean) {
+class Device(
+    private val app: Context,
+    private val front: Front,
+    private val icons: AppIcons,
+    private val car: CarNews?,
+    private val isComingBack: Boolean,
+) {
     fun answerOn(messenger: BinaryMessenger) =
         MethodChannel(messenger, "client/device").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -46,7 +52,7 @@ class Device(private val app: Context, private val front: Front, private val ico
         "cache" to app.cacheDir.path,
         "hasYouTube" to (findYouTube() != null),
         "hasSmallWindow" to hasSmallWindow(app),
-        "isCar" to isInCar(app),
+        "car" to car?.state?.word,
         "isComingBack" to isComingBack,
     )
 

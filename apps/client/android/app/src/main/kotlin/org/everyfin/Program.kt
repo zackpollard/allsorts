@@ -35,14 +35,18 @@ class Program private constructor(private val app: Context, flags: List<String>,
     private val videos = Videos(app, front, screen, picture, blind, receiver, messenger)
     private val installer = Installer(app, front, messenger)
 
-    /** Null anywhere but in a car. */
-    private val car = if (isInCar(app)) CarWatch(app, messenger) { videos.maySee = it } else null
+    /** Null on a TV. A car says itself whether it is parked, and a phone that brings the app to one has to find that out. */
+    private val car: CarNews? = when {
+        front.isInCar -> CarWatch(app, messenger) { videos.maySee = it }
+        isInHand -> CarScreen(app, front, messenger, onPlace = { hand?.onChange() }) { videos.maySee = it }
+        else -> null
+    }
 
     /** Null on a TV. */
     val hand = if (isInHand) Hand(app, front, picture, messenger) else null
 
     init {
-        Device(app, front, AppIcons(app, front), isComingBack).answerOn(messenger)
+        Device(app, front, AppIcons(app, front), car, isComingBack).answerOn(messenger)
         if (!isInHand) {
             // Not every box at a TV says that it is one, and those that do not have their theme from a tablet.
             front.want("room") { it.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
@@ -64,9 +68,20 @@ class Program private constructor(private val app: Context, flags: List<String>,
         outside?.onPage()
     }
 
-    /** Something is about to cover the page, or it already does. Dart has to know why before it hears of that. */
+    /** Something is about to cover the page, or it already does. In a car, Dart has to know of that before it hears it from Flutter. */
     fun onCover() {
-        car?.look()
+        car?.onSight(isSeen = false)
+    }
+
+    fun onResume() {
+        car?.onSight(isSeen = true)
+        hand?.onResume()
+    }
+
+    /** The device or the screen is another one than before. */
+    fun onChange() {
+        car?.onChange()
+        hand?.onChange()
     }
 
     /** Out of sight of a TV nothing plays, and nobody is left to wait for the end of a call. */
@@ -79,7 +94,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
     /**
      * The [page] is over, unless another one has taken its place already. The app goes with it on a TV, where nothing goes on
      * without one. On a phone it does when somebody has put it away and no music plays. What Android takes from a phone for want
-     * of room comes back as it was.
+     * of room comes back as it was. A car can take the page along when it goes, and what plays is still there for the phone.
      */
     fun leave(page: Activity) {
         if (front.page !== page) {
@@ -93,7 +108,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
 
         picture.takeAway()
         hand.onPage()
-        if (page.isFinishing) {
+        if (page.isFinishing && car?.takesPage != true) {
             outside?.putAway()
         }
     }

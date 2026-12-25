@@ -12,8 +12,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+import 'music_server.dart';
 
 const _length = Duration(minutes: 90);
+
+const _ready = 'Once the car is parked, touch this sign below for the picture';
 
 final Map<String, Object?> _film = {
   'Id': 'f1',
@@ -38,6 +41,7 @@ final Map<String, Object?> _film = {
 
 TestContext _newContext(WidgetTester tester) => TestContext(tester, {
   'POST /Items/f1/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': _film['MediaSources']},
+  'POST /Items/s1/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': newSong(1)['MediaSources']},
 });
 
 /// On the screen of a car with Android built in, which hides the app by itself while it drives.
@@ -190,7 +194,8 @@ void main() {
     ctx.platform.car!.value = CarState.parked;
     await ctx.settle();
     expect(_listening, findsOneWidget);
-    await tester.tap(find.byIcon(AppIcons.movie));
+    expect(find.text(_ready), findsOneWidget);
+    await tester.tap(find.byIcon(AppIcons.movie).last);
     await ctx.settle();
 
     expect(_video, findsOneWidget);
@@ -198,13 +203,134 @@ void main() {
     await ctx.finish();
   });
 
-  test('the car says what it does, and when that changes', () async {
+  group('a phone that brings the app to a car', () {
+    const moves = 'The picture comes once the car is parked and the phone has been still for a few seconds';
+
+    Future<TestContext> watch(WidgetTester tester, [CarState car = CarState.parked]) async {
+      final ctx = _newContext(tester);
+      await ctx.startInCar(car);
+      await ctx.play(_film);
+      return ctx;
+    }
+
+    testWidgets('has the film there as sound until it has been still, and then its picture by itself', (tester) async {
+      final ctx = await watch(tester, CarState.away);
+      expect(_video, findsOneWidget);
+
+      ctx.platform.car!.value = CarState.unknown;
+      await ctx.settle();
+      ctx.platform.car!.value = CarState.moving;
+      await ctx.settle();
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
+      expect(find.text(moves), findsOneWidget);
+
+      ctx.platform.car!.value = CarState.parked;
+      await ctx.settle();
+      expect(_video, findsOneWidget);
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+      await ctx.finish();
+    });
+
+    testWidgets('has no picture once it moves, says why, and has it back when somebody asks', (tester) async {
+      final ctx = await watch(tester);
+
+      ctx.platform.car!.value = CarState.moving;
+      await ctx.settle();
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
+      expect(find.text(moves), findsOneWidget);
+      expect(find.byIcon(AppIcons.movie), findsOneWidget, reason: 'that of the sentence, and no button');
+
+      ctx.platform.car!.value = CarState.still;
+      await ctx.settle();
+      expect(_listening, findsOneWidget);
+      expect(find.text(moves), findsNothing);
+      expect(ctx.session.player.hasVideo, isFalse, reason: 'the car may wait at a light');
+      expect(find.text(_ready), findsOneWidget);
+
+      await tester.tap(find.byIcon(AppIcons.movie).last);
+      await ctx.settle();
+      expect(_video, findsOneWidget);
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+      await ctx.finish();
+    });
+
+    testWidgets('says nothing about a picture where a song plays', (tester) async {
+      final ctx = _newContext(tester);
+      await ctx.startInCar(CarState.moving);
+      await ctx.play(newSong(1));
+
+      expect(_listening, findsOneWidget);
+      expect(find.text(moves), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('has the sound go on once the car shows something else, and the picture when it is back', (
+      tester,
+    ) async {
+      final ctx = await watch(tester);
+
+      ctx.platform.car!.value = CarState.unknown;
+      hideApp(tester);
+      await ctx.settle();
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
+
+      showApp(tester);
+      ctx.platform.car!.value = CarState.moving;
+      await ctx.settle();
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
+
+      ctx.platform.car!.value = CarState.parked;
+      await ctx.settle();
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, true));
+      await ctx.finish();
+    });
+
+    testWidgets('pauses when the car is gone, and has the film at its place for whoever opens the app', (tester) async {
+      final ctx = await watch(tester);
+      ctx.platform.car!.value = CarState.unknown;
+      hideApp(tester);
+      await ctx.settle();
+
+      ctx.platform.car!.value = CarState.away;
+      await ctx.settle();
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.paused, false));
+
+      showApp(tester);
+      await ctx.settle();
+      expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.paused, true));
+      expect(_video, findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves music alone that was never in a car', (tester) async {
+      final ctx = _newContext(tester);
+      await ctx.startInCar(CarState.away);
+      await ctx.play(newSong(1));
+
+      hideApp(tester);
+      await ctx.settle();
+
+      expect(ctx.phase, PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    for (final (car, hasButton) in [(CarState.away, true), (CarState.parked, false)]) {
+      testWidgets('has ${hasButton ? 'a' : 'no'} small window while it is ${car.name}', (tester) async {
+        final ctx = _newContext(tester);
+        ctx.platform.car = Observable(car);
+        await ctx.start(phone: const Size(540, 960));
+        await ctx.play(_film);
+
+        expect(find.byIcon(AppIcons.cast), findsOneWidget);
+        expect(find.byIcon(AppIcons.smallWindow), hasButton ? findsOneWidget : findsNothing);
+        await ctx.finish();
+      });
+    }
+  });
+
+  test('the car says when something changes', () async {
     final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
-    const channel = MethodChannel('client/car');
-    messenger.setMockMethodCallHandler(channel, (call) async => call.method == 'describe' ? 'unknown' : null);
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final sut = await AndroidCar.look();
-    expect(sut.state.value, CarState.unknown);
+    final sut = AndroidCar(Observable(CarState.unknown));
 
     await messenger.handlePlatformMessage(
       'client/car',

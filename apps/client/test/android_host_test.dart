@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:client/app_icon.dart';
 import 'package:client/format.dart';
 import 'package:client/platform/android/android_platform.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,10 +79,28 @@ void main() {
   test('is on the screen of a car as a player of videos, that shows none of its pages while the car drives', () {
     expect(manifest, contains('android:appCategory="video"'));
     expect(manifest, contains('<uses-library android:name="android.car" android:required="false"/>'));
-    // Each of them would have a car show the app to whoever drives, or beside a phone that knows nothing of the car.
+    // The first and the last would have a car show the app to whoever drives. With the other one Android Auto wants a game.
     for (final word in ['distractionOptimized', 'CAR_LAUNCHER', 'com.android.automotive"']) {
       expect(manifest, isNot(contains(word)));
     }
+  });
+
+  test('may ask Android Auto whether there is a car', () {
+    final asked = RegExp('CONNECTION = "([^"]+)"').firstMatch(read('kotlin/org/everyfin/CarScreen.kt'))![1]!;
+
+    expect(manifest, contains('<provider android:authorities="$asked"/>'));
+  });
+
+  test('has the same words for a car as Dart', () {
+    final states = RegExp(
+      'enum class CarState {(.*?);',
+      dotAll: true,
+    ).firstMatch(read('kotlin/org/everyfin/CarNews.kt'))![1]!;
+
+    expect(
+      findAll('([A-Z]+),', states).map((state) => state.toLowerCase()),
+      CarState.values.map((state) => state.name),
+    );
   });
 
   test('has its name in the icon on a TV of any version, and not on a phone', () {

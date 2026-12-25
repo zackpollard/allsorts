@@ -49,7 +49,10 @@ class Turn(private val app: Context, private val front: Front) {
 
     fun close() = hand.disable()
 
-    private fun want(orientation: Int) = front.want("turn") { it.requestedOrientation = orientation }
+    /** The screen of a car does not turn, and would leave half of itself black. */
+    private fun want(orientation: Int) = front.want("turn") {
+        it.requestedOrientation = if (front.isInCar) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else orientation
+    }
 
     /** Some tablets are, and count from there. */
     private fun isMadeLying() = front.screen.mode.run { physicalWidth > physicalHeight }

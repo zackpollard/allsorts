@@ -19,6 +19,7 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../item_menu.dart';
@@ -68,6 +69,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   /// The most of a narrow page that this takes.
   static const _sideShare = 0.4;
 
+  late final Services _services = ServicesScope.of(context);
   late final Session _session = SessionScope.of(context);
   late final MusicPlayer _music = _session.music;
   late final QueuePlayer _player = _session.player;
@@ -126,7 +128,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       _player.isUnnoted.listen((_) => _refresh()),
       _player.playback.state.listen((_) => _refresh()),
       _player.playback.notices.listen(_onNotice).cancel,
-      ServicesScope.of(context).idle.protect(musicRestDelay),
+      if (_services.platform.car case final Observable<CarState> car) car.listen((_) => _refresh()),
+      _services.idle.protect(musicRestDelay),
     ];
   }
 
@@ -161,7 +164,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   void _onNotice(PlaybackNotice notice) {
     if (notice == PlaybackNotice.speedRefused) {
-      ServicesScope.of(context).toasts.show(Toast(t('player_notice_speed'), subject: 'player'));
+      _services.toasts.show(Toast(t('player_notice_speed'), subject: 'player'));
     }
   }
 
@@ -243,8 +246,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   /// Whether the buttons beside pause lead to the chapters and files of a book. A finger would hit the way to the start of
   /// all of it by mistake.
-  bool get _isByParts =>
-      !_isSong && (_form != PlayingForm.beside || ServicesScope.of(context).platform.atHand.value.touch);
+  bool get _isByParts => !_isSong && (_form != PlayingForm.beside || _services.platform.atHand.value.touch);
 
   List<TransportButton> get _middleButtons =>
       !_isByParts || _scrubber.hasParts ? [_previousButton, _pauseButton, _nextButton] : [_pauseButton];
@@ -397,7 +399,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   /// In a wide window the buttons are in the middle, and the volume has room beside them.
   double get _volumeRoom => _hasVolume && !Room.of(context).isWide ? VolumeControl.width + 14 : 0;
 
-  bool get _hasVolume => ServicesScope.of(context).platform.hasVolume;
+  bool get _hasVolume => _services.platform.hasVolume;
 
   @override
   Widget build(BuildContext context) => Directionality(
@@ -445,7 +447,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   );
 
   Widget _buildForThumb() {
-    final state = _describeState();
     return ThumbPage(
       form: _form,
       song: _song,
@@ -454,7 +455,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         read: () => (_isSong ? null : _player.chapter?.name) ?? _song.album ?? '',
         builder: (_, place) => PlaceLine(place),
       ),
-      problem: state.isProblem ? state.text : null,
+      note: _note,
       lyrics: _side == _Side.lyrics ? _buildLyrics() : null,
       timeline: _buildTimeline(),
       buttons: _buildButtons(_thumbButtons, isSpread: true),
@@ -502,7 +503,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   Widget _buildStage() {
     final side = _side;
     final canvas = MediaQuery.sizeOf(context);
-    final title = _Title(song: _song, line: _describeState(), isBig: side == _Side.none);
+    final title = _Title(song: _song, note: _note, sound: _describeSound(), isBig: side == _Side.none);
     if (side == _Side.none) {
       return Row(
         key: ValueKey(side),
@@ -572,29 +573,32 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     ),
   };
 
-  /// What went wrong, else how it sounds.
-  ({String text, bool isProblem}) _describeState() {
-    if (_music.hasFailed) {
-      return (text: describeMusicFailure(_session), isProblem: true);
-    }
+  /// What went wrong, or how there is a picture.
+  PlayingNote? get _note => switch (_services.platform.car?.value) {
+    _ when _music.hasFailed => (text: describeMusicFailure(_session), sign: AppIcons.error),
+    CarState.moving when _song.isSoundAlone => (text: t('car_moves'), sign: AppIcons.movie),
+    CarState.still || CarState.parked when _player.canWatch => (text: t('car_still'), sign: AppIcons.movie),
+    _ => null,
+  };
 
+  String _describeSound() {
     final playing = _player.playback.state.value;
     final audio = playing.audioStreams.firstOrNull;
-    return (
-      text: [
-        if (audio != null) ...formatAudio(audio),
-        if (playing.method == PlayMethod.transcode) t('music_converted'),
-      ].join('   '),
-      isProblem: false,
-    );
+    return [
+      if (audio != null) ...formatAudio(audio),
+      if (playing.method == PlayMethod.transcode) t('music_converted'),
+    ].join('   ');
   }
 }
 
 class _Title extends StatelessWidget {
-  const _Title({required this.song, required this.line, required this.isBig});
+  const _Title({required this.song, required this.note, required this.sound, required this.isBig});
 
   final BaseItemDto song;
-  final ({String text, bool isProblem}) line;
+  final PlayingNote? note;
+
+  /// Said where there is nothing else to say.
+  final String sound;
 
   /// With nothing else beside the cover there is room for big letters.
   final bool isBig;
@@ -615,14 +619,16 @@ class _Title extends StatelessWidget {
         ),
         if (song.playedLine.isNotEmpty) _text(song.playedLine, isBig ? TextStyles.title : TextStyles.heading),
         if (album.isNotEmpty) _text(album, isBig ? TextStyles.heading : TextStyles.label, color: Palette.textMuted),
-        if (line.text.isNotEmpty)
+        if (note != null || sound.isNotEmpty)
           Padding(
             padding: EdgeInsets.only(top: isBig ? 14 : 2),
             child: Row(
               spacing: 10,
               children: [
-                if (line.isProblem) const Icon(AppIcons.error, size: 22, color: Palette.text),
-                Flexible(child: _text(line.text, line.isProblem ? TextStyles.label : TextStyles.small, lines: 2)),
+                if (note case final PlayingNote note) Icon(note.sign, size: 22, color: Palette.text),
+                Flexible(
+                  child: _text(note?.text ?? sound, note == null ? TextStyles.small : TextStyles.label, lines: 2),
+                ),
                 const UnnotedSign(),
               ],
             ),

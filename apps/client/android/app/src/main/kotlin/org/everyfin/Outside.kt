@@ -77,6 +77,9 @@ class Outside private constructor(private val app: Context) {
     var hasVideo = false
         private set
 
+    /** Whether the app is on the screen of a car. */
+    val isInCar get() = program?.front?.isInCar == true
+
     /** How often somebody has asked for something to begin. */
     private var wishes = 0
 

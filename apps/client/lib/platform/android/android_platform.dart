@@ -52,14 +52,16 @@ class AndroidPlatform implements ClientPlatform {
     final hand = kind == DeviceKind.tv ? null : AndroidHand.look();
     final facts = await _device.describe();
     final store = await FileStore.open(Directory(facts.data));
-    final car = facts.isCar ? await AndroidCar.look() : null;
     return AndroidPlatform._(
       logger,
       store: store,
       facts: facts,
       abilities: await asked,
       hand: await hand,
-      car: car,
+      car: switch (facts.car) {
+        final CarState state => AndroidCar(Observable(state)),
+        null => null,
+      },
       http: http,
     );
   }
@@ -76,7 +78,7 @@ class AndroidPlatform implements ClientPlatform {
   /// Null on a TV.
   final AndroidHand? _hand;
 
-  /// Null anywhere but in a car.
+  /// Null on a TV.
   final AndroidCar? _car;
   final HttpClient _http;
   final AndroidPlayer _videos;

@@ -74,7 +74,7 @@ class ScreenCare(private val app: Context, private val front: Front, messenger: 
 
     private fun describe() = mapOf(
         "canTurn" to
-            (!isInCar(app) && canTurn(front.page?.isInMultiWindowMode ?: false, findScreenWidth(app), Build.VERSION.SDK_INT)),
+            (!front.isInCar && canTurn(front.page?.isInMultiWindowMode ?: false, findScreenWidth(app), Build.VERSION.SDK_INT)),
         "hasVolume" to !audio.isVolumeFixed,
     )
 
