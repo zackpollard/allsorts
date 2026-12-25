@@ -141,6 +141,9 @@ class CastLink implements RemoteLink {
   /// Completes when the page was told to play [_film], or never will be.
   Future<void> _beginning = Future.value();
 
+  /// When something was over there. The page may be about to go on with what only it knows.
+  Duration? _overAt;
+
   /// A title that nobody wants any more, but that the page may still begin.
   String? _unwanted;
 
@@ -379,8 +382,7 @@ class CastLink implements RemoteLink {
 
     final isBroken = _playing.end == CastEnd.failed;
     if (!isBroken && film.hasMoved) {
-      _film = null;
-      return;
+      return _onOver(film);
     }
 
     if (!isBroken && _due.contains(_items[film.index].id)) {
@@ -390,6 +392,29 @@ class CastLink implements RemoteLink {
     }
 
     _fail(film.since == null || film.hasMoved ? CastTrouble.stopped : CastTrouble.gaveUp);
+  }
+
+  void _onOver(_Film film) {
+    final next = film.index + 1;
+    // Of two that are the same, the page may have had another one on than we think.
+    final isSure = _items.where((item) => item.id == _items[film.index].id).length == 1;
+    if (_playing.end == CastEnd.finished && isSure && next < _items.length) {
+      return _awaitStep(next);
+    }
+
+    _film = null;
+    _overAt = _steady();
+  }
+
+  /// The page goes to the title at [index] by itself, or by a word that does not say which one that is.
+  void _awaitStep(int index) {
+    final now = _steady();
+    _film = _Film(index, from: Duration.zero, tracks: const TrackChoice(), since: now)
+      ..tries = 1
+      ..toldAt = now;
+    _index = index;
+    _due.add(_items[index].id!);
+    _wait();
   }
 
   void _fail(CastTrouble trouble) {
@@ -458,8 +483,9 @@ class CastLink implements RemoteLink {
     }
   }
 
-  /// Goes on with what was sent before, when it is on. Returns whether it is.
-  Future<bool> join(List<BaseItemDto> items) async {
+  /// Goes on with what was sent before, when it is on. Returns whether it is. Between two titles nothing is for a moment,
+  /// so [patience] is how long to wait for the next one.
+  Future<bool> join(List<BaseItemDto> items, {required Duration patience}) async {
     _items = items;
     _index = -1;
     if (!await stage.join()) {
@@ -467,6 +493,7 @@ class CastLink implements RemoteLink {
     }
 
     await stage.askPlayer({'type': 'GET_STATUS'});
+    await _until(() => _film != null, limit: patience);
     return _film != null;
   }
 
@@ -579,7 +606,7 @@ class CastLink implements RemoteLink {
   }
 
   /// Looks after the film until it moves.
-  void _wait() => _beat ??= Timer.periodic(castBeat, (_) => _onBeat());
+  void _wait() => _left == null ? _beat ??= Timer.periodic(castBeat, (_) => _onBeat()) : null;
 
   void _onBeat() {
     final film = _film;
@@ -682,7 +709,7 @@ class CastLink implements RemoteLink {
     final id = film == null || film.isTaken ? null : _items[film.index].id;
     // The page may still be on its way to it, and hears no stop until it is there.
     _unwanted = _due.contains(id) ? id : null;
-    _film = null;
+    _film = _overAt = null;
   }
 
   /// Shows the wish at once. The page is faster by itself than with everything sent anew.
@@ -702,13 +729,8 @@ class CastLink implements RemoteLink {
       return _begin(_items, index);
     }
 
-    _film = _Film(index, from: Duration.zero, tracks: const TrackChoice(), since: _steady())
-      ..tries = 1
-      ..toldAt = _steady();
-    _index = index;
-    _due.add(_items[index].id!);
+    _awaitStep(index);
     _tell();
-    _wait();
     await _ask(command);
   }
 
@@ -812,7 +834,7 @@ class CastLink implements RemoteLink {
 
   /// Waits until [isSo], but no longer than [limit].
   Future<void> _until(bool Function() isSo, {required Duration limit}) async {
-    if (!isSo()) {
+    if (!isSo() && limit > Duration.zero) {
       await _heard.stream.map((_) => isSo()).firstWhere((isSo) => isSo).timeout(limit, onTimeout: () => false);
     }
   }
@@ -835,6 +857,9 @@ class CastLink implements RemoteLink {
     if (isFollowed && _film?.isUnderway == false) {
       // What was on before it has ended already.
       await _beginning;
+    }
+    if (_overAt case final Duration overAt) {
+      await _until(() => _film != null, limit: overAt + remoteGapLimit - _steady());
     }
     _beat?.cancel();
     _later?.cancel();

@@ -187,8 +187,9 @@ class Casts {
   }
 
   /// Goes on with what this person left playing on a device, and starts nothing there. Null when it is over, and when the
-  /// device does not answer. Nobody has asked for it, so there is no news of that.
-  Future<CastLink?> rejoin() async {
+  /// device does not answer. Nobody has asked for it, so there is no news of that. [patience] is how long the next of
+  /// several titles may take to begin.
+  Future<CastLink?> rejoin({Duration patience = remoteGapLimit}) async {
     final kept = _Kept.read(_store.read(_key));
     if (kept == null || _signIn.token == null) {
       return null;
@@ -201,13 +202,14 @@ class Casts {
     }
 
     try {
-      if (await _reach(link, cast) && await _join(link, cast)) {
+      if (await _reach(link, cast) && await _join(link, cast, patience: patience)) {
         cast.isShown = true;
         return link;
       }
 
       // In another network there may be another device at its address.
-      _letIn = await _isOn() == false ? cast : _letIn;
+      final isOver = await _isOn() == false;
+      _letIn = isOver && !link.isLeft ? cast : _letIn;
     } on CastException catch (error) {
       _logger.debug('Could not get back to the Chromecast: $error');
     }
@@ -226,7 +228,7 @@ class Casts {
   /// the page tells the server where the film stopped, and has no other where the server makes none.
   Future<void> signOut() async {
     final open = _link;
-    final link = open == null || open.isLeft ? await rejoin() : open;
+    final link = open == null || open.isLeft ? await rejoin(patience: Duration.zero) : open;
     try {
       await link?.control(PlaystateCommand.stop);
     } on RemoteLinkFailed catch (error) {
@@ -310,7 +312,7 @@ class Casts {
   );
 
   /// Goes on with what was sent there before. Returns whether that is still on.
-  Future<bool> _join(CastLink link, _Cast cast) async {
+  Future<bool> _join(CastLink link, _Cast cast, {Duration patience = Duration.zero}) async {
     final kept = _Kept.read(_store.read(_key));
     if (kept == null || kept.device.id != cast.device.id) {
       return false;
@@ -318,7 +320,7 @@ class Casts {
 
     cast.isTrusted |= kept.isTrusted;
     final items = [for (final id in kept.items) BaseItemDto.of(id: id)];
-    if (!await link.join(items)) {
+    if (!await link.join(items, patience: patience)) {
       return false;
     }
 

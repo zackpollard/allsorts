@@ -494,6 +494,93 @@ void main() {
       expect(ctx.remote.queue.value.items, hasLength(2));
     });
 
+    check('shows the next one as soon as the last is over', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], from: minute * 39);
+      while (ctx.page.reason != 'FINISHED') {
+        await ctx.time.pass(const Duration(milliseconds: 10));
+      }
+
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.remote.queue.value.index, 1);
+      expect(ctx.remote.position, Duration.zero);
+      await ctx.time.pass(second * 4);
+      expect(ctx.page.itemId, 'b');
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.news.last, 'ready');
+    });
+
+    check('is over with its last title, also for whoever came back while that was on twice', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'a'], start: 2, from: minute * 39);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+      expect(ctx.remote.item!.id, 'a');
+
+      await ctx.time.pass(minute * 2);
+
+      expect(ctx.page.isOn, isFalse);
+      expect(ctx.remote.item, isNull);
+      expect(ctx.told, ['PlayNow', 'Identify']);
+      expect(ctx.news.last, 'ready');
+    });
+
+    check('goes one further when somebody presses that between two of them', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c'], from: minute * 39);
+      while (ctx.page.reason != 'FINISHED') {
+        await ctx.time.pass(const Duration(milliseconds: 10));
+      }
+
+      unawaited(ctx.remote.next());
+      await ctx.time.pass(second * 8);
+
+      expect((ctx.page.itemId, ctx.page.state), ('c', 'PLAYING'));
+      expect(ctx.remote.queue.value.index, 2);
+      expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+    });
+
+    check('stopped between two of them does not go on', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], from: minute * 39);
+      while (ctx.page.reason != 'FINISHED') {
+        await ctx.time.pass(const Duration(milliseconds: 10));
+      }
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second * 10);
+
+      expect(ctx.page.isOn, isFalse);
+      expect(ctx.remote.item, isNull);
+      expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+    });
+
+    check('says when the page does not get the next one, which can go on here', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['e1', 'e2'], from: minute * 39);
+      ctx.isStreamless = true;
+      await ctx.time.pass(minute + second * 5);
+
+      expect(ctx.news.last, 'outOfReach!');
+      expect(ctx.news.where((said) => said.endsWith('!')), hasLength(1));
+
+      await ctx.time.pass(second * 10);
+      unawaited(ctx.sut.takeBack());
+      await ctx.time.pass(second);
+      expect(ctx.playing.playing, 'e2');
+    });
+
+    check('says so within half a minute when the page says nothing of the next one', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], from: minute * 39);
+      ctx.answerTime = minute * 10;
+      await ctx.time.pass(minute + second * 30);
+
+      expect(ctx.news.last, 'outOfReach!');
+    });
+
     check('may go on with what only the page knows', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], from: minute * 39);

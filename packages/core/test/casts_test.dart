@@ -10,6 +10,13 @@ import 'cast_context.dart';
 
 const _refused = RequestRejected(401, '/QuickConnect');
 
+/// Waits until the title that is on there has ended by itself.
+Future<void> untilOver(CastContext ctx) async {
+  while (ctx.page.reason != 'FINISHED') {
+    await ctx.time.pass(const Duration(milliseconds: 10));
+  }
+}
+
 void main() {
   group('choosing a Chromecast', () {
     check('gets the page ready and says each step', (ctx) async {
@@ -433,6 +440,34 @@ void main() {
       expect(ctx.bitrates, [castBitrate, castLessBitrate]);
     });
 
+    check('while other tracks are on their way can be taken back', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.pass(const Duration(milliseconds: 100));
+
+      ctx.sut.release();
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second * 6);
+
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.remote.tracks.audioIndex, 2);
+      expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow', 'Identify']);
+    });
+
+    check('while another queue is on its way can be taken back with all of that', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      await ctx.play(['b', 'c'], wait: const Duration(milliseconds: 100));
+
+      ctx.sut.release();
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second * 6);
+
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.remote.queue.value.items.map((item) => item.id), ['b', 'c']);
+    });
+
     check('and coming back gives way to another device that is chosen then', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
@@ -504,6 +539,41 @@ void main() {
       expect(ctx.news.last, '-');
     });
 
+    check('between two titles lets the next one come', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c'], from: minute * 39);
+      await untilOver(ctx);
+
+      await ctx.time.pass(const Duration(milliseconds: 100));
+      ctx.sut.release();
+
+      await expectOn(ctx, 'b');
+    });
+
+    check('between two titles lets one come that only the page knows', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 39);
+      await ctx.page.addItself(newFilm('c'));
+      await untilOver(ctx);
+
+      await ctx.time.pass(const Duration(milliseconds: 100));
+      ctx.sut.release();
+
+      await expectOn(ctx, 'c');
+    });
+
+    check('right after the last title frees the device', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 39);
+      await untilOver(ctx);
+
+      ctx.sut.release();
+      await ctx.time.pass(remoteGapLimit + second);
+
+      expect(ctx.device.page, isNull);
+      expect(ctx.ended, ['cast-token-1']);
+    });
+
     check('for this device while a film is handed over leaves nothing there', (ctx) async {
       await ctx.player.play(BaseItemDto(newFilm('e1')));
       await ctx.time.settle();
@@ -563,6 +633,40 @@ void main() {
       expect(ctx.ended, ['cast-token-1']);
       await ctx.time.pass(minute);
     });
+
+    check('between two titles is the next one, and that does not come there', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['e1', 'e2'], from: minute * 39);
+      await untilOver(ctx);
+
+      await ctx.time.pass(const Duration(milliseconds: 100));
+      unawaited(ctx.sut.takeBack());
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.playing.playing, 'e2');
+      expect(ctx.player.playback.position.value, lessThan(second * 10));
+      expect(ctx.device.page, isNull);
+      expect(ctx.ended, ['cast-token-1']);
+    });
+
+    for (final (what, time) in [('that', second), ('that also when it is slow', minute)]) {
+      check('between two titles, of which only the page knows the next, ends $what', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['e1'], from: minute * 39);
+        await ctx.page.addItself(newFilm('c'));
+        ctx.page.takes = (_) => time;
+        await untilOver(ctx);
+        ctx.server.answers['GET /Sessions'] = Completer<Object?>();
+        unawaited(ctx.sut.takeBack());
+        await ctx.time.pass(second * 4);
+        expect(ctx.page.itemId, 'c');
+        await ctx.time.pass(second * 4);
+
+        expect(ctx.device.page, isNull);
+        expect(ctx.ended, ['cast-token-1']);
+        expect(ctx.news.last, '-');
+      });
+    }
   });
 
   group('coming back', () {
@@ -675,13 +779,29 @@ void main() {
       await ctx.time.pass(minute * 45);
 
       unawaited(ctx.sut.rejoinCast());
-      await ctx.time.pass(second);
+      await ctx.time.pass(remoteGapLimit + second);
 
       expect(ctx.sut.current.value, isNull);
       expect(ctx.ended, ['cast-token-1']);
       expect(ctx.device.page, isNull);
       expect(ctx.news.last, '-');
       expect(ctx.store.values, isEmpty);
+    });
+
+    check('between two titles goes on with the next one', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c'], from: minute * 39);
+      ctx.sut.release();
+      await untilOver(ctx);
+      await ctx.time.pass(const Duration(milliseconds: 100));
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.remote.isPlaying, isTrue);
+      expect(ctx.ended, isEmpty);
+      expect(ctx.told, ['PlayNow', 'Identify']);
     });
 
     check('leaves it playing when something begins here meanwhile', (ctx) async {
@@ -736,6 +856,27 @@ void main() {
       expect(ctx.remote.item!.id, 'a');
     });
 
+    check('to a film that is over does not keep the sign-in of a device that is chosen meanwhile', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(minute * 45);
+      final answer = Completer<Object?>();
+      ctx.server.answers['GET /Sessions'] = answer;
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(remoteGapLimit + second);
+
+      expect(await ctx.cast(), isTrue);
+      ctx.server.answers['GET /Sessions'] = const <Object>[];
+      answer.complete(const <Object>[]);
+      await ctx.time.pass(second);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+
+      expect(ctx.tokens, ['t1']);
+      expect(ctx.device.page, isNull);
+    });
+
     check('leaves it alone when something plays here', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
@@ -785,6 +926,19 @@ void main() {
       expect(ctx.ended, ['cast-token-1']);
       expect(ctx.device.page, isNull);
       expect(ctx.store.values, isEmpty);
+    });
+
+    check('does not wait for a next title', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], start: 1);
+      ctx.sut.release();
+      await ctx.time.pass(minute * 45);
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(second);
+
+      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.device.page, isNull);
     });
 
     check('ends the sign-in also when the device is off', (ctx) async {
