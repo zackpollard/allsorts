@@ -12,6 +12,7 @@ import '../realtime/server_events.dart';
 import '../sync_play/sync_play.dart';
 import 'cast_news.dart';
 import 'casts.dart';
+import 'playing_elsewhere.dart';
 import 'remote_link.dart';
 import 'remote_player.dart';
 import 'server_link.dart';
@@ -67,6 +68,21 @@ class RemoteDevices {
 
   /// The device chosen. Null while this one plays.
   final current = Observable<RemotePlayer?>(null);
+
+  /// What this person has on somewhere without having chosen that device.
+  late final elsewhere = PlayingElsewhere(
+    client: _client,
+    events: _events,
+    news: _news,
+    userId: _userId,
+    control: (device) => _control(_linkTo(device), device, _onOtherProblem),
+    isChosen: () => current.value != null,
+    logger: _logger,
+  );
+
+  /// The device that can be controlled from here: the one chosen, or else one that plays anyway.
+  RemotePlayer? get controlled => current.value ?? elsewhere.remote.value;
+
   final _notices = StreamController<RemoteDeviceNotice>.broadcast(sync: true);
   final _started = StreamController<void>.broadcast(sync: true);
   List<void Function()> _stops = const [];
@@ -93,6 +109,7 @@ class RemoteDevices {
       stop();
     }
     release();
+    elsewhere.drop();
   }
 
   /// Devices that can play something for this person right now, their own first.
@@ -117,17 +134,18 @@ class RemoteDevices {
     }
 
     _drop();
-    final link = ServerLink(
-      client: _client,
-      events: _events,
-      news: _news,
-      userId: _userId,
-      session: device,
-      steady: _steady,
-      logger: _logger,
-    );
-    return _playOn(_control(link, device, _onProblem), choice);
+    return _playOn(_control(_linkTo(device), device, _onProblem), choice);
   }
+
+  ServerLink _linkTo(SessionInfoDto device) => ServerLink(
+    client: _client,
+    events: _events,
+    news: _news,
+    userId: _userId,
+    session: device,
+    steady: _steady,
+    logger: _logger,
+  );
 
   /// The same for a Chromecast that was found at home. It takes some seconds, and [casting] tells about them and about
   /// whatever goes wrong, then and later. [mayTrust] asks the person whether to play there although the device cannot show
@@ -254,10 +272,16 @@ class RemoteDevices {
     current.value = remote;
     _player.director = remote;
     remote.follow();
+    elsewhere.drop();
   }
 
   /// Everything plays here again. What plays there goes on.
   void release() {
+    _leave();
+    unawaited(elsewhere.look());
+  }
+
+  void _leave() {
     _choices++;
     _drop();
   }
@@ -281,7 +305,7 @@ class RemoteDevices {
 
   /// Goes on here with what plays there.
   Future<void> takeBack() async {
-    final remote = current.value;
+    final remote = controlled;
     if (remote == null) {
       return;
     }
@@ -289,7 +313,8 @@ class RemoteDevices {
     // What a Chromecast did not manage is what they want to see here.
     final place = remote.item != null || _broken.contains(casting.value?.trouble) ? remote.place : null;
     final stopped = place == null ? null : remote.stop();
-    release();
+    _leave();
+    elsewhere.drop();
     if (place == null) {
       return;
     }
@@ -303,6 +328,17 @@ class RemoteDevices {
 
   void _onProblem(RemotePlayer remote, RemotePlayerProblem problem) =>
       problem == RemotePlayerProblem.gone ? _lose(remote) : _tell(remote, problem);
+
+  /// Nobody chose that one, so nobody has to hear that it is away, unless they have their thumb on its buttons.
+  void _onOtherProblem(RemotePlayer remote, RemotePlayerProblem problem) {
+    final isInUse = elsewhere.isKept;
+    if (problem == RemotePlayerProblem.gone) {
+      elsewhere.drop();
+    }
+    if (isInUse || problem != RemotePlayerProblem.gone) {
+      _tell(remote, problem);
+    }
+  }
 
   /// [casting] tells about it.
   void _onCastProblem(RemotePlayer remote, RemotePlayerProblem problem) =>

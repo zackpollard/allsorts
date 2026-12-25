@@ -343,14 +343,15 @@ class RemotePlayer implements PlaybackDirector {
     expect: {'SubtitleStreamIndex': index ?? noSubtitles},
   );
 
-  Future<void> changeVolume(int step) {
-    final level = ((playState.volumeLevel ?? PlaybackVolume.highest) + step).clamp(0, PlaybackVolume.highest);
-    return _obey(
-      GeneralCommandType.setVolume,
-      arguments: {'Volume': level},
-      expect: {'VolumeLevel': level, 'IsMuted': false},
-    );
-  }
+  int get volume => playState.volumeLevel ?? PlaybackVolume.highest;
+
+  Future<void> changeVolume(int step) => setVolume((volume + step).clamp(0, PlaybackVolume.highest));
+
+  Future<void> setVolume(int level) => _obey(
+    GeneralCommandType.setVolume,
+    arguments: {'Volume': level},
+    expect: {'VolumeLevel': level, 'IsMuted': false},
+  );
 
   Future<void> toggleMute() {
     final isMuted = !(playState.isMuted ?? false);

@@ -122,6 +122,8 @@ class _Context {
 
   List<Object?> get commands => [for (final request in server.to('/Sessions/s1/Command')) request.body];
 
+  RemotePlayer? get elsewhere => sut.elsewhere.remote.value;
+
   Iterable<Object?> get subscriptions => line.sent
       .cast<Map<String, Object?>>()
       .map((message) => message['MessageType'])
@@ -398,6 +400,207 @@ void main() {
       await ctx.time.pass(remoteAbsenceLimit * 2);
 
       expect(ctx.sut.current.value, isNotNull);
+    });
+  });
+
+  group('what plays elsewhere', () {
+    final playing = _device(item: _item('x'), play: {'PositionTicks': const Duration(minutes: 5).inTicks});
+
+    _check('is found when somebody begins to look, and by what the server tells from then on', (ctx) async {
+      ctx.know([playing]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+
+      expect(ctx.elsewhere?.name, 'Bedroom');
+      expect(ctx.elsewhere?.item?.id, 'x');
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.player.director, isNull);
+      expect(ctx.server.to('/Sessions'), hasLength(1));
+
+      await ctx.say([playing]);
+      await ctx.time.pass(const Duration(minutes: 1));
+      expect(ctx.server.to('/Sessions'), hasLength(1), reason: 'nobody asks in a circle');
+      stop();
+    });
+
+    _check('comes with what the server tells, without a question', (ctx) async {
+      ctx.know([]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+      expect(ctx.elsewhere, isNull);
+
+      await ctx.say([_device()]);
+      expect(ctx.elsewhere, isNull);
+      await ctx.say([playing]);
+      expect(ctx.elsewhere?.item?.id, 'x');
+      stop();
+      expect(ctx.elsewhere, isNull);
+      expect(ctx.subscriptions, ['SessionsStart', 'SessionsStop']);
+    });
+
+    for (final (what, device) in [
+      ('of somebody else', _device(userId: 'u2', item: _item('x'))),
+      ('that cannot be controlled', _device(isReachable: false, item: _item('x'))),
+      ('that is this one', _device(deviceId: 'test', item: _item('x'))),
+    ]) {
+      _check('is no device $what', (ctx) async {
+        ctx.know([device]);
+        final stop = ctx.sut.elsewhere.watch();
+        await ctx.time.settle();
+
+        expect(ctx.elsewhere, isNull);
+        stop();
+      });
+    }
+
+    _check('goes once it stops there, but not between two episodes', (ctx) async {
+      ctx.know([playing]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+
+      await ctx.say([_device()]);
+      await ctx.time.pass(_second);
+      expect(ctx.elsewhere, isNotNull);
+      await ctx.say([_device(item: _item('y'))]);
+      expect(ctx.elsewhere?.item?.id, 'y');
+
+      await ctx.say([_device()]);
+      await ctx.time.pass(remoteGapLimit);
+      expect(ctx.elsewhere, isNull);
+      stop();
+    });
+
+    _check('stays the same one while another plays as well, and then is that', (ctx) async {
+      final kitchen = _device(id: 's9', deviceId: 'kitchen', name: 'Kitchen', item: _item('y'));
+      ctx.know([playing]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+
+      await ctx.say([
+        kitchen,
+        _device(item: _item('x'), play: {'IsPaused': true}),
+      ]);
+      expect(ctx.elsewhere?.name, 'Bedroom');
+
+      await ctx.say([kitchen, _device()]);
+      await ctx.time.pass(remoteGapLimit);
+      await ctx.say([kitchen, _device()]);
+      expect(ctx.elsewhere?.name, 'Kitchen');
+      stop();
+    });
+
+    _check('of two is the one that moves', (ctx) async {
+      ctx.know([
+        _device(item: _item('x'), play: {'IsPaused': true}),
+        _device(id: 's9', deviceId: 'kitchen', name: 'Kitchen', item: _item('y')),
+      ]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+
+      expect(ctx.elsewhere?.name, 'Kitchen');
+      stop();
+    });
+
+    _check('is told what to do, while everything else plays here', (ctx) async {
+      ctx.know([playing]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+
+      await ctx.elsewhere!.togglePause();
+      await ctx.player.play(BaseItemDto(_item('b')));
+
+      expect(ctx.server.to('/Sessions/s1/Playing/Pause'), hasLength(1));
+      expect(ctx.elsewhere!.isPlaying, isFalse);
+      expect(ctx.sentItems, isNull);
+      stop();
+    });
+
+    _check('goes on here from the same place, and stops there', (ctx) async {
+      final film = ctx.server.answers['GET /Items/e1']! as Map<String, Object?>;
+      final watched = [
+        _device(item: film, play: {'PositionTicks': (_second * 90).inTicks}),
+      ];
+      ctx.know(watched);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+      await ctx.say(watched);
+      await ctx.time.pass(_second * 10);
+
+      ctx.server.answers['GET /Sessions'] = <Object>[];
+      await ctx.sut.takeBack();
+      await ctx.time.settle();
+
+      expect(ctx.server.to('/Sessions/s1/Playing/Stop'), hasLength(1));
+      expect(ctx.player.state.value.item?.id, 'e1');
+      expect(ctx.player.playback.position.value, _second * 100);
+      expect(ctx.elsewhere, isNull);
+      stop();
+    });
+
+    _check('gives way to a device that is chosen, and is looked for again once that is left', (ctx) async {
+      ctx.know([playing]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+
+      await ctx.choose(playing);
+      expect(ctx.elsewhere, isNull);
+      expect(ctx.sut.controlled, ctx.remote);
+      await ctx.say([playing]);
+      expect(ctx.elsewhere, isNull);
+
+      ctx.sut.release();
+      await ctx.time.settle();
+      expect(ctx.elsewhere?.item?.id, 'x');
+      expect(ctx.sut.controlled, ctx.elsewhere);
+      stop();
+    });
+
+    _check('stays without anything on for as long as somebody controls it', (ctx) async {
+      ctx.know([playing]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+      final letGo = ctx.sut.elsewhere.keep();
+
+      await ctx.say([_device()]);
+      await ctx.time.pass(remoteGapLimit);
+      expect(ctx.elsewhere, isNotNull);
+      expect(ctx.elsewhere!.item, isNull);
+
+      letGo();
+      expect(ctx.elsewhere, isNull);
+      stop();
+    });
+
+    for (final isInUse in [true, false]) {
+      _check('that vanishes ${isInUse ? 'is missed by whoever controls it' : 'goes without a word'}', (ctx) async {
+        ctx.know([playing]);
+        final stop = ctx.sut.elsewhere.watch();
+        await ctx.time.settle();
+        final letGo = isInUse ? ctx.sut.elsewhere.keep() : () {};
+
+        ctx.know([]);
+        await ctx.say([]);
+        await ctx.time.pass(remoteAbsenceLimit + remoteLookInterval * 2);
+
+        expect(ctx.elsewhere, isNull);
+        expect(ctx.notices, isInUse ? [RemotePlayerProblem.gone] : isEmpty);
+        letGo();
+        stop();
+      });
+    }
+
+    _check('is asked for again on a new line', (ctx) async {
+      ctx.know([]);
+      final stop = ctx.sut.elsewhere.watch();
+      await ctx.time.settle();
+
+      ctx.know([playing]);
+      ctx.line.drop();
+      ctx.line.open();
+      await ctx.time.settle();
+
+      expect(ctx.elsewhere?.item?.id, 'x');
+      stop();
     });
   });
 

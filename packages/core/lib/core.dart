@@ -160,6 +160,7 @@ export 'src/remote/casts.dart';
 export 'src/remote/controls_link.dart';
 export 'src/remote/entrance.dart';
 export 'src/remote/media_controls.dart';
+export 'src/remote/playing_elsewhere.dart';
 export 'src/remote/remote_commands.dart';
 export 'src/remote/remote_devices.dart';
 export 'src/remote/remote_link.dart';
