@@ -481,6 +481,9 @@ const livePauseLimit = Duration(hours: 1);
 
 /// How long to wait for another digit of a channel number.
 const dialPause = Duration(seconds: 2);
+
+/// A digit that comes sooner than this after the one before belongs to the same number, whatever was said about it.
+const dialRow = Duration(seconds: 1);
 const dialLimit = 6;
 
 /// How long someone has to stay on a page before its theme starts.

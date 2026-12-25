@@ -51,14 +51,14 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 
 - A small box shows the number typed so far, with the name and logo of the channel it matches.
 - It goes to the channel about 2 seconds after the last digit. It goes at once on OK, or when no longer number can match.
-- Back cancels. An unknown number says so, and the channel stays.
+- Back cancels. An unknown number says so, and the channel stays, also when more digits follow at once. Whoever begins again a second later types another number.
 - Numbers with a part after the point, such as 10.1, can be reached. Leading zeros do not matter. After "10." all channels below 10 are there to choose from, and the first one is where it goes by itself.
 - Over a video it changes the channel. In the guide and the list it moves to that channel, also from the buttons above them.
 - Without an answer from the server the box goes by the numbers it had. If it has none, it says that the server cannot be reached.
 - Not every remote has digits. A button in the guide and over the video opens the same box with keys on the screen.
 - For fingers there is a sheet with large digits, see PHN-22.
 
-**Check:** with channels 1, 10, 10.1 and 10.2, reach each of them from all three places. Type a number that does not exist. Cancel halfway. Reach one of them with the arrows and OK alone.
+**Check:** with channels 1, 10, 10.1 and 10.2, reach each of them from all three places. Type a number that does not exist, such as 777 where there is a 7 and a 70: the channel stays. Cancel halfway. Reach one of them with the arrows and OK alone.
 
 ### LTV-2: watch a recording while it is still being made
 
