@@ -76,6 +76,21 @@ class Scrubber {
     }
   }
 
+  /// For a book, whose files are parts of it like its chapters: past the last chapter, and before the first, it goes on to
+  /// what comes after and before this in the queue.
+  void moveToPart(int direction) {
+    final from = target.value ?? _player.playback.position.value;
+    final chapters = _player.chapters.value;
+    final isWithin =
+        chapters.length > 1 &&
+        (direction > 0 ? chapters.last.start > from : from - chapters.first.start > restartLimit);
+    if (isWithin) {
+      return moveToChapter(direction);
+    }
+
+    unawaited(direction > 0 ? _player.next() : _player.previous());
+  }
+
   /// Where someone gets to who points at [wanted]. That is always a place there is, and exactly where a chapter or a
   /// part begins or ends that is nearer than [reach].
   Aim aim(Duration wanted, {required Duration reach}) {

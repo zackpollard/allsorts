@@ -16,11 +16,12 @@ import 'offer_view.dart';
 
 /// An arrow that goes round how many seconds one gets back or on.
 class SkipSign extends StatelessWidget {
-  const SkipSign({super.key, required this.length, required this.isForward, this.size = 34});
+  const SkipSign({super.key, required this.length, required this.isForward, this.size = 34, this.color = Palette.text});
 
   final Duration length;
   final bool isForward;
   final double size;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -28,14 +29,14 @@ class SkipSign extends StatelessWidget {
     children: [
       Transform.flip(
         flipX: isForward,
-        child: Icon(AppIcons.replay, size: size, color: Palette.text),
+        child: Icon(AppIcons.replay, size: size, color: color),
       ),
       Padding(
         // The middle of the arrow, whose head stands out above it.
         padding: EdgeInsets.only(top: size * 0.22),
         child: Text(
           '${length.inSeconds}',
-          style: TextStyles.label.copyWith(fontSize: size * 0.25, fontWeight: FontWeight.w700, height: 1),
+          style: TextStyles.label.copyWith(fontSize: size * 0.25, fontWeight: FontWeight.w700, height: 1, color: color),
           textScaler: TextScaler.noScaling,
         ),
       ),

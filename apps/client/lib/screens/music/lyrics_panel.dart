@@ -87,7 +87,8 @@ class LyricsPanel extends StatefulWidget {
 }
 
 class _LyricsPanelState extends State<LyricsPanel> {
-  static const _inset = EdgeInsets.symmetric(horizontal: 18, vertical: 9);
+  /// Around a verse. One line of it is as high as a finger needs.
+  late final _inset = EdgeInsets.symmetric(horizontal: 18, vertical: Hands.canTouch(context) ? 11 : 9);
 
   /// Where the verse being sung stays, as a part of the height.
   static const _eyeLine = 0.4;

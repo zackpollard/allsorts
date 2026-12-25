@@ -6,7 +6,14 @@ import 'room_text.dart';
 /// One of a few equal buttons beside each other, with its word below its icon, for a page with no room for a line of
 /// buttons.
 class ButtonTile extends StatelessWidget {
-  const ButtonTile({super.key, required this.icon, required this.label, required this.isFocused, this.isOn = false});
+  const ButtonTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.isFocused,
+    this.isOn = false,
+    this.isFaint = false,
+  });
 
   /// Between two of them.
   static const gap = 8.0;
@@ -23,13 +30,21 @@ class ButtonTile extends StatelessWidget {
   /// Marks what is in force, such as a favourite.
   final bool isOn;
 
+  /// Whether there is nothing to do with it right now.
+  final bool isFaint;
+
   /// Whether all [labels] can be read on tiles that are so [wide]. No word is ever taken apart.
   static bool canHold(Iterable<String> labels, {required double wide, required BuildContext around}) =>
       _canHold(labels, _style, wide: wide - _padding.horizontal, lines: _lines, around: around);
 
   @override
   Widget build(BuildContext context) {
-    final color = isFocused ? Palette.onFocus : (isOn ? Palette.accent : Palette.text);
+    final color = switch (this) {
+      ButtonTile(isFocused: true) => Palette.onFocus,
+      ButtonTile(isOn: true) => Palette.accent,
+      ButtonTile(isFaint: true) => Palette.textMuted,
+      _ => Palette.text,
+    };
     return _Ground(
       label: label,
       isFocused: isFocused,

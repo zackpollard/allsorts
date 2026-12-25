@@ -1,0 +1,506 @@
+import 'package:client/components/button_tiles.dart';
+import 'package:client/components/pressable.dart';
+import 'package:client/components/row_pull.dart';
+import 'package:client/components/sheet.dart';
+import 'package:client/components/volume.dart';
+import 'package:client/components/way_back.dart';
+import 'package:client/constants.dart';
+import 'package:client/i18n.dart';
+import 'package:client/icons.dart';
+import 'package:client/screens/music/cover.dart';
+import 'package:client/screens/music/lyrics_panel.dart';
+import 'package:client/screens/music/now_playing_screen.dart';
+import 'package:client/screens/music/queue_panel.dart';
+import 'package:client/screens/music/song_list.dart';
+import 'package:client/screens/music/transport.dart';
+import 'package:client/screens/player/hand_buttons.dart';
+import 'package:client/theme.dart';
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart' hide RepeatMode;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
+
+import 'fingers.dart';
+import 'harness.dart';
+import 'music_server.dart';
+
+const _phone = Size(390, 844);
+const _edges = EdgeInsets.only(top: 47, bottom: 34);
+const _small = Size(360, 640);
+const _smallEdges = EdgeInsets.only(top: 24, bottom: 24);
+
+final _cover = find.descendant(of: find.byType(NowPlayingScreen), matching: find.byType(Cover));
+
+/// Words for song one.
+final _lyrics = <String, Object?>{
+  'GET /Items/s1': newSong(1, extra: {'HasLyrics': true}),
+  'GET /Audio/s1/Lyrics': {
+    'Lyrics': [
+      for (var i = 0; i < 30; i++) {'Text': 'Line $i', 'Start': Duration(seconds: 5 * i).inTicks},
+    ],
+  },
+};
+
+Map<String, Object?> _newBook({int chapters = 3, int number = 1}) => newSong(
+  number,
+  extra: {
+    'Type': 'AudioBook',
+    'Album': 'Song $number',
+    'Chapters': [
+      for (var i = 0; i < chapters; i++) {'Name': 'Part ${i + 1}', 'StartPositionTicks': Duration(minutes: i).inTicks},
+    ],
+  },
+);
+
+/// Plays some songs on a phone, with the page for that open.
+Future<TestContext> _listen(
+  WidgetTester tester, {
+  int songs = 3,
+  Size phone = _phone,
+  EdgeInsets edges = _edges,
+  double textScale = 1,
+  Map<String, Object?> answers = const {},
+}) async {
+  final ctx = TestContext(tester, MusicServer(songs: songs, answers: answers).all());
+  await ctx.start(phone: phone, edges: edges, textScale: textScale);
+  await ctx.playSongs(songs);
+  return ctx;
+}
+
+/// The button with this name for screen readers, on the page or its sheet.
+Finder _button(String key) => find.bySemanticsLabel(t(key)).last;
+
+Future<void> _tap(TestContext ctx, Finder what) async {
+  await ctx.fingers.tap(ctx.tester.getCenter(what));
+  await ctx.settle();
+}
+
+/// Everything to press but the words themselves.
+final _aroundWords = find.byElementPredicate(
+  (element) => element.widget is Pressable && element.findAncestorWidgetOfExactType<LyricsPanel>() == null,
+);
+
+Future<void> _openQueue(TestContext ctx) async {
+  await _tap(ctx, find.widgetWithText(ButtonTile, t('queue')));
+  expect(find.byType(QueuePanel), findsOneWidget);
+}
+
+/// The names in the queue, as the player has it.
+List<String> _queue(TestContext ctx) => [
+  for (final entry in ctx.session.player.queue.state.value.entries) entry.item.name!.substring(5),
+];
+
+/// The same as the sheet shows it.
+List<String> _shown(WidgetTester tester) => [
+  for (final row in tester.widgetList<SongRow>(find.byType(SongRow)).where((row) => !row.isLifted))
+    row.song!.name!.substring(5),
+];
+
+Finder _row(int song) => find.ancestor(
+  of: find.descendant(of: find.byType(QueuePanel), matching: find.text('Song $song')),
+  matching: find.byType(Pressable),
+);
+
+Offset _gripOf(WidgetTester tester, int song) =>
+    tester.getCenter(find.descendant(of: _row(song), matching: find.byType(RowGrip)));
+
+/// Someone else who decides about the queue.
+class _Leader extends Fake implements PlaybackDirector {
+  final asked = <String>[];
+
+  @override
+  Future<void> remove(String id) async => asked.add('remove');
+
+  @override
+  Future<void> move(String id, int to) async => asked.add('move $to');
+}
+
+void main() {
+  group('everything has its place and room for a finger', () {
+    for (final (name, phone, edges) in const [
+      ('a phone', _phone, _edges),
+      ('a small phone', _small, _smallEdges),
+      ('a phone on its side', Size(844, 390), EdgeInsets.fromLTRB(59, 0, 59, 21)),
+      ('a small phone on its side', Size(640, 360), EdgeInsets.only(bottom: 24)),
+      ('a tablet', Size(820, 1180), EdgeInsets.only(top: 24, bottom: 20)),
+      ('a tablet on its side', Size(1180, 820), EdgeInsets.only(top: 24, bottom: 20)),
+      ('the smallest there is', Size(320, 480), EdgeInsets.zero),
+    ]) {
+      for (final (what, answers) in [
+        ('a song', const <String, Object?>{}),
+        ('words', _lyrics),
+        ('a book', {'GET /Items/s1': _newBook()}),
+      ]) {
+        for (final textScale in [1.0, 1.3, 2.0]) {
+          testWidgets('on $name, for $what with texts of ${(textScale * 100).round()} %', (tester) async {
+            final ctx = await _listen(tester, phone: phone, edges: edges, textScale: textScale, answers: answers);
+            await _tap(ctx, _button('pause'));
+
+            expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+            expectTargets(tester);
+            final screen = edges.deflateRect(Offset.zero & phone);
+            // Words may go on beyond what is in sight.
+            for (final button in _aroundWords.evaluate()) {
+              final place = tester.getRect(find.byElementPredicate((element) => element == button));
+              expect(screen.inflate(1).expandToInclude(place), screen.inflate(1), reason: '$place is out of sight');
+            }
+            await ctx.finish();
+          });
+        }
+      }
+    }
+  });
+
+  testWidgets('the cover has what the rest leaves, and at least 120 on a small phone', (tester) async {
+    final ctx = await _listen(tester, phone: _small, edges: _smallEdges);
+
+    expect(tester.getSize(_cover).width, greaterThanOrEqualTo(120));
+    expect(tester.getRect(_cover).bottom, lessThan(tester.getRect(find.text('Song 1')).top));
+    await ctx.finish();
+  });
+
+  testWidgets('pause is white for a finger, and where the keys are for those', (tester) async {
+    final ctx = await _listen(tester);
+    Color? ground() {
+      final circle = find.ancestor(of: find.byIcon(AppIcons.pause), matching: find.byType(DecoratedBox)).first;
+      return (tester.widget<DecoratedBox>(circle).decoration as BoxDecoration).color;
+    }
+
+    await ctx.press([down]);
+    expect(ground(), isNot(Palette.focus));
+
+    ctx.services.hands!.useFinger();
+    await ctx.settle();
+
+    expect(ground(), Palette.focus);
+    await ctx.finish();
+  });
+
+  testWidgets('keys go down to the tiles, and back to the line', (tester) async {
+    final ctx = await _listen(tester);
+
+    await ctx.press([down, right, select]);
+    expect(find.byType(QueuePanel), findsOneWidget);
+    await ctx.back();
+    await ctx.press([up, up, right]);
+
+    expect(ctx.playing.log.last, startsWith('seek'));
+    await ctx.finish();
+  });
+
+  testWidgets('a finger pulls it down, and the arrow points there', (tester) async {
+    final ctx = await _listen(tester);
+    expect(find.descendant(of: find.byType(BackArrow), matching: find.byIcon(AppIcons.down)), findsOneWidget);
+
+    await ctx.fingers.pull(tester.getCenter(_cover), tester.getCenter(_cover) + const Offset(0, 400));
+    await ctx.settle();
+
+    expect(find.byType(NowPlayingScreen), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('a small window has how loud it is beside the way to other devices', (tester) async {
+    for (final window in const [Size(480, 700), Size(640, 360)]) {
+      final ctx = TestContext(tester, MusicServer().all());
+      await ctx.start(window: window);
+      await ctx.playSongs(1);
+
+      final volume = tester.getRect(find.byType(VolumeControl));
+      expect(volume.right, lessThanOrEqualTo(window.width));
+      expect(volume.bottom, lessThan(tester.getRect(find.byType(TransportRow)).top));
+      await ctx.finish();
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('says why there is no sound', (tester) async {
+    final ctx = await _listen(tester, songs: 1, answers: const {'POST /Items/s1/PlaybackInfo': 500});
+    await ctx.settle();
+
+    expect(find.text("This can't be played"), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('the heart marks the song', (tester) async {
+    final ctx = await _listen(tester, answers: {'POST /UserFavoriteItems/s1': <String, Object?>{}});
+
+    await _tap(ctx, _button('favorite_add'));
+
+    expect(ctx.session.music.song.value!.isFavorite, isTrue);
+    expect(find.bySemanticsLabel(t('favorite_remove')), findsOneWidget);
+    await ctx.finish();
+  });
+
+  group('words', () {
+    testWidgets('take the place of the cover, which gets small above them', (tester) async {
+      final ctx = await _listen(tester, answers: _lyrics);
+      expect(tester.getSize(_cover).width, lessThan(80));
+      expect(find.byType(LyricsPanel), findsOneWidget);
+
+      await _tap(ctx, find.widgetWithText(ButtonTile, t('lyrics')));
+
+      expect(find.byType(LyricsPanel), findsNothing);
+      expect(tester.getSize(_cover).width, greaterThan(200));
+      await ctx.finish();
+    });
+
+    testWidgets('are sung from the one under the finger', (tester) async {
+      final ctx = await _listen(tester, answers: _lyrics);
+
+      await _tap(ctx, find.text('Line 2'));
+
+      expect(ctx.playing.log, contains('seek 10'));
+      await ctx.finish();
+    });
+
+    testWidgets('wait while someone reads on, and follow the song again later', (tester) async {
+      final ctx = await _listen(tester, answers: _lyrics);
+      final panel = tester.getRect(find.byType(LyricsPanel));
+
+      await ctx.fingers.pull(panel.center, panel.center - const Offset(0, 180));
+      await ctx.settle(const Duration(seconds: 1));
+      expect(find.text('Line 0').hitTestable(), findsNothing);
+      expect(find.byType(NowPlayingScreen), findsOneWidget);
+
+      await ctx.settle(lyricsReturnDelay);
+      expect(find.text('Line 0').hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('that are not there leave their button in its place, with nothing to do', (tester) async {
+      final ctx = await _listen(tester);
+
+      await _tap(ctx, find.widgetWithText(ButtonTile, t('lyrics_none_word')));
+
+      expect(find.byType(LyricsPanel), findsNothing);
+      expect(ctx.session.preferences.isShowingLyrics.value, isTrue);
+      await ctx.finish();
+    });
+  });
+
+  group('the queue', () {
+    testWidgets('is a sheet that is no higher than its songs, and plays what is tapped', (tester) async {
+      final ctx = await _listen(tester);
+      await _openQueue(ctx);
+      expect(find.byType(SheetPage), findsOneWidget);
+      expect(tester.getRect(find.byType(QueuePanel)).top, greaterThan(300));
+      expect(find.text('3 songs, 9m'), findsOneWidget);
+      expectTargets(tester);
+
+      await _tap(ctx, _row(3));
+
+      expect(ctx.session.music.song.value!.id, 's3');
+      expect(find.byType(QueuePanel), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has a song pulled to another place, which the player hears of only then', (tester) async {
+      final ctx = await _listen(tester, songs: 5);
+      await _openQueue(ctx);
+
+      await ctx.fingers.pull(
+        _gripOf(tester, 2),
+        _gripOf(tester, 4),
+        meanwhile: () async {
+          expect(tester.widgetList<SongRow>(find.byType(SongRow)).where((row) => row.isLifted), hasLength(1));
+          expect(_queue(ctx), ['1', '2', '3', '4', '5']);
+        },
+      );
+      await ctx.settle();
+
+      expect(_queue(ctx), ['1', '3', '4', '2', '5']);
+      expect(_shown(tester), ['1', '3', '4', '2', '5']);
+      expect(ctx.session.music.song.value!.id, 's1');
+      expect(ctx.platform.player.sessions, hasLength(1), reason: 'the song goes on');
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the song under the finger when the next one begins meanwhile', (tester) async {
+      final ctx = await _listen(tester, songs: 5);
+      await _openQueue(ctx);
+
+      await ctx.fingers.pull(
+        _gripOf(tester, 5),
+        _gripOf(tester, 3),
+        meanwhile: () async {
+          await ctx.session.player.next();
+          await ctx.settle();
+          expect(tester.widgetList<SongRow>(find.byType(SongRow)).where((row) => row.isLifted).single.song!.id, 's5');
+        },
+      );
+      await ctx.settle();
+
+      expect(_queue(ctx), ['1', '2', '5', '3', '4']);
+      expect(ctx.session.music.song.value!.id, 's2');
+      await ctx.finish();
+    });
+
+    testWidgets('puts a song back whose finger was taken away', (tester) async {
+      final ctx = await _listen(tester);
+      await _openQueue(ctx);
+      final hand = await ctx.fingers.touch(_gripOf(tester, 2));
+      await hand.moveBy(const Offset(0, 60));
+      await tester.pump();
+
+      await hand.cancel();
+      await ctx.settle();
+
+      expect(_queue(ctx), ['1', '2', '3']);
+      expect(_shown(tester), ['1', '2', '3']);
+      await ctx.finish();
+    });
+
+    testWidgets('lets a finger take a song out, with a word to undo it for a while', (tester) async {
+      final ctx = await _listen(tester);
+      await _openQueue(ctx);
+
+      await ctx.fingers.pull(
+        tester.getCenter(find.text('Song 2')),
+        tester.getCenter(find.text('Song 2')) - const Offset(220, 0),
+      );
+      await ctx.settle();
+      expect(_queue(ctx), ['1', '3']);
+      expect(find.text(t('taken_out', {'name': 'Song 2'})), findsOneWidget);
+      await _tap(ctx, find.text(t('undo')));
+
+      expect(_queue(ctx), ['1', '2', '3']);
+      expect(_shown(tester), ['1', '2', '3']);
+      expect(find.text(t('undo')), findsNothing);
+
+      await ctx.fingers.pull(
+        tester.getCenter(find.text('Song 3')),
+        tester.getCenter(find.text('Song 3')) + const Offset(260, 0),
+      );
+      await ctx.settle(undoDuration + const Duration(seconds: 3));
+      expect(_queue(ctx), ['1', '2']);
+      expect(find.text(t('undo')), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('keeps the song that plays, however it is pulled', (tester) async {
+      final ctx = await _listen(tester);
+      await _openQueue(ctx);
+      final title = tester.getCenter(find.descendant(of: find.byType(QueuePanel), matching: find.text('Song 1')));
+
+      await ctx.fingers.pull(title, title - const Offset(220, 0));
+      await ctx.settle();
+
+      expect(_queue(ctx), ['1', '2', '3']);
+      await ctx.finish();
+    });
+
+    testWidgets('asks whoever else decides about it, and cannot promise to undo that', (tester) async {
+      final ctx = await _listen(tester);
+      await _openQueue(ctx);
+      final leader = ctx.session.player.queue.director = _Leader();
+
+      await ctx.fingers.pull(_gripOf(tester, 2), _gripOf(tester, 3));
+      await ctx.settle();
+      await ctx.fingers.pull(
+        tester.getCenter(find.text('Song 2')),
+        tester.getCenter(find.text('Song 2')) - const Offset(220, 0),
+      );
+      await ctx.settle();
+
+      expect(leader.asked, ['move 2', 'remove']);
+      expect(tester.getTopLeft(find.text('Song 2')).dx, tester.getTopLeft(find.text('Song 3')).dx);
+      expect(find.text(t('undo')), findsNothing);
+      ctx.session.player.queue.director = null;
+      await ctx.finish();
+    });
+
+    testWidgets('is shuffled, repeated, saved and cleared at its foot', (tester) async {
+      final ctx = await _listen(tester, songs: 5);
+      await _openQueue(ctx);
+      Finder tile(String key) =>
+          find.descendant(of: find.byType(SheetPage), matching: find.widgetWithText(ButtonTile, t(key)));
+      QueueState queue() => ctx.session.player.queue.state.value;
+
+      await _tap(ctx, tile('shuffle'));
+      expect(queue().order, PlaybackOrder.shuffle);
+      await _tap(ctx, tile('repeat'));
+      expect(queue().repeat, isNot(RepeatMode.repeatNone));
+      expect(tile('save'), findsOneWidget);
+      await _tap(ctx, tile('clear'));
+
+      expect(_queue(ctx), ['1']);
+      expect(tile('clear'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('goes with the last song, also from below another menu', (tester) async {
+      for (final hasMenu in [false, true]) {
+        final ctx = await _listen(tester, songs: 1);
+        await _openQueue(ctx);
+        if (hasMenu) {
+          await ctx.fingers.hold(
+            tester.getCenter(find.descendant(of: find.byType(QueuePanel), matching: find.text('Song 1'))),
+          );
+          await ctx.settle();
+          expect(find.byType(SheetPage), findsNWidgets(2));
+        }
+
+        await ctx.session.player.stop();
+        await ctx.settle();
+
+        expect(find.byType(SheetPage), findsNothing);
+        expect(find.byType(NowPlayingScreen), findsNothing);
+        await ctx.finish();
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('of hundreds of songs has only those in sight, and begins at the one that plays', (tester) async {
+      final ctx = TestContext(tester, MusicServer(songs: 300).all());
+      await ctx.start(phone: _phone, edges: _edges);
+      await ctx.playSongs(300, start: 200);
+      await _openQueue(ctx);
+
+      expect(find.byType(SongRow).evaluate().length, lessThan(40));
+      expect(_row(201).hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('stands beside the cover on a tablet on its side, with grips as well', (tester) async {
+      final ctx = await _listen(tester, phone: const Size(1180, 820), edges: EdgeInsets.zero);
+      await _tap(ctx, _button('queue'));
+      expect(find.byType(SheetPage), findsNothing);
+      expect(tester.getRect(find.byType(QueuePanel)).left, greaterThan(tester.getRect(_cover).right));
+
+      await ctx.fingers.pull(_gripOf(tester, 2), _gripOf(tester, 3));
+      await ctx.settle();
+
+      expect(_queue(ctx), ['1', '3', '2']);
+      await ctx.finish();
+    });
+  });
+
+  group('a book', () {
+    testWidgets('goes back and on by seconds and by chapters, and says which one that is', (tester) async {
+      final ctx = await _listen(tester, songs: 1, answers: {'GET /Items/s1': _newBook()});
+      expect(find.byType(SkipSign), findsNWidgets(2));
+      expect(find.byIcon(AppIcons.shuffle), findsNothing);
+      expect(find.widgetWithText(ButtonTile, t('queue')), findsNothing);
+      expect(find.text('Part 1'), findsOneWidget);
+
+      await ctx.playUntil(const Duration(seconds: 70));
+      expect(find.text('Part 2'), findsOneWidget);
+      await _tap(ctx, _button('next'));
+      await ctx.settle(const Duration(seconds: 1));
+      expect(ctx.playing.log.last, 'seek 120');
+
+      await _tap(ctx, _button('skip_back'));
+      await ctx.settle(const Duration(seconds: 1));
+      expect(ctx.playing.log.last, 'seek 110');
+      await ctx.finish();
+    });
+
+    testWidgets('of one part has no way to the parts beside it', (tester) async {
+      final ctx = await _listen(tester, songs: 1, answers: {'GET /Items/s1': _newBook(chapters: 0)});
+
+      expect(find.bySemanticsLabel(t('next')), findsNothing);
+      expect(find.byType(SkipSign), findsNWidgets(2));
+      await ctx.finish();
+    });
+  });
+}

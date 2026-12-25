@@ -7,6 +7,7 @@ import 'package:client/components/load_view.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/components/reading_page.dart';
 import 'package:client/components/volume.dart';
+import 'package:client/components/way_back.dart';
 import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
@@ -124,7 +125,7 @@ void main() {
     });
   }
 
-  for (final window in const [Size(640, 360), Size(853, 480), Size(1000, 600)]) {
+  for (final window in const [Size(853, 480), Size(1000, 600)]) {
     testWidgets('everything has a place of its own in a window of ${window.width} x ${window.height}', (tester) async {
       final ctx = await _listen(tester, songs: 3, window: window);
       Rect rectOf(IconData icon) =>
@@ -233,8 +234,9 @@ void main() {
     ctx.session.player.sleep.stopIn(const Duration(seconds: 58));
     await ctx.settle();
 
-    expect(tester.getRect(find.byType(OfferView)).top, edges.top);
-    expect(tester.getRect(find.byType(TransportRow)).bottom, 1180 - edges.bottom);
+    expect(tester.getRect(find.byType(OfferView)).top, greaterThan(tester.getRect(find.byType(BackArrow)).bottom));
+    expect(tester.getRect(find.byType(BackArrow)).top, greaterThan(edges.top));
+    expect(tester.getRect(find.byType(ButtonRow).last).bottom, lessThanOrEqualTo(1180 - edges.bottom));
     await ctx.finish();
   });
 

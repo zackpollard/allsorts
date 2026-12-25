@@ -233,7 +233,7 @@ Route<T> screenRoute<T>(
   PageWay? way,
 }) {
   final page = hasCorner ? ScreenCorner(hasPerson: hasPerson, child: screen) : screen;
-  final withArrow = hasArrow ? WithWayBack(isPassing: !hasCorner, child: page) : page;
+  final withArrow = hasArrow ? WithWayBack(isPassing: !hasCorner, isDown: way == PageWay.below, child: page) : page;
   return PageChange(
     way: way ?? (hasCorner ? PageWay.side : PageWay.none),
     page: hasCorner ? WithinEdges.below(child: hasStrip ? WithMusicStrip(child: withArrow) : withArrow) : withArrow,

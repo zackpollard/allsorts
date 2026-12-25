@@ -8,19 +8,28 @@ import '../../components/item_card.dart';
 import '../../components/line_mouse.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
+import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/spinner.dart';
 import '../../constants.dart';
 import '../../format.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../input/tab_stops.dart';
-import '../../scope.dart';
 import '../../theme.dart';
 
 /// Where the song is. Left and right move through it.
 class SongTimeline extends StatefulWidget {
-  const SongTimeline({super.key, required this.player, required this.focusNode, required this.onSelect});
+  const SongTimeline({
+    super.key,
+    required this.player,
+    required this.scrubber,
+    required this.focusNode,
+    required this.onSelect,
+  });
 
   final QueuePlayer player;
+  final Scrubber scrubber;
   final FocusNode focusNode;
   final VoidCallback onSelect;
 
@@ -29,7 +38,7 @@ class SongTimeline extends StatefulWidget {
 }
 
 class _SongTimelineState extends State<SongTimeline> {
-  late final Scrubber _scrubber = Scrubber(player: widget.player, profile: SessionScope.of(context).profile);
+  Scrubber get _scrubber => widget.scrubber;
   bool _hasFocus = false;
   int _heldSeeks = 0;
 
@@ -81,7 +90,7 @@ class _SongTimelineState extends State<SongTimeline> {
     final position = _scrubber.target.value ?? playback.position.value;
     final isLit = _hasFocus || _scrubber.isHeld;
     final span = TimelineSpan(end: duration);
-    final track = _Track(share: span.shareOf(position), isLit: isLit);
+    final track = _Track(share: span.shareOf(position), isLit: isLit, hasKnob: isLit || Hands.areFingers(context));
     Aim aim(LineSpot spot) => _scrubber.aim(span.placeAt(spot.share), reach: span.length * spot.reach);
     return _Line(
       position: position,
@@ -120,6 +129,10 @@ class _Line extends StatelessWidget {
   final bool isLit;
   final Widget track;
 
+  /// Of the longest time in it, after a [sign].
+  double _widthOf(String sign, TextStyle style, BuildContext context) =>
+      measureText('$sign${formatClock(duration)}', style, context, (text) => text.width.ceilToDouble());
+
   @override
   Widget build(BuildContext context) {
     final left = duration - position;
@@ -127,13 +140,21 @@ class _Line extends StatelessWidget {
       color: isLit ? Palette.text : Palette.textMuted,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    // Where a line is short, the times beside it take no more than they need.
+    final (gap, before, after) = switch (Room.of(context).isAmple) {
+      true => (18.0, 74.0, 82.0),
+      false => (12.0, _widthOf('', style, context), _widthOf('-', style, context)),
+    };
     return Row(
-      spacing: 18,
+      spacing: gap,
       children: [
-        SizedBox(width: 74, child: Text(formatClock(position), style: style)),
+        SizedBox(
+          width: before,
+          child: Text(formatClock(position), style: style),
+        ),
         Expanded(child: track),
         SizedBox(
-          width: 82,
+          width: after,
           child: Text(
             duration == Duration.zero ? '' : '-${formatClock(left.isNegative ? Duration.zero : left)}',
             style: style,
@@ -146,13 +167,16 @@ class _Line extends StatelessWidget {
 }
 
 class _Track extends StatelessWidget {
-  const _Track({required this.share, required this.isLit});
+  const _Track({required this.share, required this.isLit, required this.hasKnob});
 
   static const _knob = 18.0;
 
   /// How much of it is over, from 0 to 1.
   final double share;
   final bool isLit;
+
+  /// Whether it has something for a finger to take hold of.
+  final bool hasKnob;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -164,7 +188,7 @@ class _Track extends StatelessWidget {
           width: double.infinity,
           child: ProgressLine(progress: share, height: isLit ? 9 : 5),
         ),
-        if (isLit)
+        if (hasKnob)
           Align(
             alignment: Alignment(share * 2 - 1, 0),
             child: Container(
@@ -183,6 +207,7 @@ class TransportButton {
     required this.label,
     required this.icon,
     required this.onSelect,
+    this.sign,
     this.isOn = false,
     this.isMain = false,
     this.isBusy = false,
@@ -192,6 +217,9 @@ class TransportButton {
   /// Shown under the button while the remote is on it.
   final String label;
   final IconData icon;
+
+  /// Drawn instead of the [icon].
+  final Widget Function(Color color)? sign;
   final VoidCallback onSelect;
   final bool isOn;
 
@@ -205,10 +233,13 @@ class TransportButton {
 
 /// Round buttons side by side, as one stop for the remote.
 class TransportRow extends StatefulWidget {
-  const TransportRow({super.key, required this.buttons, required this.focusNode});
+  const TransportRow({super.key, required this.buttons, required this.focusNode, this.isSpread = false});
 
   final List<TransportButton> buttons;
   final FocusNode focusNode;
+
+  /// Whether they take the whole width, larger and with their names closer below them, as under a thumb.
+  final bool isSpread;
 
   @override
   State<TransportRow> createState() => _TransportRowState();
@@ -261,6 +292,16 @@ class _TransportRowState extends State<TransportRow> {
 
   void _highlight(int index) => setState(() => _index = index.clamp(0, widget.buttons.length - 1));
 
+  /// As large as a finger wants it, where there is room for that.
+  double _spreadSize(double width) =>
+      min(_RoundButton.usualSize, (width - _RoundButton.largestSize) / (widget.buttons.length - 1));
+
+  Widget _pressable(int index, {required Widget child}) => Pressable(
+    onHighlight: ({required isPointed}) => index == _index ? null : _highlight(index),
+    onPress: widget.buttons[index].onSelect,
+    child: child,
+  );
+
   @override
   Widget build(BuildContext context) => RemoteArea(
     focusNode: widget.focusNode,
@@ -270,6 +311,33 @@ class _TransportRowState extends State<TransportRow> {
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: LayoutBuilder(
       builder: (context, constraints) {
+        final isTouched = Hands.areFingers(context);
+        if (widget.isSpread) {
+          final main = _mainIn(widget);
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final (index, button) in widget.buttons.indexed)
+                _pressable(
+                  index,
+                  child: _RoundButton(
+                    button: button,
+                    size: button.isMain ? _RoundButton.largestSize : _spreadSize(constraints.maxWidth),
+                    iconSize: button.isMain ? 40 : ((index - main).abs() == 1 ? 36 : 26),
+                    isFocused: _hasFocus && index == _index,
+                    isWhite: button.isMain && isTouched,
+                    hasLabelBeyond: true,
+                    labelAlign: switch (index) {
+                      0 => TextAlign.left,
+                      _ when index == widget.buttons.length - 1 => TextAlign.right,
+                      _ => TextAlign.center,
+                    },
+                  ),
+                ),
+            ],
+          );
+        }
+
         final share = (constraints.maxWidth - _RoundButton.mainSize) / (widget.buttons.length - 1);
         final size = min(_RoundButton.usualSize, share * _buttonShare);
         final gap = min(_usualGap, share - size);
@@ -279,13 +347,14 @@ class _TransportRowState extends State<TransportRow> {
           spacing: gap,
           children: [
             for (final (index, button) in widget.buttons.indexed)
-              Pressable(
-                onHighlight: ({required isPointed}) => index == _index ? null : _highlight(index),
-                onPress: button.onSelect,
+              _pressable(
+                index,
                 child: _RoundButton(
                   button: button,
                   size: button.isMain ? _RoundButton.mainSize : size,
+                  iconSize: button.isMain ? 40 : size / 2,
                   isFocused: _hasFocus && index == _index,
+                  isWhite: button.isMain && isTouched,
                   labelAlign: index == 0 && isAtEdge ? TextAlign.left : TextAlign.center,
                 ),
               ),
@@ -297,18 +366,35 @@ class _TransportRowState extends State<TransportRow> {
 }
 
 class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.button, required this.size, required this.isFocused, required this.labelAlign});
+  const _RoundButton({
+    required this.button,
+    required this.size,
+    required this.iconSize,
+    required this.isFocused,
+    required this.isWhite,
+    this.hasLabelBeyond = false,
+    required this.labelAlign,
+  });
 
   final TransportButton button;
   final double size;
+  final double iconSize;
   final bool isFocused;
+
+  /// Whether it is white without the remote, because it is the one thing to press.
+  final bool isWhite;
+
+  /// Whether its label is outside of what it takes, in the gap below it.
+  final bool hasLabelBeyond;
   final TextAlign labelAlign;
 
   static const mainSize = 72.0;
+  static const largestSize = 76.0;
   static const usualSize = 54.0;
 
   /// Longer than the button is wide, so it runs out over both sides, or only to the right.
   static const _labelWidth = 320.0;
+  static const _labelHeight = 20.0;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -316,37 +402,55 @@ class _RoundButton extends StatelessWidget {
     selected: button.isOn,
     enabled: !button.isFaint,
     label: button.label,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6,
-      children: [
-        SizedBox(
-          height: mainSize,
-          child: Center(child: _buildCircle()),
-        ),
-        SizedBox(
-          width: size,
-          height: 20,
-          child: isFocused
-              ? OverflowBox(
-                  alignment: labelAlign == TextAlign.left ? Alignment.centerLeft : Alignment.center,
-                  maxWidth: _labelWidth,
-                  child: Text(
-                    button.label,
-                    style: TextStyles.small.copyWith(color: Palette.text),
-                    textAlign: labelAlign,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                )
-              : null,
-        ),
-      ],
-    ),
+    child: hasLabelBeyond
+        ? Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              SizedBox(
+                height: largestSize,
+                child: Center(child: _buildCircle()),
+              ),
+              Positioned(left: 0, right: 0, bottom: -_labelHeight + 2, height: _labelHeight, child: _buildLabel()),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              SizedBox(
+                height: mainSize,
+                child: Center(child: _buildCircle()),
+              ),
+              SizedBox(width: size, height: _labelHeight, child: _buildLabel()),
+            ],
+          ),
   );
 
+  Widget _buildLabel() => isFocused
+      ? OverflowBox(
+          alignment: switch (labelAlign) {
+            TextAlign.left => Alignment.centerLeft,
+            TextAlign.right => Alignment.centerRight,
+            _ => Alignment.center,
+          },
+          maxWidth: _labelWidth,
+          child: Text(
+            button.label,
+            style: TextStyles.small.copyWith(color: Palette.text),
+            textAlign: labelAlign,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        )
+      : const SizedBox.shrink();
+
   Widget _buildCircle() {
-    final color = isFocused ? Palette.onFocus : (button.isOn ? Palette.accent : Palette.text);
+    final isLit = isFocused || isWhite;
+    final color = switch (isLit ? Palette.onFocus : (button.isOn ? Palette.accent : Palette.text)) {
+      final color when button.isFaint => color.withValues(alpha: 0.35),
+      final color => color,
+    };
     return SizedBox.square(
       dimension: size,
       child: Stack(
@@ -354,14 +458,13 @@ class _RoundButton extends StatelessWidget {
         children: [
           DecoratedBox(
             decoration: BoxDecoration(
-              color: isFocused ? Palette.focus : (button.isMain ? const Color(0x33FFFFFF) : Palette.clear),
+              color: isLit ? Palette.focus : (button.isMain ? const Color(0x33FFFFFF) : Palette.clear),
               shape: BoxShape.circle,
             ),
-            child: Icon(
-              button.icon,
-              size: button.isMain ? 40 : size / 2,
-              color: button.isFaint ? color.withValues(alpha: 0.35) : color,
-            ),
+            child: switch (button.sign) {
+              null => Icon(button.icon, size: iconSize, color: color),
+              final sign => ExcludeSemantics(child: sign(color)),
+            },
           ),
           if (button.isBusy) Spinner(size: size),
         ],

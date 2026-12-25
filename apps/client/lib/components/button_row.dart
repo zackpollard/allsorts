@@ -29,6 +29,7 @@ class RowAction {
     this.picture,
     this.count = 0,
     this.isOn = false,
+    this.isFaint = false,
     this.isMain = false,
     this.isQuiet = false,
     this.isIconOnly = false,
@@ -57,6 +58,9 @@ class RowAction {
 
   /// Marks a choice that is in force, such as the open library.
   final bool isOn;
+
+  /// Has nothing to do right now, but keeps its place. Only among [RowKind.tiles].
+  final bool isFaint;
 
   /// Whether it is the one thing that most people want on this page. See [RowKind.actions].
   final bool isMain;
@@ -544,7 +548,13 @@ class _ButtonRowState extends State<ButtonRow> {
       onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
       onPress: () => _select(index),
       child: places.hasTiles && !isMain
-          ? ButtonTile(icon: icon, label: label, isFocused: isFocused, isOn: !isMore && action.isOn)
+          ? ButtonTile(
+              icon: icon,
+              label: label,
+              isFocused: isFocused,
+              isOn: !isMore && action.isOn,
+              isFaint: action.isFaint,
+            )
           : BroadButton(
               icon: icon,
               label: label,

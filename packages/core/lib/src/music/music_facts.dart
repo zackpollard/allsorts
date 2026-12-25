@@ -29,6 +29,13 @@ extension MusicFacts on BaseItemDto {
   /// [isHeard] takes it for music from then on.
   BaseItemDto get asSound => isHeard ? this : BaseItemDto({...json, 'MediaType': MediaType.audio.value});
 
+  /// What it is from, and when that came out. An audiobook in one file is called what its folder is called, which says
+  /// nothing new.
+  String get albumLine => [
+    if (album case final String album when album != name || isSong) album,
+    if (productionYear case final int year) '$year',
+  ].join(' · ');
+
   /// With its picture again, once somebody may look.
   BaseItemDto get asVideo => isSoundAlone ? BaseItemDto({...json, 'MediaType': MediaType.video.value}) : this;
 

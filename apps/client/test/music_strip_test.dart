@@ -11,7 +11,9 @@ import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/libraries_view.dart';
 import 'package:client/screens/music/music_sign.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
+import 'package:client/screens/remote/control_screen.dart';
 import 'package:client/screens/search_view.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -185,6 +187,91 @@ void main() {
     await ctx.playUntil(songLength ~/ 4);
 
     expect(tester.widget<StripProgress>(find.byType(StripProgress)).share, closeTo(0.25, 0.01));
+    await ctx.finish();
+  });
+
+  group('a book', () {
+    Map<String, Object?> newBook({List<String> chapters = const ['One', 'Two']}) => newSong(
+      1,
+      extra: {
+        'Type': 'AudioBook',
+        'AlbumArtist': 'Ada',
+        'RunTimeTicks': const Duration(hours: 2).inTicks,
+        'MediaSources': [
+          {
+            ...((newSong(1)['MediaSources']! as List).single as Map<String, Object?>),
+            'RunTimeTicks': const Duration(hours: 2).inTicks,
+          },
+        ],
+        'Chapters': [
+          for (final (index, name) in chapters.indexed)
+            {'Name': name, 'StartPositionTicks': Duration(minutes: 30 * index).inTicks},
+        ],
+      },
+    );
+
+    testWidgets('says which chapter that is, and how much is left', (tester) async {
+      final ctx = await listen(tester, phone: _phone, songs: 1, answers: {'GET /Items/s1': newBook()});
+
+      await ctx.playUntil(const Duration(minutes: 10));
+      expect(find.text('One · 1h 50m left'), findsOneWidget);
+      await ctx.playUntil(const Duration(minutes: 75));
+
+      expect(find.text('Two · 45 min left'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('without chapters says who wrote it', (tester) async {
+      final ctx = await listen(
+        tester,
+        phone: _phone,
+        songs: 1,
+        answers: {'GET /Items/s1': newBook(chapters: const [])},
+      );
+
+      await ctx.playUntil(const Duration(minutes: 90));
+
+      expect(find.text('Ada · 30 min left'), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
+  testWidgets('goes when the music goes on elsewhere', (tester) async {
+    final ctx = await listen(
+      tester,
+      phone: _tablet,
+      answers: {
+        'GET /Sessions': [
+          {'Id': 's2', 'DeviceId': 'other', 'DeviceName': 'Bedroom', 'UserId': 'u1', 'SupportsRemoteControl': true},
+        ],
+        'POST /Sessions/s2/Playing': 204,
+      },
+    );
+    await tap(ctx, strip);
+
+    await tap(ctx, find.bySemanticsLabel(t('play_on')));
+    await tap(ctx, find.text('Bedroom'));
+    expect(find.byType(ControlScreen), findsOneWidget);
+    await ctx.back();
+
+    expect(find.byType(NowPlayingScreen), findsNothing);
+    expect(ctx.session.music.song.value, isNull);
+    expect(strip, findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('goes when someone else takes over', (tester) async {
+    final ctx = await listen(tester, phone: _phone);
+
+    await ctx.services.accounts.signIn(
+      Account(serverId: 's1', serverName: 'Home', userId: 'u2', userName: 'Amy', token: 't2'),
+      address: Uri.parse(ctx.serverAddress),
+    );
+    await ctx.settle();
+
+    expect(ctx.services.accounts.active.value!.userName, 'Amy');
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(strip, findsNothing);
     await ctx.finish();
   });
 
