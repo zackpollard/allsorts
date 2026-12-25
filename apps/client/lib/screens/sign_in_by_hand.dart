@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -463,7 +464,10 @@ class _SignInFormState extends State<_SignInForm> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.person case final UserDto person) _buildPerson(person) else _buildOthers(),
+        if (widget.person case final UserDto person)
+          _KnownName(person.name ?? '', child: _buildPerson(person))
+        else
+          _buildOthers(),
         FormFields(texts: _texts, problem: _problem, onChange: _forgetProblem, onDone: () => unawaited(_submit())),
         const SizedBox(height: 20),
         ButtonRow(
@@ -527,6 +531,53 @@ class _SignInFormState extends State<_SignInForm> {
             ),
           ),
   );
+}
+
+/// Tells a password manager whose password a page asks for, where nobody types the [name]. It keeps a new one under it.
+class _KnownName extends StatefulWidget {
+  const _KnownName(this.name, {required this.child});
+
+  final String name;
+  final Widget child;
+
+  @override
+  State<_KnownName> createState() => _KnownNameState();
+}
+
+class _KnownNameState extends State<_KnownName> implements AutofillClient {
+  AutofillGroupState? _group;
+
+  @override
+  String get autofillId => 'name-$hashCode';
+
+  @override
+  TextInputConfiguration get textInputConfiguration => TextInputConfiguration(
+    autofillConfiguration: AutofillConfiguration(
+      uniqueIdentifier: autofillId,
+      autofillHints: const [AutofillHints.username],
+      currentEditingValue: TextEditingValue(text: widget.name),
+    ),
+  );
+
+  /// Who this is about stays as it is.
+  @override
+  void autofill(TextEditingValue newEditingValue) {}
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _group?.unregister(autofillId);
+    _group = AutofillGroup.maybeOf(context)?..register(this);
+  }
+
+  @override
+  void dispose() {
+    _group?.unregister(autofillId);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Shows the six digits that let someone in once they are entered on a device where they are signed in.

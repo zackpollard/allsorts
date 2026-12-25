@@ -668,6 +668,23 @@ void main() {
       );
       await ctx.finish();
     });
+
+    testWidgets('knows whose password a page asks for', (tester) async {
+      final ctx = await _start(tester);
+      await ctx.tap('Home');
+      await ctx.tap('Zed');
+
+      final fields = tester.testTextInput.setClientArgs!['fields'] as List<Object?>;
+      expect(
+        {
+          for (final field in fields.cast<Map<String, Object?>>())
+            if (field['autofill'] case {'hints': [final String hint], 'editingValue': {'text': final String text}})
+              hint: text,
+        },
+        {AutofillHints.username: 'Zed', AutofillHints.password: ''},
+      );
+      await ctx.finish();
+    });
   });
 
   group('the keyboard', () {
