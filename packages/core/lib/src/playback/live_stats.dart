@@ -154,10 +154,15 @@ class LiveStats {
   }
 
   /// Takes a look at a video that has an end, unless there just was one. Asks the server for nothing, and never throws.
-  Future<void> keepUp() async {
-    if (_find().session is! GrowingSession) {
-      await _look();
+  /// Where the quality [isJudged] by it, that is sooner after the last one when nobody knows any more how much there is.
+  Future<void> keepUp({bool isJudged = false}) async {
+    final view = _find();
+    if (view.session is GrowingSession) {
+      return;
     }
+
+    final isInDoubt = isJudged && view.finished?.isWhole == false && (_buffer?.guess.isOld ?? false);
+    await _look(soonest: isInDoubt ? _soonest ~/ 2 : _soonest);
   }
 
   /// Takes a look for someone who watches, and learns from the server what that needs. The server has a video that it
@@ -172,8 +177,8 @@ class LiveStats {
     unawaited(_beginPieces(view));
   }
 
-  Future<void> _look() async {
-    if (_isMeasuring || _isRecent) {
+  Future<void> _look({Duration? soonest}) async {
+    if (_isMeasuring || _isRecent(soonest ?? _soonest)) {
       return;
     }
 
@@ -188,14 +193,14 @@ class LiveStats {
   /// Whoever asks for looks has a clock of their own, and they do not beat as one.
   static final _soonest = liveStatsRefresh * 0.75;
 
-  bool get _isRecent {
+  bool _isRecent(Duration soonest) {
     final last = samples.value.lastOrNull;
     if (last == null || _find().videoId != _videoId) {
       return false;
     }
 
     final passed = _now().difference(last.at);
-    return !passed.isNegative && passed < _soonest;
+    return !passed.isNegative && passed < soonest;
   }
 
   Future<void> _measure() async {

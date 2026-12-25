@@ -1494,7 +1494,7 @@ class Playback {
     if (!_isChangingQuality) {
       _next?.leave(position.value);
     }
-    unawaited(liveStats.keepUp());
+    unawaited(liveStats.keepUp(isJudged: _isFollowing && !_isChangingQuality));
     if (_isCatchingUp && !(session is GrowingSession && session.isCatchingUp)) {
       _isCatchingUp = false;
       if (isBehind) {

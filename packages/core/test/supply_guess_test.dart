@@ -60,6 +60,20 @@ void main() {
     expect(ctx.look(0), 0);
   });
 
+  test('is old when the player did not rest for a while, until it does', () {
+    ctx.look(3, known: 10);
+    for (var second = 0; second < guessLifetime.inSeconds; second++) {
+      ctx.look(3);
+    }
+    expect(ctx.sut.isOld, isFalse);
+
+    ctx.look(3);
+    expect(ctx.sut.isOld, isTrue);
+
+    ctx.look(0, isResting: true);
+    expect(ctx.sut.isOld, isFalse);
+  });
+
   test('knows that nothing is left once the picture stops, and what has come since then', () {
     ctx.look(3, known: 5);
 
