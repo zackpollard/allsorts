@@ -8,9 +8,11 @@ import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/dialog.dart';
 import '../../components/digit_input.dart';
+import '../../components/digit_page.dart';
 import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
+import '../../components/step_page.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -34,7 +36,10 @@ Future<void> openDeviceApproval(BuildContext context) async {
   }
 
   canApprove
-      ? await Navigator.of(context).push(screenRoute<void>(const ApproveDeviceScreen()))
+      // Its keys take all of a small page.
+      ? await Navigator.of(
+          context,
+        ).push(screenRoute<void>(const ApproveDeviceScreen(), hasPerson: !StepPage.suits(context)))
       : await tell(context, title: t('approve_off'), detail: t('approve_off_detail'));
 }
 
@@ -141,52 +146,62 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Palette.background,
-    child: RemoteArea(
-      canFocus: false,
-      onPress: _onPress,
-      child: WholeColumn(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(t('approve_device'), style: TextStyles.title),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: 760,
-              child: Text(
-                t('approve_help'),
-                style: TextStyles.body.copyWith(color: Palette.textMuted),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            const SizedBox(height: 26),
-            DigitInput(
-              controller: _code,
-              length: quickConnectLength,
-              label: t('approve_device'),
-              onChanged: _onChanged,
-              cell: _Digit.new,
-              focusNode: _keyboard,
-              message: _message,
-            ),
-            if (_session.profile.isAdministrator) ...[
-              const SizedBox(height: 26),
-              ButtonRow(
-                focusNode: _who,
-                actions: [
-                  RowAction(
-                    label: t('approve_as', {'name': _name}),
-                    icon: AppIcons.person,
-                    onSelect: () => unawaited(_choosePerson()),
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: _onPress,
+    child: StepPage.suits(context)
+        ? DigitPage(
+            title: t('approve_device'),
+            // A low page has room for one of them, and whoever typed something has read it.
+            help: Room.of(context).isLow && _message.isNotEmpty ? null : t('approve_help'),
+            builder: _buildInput,
+          )
+        : ColoredBox(
+            color: Palette.background,
+            child: WholeColumn(
+              child: _buildInput([
+                Text(t('approve_device'), style: TextStyles.title),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: 760,
+                  child: Text(
+                    t('approve_help'),
+                    style: TextStyles.body.copyWith(color: Palette.textMuted),
+                    textAlign: TextAlign.center,
                   ),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 26),
+              ]),
+            ),
+          ),
+  );
+
+  Widget _buildInput(List<Widget> above) => DigitInput(
+    controller: _code,
+    length: quickConnectLength,
+    label: t('approve_device'),
+    onChanged: _onChanged,
+    cell: _Digit.new,
+    focusNode: _keyboard,
+    message: _message,
+    messageHeight: StepPage.suits(context) && Room.of(context).isLow ? 36 : 54,
+    above: above,
+    below: [
+      if (_session.profile.isAdministrator) ...[
+        SizedBox(height: Room.of(context).isTight ? 16 : 26),
+        ButtonRow(
+          focusNode: _who,
+          kind: StepPage.suits(context) ? RowKind.steps : RowKind.tools,
+          actions: [
+            RowAction(
+              label: t('approve_as', {'name': _name}),
+              icon: AppIcons.person,
+              onSelect: () => unawaited(_choosePerson()),
+            ),
           ],
         ),
-      ),
-    ),
+      ],
+    ],
   );
 }
 

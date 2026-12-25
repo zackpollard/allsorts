@@ -3,9 +3,12 @@ import 'package:flutter/widgets.dart';
 
 import '../app.dart';
 import '../components/digit_input.dart';
+import '../components/digit_page.dart';
+import '../components/edges.dart';
 import '../components/option_menu.dart';
 import '../components/room.dart';
 import '../components/sheet.dart';
+import '../components/step_page.dart';
 import '../constants.dart';
 import '../i18n.dart';
 import '../scope.dart';
@@ -19,9 +22,16 @@ Future<String?> enterPin(BuildContext context, {required String title, bool Func
       ? showPanel(
           context,
           title: title,
-          builder: (_) => SingleChildScrollView(
-            child: InMiddle(
-              child: _PinInput(title: title, accepts: isRight),
+          // All keys are in sight, or as many of them as there can be.
+          builder: (context) => LayoutBuilder(
+            builder: (context, room) => SingleChildScrollView(
+              child: InMiddle(
+                child: _PinInput(
+                  title: title,
+                  accepts: isRight,
+                  keysHeight: room.maxHeight - WithinEdges.lowerOf(context) - _PinInput.aroundKeysIn(Room.of(context)),
+                ),
+              ),
             ),
           ),
         )
@@ -59,26 +69,42 @@ class PinScreen extends StatelessWidget {
   final bool Function(String pin) accepts;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: Palette.background,
-    child: WholeColumn(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(title, style: TextStyles.title),
-          const SizedBox(height: 30),
-          _PinInput(title: title, accepts: accepts),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => StepPage.suits(context)
+      ? DigitPage(
+          title: title,
+          builder: (above) => _PinInput(title: title, accepts: accepts, above: above),
+        )
+      : ColoredBox(
+          color: Palette.background,
+          child: WholeColumn(
+            child: _PinInput(
+              title: title,
+              accepts: accepts,
+              above: [
+                Text(title, style: TextStyles.title),
+                const SizedBox(height: 30),
+              ],
+            ),
+          ),
+        );
 }
 
 class _PinInput extends StatefulWidget {
-  const _PinInput({required this.title, required this.accepts});
+  const _PinInput({required this.title, required this.accepts, this.above = const [], this.keysHeight});
 
   final String title;
   final bool Function(String pin) accepts;
+
+  /// See [DigitInput.above].
+  final List<Widget> above;
+
+  /// See [DigitInput.keysHeight].
+  final double? keysHeight;
+
+  /// What an [InMiddle] keeps free, and where the keys are below them the digits with their message as well.
+  static double aroundKeysIn(Room room) => 48 + (room.isLow ? 0 : _Dot.size + _messageHeight);
+
+  static const _messageHeight = 64.0;
 
   @override
   State<_PinInput> createState() => _PinInputState();
@@ -117,20 +143,24 @@ class _PinInputState extends State<_PinInput> {
     spacing: 22,
     message: _isWrong ? t('pin_wrong') : '',
     // All of the pad is in sight on a phone that lies on its side.
-    messageHeight: Room.of(context).isLow ? 36 : 64,
+    messageHeight: Room.of(context).isLow ? 36 : _PinInput._messageHeight,
+    above: widget.above,
+    keysHeight: widget.keysHeight,
   );
 }
 
 class _Dot extends StatelessWidget {
   const _Dot({required this.isFilled, required this.isNext});
 
+  static const size = 22.0;
+
   final bool isFilled;
   final bool isNext;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 22,
-    height: 22,
+    width: size,
+    height: size,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: isFilled ? Palette.accent : Palette.clear,

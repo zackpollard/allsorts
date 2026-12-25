@@ -16,7 +16,7 @@ class StepPage extends StatelessWidget {
     super.key,
     this.title,
     this.belowTitle,
-    this.width = 440,
+    this.width = usualWidth,
     this.isInMiddle = false,
     this.hasFields = false,
     required this.child,
@@ -27,6 +27,8 @@ class StepPage extends StatelessWidget {
     final platform = ServicesScope.of(context).platform;
     return platform.isNear && (platform.atHand.value.touch || Room.of(context).isTight);
   }
+
+  static const usualWidth = 440.0;
 
   /// The [width] of a page with people. Four large faces stand beside each other in it.
   static const widthOfFaces = 560.0;

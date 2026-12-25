@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'test_mouse.dart';
 
@@ -134,5 +135,71 @@ void main() {
 
     expect(find.byType(DigitPad), findsNothing);
     await ctx.finish();
+  });
+
+  group('in a hand', () {
+    const upright = EdgeInsets.only(top: 47, bottom: 34);
+    const lying = EdgeInsets.only(left: 59, right: 59, bottom: 21);
+
+    /// Asks for the PIN 2580 on a phone.
+    Future<TestContext> askOnPhone(
+      WidgetTester tester, {
+      Size phone = const Size(390, 844),
+      EdgeInsets edges = upright,
+      double textScale = 1,
+    }) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(phone: phone, edges: edges, textScale: textScale);
+      final home = tester.element(find.byType(HomeShell));
+      unawaited(enterPin(home, title: 'PIN for Zed', accepts: (pin) => pin == '2580').then((pin) => entered = pin));
+      await ctx.settle();
+      return ctx;
+    }
+
+    Future<void> tap(TestContext ctx, String digits) async {
+      for (final digit in digits.split('')) {
+        await ctx.fingers.tap(ctx.tester.getCenter(key(digit)));
+        await ctx.settle();
+      }
+    }
+
+    for (final (name, phone, edges, textScale) in [
+      ('upright', const Size(390, 844), upright, 1.0),
+      ('small', const Size(360, 640), upright, 1.0),
+      ('on its side', const Size(844, 390), lying, 1.0),
+      ('with the largest texts', const Size(390, 844), upright, 2.0),
+      ('with the largest texts, on its side', const Size(844, 390), lying, 2.0),
+    ]) {
+      testWidgets('all keys are in sight, and as large as those for a channel: $name', (tester) async {
+        final ctx = await askOnPhone(tester, phone: phone, edges: edges, textScale: textScale);
+
+        final pad = tester.getRect(find.byType(DigitPad));
+        expect(pad.top, greaterThan(edges.top));
+        expect(pad.bottom, lessThanOrEqualTo(phone.height - edges.bottom));
+        expect(pad.right, lessThanOrEqualTo(phone.width - edges.right));
+        if (textScale == 1) {
+          expect(tester.widget<DigitPad>(find.byType(DigitPad)).keySize.height, DigitPad.bestKey);
+        }
+        expectTargets(tester);
+        await tap(ctx, '1234');
+        expect(find.text("That's not the right PIN"), findsOneWidget);
+        await tap(ctx, '2580');
+
+        expect(entered, '2580');
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('what was typed stays when the phone is turned', (tester) async {
+      final ctx = await askOnPhone(tester);
+      await tap(ctx, '25');
+
+      tester.view.physicalSize = const Size(844, 390);
+      await ctx.settle();
+      await tap(ctx, '80');
+
+      expect(entered, '2580');
+      await ctx.finish();
+    });
   });
 }

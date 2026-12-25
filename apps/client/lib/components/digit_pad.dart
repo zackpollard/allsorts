@@ -23,7 +23,18 @@ class DigitPad extends StatelessWidget {
 
   /// How high a key is at least.
   static const leastKey = 48.0;
+
+  /// How high a key for a thumb is where there is room for it.
+  static const bestKey = 60.0;
   static const _rows = ['123', '456', '789'];
+
+  /// All keys below each other at their best, and with nothing to spare.
+  static const bestHeight = 4 * bestKey + 3 * gap;
+  static const leastHeight = 4 * leastKey + 3 * gap;
+
+  /// Keys that take all of the [room] from side to side, and as much of its height as does them good.
+  static Size keyIn(Size room) =>
+      Size((room.width - 2 * gap) / 3, ((room.height - 3 * gap) / 4).clamp(leastKey, bestKey));
 
   final ValueChanged<String> onType;
   final VoidCallback onErase;

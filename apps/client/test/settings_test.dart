@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:client/components/artwork_image.dart';
 import 'package:client/components/desk_text.dart';
+import 'package:client/components/digit_pad.dart';
 import 'package:client/licences.dart';
 import 'package:client/platform/tizen/tizen_platform.dart';
+import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/settings/approve_device_screen.dart';
@@ -12,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'music_server.dart';
 
@@ -330,6 +335,50 @@ void main() {
       expect(find.byType(ApproveDeviceScreen), findsNothing);
       await ctx.finish();
     });
+  });
+
+  group('signing in a TV from a phone', () {
+    for (final (name, phone, edges, textScale) in [
+      ('upright', const Size(390, 844), const EdgeInsets.only(top: 47, bottom: 34), 1.0),
+      ('small', const Size(360, 640), const EdgeInsets.only(top: 24, bottom: 24), 1.0),
+      ('on its side', const Size(844, 390), const EdgeInsets.only(left: 59, right: 59, bottom: 21), 1.0),
+      ('with the largest texts', const Size(390, 844), const EdgeInsets.only(top: 47, bottom: 34), 2.0),
+    ]) {
+      testWidgets('is six taps on keys that are all in sight: $name', (tester) async {
+        final ctx = TestContext(tester, {
+          'GET /Users/Me': _newPerson(),
+          'GET /QuickConnect/Enabled': true,
+          'POST /QuickConnect/Authorize': 404,
+        });
+        await ctx.start(phone: phone, edges: edges, textScale: textScale);
+        unawaited(openDeviceApproval(tester.element(find.byType(HomeShell))));
+        await ctx.settle();
+        final pad = find.byType(DigitPad);
+        final place = tester.getRect(pad);
+        expect(place.top, greaterThanOrEqualTo(edges.top));
+        expect(place.bottom, lessThanOrEqualTo(phone.height - edges.bottom));
+        expectTargets(tester);
+
+        Future<void> tap(String digits) async {
+          for (final digit in digits.split('')) {
+            await ctx.fingers.tap(tester.getCenter(find.descendant(of: pad, matching: find.text(digit))));
+          }
+          await ctx.settle();
+        }
+
+        await tap('123456');
+        expect(find.text("That code doesn't work. A new one may be shown by now"), findsOneWidget);
+        ctx.server.answers['POST /QuickConnect/Authorize'] = (ApiRequest _) => true;
+        await tap('654');
+        tester.view.physicalSize = phone.flipped;
+        await ctx.settle();
+        await tap('321');
+
+        expect(ctx.server.to('/QuickConnect/Authorize').last.uri.queryParameters['code'], '654321');
+        expect(find.text('The other device is signing in as Zed.'), findsOneWidget);
+        await ctx.finish();
+      });
+    }
   });
 
   group('the display', () {

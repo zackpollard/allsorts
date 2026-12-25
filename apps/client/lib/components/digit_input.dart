@@ -5,13 +5,16 @@ import '../scope.dart';
 import '../theme.dart';
 import 'desk_text.dart';
 import 'digit_pad.dart';
+import 'room.dart';
+import 'room_text.dart';
+import 'step_page.dart';
 import 'tv_keyboard.dart';
 
 /// Shows one of the digits, or room for it while there is none yet. At a desk one [isNext].
 typedef DigitCell = Widget Function(String? digit, {required bool isNext});
 
 /// A number of a certain [length], such as a PIN, and what it is typed with. [controller] holds the digits. At a desk
-/// they are typed on the keyboard, or clicked.
+/// they are typed on the keyboard, or clicked. In a hand its keys are as wide as the room there is.
 class DigitInput extends StatelessWidget {
   const DigitInput({
     super.key,
@@ -25,9 +28,20 @@ class DigitInput extends StatelessWidget {
     this.spacing = 12,
     this.message = '',
     this.messageHeight = 54,
+    this.above = const [],
+    this.below = const [],
+    this.keysHeight,
   });
 
   static const _keyboardWidth = 340.0;
+
+  /// How wide the keys are where they stand beside the digits, and how much of the room that is.
+  static const _leastBeside = 176.0;
+  static const _mostBeside = 268.0;
+  static const _shareBeside = 0.36;
+
+  /// What a low page keeps above and below its keys.
+  static const _aroundKeys = 60.0;
 
   final TextEditingController controller;
   final int length;
@@ -50,6 +64,13 @@ class DigitInput extends StatelessWidget {
   /// Stands below the digits, in a room of its own so that nothing moves when it comes.
   final String message;
   final double messageHeight;
+
+  /// What the digits are for, and what else there is to choose. On a low page the keys stand beside all of it.
+  final List<Widget> above;
+  final List<Widget> below;
+
+  /// What there is for the keys of a hand from top to bottom, where that is less than they would like.
+  final double? keysHeight;
 
   void _change(String digits) {
     controller.value = TextEditingValue(
@@ -75,26 +96,64 @@ class DigitInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasTextInput = ServicesScope.of(context).platform.hasTextInput;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (hasTextInput) _typedOver(_cells(isTyped: true)) else _cells(isTyped: false),
-        SizedBox(
-          height: messageHeight,
-          child: Center(
-            child: Text(message, style: TextStyles.body.copyWith(color: Palette.accent)),
-          ),
-        ),
-        if (hasTextInput)
-          DigitPad(onType: _type, onErase: _erase)
-        else
-          SizedBox(
-            width: _keyboardWidth,
-            child: TvKeyboard(layout: KeyboardLayout.digits, focusNode: focusNode, onType: _type, onErase: _erase),
-          ),
-      ],
+    final isInHand = StepPage.suits(context);
+    final digits = [
+      if (hasTextInput) _typedOver(_cells(isTyped: true)) else _cells(isTyped: false),
+      _buildMessage(isInHand: isInHand),
+    ];
+    if (isInHand) {
+      return LayoutBuilder(
+        builder: (context, room) => Room.of(context).isLow
+            ? _buildBeside(digits, room.maxWidth, height: MediaQuery.heightOf(context) - 2 * _aroundKeys)
+            : _buildBelow(digits, _pad(Size(room.maxWidth, keysHeight ?? _keysHeightIn(context)))),
+      );
+    }
+
+    return _buildBelow(
+      digits,
+      hasTextInput
+          ? DigitPad(onType: _type, onErase: _erase)
+          : SizedBox(
+              width: _keyboardWidth,
+              child: TvKeyboard(layout: KeyboardLayout.digits, focusNode: focusNode, onType: _type, onErase: _erase),
+            ),
     );
   }
+
+  /// With large texts it can need more than that.
+  Widget _buildMessage({required bool isInHand}) => ConstrainedBox(
+    constraints: BoxConstraints(minHeight: messageHeight, maxHeight: isInHand ? double.infinity : messageHeight),
+    child: Center(
+      heightFactor: 1,
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          message,
+          style: TextStyles.body.copyWith(color: isInHand ? Palette.problem : Palette.accent),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    ),
+  );
+
+  /// Large texts above them take what they could have.
+  static double _keysHeightIn(BuildContext context) =>
+      RoomText.isLarge(context) ? DigitPad.leastHeight : DigitPad.bestHeight;
+
+  Widget _pad(Size room) => DigitPad(keySize: DigitPad.keyIn(room), onType: _type, onErase: _erase);
+
+  Widget _buildBelow(List<Widget> digits, Widget keys) =>
+      Column(mainAxisSize: MainAxisSize.min, children: [...above, ...digits, keys, ...below]);
+
+  Widget _buildBeside(List<Widget> digits, double width, {required double height}) => Row(
+    spacing: 24,
+    children: [
+      Expanded(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [...above, ...digits, ...below]),
+      ),
+      _pad(Size((width * _shareBeside).clamp(_leastBeside, _mostBeside), keysHeight ?? height)),
+    ],
+  );
 
   /// Smaller where a page is too narrow for so many beside each other.
   Widget _cells({required bool isTyped}) => Directionality(

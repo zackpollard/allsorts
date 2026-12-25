@@ -36,9 +36,6 @@ class NumberSheet extends StatelessWidget {
   /// How wide the keys are where they stand beside what was typed.
   static const _keysBeside = 176.0;
 
-  /// How high they are where there is room for it.
-  static const _bestKey = 60.0;
-
   /// How many channels are in sight without scrolling. Hardly any number has more.
   static const _matches = 2;
 
@@ -57,15 +54,8 @@ class NumberSheet extends StatelessWidget {
     builder: (_, state) => _Found(state: state, onChoose: onChoose),
   );
 
-  Widget _keys(Size room) => DigitPad(
-    keySize: Size(
-      (room.width - 2 * DigitPad.gap) / 3,
-      ((room.height - 3 * DigitPad.gap) / 4).clamp(DigitPad.leastKey, _bestKey),
-    ),
-    onType: onType,
-    onPoint: () => onType('-'),
-    onErase: dial.erase,
-  );
+  Widget _keys(Size room) =>
+      DigitPad(keySize: DigitPad.keyIn(room), onType: onType, onPoint: () => onType('-'), onErase: dial.erase);
 
   @override
   Widget build(BuildContext context) => Room.of(context).isLow
@@ -109,7 +99,7 @@ class NumberSheet extends StatelessWidget {
   Widget _buildBeside() => LayoutBuilder(
     builder: (context, room) {
       final lower = WithinEdges.lowerOf(context);
-      final height = min(room.maxHeight - lower, 4 * _bestKey + 3 * DigitPad.gap);
+      final height = min(room.maxHeight - lower, DigitPad.bestHeight);
       return Container(
         height: height + lower,
         padding: EdgeInsets.only(bottom: lower),
