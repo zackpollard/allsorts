@@ -29,6 +29,9 @@ extension MusicFacts on BaseItemDto {
   /// [isHeard] takes it for music from then on.
   BaseItemDto get asSound => isHeard ? this : BaseItemDto({...json, 'MediaType': MediaType.audio.value});
 
+  /// With its picture again, once somebody may look.
+  BaseItemDto get asVideo => isSoundAlone ? BaseItemDto({...json, 'MediaType': MediaType.video.value}) : this;
+
   /// Whether this came from [asSound]. A radio channel has no picture to begin with.
   bool get isSoundAlone => isHeard && shownKinds.contains(type) && channelType != ChannelType.radio;
 

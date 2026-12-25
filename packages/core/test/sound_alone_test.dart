@@ -71,6 +71,12 @@ extension on TestContext {
 
   Uri get opened => player.current.uri;
 
+  /// Plays for so long, as the player tells it.
+  Future<void> goOn(Duration length) {
+    player.current.position += length;
+    return wait(length);
+  }
+
   Map<String, String> get asked => opened.queryParameters;
 
   Future<void> allow({bool canConvertSound = true, bool canConvertPicture = true, bool isAutoplayOn = true}) async {
@@ -355,6 +361,214 @@ void main() {
       await ctx.listen();
 
       expect((ctx.playing, ctx.sut.hasFailed), ('e1', true));
+    });
+  });
+
+  group('a picture that nobody may see any longer', () {
+    /// Has a film with its picture playing, five minutes in.
+    Future<TestContext> watch({Map<String, Object?>? title}) async {
+      final ctx = _newContext(title);
+      await ctx.sut.playAll([
+        for (final id in ['e1', 'e2']) BaseItemDto(ctx.server.answers['GET /Items/$id']! as Map<String, Object?>),
+      ]);
+      await pumpEventQueue();
+      await ctx.playUpTo(_minute * 5);
+      return ctx;
+    }
+
+    test('goes, and the sound goes on where it is, in the same player', () async {
+      final ctx = await watch();
+      expect(ctx.sut.hasVideo, isTrue);
+
+      ctx.sut.hidePicture();
+      await ctx.goOn(unseenPictureLimit - const Duration(seconds: 1));
+
+      expect((ctx.sut.hasVideo, ctx.sut.state.value.item?.isSoundAlone), (false, true));
+      expect(ctx.sut.playback.state.value.item?.isSoundAlone, isTrue);
+      expect(ctx.player.sessions, hasLength(1));
+      expect(ctx.player.current.log, ['prepare', 'play']);
+    });
+
+    test('is back at once when that was not for long', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture();
+      await ctx.goOn(const Duration(seconds: 5));
+
+      ctx.sut.showPicture();
+      await ctx.goOn(unseenPictureLimit);
+
+      expect(ctx.sut.hasVideo, isTrue);
+      expect(ctx.player.sessions, hasLength(1));
+      expect(ctx.player.current.log, ['prepare', 'play']);
+    });
+
+    test('does not come in any more after a while, and comes back at the place that the sound has', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture();
+      final first = ctx.player.current;
+
+      await ctx.wait(unseenPictureLimit);
+
+      expect((ctx.opened.path, first.isClosed), ('/Audio/e1/stream.aac', true));
+      expect(ctx.asked, containsPair('startTimeTicks', '${(_minute * 5).inTicks}'));
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+
+      await ctx.playUpTo(_minute);
+      await ctx.wait(_minute);
+      expect(ctx.player.sessions, hasLength(2));
+      ctx.sut.showPicture();
+      await pumpEventQueue();
+
+      expect((ctx.opened.path, ctx.player.isSoundAlone), ('/Videos/e1/stream.mkv', false));
+      expect(ctx.player.picture, isNotNull);
+      expect(ctx.player.current.log, ['prepare', 'seek 360', 'play']);
+      expect(ctx.sut.hasVideo, isTrue);
+    });
+
+    test('still comes in while nobody listens, and where the server makes no sound alone', () async {
+      final paused = await watch();
+      await paused.sut.pause();
+      paused.sut.hidePicture();
+      await paused.wait(unseenPictureLimit * 2);
+      expect((paused.player.sessions.length, paused.sut.playback.state.value.phase), (1, PlaybackPhase.paused));
+
+      final refused = await watch();
+      await refused.allow(canConvertSound: false, canConvertPicture: false);
+      refused.sut.hidePicture();
+      await refused.goOn(unseenPictureLimit);
+      await refused.goOn(unseenPictureLimit);
+      expect((refused.player.sessions.length, refused.player.current.isClosed), (1, false));
+      expect(refused.sut.playback.state.value.phase, PlaybackPhase.playing);
+    });
+
+    test('comes back paused when someone paused the sound meanwhile', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture();
+      await ctx.wait(unseenPictureLimit);
+      await ctx.sut.pause();
+
+      ctx.sut.showPicture();
+      await pumpEventQueue();
+
+      expect((ctx.opened.path, ctx.sut.playback.state.value.phase), ('/Videos/e1/stream.mkv', PlaybackPhase.paused));
+      expect(ctx.player.current.log, isNot(contains('play')));
+    });
+
+    test('never comes when it goes while the film still opens', () async {
+      final ctx = _newContext();
+      ctx.player.holdPrepare = Completer();
+      unawaited(ctx.sut.play(BaseItemDto(_newTitle('e1')), from: _minute));
+      await pumpEventQueue();
+      final first = ctx.player.current;
+
+      ctx.sut.hidePicture();
+      ctx.player.holdPrepare = null;
+      await pumpEventQueue();
+
+      expect((first.isClosed, ctx.opened.path, ctx.sut.hasVideo), (true, '/Audio/e1/stream.aac', false));
+      expect(ctx.asked, containsPair('startTimeTicks', '${_minute.inTicks}'));
+      expect(ctx.sut.playback.state.value.phase, PlaybackPhase.playing);
+    });
+
+    test('never comes when it goes before the server has said what the film is, and a pause stays one', () async {
+      final ctx = _newContext();
+      unawaited(ctx.sut.play(BaseItemDto(_newTitle('e1')), from: _minute));
+      unawaited(ctx.sut.pause());
+
+      ctx.sut.hidePicture();
+      await pumpEventQueue();
+
+      expect(ctx.player.sessions.map((session) => session.uri.path), ['/Audio/e1/stream.aac']);
+      expect((ctx.sut.hasVideo, ctx.sut.playback.state.value.phase), (false, PlaybackPhase.paused));
+    });
+
+    test('goes during a jump, which still ends where it was to', () async {
+      final ctx = await watch();
+      final hold = ctx.player.current.holdSeek = Completer();
+      unawaited(ctx.sut.seekTo(_minute * 9));
+      await pumpEventQueue();
+
+      ctx.sut.hidePicture();
+      hold.complete();
+      ctx.player.current.position = _minute * 9;
+      await pumpEventQueue();
+
+      expect((ctx.player.sessions.length, ctx.sut.playback.position.value), (1, _minute * 9));
+      expect((ctx.sut.hasVideo, ctx.sut.playback.state.value.phase), (false, PlaybackPhase.playing));
+    });
+
+    test('is missing from what follows as well, and that has it back once it may be seen', () async {
+      final ctx = await watch();
+      ctx.sut.hidePicture();
+
+      await ctx.finishItem();
+      expect((ctx.opened.path, ctx.phase, ctx.sut.hasVideo), ('/Audio/e2/stream.aac', QueuePhase.open, false));
+
+      ctx.sut.showPicture();
+      await pumpEventQueue();
+      expect((ctx.playing, ctx.opened.path, ctx.sut.hasVideo), ('e2', '/Videos/e2/stream.mkv', true));
+    });
+
+    test('has the next episode begin at once where that was only announced', () async {
+      final ctx = await watch();
+      await ctx.finishItem();
+      expect(ctx.phase, QueuePhase.upNext);
+
+      ctx.sut.hidePicture();
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.opened.path), ('e2', '/Audio/e2/stream.aac'));
+    });
+
+    test('is nothing that a channel is tuned in again for', () async {
+      final ctx = await watch(title: _newTitle('e1', type: 'TvChannel', isGrowing: true));
+
+      ctx.sut.hidePicture();
+      await ctx.goOn(unseenPictureLimit);
+      ctx.sut.showPicture();
+      await ctx.goOn(unseenPictureLimit);
+
+      expect((ctx.player.sessions.length, ctx.sut.hasVideo), (1, true));
+    });
+
+    test('stays away from what was begun for its sound alone', () async {
+      final ctx = _newContext();
+      await ctx.listen();
+
+      ctx.sut.hidePicture();
+      ctx.sut.showPicture();
+      await ctx.wait(unseenPictureLimit);
+
+      expect((ctx.player.sessions.length, ctx.sut.hasVideo), (1, false));
+    });
+
+    test('comes with what was begun for its sound, and with what follows, once somebody asks for it', () async {
+      final ctx = _newContext();
+      await ctx.listen(from: _minute);
+      ctx.sut.hidePicture();
+      expect(ctx.sut.canWatch, isFalse);
+      ctx.sut
+        ..watch()
+        ..showPicture();
+      expect((ctx.sut.canWatch, ctx.sut.hasVideo), (true, false));
+
+      ctx.sut.watch();
+      await pumpEventQueue();
+
+      expect((ctx.sut.canWatch, ctx.sut.hasVideo, ctx.opened.path), (false, true, '/Videos/e1/stream.mkv'));
+      expect(ctx.player.current.log, ['prepare', 'seek 60', 'play']);
+      expect(ctx.sut.queue.state.value.entries.map((entry) => entry.item.isHeard), [false, false]);
+    });
+
+    test('changes nothing where nothing plays', () async {
+      final ctx = _newContext();
+
+      ctx.sut.hidePicture();
+      ctx.sut.showPicture();
+      await pumpEventQueue();
+
+      expect(ctx.sut.isIdle, isTrue);
+      expect(ctx.player.sessions, isEmpty);
     });
   });
 

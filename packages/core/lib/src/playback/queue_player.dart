@@ -135,6 +135,9 @@ class QueuePlayer {
   /// Whether nothing of what plays is noted, neither on the server nor in this app.
   Observable<bool> get isUnnoted => playback.isUnnoted;
 
+  /// Whether nobody may see a picture for now, see [hidePicture].
+  final isPictureHidden = Observable(false);
+
   /// What someone could say yes to right now, such as passing over the intro. That is [acceptOffer].
   final offer = Observable<Offer?>(null);
 
@@ -897,6 +900,67 @@ class QueuePlayer {
     }
   }
 
+  /// Nobody may see a picture from now on, such as in a car that drives. The sound of what plays goes on where it is, and
+  /// all that follows is only listened to as well, until [showPicture].
+  void hidePicture() => _turnPicture(isHidden: true);
+
+  /// The picture of what plays comes back where its sound is by now. What was begun for its sound alone stays that.
+  void showPicture() => _turnPicture(isHidden: false);
+
+  void _turnPicture({required bool isHidden}) {
+    if (isHidden == isPictureHidden.value) {
+      return;
+    }
+
+    isPictureHidden.value = isHidden;
+    if (!(queue.state.value.current?.item.isHeard ?? true)) {
+      _changeClothes();
+    }
+  }
+
+  /// Whether what was begun for its sound alone has a picture that somebody may see now.
+  bool get canWatch => !isPictureHidden.value && (state.value.item?.isSoundAlone ?? false);
+
+  /// Goes on with that picture, and so does all that follows.
+  void watch() {
+    if (canWatch) {
+      queue.update((item) => item.asVideo);
+      _changeClothes();
+    }
+  }
+
+  /// See [_dress].
+  void _changeClothes() {
+    final QueuePlayerState(:phase, :item, :failure, :secondsLeft, :isAskingToGoOn) = state.value;
+    if (item == null) {
+      return;
+    }
+
+    if (phase != QueuePhase.failed && playback.state.value.phase == PlaybackPhase.stopped) {
+      return unawaited(_openAgain(isPaused: playback.isPaused.value));
+    }
+
+    if (phase == QueuePhase.upNext && isPictureHidden.value && secondsLeft != null) {
+      // Nobody sees what is announced.
+      return unawaited(next());
+    }
+
+    // The parts that a title names itself are only looked for where there is something to see.
+    _hasExtras = isPictureHidden.value && _hasExtras;
+    final turned = isPictureHidden.value ? item.asSound : item.asVideo;
+    state.value = QueuePlayerState(
+      phase: phase,
+      item: turned,
+      failure: failure,
+      secondsLeft: secondsLeft,
+      isAskingToGoOn: isAskingToGoOn,
+    );
+    unawaited(playback.turnInto(turned, findLimit: () => _getLimit(turned)));
+  }
+
+  /// How a title of the queue is played for now.
+  BaseItemDto _dress(BaseItemDto item) => isPictureHidden.value ? item.asSound : item;
+
   /// To those it converts no sound for, the server refuses songs above a limit. It belongs to the device, so someone
   /// else may have chosen it.
   bool get _hasMusicLimit => _profile.policy?.enableAudioPlaybackTranscoding ?? true;
@@ -1038,6 +1102,7 @@ class QueuePlayer {
 
     final attempt = ++_attempt;
     final entry = queue.state.value.current!;
+    final chosen = _dress(entry.item);
     _openAgain = ({required isPaused}) =>
         _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
     _hasExtras = false;
@@ -1047,7 +1112,7 @@ class QueuePlayer {
     offer.value = null;
     chapters.value = const [];
     parts.value = const [];
-    state.value = QueuePlayerState(phase: QueuePhase.loading, item: entry.item);
+    state.value = QueuePlayerState(phase: QueuePhase.loading, item: chosen);
     // The previous item must not run on, or even end, while the next one loads.
     final stopped = playback.stop();
     if (isPaused) {
@@ -1055,32 +1120,30 @@ class QueuePlayer {
     }
     if (_profile.policy?.enableMediaPlayback == false) {
       // The server itself does not check this.
-      state.value = QueuePlayerState(phase: QueuePhase.failed, item: entry.item, failure: const PlaybackNotAllowed());
+      state.value = QueuePlayerState(phase: QueuePhase.failed, item: chosen, failure: const PlaybackNotAllowed());
       return;
     }
 
-    final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(entry.item) : null;
+    final intros = isFirst && (from ?? Duration.zero) == Duration.zero ? _getIntros(chosen) : null;
     final place = _connection.place;
-    final limits = playback.isHere(entry.item.id!) ? null : _getLimit(entry.item);
+    final limits = playback.isHere(chosen.id!) ? null : _getLimit(chosen);
     // What is known of the title is nearly always still true, so both questions go out together.
     if (limits != null) {
       unawaited(
         limits.then((limit) {
           if (attempt == _attempt) {
-            _askHowToPlay(entry.item, limit: limit, tracks: tracks, previous: previous);
+            _askHowToPlay(chosen, limit: limit, tracks: tracks, previous: previous);
           }
         }),
       );
     }
     try {
-      final known = await _titles.take(_describe(entry.item.id!), () => _library.getItem(entry.item.id!));
+      final known = await _titles.take(_describe(chosen.id!), () => _library.getItem(chosen.id!));
       // Whoever chose a track chose it among those that the server has.
       final found = tracks.hasTrack ? known : playback.describeHere(known);
       // The server names a film that is recorded again after its file, so the name it was chosen by stays.
-      final named = found.type == BaseItemKind.recording
-          ? BaseItemDto({...found.json, 'Name': ?entry.item.name})
-          : found;
-      final item = _likewise(entry.item, [named]).single;
+      final named = found.type == BaseItemKind.recording ? BaseItemDto({...found.json, 'Name': ?chosen.name}) : found;
+      final item = _likewise(chosen, [named]).single;
       final limit = await limits;
       final leadingUp = await intros;
       await stopped;
@@ -1130,7 +1193,7 @@ class QueuePlayer {
         return;
       }
 
-      state.value = QueuePlayerState(phase: QueuePhase.failed, item: entry.item, failure: error);
+      state.value = QueuePlayerState(phase: QueuePhase.failed, item: chosen, failure: error);
     }
   }
 
@@ -1231,7 +1294,7 @@ class QueuePlayer {
     }
 
     _films[entry.id] = entry;
-    final parts = _likewise(item, await _extras.getParts(item.id!));
+    final parts = _likewise(entry.item, await _extras.getParts(item.id!));
     if (parts.isNotEmpty && queue.state.value.current == entry) {
       _lineUpParts(entry, parts);
     } else {
@@ -1330,7 +1393,7 @@ class QueuePlayer {
 
   void _prepareNext() {
     if (queue.state.value.next case final QueueEntry next) {
-      unawaited(_prepare(next.item, previous: playback.state.value));
+      unawaited(_prepare(_dress(next.item), previous: playback.state.value));
     }
   }
 
@@ -1430,12 +1493,13 @@ class QueuePlayer {
     }
 
     final isAutomatic = _isMovingOnAlone;
-    if (next.item.isSoundAlone && next.item.type == BaseItemKind.episode && !_profile.isAutoplayOn.value) {
+    final following = _dress(next.item);
+    if (following.isSoundAlone && following.type == BaseItemKind.episode && !_profile.isAutoplayOn.value) {
       // Nobody sees a question. Play goes on with that one.
       return unawaited(stop());
     }
 
-    if (!_isAnnounced(next.item) || _isNextChosen || (wasOffered && isAutomatic)) {
+    if (!_isAnnounced(following) || _isNextChosen || (wasOffered && isAutomatic)) {
       unawaited(goTo(next));
       return;
     }

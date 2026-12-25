@@ -382,6 +382,12 @@ class Playback {
   UserItemDataDto? _marks;
   double _loudness = 1;
 
+  /// Since when nobody may see the picture that is open, and what the line may carry for the sound alone. See [turnInto].
+  ({DateTime at, Future<BitrateLimit> Function() findLimit})? _unseen;
+
+  /// Whether the player was opened for the sound alone, so that it has no picture to show.
+  bool _isOpenForSound = false;
+
   /// What the line can carry, as far as anyone knows.
   int? _measuredBitrate;
 
@@ -448,6 +454,7 @@ class Playback {
     _beginAtBest(item, chosen);
     _measuredBitrate = measuredBitrate;
     _findLimit = findLimit;
+    _unseen = null;
     _cutAt = null;
     _entryId = entryId;
     // The versions of a film share some of it, and only that of one is known.
@@ -1350,6 +1357,67 @@ class Playback {
     }
   }
 
+  /// Takes [item] for what is on: the same title without its picture, or with it again. The sound goes on where it is.
+  /// Once the picture has been out of sight for a while, it does not come in any more either. [findLimit] says what the
+  /// line may carry for the title as it is from now on.
+  Future<void> turnInto(BaseItemDto item, {required Future<BitrateLimit> Function() findLimit}) async {
+    _set(item: item);
+    _unseen = item.isSoundAlone ? (at: _now(), findLimit: findLimit) : null;
+    final isMissing = !item.isSoundAlone && (_session == null || _isOpenForSound);
+    final mustOpen = switch (state.value.phase) {
+      PlaybackPhase.loading => true,
+      PlaybackPhase.playing || PlaybackPhase.paused => isMissing,
+      _ => false,
+    };
+    if (mustOpen) {
+      _findLimit = findLimit;
+      _beginAtBest(item, state.value.source);
+      await _open();
+    }
+  }
+
+  /// Whether a picture comes in that nobody has seen for a while. Only the server knows where someone is in what grows, and
+  /// what is on this device costs nothing.
+  bool get _isPictureWasted {
+    final unseen = _unseen;
+    final isElsewhere = !(_plan?.isHere ?? true) && !state.value.isGrowing;
+    final isIdle = !isSeeking.value && !_isChangingQuality;
+    return unseen != null &&
+        !_isOpenForSound &&
+        isElsewhere &&
+        isIdle &&
+        _now().difference(unseen.at) >= unseenPictureLimit;
+  }
+
+  /// Goes over to the sound alone, for which the server is asked while the one that is on still plays. Where it makes none,
+  /// that one just goes on.
+  Future<void> _dropPicture(PlayerSession session) async {
+    final unseen = _unseen!;
+    bool isStale() => session != _session || unseen != _unseen;
+    _isChangingQuality = true;
+    try {
+      final limit = await unseen.findLimit();
+      final most = limit.chosen ?? limit.measured ?? qualitySteps.first;
+      final plan = await _planner.plan(_mapRequest(state.value, maxBitrate: most, delivery: Delivery.original));
+      final isFile = plan.method == PlayMethod.directPlay;
+      if (isStale() || isFile) {
+        _unseen = isStale() ? _unseen : null;
+        return await _reporter.abandon(plan);
+      }
+
+      _keepTo(limit);
+      _beginAtBest(state.value.item, state.value.source);
+      await _open(given: plan);
+    } on Exception catch (error) {
+      _logger.debug('The picture still comes in: $error');
+      _unseen = isStale() ? _unseen : null;
+    } finally {
+      if (session == _session) {
+        _isChangingQuality = false;
+      }
+    }
+  }
+
   /// Leaves out the rest, as if it had been watched to the end.
   Future<void> finish() async {
     if (_isStarted) {
@@ -1463,6 +1531,10 @@ class Playback {
       unawaited(_checkLook(session));
       unawaited(_followRange(session));
     }
+    if (_isPictureWasted) {
+      return _dropPicture(session);
+    }
+
     unawaited(_followLine(session));
     await _checkForStall();
     _reportProgressWhenDue();
@@ -1914,6 +1986,7 @@ class Playback {
 
   Future<PlayerSession> _openPlayer(PlaybackPlan plan) async {
     _openedAt = position.value;
+    _isOpenForSound = _isSoundAlone;
     if (plan.isOneWay) {
       return SoundSession(uri: plan.uri, player: _player);
     }
