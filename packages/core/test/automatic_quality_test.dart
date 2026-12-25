@@ -253,6 +253,25 @@ void main() {
       });
     }
 
+    for (final speed in [3.0, 6.0]) {
+      test('a better quality does not come when the line falls to $speed before it is there', () async {
+        var falls = double.infinity;
+        final sut = newSut(
+          (second) => second < 40 ? 100 : (second < 150 ? 10 : (second < falls ? 30 : speed)),
+          bitrate: 26,
+          length: 3000,
+        );
+
+        final report = await sut.watch(
+          minutes: 10,
+          onStep: (second) => falls = sut.asked.last == 20 ? min(falls, second + 1.6) : falls,
+        );
+
+        expect((report.stops, report.changes), (0, 2));
+        expect(report.changing, lessThan(4));
+      });
+    }
+
     test('nothing changes on a good line', () async {
       final sut = newSut((_) => 60, bitrate: 26);
 

@@ -424,7 +424,7 @@ class Playback {
   /// much came in for all those before them, and whoever waits for the moment to go over.
   NextPieces? _next;
   int _ownBytes = 0;
-  Completer<void>? _change;
+  ({bool isLess, Completer<void> isDone})? _change;
 
   /// Those that the player can go over to by itself, by their bits per second, and what the server has said about them. Null
   /// where it has to be opened again for another one.
@@ -1657,15 +1657,16 @@ class Playback {
     }
 
     final isInPlace = _isInPlace(plan, bitrate);
-    // Another line has another judge.
-    bool isStale() => session != _session || judge != _judge || (!isInPlace && isSeeking.value);
+    // Another line has another judge, and one that has fallen since carries no more than before.
+    bool isStale() =>
+        session != _session || judge != _judge || (!isInPlace && (isSeeking.value || (!isLess && _isRoomGone)));
     final (waiting, list) = (_leastWaiting, _list);
     if (!isInPlace && !isStale()) {
       final isMade = await _warmUp(plan, from: position.value);
       final took = _now().difference(askedAt);
       _changeTook = isMade ? (took < mostChangeWork ? took : mostChangeWork) : _changeTook;
       if (!isStale()) {
-        await _fetchNext(plan, bitrate: bitrate, rate: judge.speed?.usable ?? bitrate);
+        await _fetchNext(plan, bitrate: bitrate, rate: judge.speed?.usable ?? bitrate, isLess: isLess);
       }
     }
     // A line that was only slow for a moment has brought more by the time that all of this is ready.
@@ -1732,7 +1733,7 @@ class Playback {
 
   /// Has the first pieces of another quality on this device by the time that the player is opened again for it, and waits for
   /// that. What waits to be shown until then is still seen. [rate] is what the line carries.
-  Future<void> _fetchNext(PlaybackPlan plan, {required int bitrate, required int rate}) async {
+  Future<void> _fetchNext(PlaybackPlan plan, {required int bitrate, required int rate, required bool isLess}) async {
     final list = state.value.source?.videoStream == null ? null : await _findList(plan);
     final relay = _relay;
     final room = mostBytesBeforeChange * 8 ~/ (bitrate * pieceLength.inSeconds);
@@ -1753,9 +1754,9 @@ class Playback {
       count: min(piecesBeforeChange, room),
       from: position.value + (isLasting ? loading + pieceLength : waiting * (1 / lost) - nearlyDry * 2),
     );
-    final change = _change = Completer();
+    final change = _change = (isLess: isLess, isDone: Completer());
     _checkChange();
-    await change.future;
+    await change.isDone.future;
   }
 
   Duration get _leastWaiting => liveStats.samples.value.lastOrNull?.least ?? Duration.zero;
@@ -1765,16 +1766,23 @@ class Playback {
     return state.value.isStalled || (least != null && least < nearlyDry);
   }
 
+  /// Whether the line has fallen, so that it would not carry a better quality any more.
+  bool get _isRoomGone {
+    final least = liveStats.samples.value.lastOrNull?.least;
+    return state.value.isStalled || (least != null && least < roomLimit);
+  }
+
   void _checkChange() {
     final (change, next) = (_change, _next);
-    if (change == null || next == null || change.isCompleted) {
+    if (change == null || next == null || change.isDone.isCompleted) {
       return;
     }
 
     next.follow(position.value, isStuck: state.value.isStalled);
     final canBegin = _isNearlyDry && next.findStart(position.value) != null;
-    if (canBegin || next.isReady(position.value) || isSeeking.value) {
-      change.complete();
+    final isGivenUp = isSeeking.value || (!change.isLess && _isRoomGone);
+    if (canBegin || next.isReady(position.value) || isGivenUp) {
+      change.isDone.complete();
     }
   }
 
@@ -1784,8 +1792,8 @@ class Playback {
       _ownBytes += next.received;
       _next = null;
     }
-    if (_change case final Completer<void> change when !change.isCompleted) {
-      change.complete();
+    if (_change case (:final isDone, isLess: _) when !isDone.isCompleted) {
+      isDone.complete();
     }
     _change = null;
   }
