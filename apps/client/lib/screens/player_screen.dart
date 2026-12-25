@@ -535,7 +535,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   /// Tab goes round what the arrows reach.
   bool _onTab(TabPress press) {
-    if (_isReady && !_isCovered) {
+    if (!_refuse() && _isReady && !_isCovered) {
       final places = [_firstStop, if (_player.canSeek) _buttons, if (_isOfferShown) _offer];
       final next = press.from(places.indexWhere((place) => place.hasFocus), count: places.length);
       final place = places[next ?? (press.isForward ? 0 : places.length - 1)];
@@ -590,10 +590,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
     isOn ? _hideControls() : _showControls(_besideControls);
   }
 
-  void _onBack() {
+  /// Whether it is locked. Then whoever tried something is told how that ends.
+  bool _refuse() {
     if (_isLocked) {
-      _lock.currentState!.explain();
-    } else if (_isScrubbing) {
+      _lock.currentState?.explain();
+    }
+    return _isLocked;
+  }
+
+  void _onNumber(String number) => _refuse() ? null : _live.onNumber(number);
+
+  void _onBack() {
+    if (_refuse()) {
+      return;
+    }
+
+    if (_isScrubbing) {
       _scrubber.cancel();
     } else if (_hasControls && _phase == PlaybackPhase.playing) {
       _hideControls();
@@ -606,6 +618,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   bool _onPress(RemotePress press) {
+    if (_refuse()) {
+      // How loud it is remains up to the keys, as on the device itself.
+      return !press.key.isLoudness;
+    }
+
     final isBeside = _hasVolume && !_isAmongControls;
     if (isBeside && !_isCovered && (press.key == RemoteKey.up || press.key == RemoteKey.down)) {
       turnVolume(_services, _player, steps: press.key == RemoteKey.up ? 1 : -1);
@@ -654,7 +671,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _scrubToChapter(1);
       case RemoteKey.channelDown when !press.isRepeat:
         _scrubToChapter(-1);
-      case RemoteKey.louder || RemoteKey.quieter || RemoteKey.mute:
+      case final key when key.isLoudness:
         return false;
       case _:
         break;
@@ -785,7 +802,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           takesLetters: true,
           onPress: _onPress,
           onTab: _onTab,
-          onNumber: _live.isOn ? _live.onNumber : null,
+          onNumber: _live.isOn ? _onNumber : null,
           canBeginWithDash: !_hasVolume,
           child: WheelSteps(
             onStep: _hasVolume ? (direction) => turnVolume(_services, _player, steps: -direction) : null,

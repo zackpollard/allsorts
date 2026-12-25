@@ -36,9 +36,10 @@ enum RemoteKey {
   /// Belongs to what plays, on every screen.
   bool get isMedia => switch (this) {
     playPause || play || pause || stop || forward || rewind || next || previous => true,
-    louder || quieter || mute => true,
-    _ => false,
+    _ => isLoudness,
   };
+
+  bool get isLoudness => this == louder || this == quieter || this == mute;
 }
 
 class RemotePress {

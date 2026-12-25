@@ -8,6 +8,7 @@ import 'package:client/screens/player/video_lock.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -521,6 +522,52 @@ void main() {
       expect(ctx.services.preferences.pictureShape.value, PictureShape.fit);
       expect([find.byType(BackArrow), sign], everyElement(findsNothing));
       expect(phase(ctx), PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    testWidgets('no key does anything either', (tester) async {
+      final ctx = await lock(tester);
+      ctx.platform.atHand.value = (touch: true, pointer: false, keyboard: true);
+      await ctx.settle();
+
+      for (final key in [
+        select,
+        right,
+        down,
+        LogicalKeyboardKey.mediaTrackNext,
+        LogicalKeyboardKey.mediaStop,
+        LogicalKeyboardKey.tab,
+      ]) {
+        await sendKey(tester, key);
+        await tester.pump();
+        expect(sign, findsOneWidget, reason: key.debugName);
+        await ctx.settle(const Duration(milliseconds: 1300));
+        expect([find.byType(BackArrow), sign], everyElement(findsNothing));
+      }
+
+      expect(did(ctx, 'seek'), isEmpty);
+      expect(phase(ctx), PlaybackPhase.playing);
+      expect(ctx.session.player.state.value.item?.id, 'e1');
+      expect(find.byType(VideoLock), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('a channel stays, whatever number is typed', (tester) async {
+      final ctx = LiveTvServer(tester).context;
+      await ctx.start(phone: _lying);
+      await ctx.play(newChannel(2));
+      await ctx.settle();
+      await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.lockOpen)));
+      await ctx.settle(const Duration(seconds: 2));
+
+      for (final key in [LogicalKeyboardKey.digit3, LogicalKeyboardKey.channelUp]) {
+        await sendKey(tester, key);
+        await tester.pump();
+        expect(sign, findsOneWidget);
+        await ctx.settle(const Duration(seconds: 4));
+      }
+
+      expect(ctx.session.watch.channel.value?.name, 'Channel 2');
       await ctx.finish();
     });
 

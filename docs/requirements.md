@@ -1502,11 +1502,11 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - While the picture fills the screen, a pull up or down makes it brighter on the left and the sound louder on the right. "Playback" in the settings switches that off. Where only the keys may change how loud it is, as on an iPhone, there is just the left one.
 - Holding a finger on the picture plays at double speed until it is lifted.
 - Pulling two fingers apart fills the screen, and pushing them together shows all of the picture again.
-- The lock takes all of this away, for a phone in small hands. Any touch then says how it ends: "Hold to unlock". Going back says so as well. What needs an answer, such as a video that fails, unlocks it.
+- The lock takes all of this away, for a phone in small hands. Any touch then says how it ends: "Hold to unlock". Going back says so as well, and so does any key but those for the volume. What needs an answer, such as a video that fails, unlocks it.
 - What begins at the edge of the screen is for the system: going back, going home, the notices. One finger does one thing, and a second one ends it without a jump.
 - Everything here has a button too, or a key of the device.
 
-**Check:** on a film, tap once and once more. Tap twice on the right, four times on the left, and twice in the middle. Pull the line far and back to where it was. Pull across the picture. Lying, make it dark and quiet, leave the film: the phone is as bright as before. Hold for a while. Pull two fingers apart. Lock it, and give it to someone else for a minute. Pull from each edge, and pull down the notices. Do it with an iPhone too.
+**Check:** on a film, tap once and once more. Tap twice on the right, four times on the left, and twice in the middle. Pull the line far and back to where it was. Pull across the picture. Lying, make it dark and quiet, leave the film: the phone is as bright as before. Hold for a while. Pull two fingers apart. Lock it, press Space on a keyboard, and give it to someone else for a minute. Pull from each edge, and pull down the notices. Do it with an iPhone too.
 
 ### PHN-20: a video in the small window
 
