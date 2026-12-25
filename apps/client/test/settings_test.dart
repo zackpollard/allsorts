@@ -343,6 +343,10 @@ void main() {
       ('small', const Size(360, 640), const EdgeInsets.only(top: 24, bottom: 24), 1.0),
       ('on its side', const Size(844, 390), const EdgeInsets.only(left: 59, right: 59, bottom: 21), 1.0),
       ('with the largest texts', const Size(390, 844), const EdgeInsets.only(top: 47, bottom: 34), 2.0),
+      ('small, below a camera', const Size(360, 640), const EdgeInsets.only(top: 47, bottom: 34), 1.0),
+      ('small, with larger texts', const Size(360, 640), const EdgeInsets.only(top: 24, bottom: 24), 1.3),
+      ('small, with the largest texts', const Size(360, 640), const EdgeInsets.only(top: 24, bottom: 24), 2.0),
+      ('a small iPhone with larger texts', const Size(375, 667), const EdgeInsets.only(top: 20), 1.3),
     ]) {
       testWidgets('is six taps on keys that are all in sight: $name', (tester) async {
         final ctx = TestContext(tester, {

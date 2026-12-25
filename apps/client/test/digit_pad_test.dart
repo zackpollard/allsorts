@@ -147,11 +147,12 @@ void main() {
       Size phone = const Size(390, 844),
       EdgeInsets edges = upright,
       double textScale = 1,
+      String title = 'PIN for Zed',
     }) async {
       final ctx = TestContext(tester, const {});
       await ctx.start(phone: phone, edges: edges, textScale: textScale);
       final home = tester.element(find.byType(HomeShell));
-      unawaited(enterPin(home, title: 'PIN for Zed', accepts: (pin) => pin == '2580').then((pin) => entered = pin));
+      unawaited(enterPin(home, title: title, accepts: (pin) => pin == '2580').then((pin) => entered = pin));
       await ctx.settle();
       return ctx;
     }
@@ -186,6 +187,21 @@ void main() {
         await tap(ctx, '2580');
 
         expect(entered, '2580');
+        await ctx.finish();
+      });
+    }
+
+    for (final textScale in [1.3, 2.0]) {
+      testWidgets('all keys are in sight below a long name, with texts of $textScale', (tester) async {
+        final ctx = await askOnPhone(
+          tester,
+          phone: const Size(360, 640),
+          textScale: textScale,
+          title: 'PIN for Alexandra-Marie',
+        );
+
+        expect(tester.getRect(find.byType(DigitPad)).bottom, lessThanOrEqualTo(640 - upright.bottom));
+        expectTargets(tester);
         await ctx.finish();
       });
     }

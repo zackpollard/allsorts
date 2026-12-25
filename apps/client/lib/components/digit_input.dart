@@ -6,7 +6,6 @@ import '../theme.dart';
 import 'desk_text.dart';
 import 'digit_pad.dart';
 import 'room.dart';
-import 'room_text.dart';
 import 'step_page.dart';
 import 'tv_keyboard.dart';
 
@@ -105,7 +104,7 @@ class DigitInput extends StatelessWidget {
       return LayoutBuilder(
         builder: (context, room) => Room.of(context).isLow
             ? _buildBeside(digits, room.maxWidth, height: MediaQuery.heightOf(context) - 2 * _aroundKeys)
-            : _buildBelow(digits, _pad(Size(room.maxWidth, keysHeight ?? _keysHeightIn(context)))),
+            : _buildBelow(digits, _pad(Size(room.maxWidth, keysHeight ?? DigitPad.bestHeight))),
       );
     }
 
@@ -135,10 +134,6 @@ class DigitInput extends StatelessWidget {
       ),
     ),
   );
-
-  /// Large texts above them take what they could have.
-  static double _keysHeightIn(BuildContext context) =>
-      RoomText.isLarge(context) ? DigitPad.leastHeight : DigitPad.bestHeight;
 
   Widget _pad(Size room) => DigitPad(keySize: DigitPad.keyIn(room), onType: _type, onErase: _erase);
 

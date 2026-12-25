@@ -8,6 +8,7 @@ import '../theme.dart';
 import 'edges.dart';
 import 'keyboard_room.dart';
 import 'room.dart';
+import 'room_text.dart';
 
 /// A page that asks for one thing, for a device in a hand or a small window: a [title], what there is to choose or to type,
 /// and the buttons that lead on, in one column. All of it scrolls as one, so nothing is ever out of reach.
@@ -15,6 +16,7 @@ class StepPage extends StatelessWidget {
   const StepPage({
     super.key,
     this.title,
+    this.titleStyle,
     this.belowTitle,
     this.width = usualWidth,
     this.isInMiddle = false,
@@ -34,9 +36,32 @@ class StepPage extends StatelessWidget {
   static const widthOfFaces = 560.0;
 
   static const _gap = 24.0;
+  static const _gapInTitle = 8.0;
+
+  static EdgeInsetsDirectional _marginsOf(BuildContext context) =>
+      Room.marginsOf(context).copyWith(top: Room.of(context).titleTop, bottom: WithinEdges.lowerOf(context) + 20);
+
+  /// What a [page] of the usual width leaves for its child below a [title] in this [style], and a [text] about it.
+  static double heightBelow(
+    BuildContext context,
+    BoxConstraints page, {
+    required String title,
+    required TextStyle style,
+    String? text,
+  }) {
+    final margins = _marginsOf(context);
+    final width = min(usualWidth, page.maxWidth - margins.horizontal);
+    double heightOf(String words, TextStyle style) =>
+        measureText(words, style, context, (words) => words.height, width: width);
+    final head = heightOf(title, style) + (text == null ? 0 : _gapInTitle + heightOf(text, TextStyles.body));
+    return page.maxHeight - margins.vertical - head - _gap;
+  }
 
   /// Null where the [child] says it.
   final String? title;
+
+  /// Null for the usual one.
+  final TextStyle? titleStyle;
 
   /// More about what the page is for.
   final Widget? belowTitle;
@@ -64,7 +89,7 @@ class StepPage extends StatelessWidget {
 
   Widget _buildColumn(BuildContext context) {
     final room = Room.of(context);
-    final margins = Room.marginsOf(context).copyWith(top: room.titleTop, bottom: WithinEdges.lowerOf(context) + 20);
+    final margins = _marginsOf(context);
     final parts = [
       if (title case final String title) _buildTitle(title),
       Padding(
@@ -100,9 +125,9 @@ class StepPage extends StatelessWidget {
 
   Widget _buildTitle(String title) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 8,
+    spacing: _gapInTitle,
     children: [
-      Semantics(header: true, child: Text(title, style: TextStyles.display)),
+      Semantics(header: true, child: Text(title, style: titleStyle ?? TextStyles.display)),
       ?belowTitle,
     ],
   );

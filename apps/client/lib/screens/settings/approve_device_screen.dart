@@ -53,6 +53,8 @@ class ApproveDeviceScreen extends StatefulWidget {
 
 class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
   late final Session _session = SessionScope.of(context);
+  static const _messageHeight = 54.0;
+
   final _keyboard = FocusNode();
   final _who = FocusNode();
   final _code = TextEditingController();
@@ -154,6 +156,7 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
             title: t('approve_device'),
             // A low page has room for one of them, and whoever typed something has read it.
             help: Room.of(context).isLow && _message.isNotEmpty ? null : t('approve_help'),
+            digitsHeight: _Digit.height + _messageHeight,
             builder: _buildInput,
           )
         : ColoredBox(
@@ -176,7 +179,7 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
           ),
   );
 
-  Widget _buildInput(List<Widget> above) => DigitInput(
+  Widget _buildInput(List<Widget> above, [double? keysHeight]) => DigitInput(
     controller: _code,
     length: quickConnectLength,
     label: t('approve_device'),
@@ -184,8 +187,9 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
     cell: _Digit.new,
     focusNode: _keyboard,
     message: _message,
-    messageHeight: StepPage.suits(context) && Room.of(context).isLow ? 36 : 54,
+    messageHeight: StepPage.suits(context) && Room.of(context).isLow ? 36 : _messageHeight,
     above: above,
+    keysHeight: keysHeight,
     below: [
       if (_session.profile.isAdministrator) ...[
         SizedBox(height: Room.of(context).isTight ? 16 : 26),
@@ -208,13 +212,15 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
 class _Digit extends StatelessWidget {
   const _Digit(this.digit, {required this.isNext});
 
+  static const height = 64.0;
+
   final String? digit;
   final bool isNext;
 
   @override
   Widget build(BuildContext context) => Container(
     width: 54,
-    height: 64,
+    height: height,
     alignment: Alignment.center,
     decoration: BoxDecoration(
       color: Palette.surface,

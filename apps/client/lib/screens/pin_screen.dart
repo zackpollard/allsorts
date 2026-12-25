@@ -92,7 +92,9 @@ class PinScreen extends StatelessWidget {
   Widget build(BuildContext context) => StepPage.suits(context)
       ? DigitPage(
           title: title,
-          builder: (above) => _PinInput(title: title, accepts: accepts, above: above),
+          digitsHeight: _PinInput.digitsHeight,
+          builder: (above, keysHeight) =>
+              _PinInput(title: title, accepts: accepts, above: above, keysHeight: keysHeight),
         )
       : ColoredBox(
           color: Palette.background,
@@ -122,9 +124,12 @@ class _PinInput extends StatefulWidget {
   final double? keysHeight;
 
   /// What an [InMiddle] keeps free, and where the keys are below them the digits with their message as well.
-  static double aroundKeysIn(Room room) => 48 + (room.isLow ? 0 : _Dot.size + _messageHeight);
+  static double aroundKeysIn(Room room) => 48 + (room.isLow ? 0 : digitsHeight);
 
   static const _messageHeight = 64.0;
+
+  /// See [DigitPage.digitsHeight].
+  static const digitsHeight = _Dot.size + _messageHeight;
 
   @override
   State<_PinInput> createState() => _PinInputState();
