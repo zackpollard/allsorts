@@ -8,6 +8,7 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
+import 'measured.dart';
 import 'play_picture.dart';
 import 'pressable.dart';
 import 'room.dart';
@@ -272,21 +273,16 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
                 child: Focus(
                   focusNode: _headNode,
                   parentNode: Focus.maybeOf(context, createDependency: false),
-                  child: head,
+                  child: Measured(onHeight: _onHeadHeight, child: head),
                 ),
               ),
-              SliverLayoutBuilder(
-                builder: (context, constraints) {
-                  _onHeadHeight(constraints.precedingScrollExtent);
-                  return SliverPadding(
-                    padding: EdgeInsets.only(bottom: bottom),
-                    sliver: SliverFixedExtentList.builder(
-                      itemExtent: _extent,
-                      itemCount: widget.count,
-                      itemBuilder: _buildRow,
-                    ),
-                  );
-                },
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: bottom),
+                sliver: SliverFixedExtentList.builder(
+                  itemExtent: _extent,
+                  itemCount: widget.count,
+                  itemBuilder: _buildRow,
+                ),
               ),
             ],
           ),

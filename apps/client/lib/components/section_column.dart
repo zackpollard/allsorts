@@ -9,6 +9,7 @@ import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import 'edges.dart';
 import 'highlight_scroll.dart';
+import 'measured.dart';
 import 'room.dart';
 
 typedef SectionBuilder = Widget Function(FocusNode focusNode, {required bool isAutofocused});
@@ -523,7 +524,7 @@ class _SectionColumnState extends State<SectionColumn> {
     // Only sections that are built again have to remember anything.
     final key = widget.isLazy && !isFlowing ? PageStorageKey(id) : ValueKey(id);
     return isFlowing
-        ? _Measured(
+        ? Measured(
             key: key,
             onHeight: (height) => _heights[id] = height,
             child: SizedBox(width: double.infinity, child: child),
@@ -594,31 +595,6 @@ class _SectionColumnState extends State<SectionColumn> {
       ),
     ),
   );
-}
-
-/// Tells how high it is each time that it is laid out.
-class _Measured extends SingleChildRenderObjectWidget {
-  const _Measured({super.key, required this.onHeight, required super.child});
-
-  final ValueChanged<double> onHeight;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderMeasured(onHeight);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderMeasured renderObject) => renderObject.onHeight = onHeight;
-}
-
-class _RenderMeasured extends RenderProxyBox {
-  _RenderMeasured(this.onHeight);
-
-  ValueChanged<double> onHeight;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    onHeight(size.height);
-  }
 }
 
 /// What is above all rows and as high as it needs to be. The rows stay in their place when that changes out of sight, and
