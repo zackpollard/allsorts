@@ -669,18 +669,14 @@ class CastLink implements RemoteLink {
     if (stage.hasPage) {
       await stage.end();
     }
-    final (CastPlaying(:itemId, :sourceId, :conversion), place, isOurs) = (_playing, _place, _isOurs);
+    final CastPlaying(:itemId, :start, :sourceId, :conversion) = _playing;
+    final place = _place ?? start;
+    final isOurs = _isOurs;
     _forgetPage();
     _heard.add(null);
-    if (!isOurs) {
-      return;
-    }
-
-    if (itemId != null && place != null) {
+    if (isOurs && itemId != null) {
+      // Of a film that still loads the server may have heard that it is at zero, and it keeps that.
       _report(CastStop(itemId: itemId, place: place, sourceId: sourceId, conversion: conversion));
-    } else if (conversion != null) {
-      // The server has not heard of it, and has the place where somebody was before.
-      _endConversion(conversion);
     }
   }
 

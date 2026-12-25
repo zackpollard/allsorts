@@ -243,6 +243,28 @@ void main() => withServer('cast-page', (find) {
     expect((await findState(film)).playCount, plays);
   });
 
+  test('a film that is stopped while it loads keeps its place, also after another', () async {
+    final [film, next, ...] = films;
+    expect(next.runTimeTicks!.ticks, greaterThan(minute * 10), reason: 'Places in short films are not kept');
+    await keepState(film);
+    await keepState(next);
+    final link = await cast();
+    final remote = control(link);
+    await remote.play([film], start: 0, from: minute * 4);
+    await until('it moves', () => remote.position > minute * 4 + second);
+    (device.page! as PretendedJellyfinPage).takes = (_) => minute;
+
+    await remote.play([next], start: 0, from: minute * 5);
+    await until(
+      'the server has a wrong place',
+      () async => (await findPages()).firstOrNull?.nowPlayingItem?.id == next.id,
+    );
+    await remote.stop();
+    await until('the server knows that it is over', () async => (await findPages()).isEmpty);
+
+    expect(await findPlace(next), minute * 5);
+  });
+
   test('the end of the last film is one for the server as well', () async {
     final film = films.first;
     await keepState(film);

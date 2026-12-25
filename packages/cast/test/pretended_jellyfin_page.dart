@@ -406,12 +406,12 @@ class PretendedJellyfinPage extends PretendedPlayer {
     isLoading = true;
     isCovered = _isStopWanted = false;
     say(mediaNamespace, describe(1798147172869));
-    _tell('playbackprogress');
     final time = takes(_bitrate);
     final last = _loading;
     final loading = Completer<void>();
     _loading = loading.future;
     await last;
+    run > 1 ? _after(_pause, () => _tellLoading(run)) : null;
     final isThere = run == session && isLoading && await _fetch(stream, from: from / _ticks, time: time);
     loading.complete();
     if (_isOver) {
@@ -445,6 +445,14 @@ class PretendedJellyfinPage extends PretendedPlayer {
     }
 
     _pulse = Timer.periodic(_beat ~/ speed, (_) => unawaited(_pass()));
+  }
+
+  /// The server hears of every film but the first before there is anything of it, and takes the zero for its place.
+  void _tellLoading(int run) {
+    if (run == session && isLoading) {
+      _tell('playbackprogress');
+      unawaited(_report('/Progress'));
+    }
   }
 
   /// Returns whether anything came of that, for which it waits [time] at least.

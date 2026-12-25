@@ -357,6 +357,39 @@ void main() {
       expect(ctx.last!.step, CastStep.ready);
     });
 
+    check('that begins anew and is stopped while it loads keeps its place, and is over for the server', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 20, wait: second * 10);
+      ctx.page.takes = (_) => second * 20;
+
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.pass(second * 3);
+      expect(ctx.page.isLoading, isTrue);
+      expect((ctx.places['a'], ctx.isListed), (Duration.zero, true));
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second);
+
+      expect(ctx.places['a'], greaterThan(minute * 20 + second * 5));
+      expect(ctx.isListed, isFalse);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      expect(ctx.ended, ['cast-token-1']);
+    });
+
+    check('after another keeps its place when a third is chosen while it loads', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.page.takes = (_) => second * 20;
+      await ctx.play(['b'], from: minute * 30);
+      expect((ctx.page.itemId, ctx.page.isLoading, ctx.places['b']), ('b', true, Duration.zero));
+
+      await ctx.play(['c'], wait: second * 6);
+
+      expect((ctx.page.itemId, ctx.page.state), ('c', 'PLAYING'));
+      expect(ctx.places['b'], minute * 30);
+      expect(ctx.stops, ['a', 'b']);
+    });
+
     check('that comes while its page ends is over for the server, and keeps its place', (ctx) async {
       await ctx.cast();
       await ctx.play(['a'], from: minute * 5, wait: Duration.zero);
