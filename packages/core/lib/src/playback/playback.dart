@@ -75,6 +75,8 @@ class TrackChoice {
   final int? subtitleIndex;
   final int? secondSubtitleIndex;
 
+  bool get isAny => audioIndex != null || subtitleIndex != null;
+
   bool get hasTrack => [audioIndex, subtitleIndex, secondSubtitleIndex].any((index) => index != null && index >= 0);
 }
 
@@ -342,6 +344,9 @@ class Playback {
   /// How many times in a row a channel did not open.
   int _refusals = 0;
   DateTime? _reportedAt;
+
+  /// Whether someone chose tracks that the server has not heard of yet in a way that makes it keep them.
+  bool _isChoiceUntold = false;
   Subtitles? _subtitles;
   Subtitles? _secondSubtitles;
   PgsSubtitles? _pgs;
@@ -428,7 +433,7 @@ class Playback {
 
   /// [item] must include its media sources. [measuredBitrate] is the limit where nobody chose one, and [automaticBitrate]
   /// see [BitrateLimit.automatic]. For a title that is on this device there is [findLimit] instead, which is only asked
-  /// when the server has to help after all.
+  /// when the server has to help after all. With [areTracksChosen], someone picked [tracks] by hand.
   Future<void> start(
     BaseItemDto item, {
     Duration from = Duration.zero,
@@ -438,6 +443,7 @@ class Playback {
     int? automaticBitrate,
     Future<BitrateLimit> Function()? findLimit,
     String? entryId,
+    bool areTracksChosen = false,
   }) async {
     final attempt = ++_attempt;
     // Closed first, so that the last report still describes the previous item.
@@ -457,6 +463,7 @@ class Playback {
     _unseen = null;
     _cutAt = null;
     _entryId = entryId;
+    _isChoiceUntold = areTracksChosen;
     // The versions of a film share some of it, and only that of one is known.
     _marks = item.mediaSources.length > 1 ? null : item.userData;
     position.value = reach.value = from;
@@ -1094,6 +1101,7 @@ class Playback {
     }
 
     _set(audioIndex: index);
+    _tellChoice();
     if (_isStarted && _hasAllTracks && _canPickSound(index)) {
       final session = _session!;
       final isPicked = await _pickAudioTrack(session);
@@ -1102,7 +1110,6 @@ class Playback {
       }
 
       if (isPicked) {
-        _reportProgress();
         return;
       }
 
@@ -1130,11 +1137,11 @@ class Playback {
     final canKeepSecond = index != state.value.secondSubtitleIndex && _isText(index);
     _set(subtitleIndex: () => index, secondSubtitleIndex: canKeepSecond ? null : () => null);
     _recallShift();
+    _tellChoice();
     if (wasDrawnIn || _isDrawnIn(index)) {
       return _open();
     }
 
-    _reportProgress();
     await _loadSubtitles();
   }
 
@@ -1939,6 +1946,9 @@ class Playback {
     _startedAt = _movedAt = _seenAt = _reportedAt = _now();
     _set(phase: isPaused.value ? PlaybackPhase.paused : PlaybackPhase.playing, plan: _plan);
     unawaited(_reporter.start(_snapshot(_plan!)));
+    if (_isChoiceUntold) {
+      _reportProgress();
+    }
     unawaited(_applySpeed());
     if (_session case GrowingSession(hasMissedStart: true)) {
       _notices.add(PlaybackNotice.startMissed);
@@ -2744,7 +2754,14 @@ class Playback {
     }
 
     _reportedAt = _now();
+    _isChoiceUntold = false;
     unawaited(_reporter.progress(_snapshot(plan)));
+  }
+
+  /// The server keeps the tracks that it hears of while something plays, and not those it was told at the start or the end.
+  void _tellChoice() {
+    _isChoiceUntold = true;
+    _reportProgress();
   }
 
   PlaybackSnapshot _snapshot(PlaybackPlan plan, {bool isLeftEarly = false}) => PlaybackSnapshot(
