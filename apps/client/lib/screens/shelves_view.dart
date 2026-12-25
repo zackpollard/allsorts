@@ -46,6 +46,7 @@ class ShelvesView extends StatefulWidget {
     this.onHighlight,
     this.onOpen,
     this.above = const [],
+    this.renewAbove,
     this.lead,
   });
 
@@ -66,6 +67,9 @@ class ShelvesView extends StatefulWidget {
 
   /// What stands above the rows.
   final List<Section> above;
+
+  /// Loads that again, for whoever pulls the page down.
+  final Future<void> Function()? renewAbove;
 
   /// What is told of up there, so that its row begins with the second.
   final ShelfLead? lead;
@@ -97,7 +101,7 @@ class _ShelvesViewState extends State<ShelvesView> {
   }
 
   Future<void> _renew() async {
-    await widget.shelves.renew();
+    await Future.wait([widget.shelves.renew(), ?widget.renewAbove?.call()]);
     if (widget.shelves.outage case final Exception failure) {
       throw failure;
     }

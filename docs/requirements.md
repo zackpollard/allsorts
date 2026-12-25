@@ -1528,7 +1528,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - The button with the day has the hours of the evening too: now, 20:00, 22:00 and midnight, and the days after that. On another day the name of that day stands above the channels.
 - A tap on a programme opens a sheet: what it is, when, and since when it is recorded. Its one white button watches it live, or records it when it comes later. From the start, Record, Record the series, Stop and everything else are above that. The sheet stays when its row leaves the list behind it, such as a recording that is over, and still leads to everything. A tap on the logo of a channel watches at once.
 - On a phone on its side the parts of live TV and the tools share one line, so that the guide has five channels in sight.
-- What is being recorded now stands first among the recordings, with a button for its beginning and one for live. It can be pulled along the line of the video, and the button "Go to live" leads back (LTV-2).
+- What is being recorded now stands first among the recordings, with a button for its beginning and one for live. It can be pulled along the line of the video, and the button "Go to live" leads back (LTV-2). When the server does not say what is being recorded, the page asks again by itself, and so does pulling it down.
 - A series that is recorded has its settings above what is planned, in one list.
 - The keys and a mouse do in all of this what they do on a TV and at a desk.
 

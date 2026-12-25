@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/item_card.dart';
 import 'package:client/components/line_mouse.dart';
 import 'package:client/i18n.dart';
@@ -201,6 +203,64 @@ void main() {
 
       expect(find.text('Film 1'), findsWidgets);
       expect(find.text(t('recording_now')), findsNothing);
+      await ctx.finish();
+    });
+
+    group('that the server did not tell of at first', () {
+      Future<TestContext> openWithout(WidgetTester tester, Object answer) async {
+        final server = newServer(tester);
+        final answers = server.context.server.answers;
+        final right = answers['GET $timersPath'];
+        answers['GET $timersPath'] = answer;
+        final ctx = await open(server);
+        expect(find.text(t('recording_now')), findsNothing);
+        answers['GET $timersPath'] = right;
+        return ctx;
+      }
+
+      testWidgets('comes by itself once it answers', (tester) async {
+        final ctx = await openWithout(tester, const ServerUnreachable('busy'));
+
+        await ctx.settle(retryDelay);
+        expect(find.text('Show 2-0'), findsOneWidget);
+        await ctx.finish();
+      });
+
+      testWidgets('comes when the page is pulled down', (tester) async {
+        final ctx = await openWithout(tester, 500);
+
+        await ctx.fingers.pull(const Offset(200, 300), const Offset(200, 700));
+        await ctx.settle();
+        expect(find.text('Show 2-0'), findsOneWidget);
+        await ctx.finish();
+      });
+
+      testWidgets('is not asked for again and again behind another place', (tester) async {
+        final server = newServer(tester);
+        server.context.server.answers['GET $timersPath'] = const ServerUnreachable('busy');
+        final ctx = await open(server);
+        await tap(ctx, find.text(t('home')).last);
+        final before = ctx.server.requests.length;
+
+        await server.pass(const Duration(minutes: 5));
+        expect(server.askedSince(before), isEmpty);
+        await ctx.finish();
+      });
+    });
+
+    testWidgets('stays away when an answer from before it was over comes late', (tester) async {
+      final server = newServer(tester);
+      final late = Completer<Object?>();
+      final answers = server.context.server.answers;
+      final running = newTimer(server, '2-0', extra: {'Status': 'InProgress'});
+      answers['GET $timersPath'] = late;
+      final ctx = await open(server);
+
+      answers['GET $timersPath'] = newPage(const []);
+      await server.say(SessionMessageType.timerCancelled);
+      late.complete(newPage([running]));
+      await ctx.settle();
+      expect(find.text('Show 2-0'), findsNothing);
       await ctx.finish();
     });
 

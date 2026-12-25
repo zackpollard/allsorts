@@ -18,6 +18,7 @@ class LiveShelves extends StatefulWidget {
     required this.emptyMessage,
     required this.focusNode,
     this.above = const [],
+    this.renewAbove,
   });
 
   final List<Shelf> Function(LiveTv liveTv) list;
@@ -26,6 +27,9 @@ class LiveShelves extends StatefulWidget {
 
   /// See [ShelvesView.above].
   final List<Section> above;
+
+  /// See [ShelvesView.renewAbove].
+  final Future<void> Function()? renewAbove;
 
   @override
   State<LiveShelves> createState() => _LiveShelvesState();
@@ -66,6 +70,7 @@ class _LiveShelvesState extends State<LiveShelves> {
       emptyMessage: widget.emptyMessage,
       focusNode: widget.focusNode,
       above: widget.above,
+      renewAbove: widget.renewAbove,
     ),
   );
 }

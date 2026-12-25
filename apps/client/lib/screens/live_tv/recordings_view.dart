@@ -54,6 +54,10 @@ class _RowsAboveState extends State<_RowsAbove> {
   late final List<void Function()> _stops;
   List<TimerInfoDto> _running = const [];
 
+  /// Why the last answer never came.
+  Exception? _failure;
+  int _attempt = 0;
+
   @override
   void initState() {
     super.initState();
@@ -80,16 +84,28 @@ class _RowsAboveState extends State<_RowsAbove> {
     }
   }
 
+  /// Nothing else says that the server can be reached again after a single question went wrong.
+  void _retry() {
+    if (_failure is ServerUnreachable) {
+      unawaited(_load());
+    }
+  }
+
   /// All the others are worth showing without them.
   Future<void> _load() async {
     final logger = ServicesScope.of(context).logger;
+    final attempt = ++_attempt;
+    _failure = null;
     try {
       final timers = await _session.liveTv.getRunningTimers();
-      if (mounted) {
+      if (mounted && attempt == _attempt) {
         setState(() => _running = timers);
       }
     } on Exception catch (error, stack) {
       logger.error('What is being recorded did not load', error, stack);
+      if (attempt == _attempt) {
+        _failure = error;
+      }
     }
   }
 
@@ -98,25 +114,30 @@ class _RowsAboveState extends State<_RowsAbove> {
     every: programmeTick,
     catchesUp: true,
     onTurn: _renew,
-    child: LiveShelves(
-      list: (liveTv) => [
-        for (final shelf in liveTv.getRecordingShelves())
-          if (shelf.kind != ShelfKind.recordings) shelf,
-      ],
-      emptyMessage: t('recordings_empty'),
-      focusNode: widget.focusNode,
-      above: [
-        for (final (index, timer) in _running.indexed)
-          Section.flowing(
-            id: timer.id,
-            builder: (node, {required isAutofocused}) => _RunningRecording(
-              timer: timer,
-              title: index == 0 ? t('recording_now') : null,
-              focusNode: node,
-              isAutofocused: isAutofocused,
+    child: WhileInFront(
+      every: retryDelay,
+      onTurn: _retry,
+      child: LiveShelves(
+        list: (liveTv) => [
+          for (final shelf in liveTv.getRecordingShelves())
+            if (shelf.kind != ShelfKind.recordings) shelf,
+        ],
+        emptyMessage: t('recordings_empty'),
+        focusNode: widget.focusNode,
+        above: [
+          for (final (index, timer) in _running.indexed)
+            Section.flowing(
+              id: timer.id,
+              builder: (node, {required isAutofocused}) => _RunningRecording(
+                timer: timer,
+                title: index == 0 ? t('recording_now') : null,
+                focusNode: node,
+                isAutofocused: isAutofocused,
+              ),
             ),
-          ),
-      ],
+        ],
+        renewAbove: _load,
+      ),
     ),
   );
 }
