@@ -382,10 +382,11 @@ void main() {
 
   testWidgets('a playlist that is started here is among the first in a car, however it was started', (tester) async {
     const playlist = {'Id': 'list', 'Name': 'Sunday', 'Type': 'Playlist', 'MediaType': 'Audio'};
-    for (final (size, start, noted) in [
-      (_phone, t('play'), ['Sunday']),
-      (_phone, t('shuffle'), ['Sunday']),
-      (null, t('play'), <String>[]),
+    for (final (size, start, isUnnoted, noted) in [
+      (_phone, t('play'), false, ['Sunday']),
+      (_phone, t('shuffle'), false, ['Sunday']),
+      (_phone, t('play'), true, <String>[]),
+      (null, t('play'), false, <String>[]),
     ]) {
       final ctx = await _open(
         tester,
@@ -397,6 +398,7 @@ void main() {
         },
       );
 
+      ctx.session.player.isUnnoted.value = isUnnoted;
       await _tap(ctx, find.text(start).first);
 
       expect(ctx.session.music.song.value, isNotNull);

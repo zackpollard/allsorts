@@ -75,10 +75,12 @@ class MediaMemory {
     required KeyValueStore store,
     required String accountId,
     required bool Function() isKnown,
+    required bool Function() isUnnoted,
     required DateTime Function() now,
   }) : _store = store,
        _prefix = '$accountId/heard',
        _isKnown = isKnown,
+       _isUnnoted = isUnnoted,
        _now = now;
 
   final KeyValueStore _store;
@@ -86,6 +88,9 @@ class MediaMemory {
 
   /// Whether the person is still on this device. If not, nothing of theirs may come back to it.
   final bool Function() _isKnown;
+
+  /// Whether they want nothing to be noted for now.
+  final bool Function() _isUnnoted;
   final DateTime Function() _now;
 
   /// Null when there is nothing to go on with.
@@ -115,10 +120,17 @@ class MediaMemory {
   Future<void> keepRecents(MediaRecents recents) => _write('recents', recents.toJson());
 
   /// To be told whenever someone starts [playlist], or plays a song out of it.
-  Future<void> notePlaylist(BaseItemDto playlist) => _write('playlists', [
-    MediaTitle.of(playlist, playedAt: _now()).toJson(),
-    for (final other in playlists.where((other) => other.id != playlist.id).take(mediaRecentLimit - 1)) other.toJson(),
-  ]);
+  Future<void> notePlaylist(BaseItemDto playlist) async {
+    if (_isUnnoted()) {
+      return;
+    }
+
+    final others = playlists.where((other) => other.id != playlist.id).take(mediaRecentLimit - 1);
+    await _write('playlists', [
+      MediaTitle.of(playlist, playedAt: _now()).toJson(),
+      for (final other in others) other.toJson(),
+    ]);
+  }
 
   /// Notes what [player] plays from now on, unless it is a video or not to be noted.
   void follow(QueuePlayer player) {

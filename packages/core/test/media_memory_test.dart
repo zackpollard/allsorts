@@ -15,10 +15,22 @@ class _Context extends MusicContext {
 
   final store = MemoryStore();
   bool isKnown = true;
-  late final memory = MediaMemory(store: store, accountId: 'a', isKnown: () => isKnown, now: () => _now);
+  late final memory = MediaMemory(
+    store: store,
+    accountId: 'a',
+    isKnown: () => isKnown,
+    isUnnoted: () => player.isUnnoted.value,
+    now: () => _now,
+  );
 
   /// What is there after the app was ended.
-  MediaMemory get later => MediaMemory(store: store, accountId: 'a', isKnown: () => isKnown, now: () => _now);
+  MediaMemory get later => MediaMemory(
+    store: store,
+    accountId: 'a',
+    isKnown: () => isKnown,
+    isUnnoted: () => player.isUnnoted.value,
+    now: () => _now,
+  );
 
   Future<void> hearUntil(Duration place) async {
     device.current.position = place;
@@ -231,6 +243,17 @@ void main() {
 
       expect(ctx.memory.playlists, hasLength(mediaRecentLimit));
       expect(ctx.memory.playlists.last.id, 'l1');
+    });
+
+    test('are not kept while nothing is noted', () async {
+      final ctx = _Context()..player.isUnnoted.value = true;
+      await ctx.memory.notePlaylist(_playlist(1));
+      expect(ctx.memory.playlists, isEmpty);
+
+      ctx.player.isUnnoted.value = false;
+      await ctx.memory.notePlaylist(_playlist(2));
+
+      expect(ctx.memory.playlists.single.id, 'l2');
     });
   });
 

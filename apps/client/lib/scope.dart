@@ -390,6 +390,7 @@ class Session {
     store: _services.platform.store,
     accountId: account.id,
     isKnown: _isKnown,
+    isUnnoted: () => player.isUnnoted.value,
     now: _services.now,
   );
 

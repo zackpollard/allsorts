@@ -16,7 +16,13 @@ class TreeContext {
   var now = DateTime.utc(2026, 2);
   late final client = server.client();
   late final library = Library(client: client, logger: logger);
-  late final memory = MediaMemory(store: store, accountId: 'a', isKnown: () => true, now: () => now);
+  late final memory = MediaMemory(
+    store: store,
+    accountId: 'a',
+    isKnown: () => true,
+    isUnnoted: () => false,
+    now: () => now,
+  );
   late final tree = newTree();
   late final changes = <String>[];
 
