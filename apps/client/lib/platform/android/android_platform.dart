@@ -12,6 +12,7 @@ import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/host_code_reader.dart';
 import '../shared/host_links.dart';
+import '../shared/host_picture_chooser.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
@@ -148,6 +149,10 @@ class AndroidPlatform implements ClientPlatform {
   @override
   late final CodeReader? codeReader = _hand != null && _facts.hasCamera ? HostCodeReader() : null;
 
+  /// Not on the screen of a car either, see [otherApps].
+  @override
+  PictureChooser? get pictureChooser => isNear && !_isInCar ? const HostPictureChooser() : null;
+
   @override
   late final AppLinks? links = _hand == null ? null : HostLinks();
 
@@ -183,10 +188,12 @@ class AndroidPlatform implements ClientPlatform {
   @override
   Network? get network => _hand?.network;
 
+  bool get _isInCar => _car?.state.value.isInCar ?? false;
+
   /// None on the screen of a car, where it would open as well: the app could not take its picture away once the car drives.
   @override
   OtherApps? get otherApps {
-    if (_car?.state.value.isInCar ?? false) {
+    if (_isInCar) {
       return null;
     }
 

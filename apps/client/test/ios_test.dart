@@ -38,6 +38,17 @@ void main() {
     expect(answered, asked.difference({'folders'}));
   });
 
+  test('the program around the app answers all that it is asked about a picture of somebody', () {
+    Set<String?> find(String pattern, String file) => {
+      for (final match in RegExp(pattern).allMatches(File(file).readAsStringSync())) match[1],
+    };
+
+    expect(
+      find(r'case \("(\w+)"', 'ios/Runner/PictureChooser.swift'),
+      find(r"_channel\.invoke\w+(?:<.+>)?\('(\w+)'", 'lib/platform/shared/host_picture_chooser.dart'),
+    );
+  });
+
   test('the program around the app speaks of the sound as the app does', () {
     final swift = File('ios/Runner/Sound.swift').readAsStringSync();
     final names = {

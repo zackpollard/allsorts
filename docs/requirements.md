@@ -1862,6 +1862,17 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** on a phone, hold a film, choose "Select several" and five more, scroll far and choose another. Mark them as watched, look at two of them, and undo it. Do the same with a series of which three episodes were watched and one was begun: after "Undo" these are as they were. Choose all of a library with 200 titles, make them favourites, and stop it half way. Put four songs into a playlist and undo it. Delete two films, as somebody who may and as somebody who may not. Turn off the Wi-Fi and mark three. Turn the phone while some are chosen, go to Search and back, and then back. Do it on a tablet, on a computer with the mouse and then with keys only, and with a screen reader, which says of each title whether it is chosen.
 
+### PHN-32: a picture of one's own
+
+- On a phone and a tablet the profile in the settings has "Add a picture of yourself", or "Change your picture" where there is one. It opens what the device itself has for choosing a picture. The app sees the one that was chosen and no other, so nobody is asked for a permission.
+- The picture then stands behind a round hole, as everybody will see it. A finger moves it, two make it larger, and it always fills the hole. It begins with the middle of the picture. Turning the device changes nothing about what is in the hole.
+- A photo stands as it was taken, however the phone was held for it. The largest photo of a phone opens without the app running out of memory. What cannot be read says so, and another one can be chosen there.
+- "Use this picture" sends that part alone, no larger than anybody sees it. From then on it is their face everywhere: on this device, on all others and in the official apps. "Remove picture" takes it away again.
+- When the server cannot be reached or refuses, a message says so, and the picture is still there as it was moved.
+- Whoever may change nothing about their account is not offered any of it. A TV has no pictures to choose from, and computers do not have it yet.
+
+**Check:** on a phone, add a picture out of the photos: one held upright, one with the phone on its side, a panorama and a screenshot. Move it, make it larger, turn the phone, use it, and look at the first page, at the page with everyone, at a TV with the same person and at the web page of the server. Change it for another one, go back from the choice of the phone without one, and remove it. Choose one with the Wi-Fi off. Do it on an Android phone from before 2021 and on an iPhone.
+
 ### PHN-33: signing in a TV with the camera
 
 - The page of "Sign in a TV" has the picture of the camera above the six digits and their keys, all in sight at once at every size and either way up. Whoever scans need not type, and whoever types need not scan.

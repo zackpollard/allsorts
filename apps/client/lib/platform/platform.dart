@@ -187,6 +187,26 @@ abstract interface class CodeReader {
   Future<void> close();
 }
 
+class PictureFailure implements Exception {
+  const PictureFailure(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'No picture: $reason';
+}
+
+/// One of the pictures that somebody has on the device. They choose it with what the device has for that, so the app sees
+/// no other and needs nobody's permission.
+abstract interface class PictureChooser {
+  /// The whole file, as it is there. Null when they left without one. Throws a [PictureFailure].
+  Future<Uint8List?> choose();
+
+  /// Makes a JPEG of a picture that is as wide as it is high. Each pixel has four bytes, for red, green, blue and one that
+  /// counts for nothing. Throws a [PictureFailure].
+  Future<Uint8List> pack(Uint8List pixels, {required int side});
+}
+
 /// Addresses of ours that another app opens in this one, such as the camera of the phone.
 abstract interface class AppLinks {
   /// From now on [onOpen] gets each of them, and first the one that the app was opened with.
@@ -339,6 +359,10 @@ abstract interface class ClientPlatform {
 
   /// Null where there is no camera, or nobody could point it at anything.
   CodeReader? get codeReader;
+
+  /// Null where people have no pictures of their own, or the app cannot ask for one. Read each time, because a phone in a car
+  /// has no room for it.
+  PictureChooser? get pictureChooser;
 
   /// Null where no other app opens anything in this one.
   AppLinks? get links;

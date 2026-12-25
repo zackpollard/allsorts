@@ -34,6 +34,17 @@ void main() {
     });
   });
 
+  test('setPicture sends it as the picture of this person', () async {
+    final (sut, server) = newSut({'POST /UserImage': 204});
+
+    await sut.setPicture(const [255, 216, 0]);
+
+    final request = server.requests.single;
+    expect(request.uri.queryParameters['userId'], 'u1');
+    expect((request.body! as PlainText).text, '/9gA');
+    expect((request.body! as PlainText).type, 'image/jpeg');
+  });
+
   test('signOutElsewhere sets the password to what it is', () async {
     final (sut, server) = newSut({'POST $_password': 204});
 

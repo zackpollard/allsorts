@@ -2,6 +2,7 @@ package org.everyfin
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.view.TextureRegistry
 
@@ -18,6 +19,7 @@ class Hand(
     private val network = Network(app, messenger)
     private val castSearch = CastSearch(app, messenger)
     private val codeReader = if (hasCamera(app)) CodeReader(app, front, textures, messenger) else null
+    private val pictureChooser = PictureChooser(app, front, messenger)
     val links = Links(messenger)
     private val smallWindow = if (hasSmallWindow(app)) SmallWindow(front, picture, messenger) else null
 
@@ -34,6 +36,9 @@ class Hand(
     fun onResume() = front.renew()
 
     fun onAnswer(page: Activity, question: Int) = codeReader?.onAnswer(page, question)
+
+    /** Another app is done with what the page has asked it for. */
+    fun onResult(request: Int, data: Intent?) = pictureChooser.onResult(request, data)
 
     fun onLeaving(page: Activity) = smallWindow?.onLeaving(page)
 

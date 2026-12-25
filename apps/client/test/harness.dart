@@ -460,6 +460,29 @@ class FakeCodeReader implements CodeReader {
   Future<void> close() async => _onCode = _onEnd = null;
 }
 
+/// Has the picture that a test says.
+class FakePictureChooser implements PictureChooser {
+  /// Null for someone who leaves without one.
+  Uint8List? file;
+  bool isBroken = false;
+
+  /// How often somebody was asked, and what was made into files.
+  int questions = 0;
+  final packed = <Uint8List>[];
+
+  @override
+  Future<Uint8List?> choose() async {
+    questions++;
+    return isBroken ? throw const PictureFailure('Nothing shows pictures') : file;
+  }
+
+  @override
+  Future<Uint8List> pack(Uint8List pixels, {required int side}) async {
+    packed.add(pixels);
+    return Uint8List.fromList([side ~/ 256]);
+  }
+}
+
 /// Another app, which opens what a test says.
 class FakeLinks implements AppLinks {
   /// What the app was opened with.
@@ -693,6 +716,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeCodeReader? codeReader;
+
+  @override
+  FakePictureChooser? pictureChooser;
 
   @override
   FakeLinks? links;

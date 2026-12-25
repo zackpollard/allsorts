@@ -94,6 +94,11 @@ class MainActivity : FlutterActivity() {
         program.hand?.onAnswer(this, question)
     }
 
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        super.onActivityResult(request, result, data)
+        program.hand?.onResult(request, data)
+    }
+
     override fun onStop() {
         super.onStop()
         program.hide(this)

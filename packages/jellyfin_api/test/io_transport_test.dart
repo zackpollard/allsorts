@@ -136,6 +136,7 @@ void main() {
   for (final (body, type, sent) in <(Object, String, String)>[
     (const {'Name': 'Zoë'}, 'application/json; charset=utf-8', '{"Name":"Zoë"}'),
     (const PlainText('Zoë\n"one"'), 'text/plain; charset=utf-8', 'Zoë\n"one"'),
+    (PlainText.ofPicture(const [255, 216, 0], type: 'image/jpeg'), 'image/jpeg', '/9gA'),
   ]) {
     test('sends ${body.runtimeType} as $type', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 /// Who is calling. Jellyfin shows this in its list of devices.
 class ClientIdentity {
@@ -23,9 +24,15 @@ class ApiRequest {
 
 /// For the few requests that want a text as it is.
 class PlainText {
-  const PlainText(this.text);
+  const PlainText(this.text, {this.type = 'text/plain; charset=utf-8'});
+
+  /// A picture. Jellyfin wants its bytes written as Base64, under the [type] that they are of.
+  PlainText.ofPicture(List<int> bytes, {required String type}) : this(base64.encode(bytes), type: type);
 
   final String text;
+
+  /// What the request says that it is.
+  final String type;
 }
 
 class ApiResponse {

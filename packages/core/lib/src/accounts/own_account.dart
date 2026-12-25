@@ -35,6 +35,12 @@ class OwnAccount {
   Future<void> removePassword() =>
       _client.user.updateUserPassword(userId: _userId, body: UpdateUserPassword.of(resetPassword: true));
 
+  /// [file] is a JPEG. The server hands it to everybody as it is, so it should be no larger than people see it.
+  Future<void> setPicture(List<int> file) => _client.image.postUserImage(
+    userId: _userId,
+    body: PlainText.ofPicture(file, type: 'image/jpeg'),
+  );
+
   Future<void> removePicture() => _client.image.deleteUserImage(userId: _userId);
 
   Future<bool> canApproveDevices() => _client.authentication.getQuickConnectEnabled();

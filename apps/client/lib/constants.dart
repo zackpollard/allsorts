@@ -88,6 +88,10 @@ const noticeDuration = Duration(seconds: 4);
 /// How long something that a finger took away can be brought back.
 const undoDuration = Duration(seconds: 7);
 
+/// How many pixels someone's own picture has on each side. Nobody sees it larger than on the page with everyone, and the
+/// server hands it to all devices as it is.
+const ownPictureSide = 512;
+
 /// How long the zoom level or the volume shows after a change with the keyboard or the mouse.
 const signDuration = Duration(seconds: 2);
 

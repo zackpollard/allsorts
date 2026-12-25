@@ -100,6 +100,7 @@ void main() {
     ('android/android_small_window', 'SmallWindow'),
     ('android/android_network', 'Network'),
     ('shared/host_code_reader', 'CodeReader'),
+    ('shared/host_picture_chooser', 'PictureChooser'),
     ('shared/host_links', 'Links'),
   ]) {
     test('$kotlin.kt answers all that $dart.dart asks', () {
@@ -260,6 +261,49 @@ void main() {
     await phone.say('links', 'open', 'https://everyfin.org/in#two');
 
     expect(opened, ['https://everyfin.org/in#one', 'https://everyfin.org/in#two']);
+  });
+
+  group('a picture of somebody', () {
+    test('is the file that they chose, or none', () async {
+      Uint8List? file = Uint8List.fromList([1, 2]);
+      phone._answer('chooser', {'choose': () => file});
+      final sut = (await phone.load()).pictureChooser!;
+
+      expect(await sut.choose(), [1, 2]);
+      file = null;
+      expect(await sut.choose(), isNull);
+    });
+
+    test('is packed by the phone', () async {
+      phone._answer('chooser', {
+        'pack': () => Uint8List.fromList([9]),
+      });
+      final sut = (await phone.load()).pictureChooser!;
+
+      expect(await sut.pack(Uint8List.fromList([1, 2, 3, 4]), side: 1), [9]);
+      final (what, how) = phone.asked.single;
+      expect(what, 'pack');
+      expect(how, {
+        'pixels': [1, 2, 3, 4],
+        'side': 1,
+      });
+    });
+
+    test('says why there is none', () async {
+      phone._answer('chooser', {'choose': () => throw PlatformException(code: 'chooser', message: 'Too large')});
+      final sut = (await phone.load()).pictureChooser!;
+
+      await expectLater(
+        sut.choose(),
+        throwsA(isA<PictureFailure>().having((failure) => failure.reason, 'reason', 'Too large')),
+      );
+    });
+
+    test('is not asked for on the screen of a car', () async {
+      phone.description['car'] = 'parked';
+
+      expect((await phone.load()).pictureChooser, isNull);
+    });
   });
 
   group('the camera', () {

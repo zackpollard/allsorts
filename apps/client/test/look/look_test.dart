@@ -57,6 +57,7 @@ const _keys = {
 /// With DESK there is a mouse: `point:Some_text` or `point:640,400` moves it, `click`, `click:right` and `click:back` press
 /// it where it is, and `wheel:5` turns it down by five notches, `wheel:5:shift` with Shift held. `drag:640,400,900,400`
 /// presses it at the first place and takes it to the second, where `drop` lets go.
+/// PICTURE=<file> is what somebody chooses on the device as a picture of themselves.
 /// NEAR=yes is a phone or a tablet, with SCREEN=390x844 in points, EDGES=47,0,34,0 for what the system has at the top,
 /// right, bottom and left, and TEXT=1.3 for how much larger it wants its texts. Fingers are there on every screen:
 /// `tap:Some_text` or `tap:200,400`, `hold:200,400`, `pull:200,600,200,200` slowly, `throw:200,600,200,200`, and
@@ -123,6 +124,9 @@ void main() {
       look.platform.codeReader = FakeCodeReader()
         ..mayLook = camera == 'on'
         ..answer = camera == 'never' ? CameraAnswer.never : CameraAnswer.yes;
+    }
+    if (environment['PICTURE'] case final String path) {
+      look.platform.pictureChooser = FakePictureChooser()..file = File(path).readAsBytesSync();
     }
     LicenseRegistry.addLicense(() => readOwnLicences(TizenPlatform.licences));
     await TestContext.loadRealText();

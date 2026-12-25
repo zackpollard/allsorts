@@ -10,6 +10,7 @@ final class AppController: UIViewController {
   private let videos: Videos
   /// They only listen to the app.
   private let helpers: [AnyObject]
+  private var pictureChooser: PictureChooser?
 
   init(isComingBack: Bool) {
     let messenger = flutter.binaryMessenger
@@ -22,6 +23,7 @@ final class AppController: UIViewController {
     #endif
     self.helpers = helpers
     super.init(nibName: nil, bundle: nil)
+    pictureChooser = PictureChooser(messenger) { [weak self] in self }
   }
 
   required init?(coder: NSCoder) { nil }

@@ -11,6 +11,7 @@ import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/host_controls.dart';
+import '../shared/host_picture_chooser.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/surroundings.dart';
@@ -156,6 +157,9 @@ class IosPlatform implements ClientPlatform {
 
   @override
   CodeReader? get codeReader => null;
+
+  @override
+  final PictureChooser pictureChooser = const HostPictureChooser();
 
   /// Apple lets an address open an app only with a paid membership.
   @override

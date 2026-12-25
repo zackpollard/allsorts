@@ -9,12 +9,14 @@ import '../../components/setting_list.dart';
 import '../../components/step_page.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../form_screen.dart';
 import '../people_screen.dart';
 import '../pin_screen.dart';
 import '../text_entry_screen.dart';
 import 'approve_device_screen.dart';
+import 'own_picture_screen.dart';
 import 'settings_page.dart';
 
 /// Someone's own account: their password, their other devices, and leaving.
@@ -54,6 +56,12 @@ class ProfilePage extends StatelessWidget {
         // The server never lets an administrator go without one.
         if (!profile.isAdministrator)
           SettingRow(label: t('password_remove'), icon: AppIcons.lockOpen, onSelect: _removePassword),
+        if (platform.pictureChooser case final PictureChooser chooser)
+          SettingRow(
+            label: t(account.imageTag == null ? 'picture_add' : 'picture_change'),
+            icon: AppIcons.addPicture,
+            onSelect: (context) => chooseOwnPicture(context, chooser),
+          ),
         if (account.imageTag != null)
           SettingRow(label: t('picture_remove'), icon: AppIcons.hidePicture, onSelect: _removePicture),
       ],
