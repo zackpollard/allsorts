@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
@@ -11,15 +13,18 @@ import 'sheet.dart';
 import 'way_back.dart';
 
 /// Asks something over whatever is on screen. Returns null when dismissed. With [onBack], Back is an answer too,
-/// and null means that the app itself took the question away. The remote starts on the first answer.
+/// and null means that the app itself took the question away, such as when [until] completes. The remote starts on the
+/// first answer.
 Future<T?> askQuestion<T>(
   BuildContext context, {
   required String title,
   required List<(String label, T value)> answers,
   String? detail,
   T? onBack,
+  Future<void>? until,
 }) => showOver<T>(
   context,
+  until: until,
   (context) => PopScope(
     canPop: onBack == null,
     onPopInvokedWithResult: (didPop, _) => didPop ? null : Navigator.of(context).pop(onBack),
@@ -38,9 +43,12 @@ Future<T?> askQuestion<T>(
   ),
 );
 
-/// Shows a [QuestionPanel] over whatever is on screen, until someone leaves it.
-Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel) =>
-    Navigator.of(context).push<T>(OverRoute(panel, from: context));
+/// Shows a [QuestionPanel] over whatever is on screen, until someone leaves it or [until] completes.
+Future<T?> showOver<T>(BuildContext context, WidgetBuilder panel, {Future<void>? until}) {
+  final route = OverRoute<T>(panel, from: context);
+  unawaited(until?.then((_) => route.leave()));
+  return Navigator.of(context).push(route);
+}
 
 /// A question, with its answers [below]. It stands in the middle of the page. Where that is the size of a phone it is a
 /// [Panel] instead, so that the answers are near a thumb.

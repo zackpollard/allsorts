@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/dialog.dart';
 import 'package:client/components/load_view.dart';
@@ -116,6 +118,50 @@ void main() {
 
     expect(await answer, 3);
     expect(find.text('Still there?'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('goes by itself, without an answer, once nobody waits for one any more', (tester) async {
+    final ctx = await begin(tester);
+    final isOver = Completer<void>();
+    final answer = askQuestion(
+      pageOf(tester),
+      title: 'Play there?',
+      answers: const [('Yes', true), ('No', false)],
+      until: isOver.future,
+    );
+    await ctx.settle();
+
+    isOver.complete();
+    await ctx.settle();
+
+    expect(await answer, isNull);
+    expect(find.text('Play there?'), findsNothing);
+    await ctx.finish();
+  });
+
+  testWidgets('that was answered before takes nothing else along', (tester) async {
+    final ctx = await begin(tester);
+    final isOver = Completer<void>();
+    final answer = askQuestion(
+      pageOf(tester),
+      title: 'Play there?',
+      answers: const [('Yes', true), ('No', false)],
+      until: isOver.future,
+    );
+    await ctx.settle();
+    await ctx.fingers.tap(tester.getCenter(find.text('Yes')));
+    await ctx.settle();
+    expect(await answer, isTrue);
+
+    final other = confirm(pageOf(tester), question: 'Sure?', yes: 'Yes');
+    await ctx.settle();
+    isOver.complete();
+    await ctx.settle();
+
+    expect(find.text('Sure?'), findsOneWidget);
+    await ctx.back();
+    expect(await other, isFalse);
     await ctx.finish();
   });
 
