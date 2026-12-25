@@ -504,6 +504,19 @@ void main() {
     });
   });
 
+  for (final (name, item) in [('a channel', _channel), ('a recording', _recording)]) {
+    test('lowers the quality of $name that stands still, also where a film would follow the line', () async {
+      final ctx = newContext();
+      await ctx.sut.start(item, measuredBitrate: 20000000, automaticBitrate: qualitySteps.first);
+      await ctx.advance(at(20));
+
+      await ctx.advance(stallLimit, isMoving: false);
+
+      expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+      expect(ctx.bodies('/Items/item1/PlaybackInfo').map((body) => body['MaxStreamingBitrate']), [20000000, 15000000]);
+    });
+  }
+
   test('opens a recording that stands still far from its end again, however slowly it comes in', () async {
     final ctx = newContext();
     await ctx.sut.start(_recording, maxBitrate: qualitySteps.last);

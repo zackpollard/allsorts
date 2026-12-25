@@ -1552,17 +1552,21 @@ class Playback {
     _reportProgressWhenDue();
   }
 
-  /// Where the quality follows the line, has it do so. Someone who insisted on the file keeps it.
+  /// Whether the quality of what plays follows the line. Someone who insisted on the file keeps it, and what is still being
+  /// made never comes in faster than it is watched, which shows nothing.
+  bool get _isFollowing =>
+      _judge != null && _wanted != Delivery.original && !state.value.isGrowing && _plan != null && !_plan!.isHere;
+
   Future<void> _followLine(PlayerSession session) async {
     final (judge, plan) = (_judge, _plan);
-    final PlaybackState(:isGrowing, :item, :source, :duration, :speed) = state.value;
-    if (judge == null || plan == null || plan.isHere || isGrowing || _isChangingQuality || isSeeking.value) {
+    if (judge == null || plan == null || !_isFollowing) {
       return;
     }
-    if (_wanted == Delivery.original || !_canLowerQuality || _isLineOld) {
+    if (_isChangingQuality || isSeeking.value || !_canLowerQuality || _isLineOld) {
       return;
     }
 
+    final PlaybackState(:item, :source, :duration, :speed) = state.value;
     final isSong = item?.isHeard ?? false;
     final steps = isSong ? musicQualitySteps : _qualities?.keys ?? automaticQualitySteps;
     final current = _neededRate;
@@ -2392,7 +2396,8 @@ class Playback {
       ..removeWhere((look) => !look.at.isAfter(_movedAt!))
       ..add((at: _now(), arrival: session.getArrival()));
     final patience = _watched >= provenAfter ? stallLimit : _patience;
-    final isTooMuch = _judge == null || await _isTooMuch(session, isLong: stoodStill >= patience * 2);
+    final isFollowing = _isFollowing;
+    final isTooMuch = !isFollowing || await _isTooMuch(session, isLong: stoodStill >= patience * 2);
     final lower = isTooMuch ? _findLowerQuality() : null;
     _droughts.removeWhere((at) => _now().difference(at) > droughtMemory);
     final isTooOften = lower != null && _droughts.length >= mostDroughts && await _isDrought();
@@ -2438,7 +2443,7 @@ class Playback {
       _foundBitrate = lower;
       _droughts.clear();
       // Where it follows the line, that is what someone asked for.
-      if (_judge == null) {
+      if (!isFollowing) {
         _notices.add(PlaybackNotice.qualityLowered);
       }
     }

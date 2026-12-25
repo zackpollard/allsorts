@@ -140,6 +140,20 @@ void main() {
       expect(sut.playback.chosenDelivery, Delivery.original);
     });
 
+    test('says so when the file that somebody chose has to give way in the end', () async {
+      final sut = LineBench((second) => second < 60 ? 12 : 0.5, bitrate: 6 * _mbit);
+      final notices = <PlaybackNotice>[];
+      sut.playback.notices.listen(notices.add);
+
+      await sut.watch(
+        minutes: 4,
+        onStep: (second) => second == 5 ? unawaited(sut.sut.selectDelivery(Delivery.original)) : null,
+      );
+
+      expect(sut.asked.last, lessThan(3));
+      expect(notices, contains(PlaybackNotice.qualityLowered));
+    });
+
     test('goes on with the quality it had when somebody jumps', () async {
       final sut = LineBench(lines['fast']!, bitrate: 20 * _mbit);
 
