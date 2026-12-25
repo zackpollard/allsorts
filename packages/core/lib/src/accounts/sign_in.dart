@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import '../observable.dart';
 import '../plain_text.dart';
 import 'account.dart';
 import 'server_connector.dart';
@@ -29,14 +32,8 @@ class SignIn {
   Future<List<UserDto>> getPublicUsers() => _client.user.getPublicUsers();
 
   /// [user] as someone on this server, who is signed in when there is a [token].
-  Account accountOf(UserDto user, {String? token}) => Account(
-    serverId: server.id,
-    serverName: server.name,
-    userId: user.id!,
-    userName: user.name ?? '',
-    token: token,
-    imageTag: user.primaryImageTag,
-  );
+  Account accountOf(UserDto user, {String? token}) =>
+      Account.of(user, serverId: server.id, serverName: server.name, token: token);
 
   Future<bool> isQuickConnectEnabled() => _client.authentication.getQuickConnectEnabled();
 
@@ -72,79 +69,206 @@ class SignIn {
     isProven: password.isNotEmpty,
   );
 
-  QuickConnect quickConnect({required void Function(String code) onCode}) => QuickConnect._(this, onCode);
+  /// Lets in up to [places] people at once. [onLate] hears of those who come when the others are in already.
+  QuickConnect quickConnect({int places = 1, void Function(Account account)? onLate}) =>
+      QuickConnect._(this, places: places, onLate: onLate);
 
-  Future<Account?> _finish(AuthenticationResult result, {required bool isProven}) async {
+  Future<Account?> _finish(AuthenticationResult result, {required bool isProven}) =>
+      _welcome([_read(result)], isProven: isProven);
+
+  Account _read(AuthenticationResult result) {
     final user = result.user;
     final token = result.accessToken;
     if (user?.id == null || token == null) {
       throw const FormatException('Sign-in answer is incomplete');
     }
 
-    final account = accountOf(user!, token: token);
+    return accountOf(user!, token: token);
+  }
+
+  /// The first of [people] is the one who watches.
+  Future<Account?> _welcome(List<Account> people, {required bool isProven}) async {
     if (_isCancelled) {
-      if (_accounts.find(account.id) == null) {
-        await _client.withToken(token).session.reportSessionEnded().onError<ApiException>((_, _) {});
-      }
-      // The server has already ended an earlier sign-in of the same person here.
-      await _accounts.update(account, (known) => known.copyWith(token: () => token));
+      await Future.wait(people.map(_sendAway));
       return null;
     }
 
     _isIn = true;
-    await _accounts.signIn(account, address: server.baseUrl, isProven: isProven);
-    return account;
+    final [first, ...others] = people;
+    await _accounts.signIn(first, address: server.baseUrl, isProven: isProven, others: others);
+    return first;
+  }
+
+  Future<void> _sendAway(Account account) async {
+    if (_accounts.find(account.id) == null) {
+      await _client.withToken(account.token).session.reportSessionEnded().onError<ApiException>((_, _) {});
+    }
+    // The server has already ended an earlier sign-in of the same person here.
+    await _accounts.update(account, (known) => known.copyWith(token: () => account.token));
   }
 }
 
-/// Shows a code until someone approves it on another device.
+/// Shows numbers until people are let in with them on another device. Each number is for one of them.
+///
+/// Whoever types a number, or opens the page of the server, has the first one. Whoever has them all from a QR code uses
+/// that one last, see [LettingIn]. So once it is used, everybody is in.
 class QuickConnect {
-  QuickConnect._(this._signIn, this._onCode);
+  QuickConnect._(this._signIn, {required int places, required void Function(Account account)? onLate})
+    : _places = places,
+      _onLate = onLate;
 
   final SignIn _signIn;
-  final void Function(String code) _onCode;
+  final int _places;
+  final void Function(Account account)? _onLate;
 
-  bool get _isCancelled => _signIn._isCancelled;
+  /// The one to be typed. Null until the server has said it.
+  final code = Observable<String?>(null);
 
-  /// Returns null when cancelled. A code that expires is replaced by a new one.
+  /// All of them, with that one first. Empty until the server has said each of them or refused it.
+  final codes = Observable<List<String>>(const []);
+
+  /// Who is in while this still waits for others, or shows who came.
+  final arrived = Observable<List<Account>>(const []);
+
+  var _all = <QuickConnectResult>[];
+
+  /// Those that nobody has used yet, and that the server still knows.
+  final _open = <QuickConnectResult>{};
+  final _guests = <QuickConnectResult, Account>{};
+  final _isEnough = Completer<void>();
+
+  /// Whether it has let someone in. The page goes away then, but somebody may still come later.
+  bool _isIn = false;
+
+  bool get _isCancelled => _signIn._isCancelled && !_isIn;
+
+  /// Waits for nobody else who may come.
+  void goOn() => _isEnough.isCompleted ? null : _isEnough.complete();
+
+  /// Returns who is watching now, or null when cancelled. Numbers that expire are replaced by new ones.
   Future<Account?> run() async {
-    final api = _signIn._client.authentication;
     while (!_isCancelled) {
-      final pending = await api.initiateQuickConnect();
-      if (_isCancelled) {
-        return null;
-      }
-
-      _onCode(pending.code ?? '');
-      if (await _isApproved(pending.secret ?? '')) {
-        final result = await api.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: pending.secret));
-        return _signIn._finish(result, isProven: true);
+      await _askForCodes();
+      await _receive();
+      if (_guests.isNotEmpty) {
+        final account = await _signIn._welcome(arrived.value, isProven: true);
+        if (account != null) {
+          _isIn = true;
+          unawaited(_receiveLate());
+        }
+        return account;
       }
     }
     return null;
   }
 
-  Future<bool> _isApproved(String secret) async {
-    while (true) {
-      await _signIn._wait(quickConnectPollInterval);
+  /// The first one is there as soon as the server has said it, whatever becomes of the others.
+  Future<void> _askForCodes() async {
+    codes.value = const [];
+    final api = _signIn._client.authentication;
+    final [asked, ...others] = [for (var i = 0; i < _places; i++) api.initiateQuickConnect()];
+    final given = others.map(
+      (one) => one.then<QuickConnectResult?>((one) => one).onError<ApiException>((_, _) => null),
+    );
+    final rest = Future.wait(given);
+    final first = await asked;
+    if (_isCancelled) {
+      return;
+    }
+
+    code.value = first.code;
+    _all = [first, ...(await rest).nonNulls];
+    _open
+      ..clear()
+      ..addAll(_all);
+    if (!_isCancelled) {
+      codes.value = [for (final one in _all) one.code ?? ''];
+    }
+  }
+
+  /// Until everybody is in who comes, or the first number has expired.
+  Future<void> _receive() async {
+    var quiet = Duration.zero;
+    while (!_isCancelled && _open.contains(_all.first)) {
+      await _pause(quickConnectPollInterval);
       if (_isCancelled) {
-        return false;
+        return;
       }
 
+      final before = _guests.length;
       try {
-        final state = await _signIn._client.authentication.getQuickConnectState(secret: secret);
-        if (state.authenticated ?? false) {
-          return !_isCancelled;
-        }
-      } on ServerUnreachable {
-        continue;
-      } on RequestRejected catch (error) {
-        if (error.statusCode == 404) {
-          return false;
+        await _look();
+      } on ApiException {
+        if (_guests.isEmpty) {
+          rethrow;
         }
 
+        // Whoever is in gets in.
+        goOn();
+      }
+      quiet = _guests.length > before ? Duration.zero : quiet + quickConnectPollInterval;
+      if (_guests.isNotEmpty && (_isEnough.isCompleted || quiet >= moreGuestsLimit)) {
+        break;
+      }
+    }
+    if (_guests.length > 1) {
+      await _pause(welcomeDelay);
+    }
+  }
+
+  /// Somebody else may have let people in with the same QR code at that moment.
+  Future<void> _receiveLate() async {
+    final known = {..._guests.keys};
+    for (var time = Duration.zero; time < lateGuestLimit && _open.isNotEmpty; time += lateGuestInterval) {
+      await _signIn._wait(lateGuestInterval);
+      try {
+        await _look();
+      } on ApiException {
+        return;
+      }
+
+      for (final one in _all.where((one) => _guests.containsKey(one) && known.add(one))) {
+        await _signIn._accounts.add(_guests[one]!);
+        _onLate?.call(_guests[one]!);
+      }
+    }
+  }
+
+  Future<void> _pause(Duration duration) =>
+      _isCancelled ? Future.value() : Future.any([_signIn._wait(duration), _isEnough.future]);
+
+  /// Lets in whoever was approved since the last time. While nobody was, it is enough to ask about the two numbers that
+  /// are used before the others.
+  Future<void> _look() async {
+    var count = 2;
+    int before;
+    do {
+      before = _guests.length;
+      await Future.wait([..._open.take(count).map(_ask)]);
+      count = _all.length;
+    } while (_guests.length > before);
+  }
+
+  Future<void> _ask(QuickConnectResult one) async {
+    final api = _signIn._client.authentication;
+    try {
+      final state = await api.getQuickConnectState(secret: one.secret ?? '');
+      if (_isCancelled || !(state.authenticated ?? false)) {
+        return;
+      }
+
+      final result = await api.authenticateWithQuickConnect(body: QuickConnectDto.of(secret: one.secret));
+      _open.remove(one);
+      _guests[one] = _signIn._read(result);
+      arrived.value = [for (final one in _all) ?_guests[one]];
+    } on ServerUnreachable {
+      return;
+    } on RequestRejected catch (error) {
+      if (error.statusCode != 404) {
         rethrow;
       }
+
+      _open.remove(one);
     }
   }
 }

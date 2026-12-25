@@ -56,12 +56,16 @@ void main() {
 
       await ctx.press([select]);
       expect(find.text('482 913'), findsOneWidget);
-      expect(tester.widget<QrView>(find.byType(QrView)).address, 'http://10.0.0.2:8096/web/#/quickconnect?code=482913');
+      expect(
+        tester.widget<QrView>(find.byType(QrView)).address,
+        startsWith('http://10.0.0.2:8096/web/#/quickconnect?code=482913'),
+      );
       await ctx.shoot('sign_in');
       isApproved = true;
       await ctx.settle(const Duration(seconds: 4));
 
       expect(highlighted(tester), 'Film 1');
+      await ctx.settle(lateGuestLimit);
       await ctx.finish();
     });
 

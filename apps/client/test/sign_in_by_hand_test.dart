@@ -462,7 +462,7 @@ void main() {
 
       await ctx.tap('Use a device that is signed in');
       expect(find.text('482 913'), findsOneWidget);
-      expect(tester.widget<QrView>(find.byType(QrView)).address, endsWith('/web/#/quickconnect?code=482913'));
+      expect(tester.widget<QrView>(find.byType(QrView)).address, contains('/web/#/quickconnect?code=482913'));
       await ctx.shoot('code');
       await ctx.tap('Open in your browser');
       expect('${ctx.platform.otherApps!.opened.single}', endsWith('/web/#/quickconnect?code=482913'));
@@ -476,6 +476,7 @@ void main() {
       await ctx.settle(const Duration(seconds: 10));
 
       expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.settle(lateGuestLimit);
       await ctx.finish();
     });
 
@@ -686,7 +687,7 @@ void main() {
       await ctx.settle();
 
       expect(find.text('482 913'), findsOneWidget);
-      expect(hostsOf(ctx, '/QuickConnect/Initiate'), ['films.example.org']);
+      expect({...hostsOf(ctx, '/QuickConnect/Initiate')}, {'films.example.org'});
       await ctx.finish();
     });
 
@@ -708,7 +709,7 @@ void main() {
       await ctx.tap('Try again');
 
       expect(find.text('482 913'), findsOneWidget);
-      expect(hostsOf(ctx, '/QuickConnect/Initiate'), ['films.example.org']);
+      expect({...hostsOf(ctx, '/QuickConnect/Initiate')}, {'films.example.org'});
       await ctx.finish();
     });
 

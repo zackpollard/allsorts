@@ -32,6 +32,26 @@ const playingVisitLimit = Duration(hours: 4);
 
 const quickConnectPollInterval = Duration(seconds: 2);
 
+/// How many people one QR code lets in at once. Each of them makes it finer, and so harder to read from afar.
+const placesInCode = 6;
+
+/// Our page on the web that has a phone open the app, or the page of the server where there is no app. AndroidManifest.xml
+/// and the folder `site` have the same address.
+const doorstepAddress = 'https://everyfin.org/in';
+
+/// Whether that page is there yet. Until then QR codes lead to the page of the server, as they always have.
+const isDoorstepThere = false;
+
+/// How long a device waits for more people once one was let in, unless the last one says that these are all.
+const moreGuestsLimit = Duration(seconds: 6);
+
+/// How long it shows who was let in when there are several.
+const welcomeDelay = Duration(seconds: 2);
+
+/// How long it goes on looking for people that a second phone lets in at the same time, and how often.
+const lateGuestLimit = Duration(minutes: 1);
+const lateGuestInterval = Duration(seconds: 5);
+
 /// The server hangs up after a minute without a sign of life.
 const keepAliveInterval = Duration(seconds: 30);
 

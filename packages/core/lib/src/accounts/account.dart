@@ -21,6 +21,14 @@ class Account {
     this.isPinAlwaysAsked = false,
   });
 
+  /// A [user] of a server, who is signed in when there is a [token].
+  Account.of(UserDto user, {required this.serverId, required this.serverName, this.token})
+    : userId = user.id!,
+      userName = user.name ?? '',
+      imageTag = user.primaryImageTag,
+      pin = null,
+      isPinAlwaysAsked = false;
+
   Account.fromJson(Map<String, Object?> json)
     : serverId = json['serverId']! as String,
       serverName = json['serverName']! as String,
@@ -184,20 +192,17 @@ class AccountStore {
   /// [isProven] says a password or an approved code showed who this is, which lets them in without
   /// their PIN. It also clears a PIN they forgot, unless they are here because the server signed them
   /// out. Anyone can sign in without a password, so then the PIN is asked for.
-  Future<void> signIn(Account account, {required Uri address, bool isProven = false}) {
+  ///
+  /// The [others] on that server came with them. They keep their PIN, because somebody else may have let them in.
+  Future<void> signIn(Account account, {required Uri address, bool isProven = false, List<Account> others = const []}) {
     final known = find(account.id);
     final hasForgotten = isProven && !(known?.isSignedOut ?? false);
-    final kept = hasForgotten
-        ? account
-        : account.copyWith(pin: () => known?.pin, isPinAlwaysAsked: known?.isPinAlwaysAsked);
+    final kept = hasForgotten ? account : _keepPin(account);
     final addresses = _addresses[account.serverId] ?? _open(account.serverId, [address]);
     if (address.isScheme('https') || !(addresses.onHostOf(address)?.isScheme('https') ?? false)) {
       addresses.add(address);
     }
-    all.value = List.unmodifiable([
-      for (final other in all.value) other.id == account.id ? kept : other,
-      if (known == null) kept,
-    ]);
+    all.value = List.unmodifiable(_with([kept, ...others.map(_keepPin)]));
     final isIn = isProven || kept.pin == null;
     _lastId = kept.id;
     active.value = isIn ? kept : null;
@@ -205,6 +210,24 @@ class AccountStore {
     // While their PIN is asked for nobody was here last, or the next start would let them in without it.
     return Future.wait([_save(), _store.write(_lastKey, isIn ? kept.id : null)]);
   }
+
+  /// Somebody else is on this device from now on, on a server that is known here. Whoever is watching goes on.
+  Future<void> add(Account account) async {
+    if (addressesOf(account.serverId) != null) {
+      await _setAll(_with([_keepPin(account)]));
+    }
+  }
+
+  Account _keepPin(Account account) {
+    final known = find(account.id);
+    return account.copyWith(pin: () => known?.pin, isPinAlwaysAsked: known?.isPinAlwaysAsked);
+  }
+
+  /// Everyone here, with [people] in place of what was known of them or after the others.
+  List<Account> _with(List<Account> people) => [
+    for (final known in all.value) people.where((account) => account.id == known.id).firstOrNull ?? known,
+    ...people.where((account) => find(account.id) == null),
+  ];
 
   /// Null asks who is watching. Ignores someone who was signed out while they entered their PIN.
   Future<void> activate(Account? account) async {

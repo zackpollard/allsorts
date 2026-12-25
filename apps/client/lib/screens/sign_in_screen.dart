@@ -8,8 +8,8 @@ import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/load_view.dart';
 import '../components/markable.dart';
+import '../components/observe.dart';
 import '../components/option_menu.dart';
-import '../components/qr_view.dart';
 import '../components/room.dart';
 import '../components/spinner.dart';
 import '../components/stay_awake.dart';
@@ -20,6 +20,7 @@ import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'device_request_view.dart';
 import 'form_screen.dart';
 import 'server_door.dart';
 import 'sign_in_by_hand.dart';
@@ -66,13 +67,13 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
   late final Services _services = ServicesScope.of(context);
   late final _door = ServerDoor(_services, widget.server, person: widget.person);
   late final SignIn _signIn = _door.newSignIn();
+  late final QuickConnect _quickConnect = waitForGuests(_services, _signIn);
 
   /// Null where people have no browser at hand.
   late final OtherApps? _browser = _services.platform.isNear ? _services.platform.otherApps : null;
   final _browserButton = FocusNode();
   final _list = FocusNode();
   late List<UserDto> _people = [?_door.returning];
-  String? _code;
   bool _hasCode = true;
   bool _isBusy = false;
   String? _message;
@@ -105,7 +106,7 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
 
       setState(() => _hasCode = isEnabled);
       if (isEnabled) {
-        await _signIn.quickConnect(onCode: (code) => setState(() => _code = code)).run();
+        await _quickConnect.run();
       }
     } on Exception catch (error, stack) {
       _services.logger.error('Quick Connect failed', error, stack);
@@ -289,12 +290,20 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
 
   bool get _isTight => !Room.of(context).isAmple;
 
-  Widget _codePanel() => Column(
+  Widget _codePanel() => ObserveAll([
+    _quickConnect.code,
+    _quickConnect.arrived,
+  ], builder: (context) => _quickConnect.arrived.value.isEmpty ? _buildCode() : _buildArrivals());
+
+  Widget _buildArrivals() =>
+      Arrivals(people: _quickConnect.arrived.value, server: widget.server, onGoOn: _quickConnect.goOn);
+
+  Widget _buildCode() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(t('sign_in_code_title'), style: TextStyles.heading),
       _gap,
-      if (_code case final String code) ...[
+      if (_quickConnect.code.value case final String code) ...[
         Text(groupCode(code), style: TextStyles.code.copyWith(color: Palette.accent)),
         _gap,
         if (_browser != null) ...[
@@ -319,7 +328,7 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
                 : FittedBox(
                     alignment: AlignmentDirectional.topStart,
                     fit: BoxFit.scaleDown,
-                    child: SizedBox(width: _helpWidth, child: _help(code)),
+                    child: SizedBox(width: _helpWidth, child: _help()),
                   ),
           ),
         ),
@@ -328,13 +337,16 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
     ],
   );
 
-  Widget _help(String code) => Row(
+  Widget _help() => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 28,
     children: [
-      QrView('${widget.server.getCodePage(code)}', size: 230),
+      RequestPicture(server: widget.server, quickConnect: _quickConnect, size: 230),
       Expanded(
-        child: Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
+        child: Text(
+          t('sign_in_code_help', {'app': appName, 'action': t('sign_in_tv')}),
+          style: TextStyles.body.copyWith(color: Palette.textMuted),
+        ),
       ),
     ],
   );

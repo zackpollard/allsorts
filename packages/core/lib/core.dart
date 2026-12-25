@@ -1,6 +1,8 @@
 export 'src/accounts/account.dart';
+export 'src/accounts/device_request.dart';
 export 'src/accounts/following_settings.dart';
 export 'src/accounts/known_addresses.dart';
+export 'src/accounts/letting_in.dart';
 export 'src/accounts/moved_server.dart';
 export 'src/accounts/own_account.dart';
 export 'src/accounts/profile.dart';

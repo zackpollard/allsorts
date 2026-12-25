@@ -13,7 +13,7 @@ import '../components/face.dart';
 import '../components/face_grid.dart';
 import '../components/load_view.dart';
 import '../components/markable.dart';
-import '../components/qr_view.dart';
+import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/spinner.dart';
 import '../components/stay_awake.dart';
@@ -24,6 +24,7 @@ import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
 import 'connect_screen.dart';
+import 'device_request_view.dart';
 import 'find_server.dart';
 import 'form_screen.dart';
 import 'open_page.dart';
@@ -670,7 +671,9 @@ class _CodeScreenState extends State<_CodeScreen> {
   static const _pictureSize = 200.0;
 
   SignIn? _signIn;
-  String? _code;
+
+  /// Null until it is known where the server is.
+  QuickConnect? _quickConnect;
   Exception? _problem;
 
   @override
@@ -693,7 +696,9 @@ class _CodeScreenState extends State<_CodeScreen> {
       }
 
       _signIn = signIn;
-      final account = await signIn.quickConnect(onCode: (code) => setState(() => _code = code)).run();
+      final quickConnect = waitForGuests(ServicesScope.of(context), signIn);
+      setState(() => _quickConnect = quickConnect);
+      final account = await quickConnect.run();
       if (account != null && mounted) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
@@ -706,7 +711,7 @@ class _CodeScreenState extends State<_CodeScreen> {
 
   void _tryAgain() {
     setState(() {
-      _code = null;
+      _quickConnect = null;
       _problem = null;
     });
     unawaited(_run());
@@ -718,43 +723,61 @@ class _CodeScreenState extends State<_CodeScreen> {
     isInMiddle: true,
     child: StayAwake(
       limit: readingLimit,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 24,
-        children: switch ((_problem, _code)) {
-          (final Exception problem, _) => [
-            ProblemText(_describe(problem), align: TextAlign.center),
-            ButtonRow(
-              kind: RowKind.steps,
-              isAutofocused: true,
-              actions: [mainStep(t('try_again'), onSelect: _tryAgain)],
-            ),
-          ],
-          (_, final String code) => [
-            _buildCode(code),
-            if (ServicesScope.of(context).platform.otherApps != null)
-              ButtonRow(
-                kind: RowKind.steps,
-                actions: [
-                  RowAction(
-                    label: t('sign_in_browser'),
-                    icon: AppIcons.world,
-                    onSelect: () => unawaited(openPage(context, _signIn!.server.getCodePage(code))),
-                  ),
-                ],
-              ),
-            // For another phone or tablet. Whoever has none uses the button.
-            Center(child: QrView('${_signIn!.server.getCodePage(code)}', size: _pictureSize)),
-            Text(
-              t('sign_in_by_device_help', {'app': appName, 'action': t('approve_device')}),
-              style: TextStyles.body.copyWith(color: Palette.textMuted),
-              textAlign: TextAlign.center,
-            ),
-          ],
-          _ => const [Center(child: Spinner())],
-        },
-      ),
+      child: switch (_quickConnect) {
+        final QuickConnect quickConnect => ObserveAll([
+          quickConnect.code,
+          quickConnect.arrived,
+        ], builder: (context) => _build(context, quickConnect)),
+        null => _build(context, null),
+      },
     ),
+  );
+
+  Widget _build(BuildContext context, QuickConnect? quickConnect) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 24,
+    children: switch ((_problem, quickConnect?.code.value)) {
+      (final Exception problem, _) => [
+        ProblemText(_describe(problem), align: TextAlign.center),
+        ButtonRow(
+          kind: RowKind.steps,
+          isAutofocused: true,
+          actions: [mainStep(t('try_again'), onSelect: _tryAgain)],
+        ),
+      ],
+      _ when quickConnect != null && quickConnect.arrived.value.isNotEmpty => [
+        Arrivals(
+          people: quickConnect.arrived.value,
+          server: _signIn!.server,
+          isInMiddle: true,
+          onGoOn: quickConnect.goOn,
+        ),
+      ],
+      (_, final String code) => [
+        _buildCode(code),
+        if (ServicesScope.of(context).platform.otherApps != null)
+          ButtonRow(
+            kind: RowKind.steps,
+            actions: [
+              RowAction(
+                label: t('sign_in_browser'),
+                icon: AppIcons.world,
+                onSelect: () => unawaited(openPage(context, _signIn!.server.getCodePage(code))),
+              ),
+            ],
+          ),
+        // For another phone or tablet. Whoever has none uses the button.
+        Center(
+          child: RequestPicture(server: _signIn!.server, quickConnect: quickConnect!, size: _pictureSize),
+        ),
+        Text(
+          t('sign_in_by_device_help', {'app': appName, 'action': t('approve_device')}),
+          style: TextStyles.body.copyWith(color: Palette.textMuted),
+          textAlign: TextAlign.center,
+        ),
+      ],
+      _ => const [Center(child: Spinner())],
+    },
   );
 
   static String _describe(Exception error) => switch (error) {
