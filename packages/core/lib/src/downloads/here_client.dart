@@ -38,20 +38,30 @@ class HereClient extends JellyfinClient {
   /// meanwhile was only what is here.
   final isAway = Observable(false);
   DateTime? _lookedAt;
+  bool _isLooking = false;
+
+  /// Whether it did not answer that either. Then nobody else waits for it before the next [look], and until then a single
+  /// question may only have been a long one.
+  bool _isSure = false;
 
   /// Finds out whether the server is there. One that says nothing for [limit] counts as away until it does.
   Future<bool> look({Duration limit = hereWait}) async {
     _lookedAt = _now();
+    _isLooking = true;
     try {
       await _ask('GET', '/GetUtcTime').timeout(limit);
       return true;
     } on RequestRejected {
       return true;
     } on ServerUnreachable {
+      _isSure = true;
       return false;
     } on TimeoutException {
+      _isSure = true;
       isAway.value = true;
       return false;
+    } finally {
+      _isLooking = false;
     }
   }
 
@@ -68,7 +78,7 @@ class HereClient extends JellyfinClient {
 
     final own = method == 'GET' ? await _answer(path, query) : null;
     if (own == null) {
-      if (isAway.value && _isAboutPlaying(path)) {
+      if (isAway.value && (_isSure || _isAboutPlaying(path))) {
         _lookAgain();
         throw const ServerUnreachable('Away, and the file is here');
       }
@@ -195,15 +205,23 @@ class HereClient extends JellyfinClient {
     try {
       final answer = await _client.send(method, path, query: query, body: body);
       onHeard?.call();
-      isAway.value = false;
+      _noteAnswer();
       return answer;
     } on RequestRejected {
-      isAway.value = false;
+      _noteAnswer();
       rethrow;
     } on ServerUnreachable {
       isAway.value = true;
+      if (!_isSure && !_isLooking) {
+        unawaited(look());
+      }
       rethrow;
     }
+  }
+
+  void _noteAnswer() {
+    _isSure = false;
+    isAway.value = false;
   }
 }
 

@@ -186,7 +186,7 @@ void main() {
       expect(home.requests, isEmpty);
     });
 
-    test('anything else is still asked for', () async {
+    test('anything else fails at once, until it is back', () async {
       await expectLater(ctx.run(() => library().getItem('s1e3')), throwsA(isA<ServerUnreachable>()));
       await expectLater(ctx.run(() => library().getViews()), throwsA(isA<ServerUnreachable>()));
       expect(home.requests, ['GET /Items/s1e3', 'GET /UserViews']);
@@ -471,6 +471,15 @@ void main() {
     await ctx.run(ctx.of().removeAll);
     home.isAway = true;
     await expectLater(ctx.run(() => library().getItem('s1e1')), throwsA(isA<ServerUnreachable>()));
+  test('one question that failed keeps nobody from the next one, and has it looked for', () async {
+    home.hold = (request) => request.uri.path == '/UserViews' ? throw const ServerUnreachable('took too long') : null;
+    await expectLater(ctx.run(() => library().getViews()), throwsA(isA<ServerUnreachable>()));
+    await ctx.time.settle();
+    expect(home.requests, contains('GET /GetUtcTime'));
+    expect(sut.isAway.value, isFalse);
+    expect((await ctx.run(() => library().getItem('s1e3'))).id, 's1e3');
+  });
+
     home.isAway = false;
     expect((await ctx.run(() => library().getItem('s1e1'))).id, 's1e1');
   });
