@@ -95,6 +95,25 @@ class _CodeCameraState extends State<CodeCamera> {
     }
   }
 
+  /// Completes once the page stands still. A device has enough to do with a camera, and the page would come in by jumps.
+  Future<void> _waitForPage() {
+    final entrance = ModalRoute.of(context)?.animation;
+    if (entrance == null || entrance.isCompleted) {
+      return Future.value();
+    }
+
+    final arrival = Completer<void>();
+    void onStatus(AnimationStatus status) {
+      if (status.isCompleted || status.isDismissed) {
+        entrance.removeStatusListener(onStatus);
+        arrival.complete();
+      }
+    }
+
+    entrance.addStatusListener(onStatus);
+    return arrival.future;
+  }
+
   Future<void> _open() async {
     final attempt = ++_attempt;
     void show(_Sight sight, [CameraPicture? picture]) => attempt == _attempt
@@ -104,10 +123,12 @@ class _CodeCameraState extends State<CodeCamera> {
           })
         : null;
 
+    final arrival = _waitForPage();
     if (!await widget.reader.isAllowed()) {
       return show(_Sight.offered);
     }
 
+    await arrival;
     if (attempt == _attempt) {
       try {
         final picture = await widget.reader.open(onCode: widget.onCode, onEnd: () => show(_Sight.broken));

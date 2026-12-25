@@ -153,7 +153,10 @@ class CodeReader(
     }
 }
 
-/** One look through the camera. What comes of it is told on the main thread, and nothing any more once it is closed. */
+/**
+ * One look through the camera. What comes of it is told on the main thread, and nothing any more once it is closed. That thread draws
+ * the app, and a camera takes its time for everything. So all that is asked of it is asked on another one.
+ */
 private class CameraSight(
     app: Context,
     private val textures: TextureRegistry,
@@ -163,14 +166,22 @@ private class CameraSight(
 ) {
     private val cameras = app.getSystemService(CameraManager::class.java)
     private val main = Handler(Looper.getMainLooper())
-    private val thread = HandlerThread("codes")
-    private lateinit var worker: Handler
+    private val thread = HandlerThread("codes").also { it.start() }
+    private val worker = Handler(thread.looper)
+
+    @Volatile
+    private var isClosed = false
+
+    // These belong to the worker.
     private lateinit var facts: CameraCharacteristics
     private var camera: CameraDevice? = null
     private var pictures: ImageReader? = null
+
+    /** Whether the system still has to hand over the camera. It does so also once nobody wants it any more. */
+    private var isOpening = false
+
+    // And these to the main thread.
     private var screen: TextureRegistry.SurfaceProducer? = null
-    @Volatile
-    private var isClosed = false
 
     /** By how much its picture has to be turned while the phone is upright. Null until it is on. */
     var angle: Int? = null
@@ -178,16 +189,28 @@ private class CameraSight(
 
     /** Somebody has allowed it, or this ends with the exception that Android has for that. */
     @SuppressLint("MissingPermission")
-    fun open() {
-        thread.start()
-        worker = Handler(thread.looper)
+    fun open() = ask {
+        val id = findCamera() ?: return@ask end("There is no camera")
+        facts = cameras.getCameraCharacteristics(id)
+        cameras.openCamera(id, states, worker)
+        isOpening = true
+    }
+
+    /** Asks something of the camera. Another app or its owner can take it at any time, and then this ends. */
+    private fun ask(what: () -> Unit) = worker.post {
+        if (isClosed) {
+            return@post
+        }
+
         try {
-            val id = findCamera() ?: return end("There is no camera")
-            facts = cameras.getCameraCharacteristics(id)
-            cameras.openCamera(id, states, worker)
+            what()
         } catch (error: CameraAccessException) {
             end("$error")
         } catch (error: SecurityException) {
+            end("$error")
+        } catch (error: IllegalStateException) {
+            end("$error")
+        } catch (error: IllegalArgumentException) {
             end("$error")
         }
     }
@@ -201,22 +224,9 @@ private class CameraSight(
 
     private val states = object : CameraDevice.StateCallback() {
         override fun onOpened(device: CameraDevice) {
-            main.post {
-                if (isClosed) {
-                    return@post device.close()
-                }
-
-                camera = device
-                try {
-                    begin(device)
-                } catch (error: CameraAccessException) {
-                    end("$error")
-                } catch (error: IllegalStateException) {
-                    end("$error")
-                } catch (error: IllegalArgumentException) {
-                    end("$error")
-                }
-            }
+            isOpening = false
+            camera = device
+            if (isClosed) giveBack() else ask { begin(device) }
         }
 
         override fun onDisconnected(device: CameraDevice) = lose(device, "Another app has the camera")
@@ -224,64 +234,55 @@ private class CameraSight(
         override fun onError(device: CameraDevice, error: Int) = lose(device, "The camera failed: $error")
 
         private fun lose(device: CameraDevice, reason: String) {
-            main.post {
-                device.close()
-                end(reason)
-            }
+            isOpening = false
+            camera = device
+            if (isClosed) giveBack() else end(reason)
         }
     }
 
-    @Suppress("DEPRECATION") // What takes its place needs Android 9.
     private fun begin(device: CameraDevice) {
         val sizes = facts[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]!!
         val read = sizeToRead(sizes.getOutputSizes(ImageFormat.YUV_420_888).map { it.width to it.height })
         val shown = sizeToShow(sizes.getOutputSizes(SurfaceTexture::class.java).map { it.width to it.height }, read)
         val pictures = ImageReader.newInstance(read.first, read.second, ImageFormat.YUV_420_888, 2).also { pictures = it }
         pictures.setOnImageAvailableListener(Look(), worker)
-        val screen = textures.createSurfaceProducer().also { screen = it }
-        screen.setSize(shown.first, shown.second)
-        val targets = listOf(screen.surface, pictures.surface)
-        device.createCaptureSession(
-            targets,
-            object : CameraCaptureSession.StateCallback() {
-                override fun onConfigured(session: CameraCaptureSession) {
-                    main.post {
-                        if (!isClosed) {
-                            show(device, session, targets, shown)
-                        }
-                    }
-                }
-
-                override fun onConfigureFailed(session: CameraCaptureSession) {
-                    main.post { end("The camera has no such pictures") }
-                }
-            },
-            worker,
-        )
+        main.post {
+            if (!isClosed) {
+                val screen = textures.createSurfaceProducer().also { screen = it }
+                screen.setSize(shown.first, shown.second)
+                val targets = listOf(screen.surface, pictures.surface)
+                ask { show(device, targets, shown) }
+            }
+        }
     }
 
-    private fun show(
-        device: CameraDevice,
-        session: CameraCaptureSession,
-        targets: List<Surface>,
-        shown: Pair<Int, Int>,
-    ) {
-        try {
-            val wish = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
-            targets.forEach(wish::addTarget)
-            aim(wish)
-            session.setRepeatingRequest(wish.build(), null, worker)
-        } catch (error: CameraAccessException) {
-            return end("$error")
-        } catch (error: IllegalStateException) {
-            return end("$error")
-        }
-        val builtIn = facts[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0
+    @Suppress("DEPRECATION") // What takes its place needs Android 9.
+    private fun show(device: CameraDevice, targets: List<Surface>, shown: Pair<Int, Int>) = device.createCaptureSession(
+        targets,
+        object : CameraCaptureSession.StateCallback() {
+            override fun onConfigured(session: CameraCaptureSession) {
+                ask {
+                    val wish = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                    targets.forEach(wish::addTarget)
+                    aim(wish)
+                    session.setRepeatingRequest(wish.build(), null, worker)
+                    val builtIn = facts[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0
+                    main.post { tell(shown, builtIn) }
+                }
+            }
+
+            override fun onConfigureFailed(session: CameraCaptureSession) = end("The camera has no such pictures")
+        },
+        worker,
+    )
+
+    private fun tell(shown: Pair<Int, Int>, builtIn: Int) {
+        val screen = screen?.takeUnless { isClosed } ?: return
         // Older versions of Android turn it on its way to Flutter, and newer ones hand it over as it comes from the chip.
-        val isTurned = screen!!.handlesCropAndRotation()
+        val isTurned = screen.handlesCropAndRotation()
         angle = if (isTurned) 0 else builtIn
         val (width, height) = if (isTurned && builtIn % 180 != 0) shown.second to shown.first else shown
-        onOpen(mapOf("picture" to screen!!.id(), "width" to width, "height" to height))
+        onOpen(mapOf("picture" to screen.id(), "width" to width, "height" to height))
     }
 
     /** Sharp in the middle, with the light of what is there, and closer than usual. */
@@ -338,22 +339,34 @@ private class CameraSight(
     }
 
     private fun end(reason: String) {
-        if (!isClosed) {
-            close()
-            onEnd(reason)
+        main.post {
+            if (!isClosed) {
+                close()
+                onEnd(reason)
+            }
         }
     }
 
+    /** On the main thread, once is enough. */
     fun close() {
         if (isClosed) {
             return
         }
 
         isClosed = true
+        worker.post {
+            if (!isOpening) {
+                giveBack()
+            }
+        }
+    }
+
+    /** The last that the worker does. */
+    private fun giveBack() {
         camera?.close()
-        screen?.release()
-        // Somebody may still read one of its pictures there.
-        worker.post { pictures?.close() }
+        pictures?.close()
+        // Not before: the camera would still write into it.
+        main.post { screen?.release() }
         thread.quitSafely()
     }
 }

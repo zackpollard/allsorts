@@ -128,6 +128,31 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('waits until the page stands still', (tester) async {
+      final ctx = await GuestContext.withGuests(tester);
+      unawaited(Navigator.of(ctx.home).push(screenRoute<void>(const ApproveDeviceScreen())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(CodeCamera), findsOneWidget);
+      expect(ctx.camera.isOn, isFalse);
+
+      await ctx.settle();
+      expect(ctx.camera.isOn, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('stays off when the page goes back before it stands still', (tester) async {
+      final ctx = await GuestContext.withGuests(tester);
+      unawaited(Navigator.of(ctx.home).push(screenRoute<void>(const ApproveDeviceScreen())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      Navigator.of(ctx.home).pop();
+      await ctx.settle();
+
+      expect(ctx.camera.isOn, isFalse);
+      await ctx.finish();
+    });
+
     testWidgets('goes off when the page is left while it starts', (tester) async {
       final ctx = await GuestContext.withGuests(tester);
       final held = ctx.camera.held = Completer();
