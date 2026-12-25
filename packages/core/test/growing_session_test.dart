@@ -719,6 +719,7 @@ void main() {
       await sut.prepare(start: at(30));
 
       await sut.seek(at(50));
+      expect((sut.position, await sut.getPosition()), (at(50), at(50)));
       await sut.play();
 
       expect(ctx.player.current.log, ['prepare', 'play', 'seek 50']);

@@ -266,6 +266,117 @@ void main() {
     });
   });
 
+  group('paused before it ever played', () {
+    /// Opens [item] and pauses it before it is there.
+    Future<TestContext> openPaused(BaseItemDto item, {Duration? to}) async {
+      final ctx = newContext(capabilities: _seekingCapabilities);
+      ctx.player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(item));
+      await ctx.settle();
+      await ctx.sut.pause();
+      if (to != null) {
+        await ctx.sut.seekTo(to);
+      }
+      ctx.player.holdPrepare!.complete();
+      await ctx.settle();
+      await ctx.advance(at(1));
+      await ctx.advance(at(1));
+      expect(ctx.phase, PlaybackPhase.paused);
+      return ctx;
+    }
+
+    Iterable<String> findSeeks(TestContext ctx) => ctx.player.current.log.where((entry) => entry.startsWith('seek'));
+
+    test('shows where a channel will go on, and skips from there', () async {
+      final ctx = await openPaused(_channel);
+
+      await ctx.sut.seekTo(at(60));
+      expect(ctx.sut.position.value, at(60));
+
+      await ctx.sut.seekBy(at(10));
+      expect(ctx.sut.position.value, at(70));
+      await ctx.settle();
+      expect(ctx.bodies('/Sessions/Playing/Progress').last, containsPair('PositionTicks', at(70).inMicroseconds * 10));
+
+      await ctx.sut.play();
+      expect(findSeeks(ctx), ['seek 70']);
+    });
+
+    test('shows how close to live it will go on', () async {
+      final ctx = await openPaused(_channel);
+
+      await ctx.sut.catchUp();
+      expect(ctx.sut.position.value, at(108));
+
+      await ctx.sut.play();
+      expect(findSeeks(ctx), ['seek 108']);
+    });
+
+    test('shows no place that a recording does not have, for a jump made while it opened', () async {
+      final ctx = await openPaused(_recording, to: at(9999));
+
+      expect(ctx.sut.position.value, at(108));
+      await ctx.sut.play();
+      expect(findSeeks(ctx), ['seek 108']);
+    });
+
+    test('skips from where it goes on, also while the player is still on its way there', () async {
+      final ctx = await openPaused(_channel);
+      await ctx.sut.seekTo(at(60));
+      final way = ctx.player.current.holdSeek = Completer();
+      final playing = ctx.sut.play();
+      await ctx.settle();
+      ctx.player.current.position = at(2);
+
+      await ctx.sut.tick();
+      expect(ctx.sut.position.value, at(60));
+
+      final jump = ctx.sut.seekBy(at(10));
+      way.complete();
+      await (playing, jump).wait;
+      await ctx.sut.tick();
+
+      expect(findSeeks(ctx), ['seek 60', 'seek 70']);
+      expect(ctx.sut.position.value, at(70));
+    });
+
+    test('shows where it really is when the player never gets there', () async {
+      final timers = HeldTimers();
+      await timers.run(() async {
+        final ctx = await openPaused(_channel);
+        await ctx.sut.seekTo(at(60));
+        await ctx.advance(growingNewsSpan);
+        ctx.player.current.canSeek = false;
+        final playing = ctx.sut.play();
+        await ctx.settle();
+        await timers.elapse(growingSecondTryDelay);
+        await playing;
+
+        ctx.player.current.position = at(2);
+        await ctx.sut.tick();
+
+        expect(findSeeks(ctx), ['seek 60', 'seek 60']);
+        expect(ctx.sut.position.value, at(2));
+      });
+    });
+
+    test('shows where a recording will go on in another quality', () async {
+      final ctx = newContext(capabilities: _seekingCapabilities);
+      await ctx.sut.start(_recording);
+      await ctx.advance(at(1));
+      await ctx.sut.seekTo(at(41));
+      await ctx.sut.pause();
+      await ctx.sut.setMaxBitrate(4000000);
+      expect((ctx.player.sessions.length, ctx.sut.position.value), (2, at(41)));
+
+      await ctx.sut.seekTo(at(60));
+      expect(ctx.sut.position.value, at(60));
+
+      await ctx.sut.play();
+      expect(findSeeks(ctx), ['seek 60']);
+    });
+  });
+
   test('stays where someone went while the player did not know the start yet', () async {
     final timers = HeldTimers();
     await timers.run(() async {

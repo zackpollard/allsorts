@@ -83,6 +83,7 @@ class _Context {
 
   Future<void> start() async {
     await session.prepare();
+    await session.play();
     player.current.position = Duration(milliseconds: ((pieceLength * 4 - 5) * 1000).round());
     // The first look has the list read, and the next one knows what it says.
     await measure();

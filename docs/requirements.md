@@ -69,7 +69,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - The time line covers the whole programme and marks how much has been recorded, which keeps growing. Right after opening, the server is still handing over what it recorded before, for up to half a minute. The line has its full length from the start all the same.
 - A player that refuses to go to the beginning is asked once more. If that does not work either, the client says so, because the video then plays from somewhere near live. The same goes for a place that someone left the recording at.
 - "Go to live" gets there during that half minute too. It goes as far as it can at once, and on to live when the rest is there.
-- Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions.
+- Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions. A video that was paused while it opened, or paused and then opened again in another quality, goes on from where someone skipped to, and the clock shows that place until it plays there.
 - Scrubbing to the end of that part, or choosing "go to live", shows what is being broadcast now.
 - A player needs some of the video ahead of it, so a jump ends a few seconds before the end of what there is. The clock and the mark show that place at once, and never one further on that they then fall back from. When more has come by then than was certain, the jump ends that much closer to live, and they move on with it. Someone who is closer to the end already stays there.
 - In the first seconds of a channel there is no closer place yet. Then the picture stays where it is, and the clock says so.
@@ -78,7 +78,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Under a finger the same line can be pulled from the beginning to live, and says in words how far behind that is. Someone who is behind when the programme ends stays where they are, and what was the way to live is gone (PHN-18).
 - Leaving early does not mark it as watched. Playing on to its end does.
 
-**Check:** start a recording, wait two minutes, then open it. It begins at 0:00. Scrub to the middle, back to the start, and to live, where the clock goes on from what the mark said. Pause for a minute and carry on. Watch past the moment the recording ends. Leave another one early and see that it is still unwatched. Record the same film once more, and open that one from the start as well.
+**Check:** start a recording, wait two minutes, then open it. It begins at 0:00. Scrub to the middle, back to the start, and to live, where the clock goes on from what the mark said. Pause for a minute and carry on. Pause, choose another quality, skip ahead three times and carry on: the clock counts every skip, and the picture goes on from there. Watch past the moment the recording ends. Leave another one early and see that it is still unwatched. Record the same film once more, and open that one from the start as well.
 
 ### LTV-3: pause and rewind a channel
 

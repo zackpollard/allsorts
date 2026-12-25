@@ -60,8 +60,9 @@ class GrowingSession implements PlayerSession {
   Duration _base = Duration.zero;
   Duration _origin = Duration.zero;
 
-  /// Where the last jump led, or where the player has been seen since.
-  Duration get position => _position;
+  /// Where the last jump led, or where the player has been seen since. Until it has begun, where it is to begin.
+  Duration get position => _beginning ?? _position;
+  Duration? get _beginning => _start ?? _jump.start;
   Duration _position = Duration.zero;
   var _jump = _Jump();
 
@@ -113,9 +114,9 @@ class GrowingSession implements PlayerSession {
     return _reach = _longest(_reach, list.length + grown);
   }
 
-  /// Whether [seek] gets as close to live as there is by the time that it goes there, however far on it is sent. Once
-  /// the end is known there is nothing to find out.
-  bool get findsLive => canPlayerSeek && !isComplete;
+  /// Whether [seek] gets as close to live as there is by the time that it goes there, however far on it is sent. Before
+  /// it plays, it only notes the place, and once the end is known there is nothing to find out.
+  bool get findsLive => canPlayerSeek && _start == null && !isComplete;
 
   /// How far ahead a jump gets, going by the pieces that must have come since the last look at the list. Never further
   /// than it then does, as long as they do come. Null until the server has said what there is.
@@ -234,7 +235,7 @@ class GrowingSession implements PlayerSession {
     await _inner?.play();
     if (_start case final Duration start) {
       _start = null;
-      final jump = _beginJump();
+      final jump = _beginJump()..start = start;
       final askedAt = _now();
       var isThere = await _goToStart(start, jump);
       // One that thought about it for so long had its chance.
@@ -242,6 +243,7 @@ class GrowingSession implements PlayerSession {
         await Future<void>.delayed(growingSecondTryDelay);
         isThere = await _goToStart(start, jump);
       }
+      jump.start = null;
       // Of a channel that was just opened, any place near live will do.
       _hasMissedStart = !isThere && !jump.isGivenUp && (_isPlaceWanted || start > Duration.zero);
     }
@@ -269,7 +271,8 @@ class GrowingSession implements PlayerSession {
   @override
   Future<void> seek(Duration position) async {
     if (_start != null) {
-      _start = position;
+      final last = farthest;
+      _start = last != null && position > last ? last : position;
       return;
     }
 
@@ -389,6 +392,10 @@ class GrowingSession implements PlayerSession {
 
   @override
   Future<Duration> getPosition() async {
+    if (_beginning case final Duration beginning) {
+      return beginning;
+    }
+
     final base = _base;
     final reported = await _requireInner().getPosition() - _origin;
     return _position = base + _longest(reported, Duration.zero);
@@ -576,5 +583,7 @@ class GrowingSession implements PlayerSession {
 
 /// One jump of a player that jumps by itself.
 class _Jump {
+  /// Where the player is to begin, as long as it is on its way there.
+  Duration? start;
   bool isGivenUp = false;
 }
