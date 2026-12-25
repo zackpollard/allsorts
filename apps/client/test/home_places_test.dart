@@ -89,6 +89,17 @@ void main() {
       }
     });
 
+    testWidgets('are said above a page by a bar at its foot, and beside it by one down its side', (tester) async {
+      for (final (size, names) in [(_phone, 2), (_lying, 1)]) {
+        final ctx = await open(tester, phone: size, views: [_films, _music]);
+        await tap(ctx, place('Music'));
+
+        expect(find.text('Music'), findsNWidgets(names));
+        expect(tester.getRect(find.byType(ButtonRow).first).top, names == 1 ? lessThan(20) : greaterThan(60));
+        await ctx.finish();
+      }
+    });
+
     testWidgets('stand in a line at the top of a tablet, a wide window and a TV, all of them', (tester) async {
       for (final (phone, window) in [(_tablet, null), (null, const Size(1280, 800)), (null, null)]) {
         final ctx = TestContext(tester, _having([_films, _tv]));

@@ -13,7 +13,7 @@ enum RoomStep { narrow, middle, wide }
 /// zoom level are all the same to a page. A TV always has all the room there is, and the sizes in [Sizes].
 @immutable
 class Room {
-  const Room({this.step = RoomStep.wide, this.isLow = false, this.hasColumn = false});
+  const Room({this.step = RoomStep.wide, this.isLow = false, this.hasColumn = false, this.isBesidePlaces = false});
 
   /// Of a [canvas], in its units. Part of a unit is nothing but the arithmetic of a zoom level.
   factory Room.on(Size canvas) => Room(
@@ -38,6 +38,12 @@ class Room {
 
   /// Whether the way back stands in a [column] beside a page that is low, which still leaves that enough.
   final bool hasColumn;
+
+  /// Whether the places of the app stand beside the page, so that nothing is above it. See [besidePlaces].
+  final bool isBesidePlaces;
+
+  /// The same for a page of the first screen where that is low.
+  Room get besidePlaces => Room(step: step, isLow: isLow, hasColumn: hasColumn, isBesidePlaces: true);
 
   bool get isNarrow => step == RoomStep.narrow;
 
@@ -78,7 +84,11 @@ class Room {
   double get barTop => isAmple ? 24 : lineTop + 3;
 
   /// See [Sizes.topBar].
-  double get topBar => isAmple ? Sizes.topBar : lineTop + Sizes.corner + 8;
+  double get topBar => switch (this) {
+    _ when isAmple => Sizes.topBar,
+    _ when isBesidePlaces => lineTop,
+    _ => lineTop + Sizes.corner + 8,
+  };
 
   double get cardGap => isTight ? 12 : Sizes.cardGap;
 
@@ -134,10 +144,14 @@ class Room {
 
   @override
   bool operator ==(Object other) =>
-      other is Room && other.step == step && other.isLow == isLow && other.hasColumn == hasColumn;
+      other is Room &&
+      other.step == step &&
+      other.isLow == isLow &&
+      other.hasColumn == hasColumn &&
+      other.isBesidePlaces == isBesidePlaces;
 
   @override
-  int get hashCode => Object.hash(step, isLow, hasColumn);
+  int get hashCode => Object.hash(step, isLow, hasColumn, isBesidePlaces);
 }
 
 /// One column in the middle of a page. It is no wider than reads well, and keeps clear of the sides where there is less.

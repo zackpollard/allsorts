@@ -472,7 +472,12 @@ class _TabsState extends State<_Tabs> {
   Widget _buildPage(_Tab tab) {
     final page = _pageOf(tab);
     final content = page.contentOf(tab);
-    final named = _hasBar && tab.hasName ? UnderTitle(tab.label, child: content) : content;
+    final named = switch (Room.of(context)) {
+      _ when !_hasBar => content,
+      // Its name stands beside it.
+      final Room room when room.isLow && _barTabs.contains(tab) => RoomScope(room: room.besidePlaces, child: content),
+      _ => tab.hasName ? UnderTitle(tab.label, child: content) : content,
+    };
     return _platform.isNear
         ? UnderTop(key: page.scroll, onChange: (isScrolled) => page.isScrolled.value = isScrolled, child: named)
         : named;
