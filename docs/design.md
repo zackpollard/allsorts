@@ -1179,11 +1179,28 @@ A round in a virtual Windows 11 (Enterprise, build 26100) followed on 25 Decembe
 | The title bar with the light and the dark theme, with and without an accent colour | In the colour of the page |
 | All tests of the client, and `test/players` | 3398 passed and 27 failed, through the time zone of the machine, how Windows writes paths, and what only other systems have. No fault of the app was behind them, and the 27 pass or are left out since. All 33 promises of the player were kept |
 
-Not yet checked on Windows: everything of the two tables on a real PC, and above all HDR on a screen that has it, 4K, what the graphics chip decodes, pictures left out, the load of processor and graphics chip, the way to a screen of another scale or on another graphics chip, a stream or recording of the window by other programs, and a graphics driver that starts anew; the place of a film when the PC sleeps or shuts down; real sleep and a real end of the session; screens of different scales side by side; a precise touchpad; an input method; the warnings of Windows on a downloaded file, which are the ones of Microsoft's own help.
+A second round in the same Windows 11, on the same day, was about getting the app onto a computer and what is around it.
 
-Not yet checked on Windows 11 alone: its other ways to arrange windows, the round corners of a window, which it leaves out without a graphics chip, and Smart App Control, which the installer meets too.
+| Check | Result |
+| --- | --- |
+| The installer, by someone without the rights of an administrator whose name has an umlaut and a space | No question for an administrator. Two presses, and the app starts from the start menu |
+| A newer version over one that is closed, and over one that plays a film | Old files are gone. For the open one Setup has one page more, on which it closes the app. The place of the film is kept, and the new one opens in front, signed in |
+| Removing it during a film | With No the film goes on. Removed together with its settings, nothing of ours is left. With those kept, everybody is signed in once it is installed again |
+| The zip, in a folder with a space and an umlaut, and in one that may only be read | Runs, and writes nothing there |
+| What Edge and Windows say about a file that nobody knows, with a small program made for this rather than ours | Edge wants two confirmations for an installer and none for a zip. Windows asks once ("Windows protected your PC"), for what is in the zip only the first time |
+| Signing out, twice in a film and once without | The app is gone after 0.9 seconds. The place is right to a tenth of a second |
+| Shutting down in a film | 10 seconds in all, and the app holds up nothing. The place is kept |
+| Pulling the plug in a film | The server has a place 5 seconds earlier, because it is told one every 10. Sign-ins and settings are whole |
+| Sleep, by hibernating, in a film | The film waits at its place in the same window. Its picture was missing until Play, and is there since that was mended |
+| Another scale (100, 125, 150 and 175 %) and another size of the screen during a film, in the window and in full screen | Right, and the window has its old place again after it |
+| Two screens at 100 and 150 %: a window dragged over and back three times, and the second screen gone, also with the film over all of it | The same size each time. It is in sight on the first screen then |
+| A pretended newer version | Home offers it, and the button opens its page in the browser |
+| Searching for servers with two network cards, where Windows likes the other one best | None of 3 searches found any, and all 3 did since that was mended. Windows asked nothing about its firewall and made no rule, and an answer comes in even with a rule against the app |
+| The driver of the screen started anew, in a film, on a page, in full screen, put away, and behind another window | The window was dead for good. Since that was mended the app is back at the same place a few seconds later, with the film paused. Closed meanwhile, it stays closed |
 
-**The search for servers at home** never ran on Windows either, because development versions leave it out. A real one starts it on the first page that a new person sees. Two things are open. Windows may ask about its firewall then, which someone without the rights of an administrator cannot allow. And as far as we know, it sends a question to everybody only through one of its network adapters, so a PC with a VPN or virtual machines may miss the servers at home. If it does, the question has to go to the broadcast address of each adapter.
+Not yet checked on Windows: everything of the last three tables on a real PC, and above all HDR on a screen that has it, 4K, what the graphics chip decodes, pictures left out, the load of processor and graphics chip, a screen on another graphics chip, a stream or recording of the window by other programs, and a driver of a real graphics chip that is updated or crashes; ordinary sleep, which the virtual one does not wake up from; a precise touchpad; an input method; the warnings of Windows and Edge about our own files, and those of other browsers.
+
+Not yet checked on Windows 11 alone: its other ways to arrange windows, the round corners of a window, which it leaves out without a graphics chip, and Smart App Control, which the installer meets too. Switched on in the virtual one, that let everything through.
 
 ## Releases
 
