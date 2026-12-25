@@ -47,6 +47,12 @@ class VideoServer {
   /// Whether it has nothing any more for whoever asks from now on.
   bool isEmpty = false;
 
+  /// How many bytes a second the line carries, for all requests together. Null is as many as there are.
+  int? pace;
+
+  /// When everything that was sent so far is through a slow line.
+  DateTime _free = DateTime(0);
+
   Uri find(String name) => Uri(scheme: scheme, host: _server.address.host, port: _server.port, path: name);
 
   Future<void> close() => _server.close(force: true);
@@ -72,7 +78,8 @@ class VideoServer {
     final from = range == null ? 0 : int.parse(range[1]!);
     final (length, half) = (file.lengthSync(), file.lengthSync() ~/ 2);
     final end = min(length, (int.tryParse(range?[2] ?? '') ?? length) + 1);
-    if (name == cut && from == half) {
+    // What is in an MKV is said at its end, and a player may look there first.
+    if (name == cut && (kind.single == 'mkv' ? from == half : from >= half)) {
       return _refuse(request);
     }
 
@@ -87,8 +94,18 @@ class VideoServer {
       return _sendPart(response, file.readAsBytesSync().sublist(from, half), isLast: name == stalled);
     }
 
-    await response.addStream(file.openRead(from, end));
+    await response.addStream(file.openRead(from, end).asyncMap(_wait));
     return response.close();
+  }
+
+  Future<List<int>> _wait(List<int> part) async {
+    if (pace case final pace?) {
+      final now = DateTime.now();
+      final time = Duration(microseconds: part.length * Duration.microsecondsPerSecond ~/ pace);
+      _free = (_free.isAfter(now) ? _free : now).add(time);
+      await Future<void>.delayed(_free.difference(now));
+    }
+    return part;
   }
 
   Future<void> _refuse(HttpRequest request) {

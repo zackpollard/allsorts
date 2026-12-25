@@ -125,7 +125,10 @@ final class Video {
 
   private func observe() {
     observations = [
-      item.observe(\.status) { [unowned self] _, _ in settle() },
+      item.observe(\.status) { [unowned self] _, _ in
+        settle()
+        askForPicture()
+      },
       item.observe(\.tracks) { [unowned self] _, _ in settle() },
       item.observe(\.presentationSize) { [unowned self] item, _ in tellSize(item.presentationSize) },
       item.observe(\.isPlaybackBufferEmpty) { [unowned self] item, _ in
@@ -163,6 +166,7 @@ final class Video {
   func pause() {
     isWanted = false
     player.pause()
+    askForPicture()
   }
 
   func seek(to milliseconds: Int, _ answer: @escaping Answer) {
@@ -179,6 +183,16 @@ final class Video {
       guard let self, number == jumpCount else { return }
 
       takeJumps().forEach { $0(nil) }
+    }
+    askForPicture()
+  }
+
+  /// For whoever waits for a picture. While it rests, AVPlayer first gathers a minute of a video before it shows any of
+  /// it, however long that takes. Asked before it is ready, it ends the app.
+  private func askForPicture() {
+    let isAwaited = layer != nil && (preparing != nil || !jumps.isEmpty)
+    if isAwaited, item.status == .readyToPlay, player.status == .readyToPlay, player.rate == 0 {
+      player.preroll(atRate: 1, completionHandler: nil)
     }
   }
 
@@ -237,6 +251,7 @@ final class Video {
     }
 
     item.cancelPendingSeeks()
+    player.cancelPendingPrerolls()
     item.asset.cancelLoading()
     (player as? AVQueuePlayer)?.removeAllItems()
     player.replaceCurrentItem(with: nil)

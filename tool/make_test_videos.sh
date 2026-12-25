@@ -33,6 +33,8 @@ if [ "$kind" = mp4 ]; then
   # Of this one Apple's player says nothing at all, and of the picture here it says that it could decode it.
   make -i film.mp4 -t 5 -map 0:v -map 0:a:0 -c:v copy -c:a libmp3lame undeclared.mp4
   make -i short.mp4 -map 0:v -map 0:a:0 -c:v libx264 -preset ultrafast -pix_fmt yuv420p10le -c:a copy dark.mp4
+  # More than any player gathers beforehand, with a whole picture every 20 seconds. What is in it is said at its end.
+  make -stream_loop 9 -i film.mp4 -map 0 "${x264[@]}" -g 500 -c:a copy long.mp4
 fi
 # Sound that Android's player does not know in such a file. It leaves that out without a word.
 make -i "short.$kind" -map 0:v -map 0:a:0 "${x264[@]}" -c:a mp2 left-out.avi
