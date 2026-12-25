@@ -93,7 +93,11 @@ class ControlsLink {
         _playback.volume,
       ])
         change.listen((_) => _followSoon()),
-      if (_controls.showsOthers) _devices.followCurrent(_followSoon),
+      if (_controls.showsOthers) ...[
+        _devices.followCurrent(_followSoon),
+        for (final change in <Observable<Object?>>[_devices.coming, _devices.isPocketed])
+          change.listen((_) => _followSoon()),
+      ],
     ];
     _follow();
   }
@@ -145,6 +149,10 @@ class ControlsLink {
   NowPlaying? _look() {
     if (_other case final RemotePlayer remote) {
       return _lookAt(remote);
+    }
+
+    if (_announce() case final NowPlaying announced) {
+      return announced;
     }
 
     final item = _player.state.value.item;
@@ -209,6 +217,24 @@ class ControlsLink {
       repeat: remote.repeat,
       isElsewhere: true,
       loudness: remote.loudness,
+    );
+  }
+
+  /// What is on its way to a device, once nobody sees the app. Whoever has nothing to show in that moment may be put to
+  /// sleep, and is let show nothing later. Music that plays here until then has a place of its own.
+  NowPlaying? _announce() {
+    final item = _devices.isPocketed.value && (_player.isIdle || _player.hasVideo) ? _devices.comingItem : null;
+    if (item == null) {
+      return null;
+    }
+
+    return NowPlaying(
+      title: _describe(item, id: '${item.id} 0', length: item.runtime, device: _devices.coming.value!.device.name),
+      status: PlayingStatus.waiting,
+      position: item.id == _player.state.value.item?.id ? _playback.position.value : Duration.zero,
+      skipBack: _profile.skipBackLength,
+      skipForward: _profile.skipForwardLength,
+      isElsewhere: true,
     );
   }
 
@@ -304,13 +330,19 @@ class ControlsLink {
       ControlVolume() || ControlVolumeStep() || ControlMute() => !shown.isElsewhere || shown.loudness != null,
     };
     if (isOffered && shown.isElsewhere) {
-      unawaited(_other?.answer(request));
+      unawaited(_other?.answer(request) ?? _callOff(request));
     } else if (isOffered) {
       unawaited(
         _entrance.press(request is ControlSpeed ? ControlSpeed(_findNearest(request.speed, shown.speeds)) : request),
       );
     }
   }
+
+  /// What is only on its way there cannot do more than stay away.
+  Future<void> _callOff(ControlRequest request) async => switch (request) {
+    ControlPress(button: ControlButton.stop || ControlButton.pause || ControlButton.playPause) => _devices.release(),
+    _ => null,
+  };
 
   double _findNearest(double speed, List<double> speeds) =>
       speeds.reduce((a, b) => (a - speed).abs() <= (b - speed).abs() ? a : b);

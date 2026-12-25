@@ -18,6 +18,7 @@ import 'cast_context.dart';
 import 'fingers.dart';
 import 'harness.dart';
 import 'live_tv_server.dart';
+import 'music_server.dart';
 import 'other_device.dart';
 
 const _phone = Size(390, 844);
@@ -756,6 +757,90 @@ void main() {
       expect(controlsOf(ctx).shown, isNull);
       expect(ctx.device.lines, 0);
       expect(ctx.socket.isOpen, isFalse);
+      await ctx.finish();
+    });
+
+    for (final (what, film, open) in [
+      ('what plays here', 1, openList),
+      ('something else', 2, (CastContext ctx) => openListFor(ctx, 1)),
+      ('something with nothing on here', null, (CastContext ctx) => openListFor(ctx, 1)),
+    ]) {
+      testWidgets('$what goes there also when the phone is put away at once', (tester) async {
+        final ctx = await newShown(tester);
+        film == null ? null : await ctx.play(newFilm(film), from: const Duration(minutes: 5));
+        await open(ctx);
+        await choose(ctx, wait: const Duration(milliseconds: 100));
+        expect(ctx.playing, isNull);
+
+        hideApp(tester);
+        await ctx.settle(const Duration(milliseconds: 100));
+        final early = controlsOf(ctx).shown!;
+        expect((early.title.name, early.title.detail, early.isElsewhere), ('Film 1', 'Den', true));
+        expect(early.status, PlayingStatus.waiting);
+        expect(early.position, film == 1 ? const Duration(minutes: 5) : Duration.zero);
+        expect(ctx.session.player.isMoving, isFalse);
+        await ctx.settle(connected);
+        await ctx.leave();
+
+        expect((ctx.playing, ctx.device.lines), ('m1', 1));
+        final shown = controlsOf(ctx).shown!;
+        expect((shown.title.name, shown.isElsewhere, shown.status), ('Film 1', true, PlayingStatus.playing));
+        expect(ctx.session.player.isIdle, isTrue);
+        controlsOf(ctx).press(const ControlPress(ControlButton.pause));
+        await ctx.settle();
+        expect(ctx.session.devices.current.value!.isPlaying, isFalse);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('music goes on here until it is there, and is shown as that', (tester) async {
+      final ctx = await newShown(tester, answers: MusicServer().all());
+      await ctx.playSongs(2);
+      await openList(ctx);
+      await choose(ctx, wait: const Duration(milliseconds: 100));
+      hideApp(tester);
+      await ctx.settle(const Duration(milliseconds: 100));
+      expect((controlsOf(ctx).shown!.title.name, controlsOf(ctx).shown!.isElsewhere), ('Song 1', false));
+      expect(ctx.session.player.isMoving, isTrue);
+
+      await ctx.settle(connected);
+
+      expect((controlsOf(ctx).shown!.title.name, controlsOf(ctx).shown!.isElsewhere), ('Song 1', true));
+      expect(ctx.session.player.isIdle, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('a film on its way there can be called off from the lock screen', (tester) async {
+      final ctx = await newShown(tester);
+      await ctx.play(newFilm(1), from: const Duration(minutes: 5));
+      await openList(ctx);
+      await choose(ctx, wait: const Duration(milliseconds: 100));
+      hideApp(tester);
+      await ctx.settle(const Duration(milliseconds: 100));
+
+      controlsOf(ctx).press(const ControlPress(ControlButton.pause));
+      await ctx.settle(connected);
+      await ctx.leave();
+
+      expect((ctx.device.page, controlsOf(ctx).shown, ctx.socket.isOpen), (null, null, false));
+      expect(ctx.session.player.state.value.item?.id, 'm1');
+      await ctx.finish();
+    });
+
+    testWidgets('the phone keeps nothing for a device that does not answer', (tester) async {
+      final ctx = await newShown(tester);
+      ctx.device.isStuck = true;
+      await openListFor(ctx, 1);
+      await tap(ctx, row('Den'), wait: const Duration(milliseconds: 300));
+      hideApp(tester);
+      await ctx.settle();
+      expect(controlsOf(ctx).shown, isNotNull);
+
+      await ctx.settle(const Duration(seconds: 12));
+      await ctx.leave();
+
+      expect((controlsOf(ctx).shown, ctx.socket.isOpen), (null, false));
+      ctx.device.isStuck = false;
       await ctx.finish();
     });
 

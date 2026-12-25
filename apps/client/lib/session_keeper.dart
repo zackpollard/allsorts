@@ -58,7 +58,10 @@ class SessionKeeper {
         _stayAwake();
       }),
       _player.playback.interruption.listen((_) => _waitForMusic()),
-      if (_showsOthers) _session.devices.followCurrent(_onOther),
+      if (_showsOthers) ...[
+        _session.devices.followCurrent(_onOther),
+        _session.devices.coming.listen((_) => _onOther()),
+      ],
       if (_platform.car?.state case final Observable<CarState> car) car.listen(_onCar),
       _session.events.gaps.listen((_) => _onChange(const LibraryChange.anything())),
       _session.events.isConnected.listen((isConnected) => isConnected ? _onConnected() : null),
@@ -107,20 +110,26 @@ class SessionKeeper {
   /// right, so the line to it stays, out of sight as well.
   RemotePlayer? get _other => _showsOthers ? _session.devices.playing : null;
 
+  /// The same, or what is on its way to one.
+  bool get _hasOther => _other != null || _showsOthers && _session.devices.comingItem != null;
+
   bool get _goesOn => switch (_platform.whileHidden) {
     WhileHidden.nothing => false,
-    WhileHidden.music => !_player.isIdle && !_player.hasVideo || _other != null,
+    WhileHidden.music => !_player.isIdle && !_player.hasVideo || _hasOther,
     WhileHidden.everything => true,
   };
 
   /// Nobody can see the app any longer.
   void hide() {
-    _session.devices.hide(isShown: _other != null);
+    _session.devices.hide(isShown: _hasOther);
     if (_platform.whileHidden != WhileHidden.everything) {
       _player.leave();
     }
     if (!_goesOn) {
       unawaited(suspend());
+    } else if (_platform.whileHidden == WhileHidden.music && _player.hasVideo) {
+      // It is on its way to another device, and goes on there or not at all.
+      unawaited(_player.suspend());
     }
     _waitForMusic();
   }
@@ -232,7 +241,8 @@ class SessionKeeper {
     }
   }
 
-  /// Something changed on the other device. With nothing on there any more, nobody out there needs a line to it.
+  /// Something changed on the other device, or on the way to it. With nothing on there any more, nobody out there needs a
+  /// line to it.
   void _onOther() {
     _waitForMusic();
     if (!_isSeen() && !_isLeaving && !_goesOn) {
