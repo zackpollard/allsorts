@@ -426,10 +426,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _onScrub(Duration? target) {
     final isScrubbing = target != null;
-    if (isScrubbing != _isScrubbing) {
+    // The line shows where a pull on the picture leads. Taps have a sign for that.
+    final hasControls = _hasControls || _scrubber.isHeld && _stage.form == ControlsForm.over;
+    if (isScrubbing != _isScrubbing || hasControls != _hasControls) {
       _isScrubbing = isScrubbing;
-      // The line shows where a pull on the picture leads.
-      _hasControls = _hasControls || isScrubbing && _stage.form == ControlsForm.over;
+      _hasControls = hasControls;
       _refresh();
       _hideSoon();
     }

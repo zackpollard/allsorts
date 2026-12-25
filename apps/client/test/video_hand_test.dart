@@ -104,6 +104,21 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('leave the picture as free as it was', (tester) async {
+      final ctx = await watch(tester);
+      await hideControls(ctx);
+
+      await tap(ctx, at(ctx, 0.9), times: 2);
+      await ctx.settle(const Duration(milliseconds: 400));
+
+      expect(sum(ctx), const Duration(seconds: 30));
+      expect(find.byType(BackArrow), findsNothing);
+      await ctx.settle(const Duration(seconds: 1));
+      expect(did(ctx, 'seek'), ['seek 330']);
+      expect(find.byType(BackArrow), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('at the left go back, and leave the controls there that were there', (tester) async {
       final ctx = await watch(tester);
       expect(hasControls(ctx), isTrue);
