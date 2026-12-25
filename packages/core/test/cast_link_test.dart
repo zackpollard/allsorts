@@ -525,6 +525,41 @@ void main() {
       });
     }
 
+    for (final (what, endLoading) in <(String, Future<void> Function(CastContext ctx))>[
+      ('did not come', (ctx) => ctx.time.pass(second * 40)),
+      ('was stopped with the remote of the TV', (ctx) => ctx.page.press('Stop')),
+    ]) {
+      for (final millis in [100, 600, 1200]) {
+        check('shows the next film uncovered $millis ms after one that $what', (ctx) async {
+          await ctx.cast();
+          ctx.page.takes = (_) => what == 'did not come' ? minute : second * 5;
+          await ctx.play(['e1'], from: minute * 5, wait: second * 2);
+          await endLoading(ctx);
+          while (ctx.last!.trouble != CastTrouble.gaveUp) {
+            await ctx.time.pass(const Duration(milliseconds: 10));
+          }
+          ctx.page.takes = (_) => second;
+
+          await ctx.time.pass(Duration(milliseconds: millis));
+          await ctx.play(['b'], wait: second * 8);
+
+          expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+          expect(ctx.page.isCovered, isFalse);
+        });
+      }
+    }
+
+    check('gets the next film at once when the one that did not come is long over', (ctx) async {
+      await ctx.cast();
+      ctx.page.takes = (_) => minute;
+      await ctx.play(['e1'], wait: second * 50);
+      expect(ctx.last!.trouble, CastTrouble.gaveUp);
+
+      await ctx.play(['b'], wait: const Duration(milliseconds: 100));
+
+      expect(ctx.told, ['PlayNow', 'PlayNow']);
+    });
+
     for (final (what, answer) in <(String, Object)>[
       ('says nothing', Completer<Object?>()),
       ('is busy', const ServerUnreachable('busy')),
@@ -1314,9 +1349,11 @@ void main() {
       expect(ctx.ended, ['cast-token-1']);
 
       await ctx.cast();
-      await ctx.play(['a']);
-      expect(ctx.page.itemId, 'a');
+      await ctx.play(['a'], wait: const Duration(milliseconds: 1500));
       expect(ctx.told, ['PlayNow', 'PlayNow']);
+      await ctx.time.pass(second * 3);
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.page.isCovered, isFalse);
       hangUp();
     });
 

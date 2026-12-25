@@ -120,8 +120,9 @@ class CastLink implements RemoteLink {
   Duration _placedAt = Duration.zero;
   Duration _cameAt = Duration.zero;
 
-  /// What ended last, when, and since when it was there. Without an ID it was not ours.
-  ({String? itemId, Duration cameAt, Duration at})? _over;
+  /// What ended last, when, and from when on it means something that the server does not list it. Without an ID it was
+  /// not ours.
+  ({String? itemId, Duration at, Duration listedBy})? _over;
 
   /// The last one that the page began, by [CastPlaying.session].
   int? _begun;
@@ -308,7 +309,7 @@ class CastLink implements RemoteLink {
       _spokeAt = now;
     }
     if (_playing.phase == CastPhase.idle && phase != CastPhase.idle) {
-      _over = place == null ? null : (itemId: _isOurs ? _playing.itemId : null, cameAt: _cameAt, at: now);
+      _over = (itemId: _isOurs ? _playing.itemId : null, at: now, listedBy: _findListedBy(now));
     }
     if (_playing.isPlaceNew && (place == null || _playing.session != session)) {
       _onCame(hasLoaded: phase == CastPhase.loading);
@@ -320,6 +321,16 @@ class CastLink implements RemoteLink {
     _follow();
     _heard.add(null);
     _tell();
+  }
+
+  /// From when on the server lists what has ended [at] for as long as it has not answered the stop of that.
+  Duration _findListedBy(Duration at) {
+    if (_playing.place != null && _isOurs) {
+      return _cameAt + castSettle;
+    }
+
+    // It may never hear of a film that did not come, and the end of what it converts for that takes as long.
+    return at + (_playing.place == null && _playing.conversion != null ? castStopLimit : castSettle);
   }
 
   /// The first of what is on is there.
@@ -623,9 +634,8 @@ class CastLink implements RemoteLink {
   /// With nothing left to play the page shows that it is ready as soon as the server has answered its stop. It does not
   /// look whether the next film is on by then, and would cover that.
   Future<void> _settle() async {
-    if (_over case (:final itemId, :final cameAt, :final at)) {
-      // The server does not tell us what others play, and has to hear of what has just begun.
-      await _pause((itemId == null ? at : cameAt) + castSettle - _steady());
+    if (_over case (:final itemId, :final at, :final listedBy)) {
+      await _pause(listedBy - _steady());
       final until = at + castStopLimit;
       if (itemId != null && !await _awaitReport(itemId, until: until)) {
         await _pause(until - _steady());

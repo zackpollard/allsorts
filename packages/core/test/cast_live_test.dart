@@ -265,6 +265,22 @@ void main() => withServer('cast-page', (find) {
     expect(await findPlace(next), minute * 5);
   });
 
+  test('a film that did not come is in sight when it is chosen again', () async {
+    final film = films.first;
+    await keepState(film);
+    final remote = control(await cast());
+    final page = device.page! as PretendedJellyfinPage..takes = (_) => second * 3;
+    await remote.play([film], start: 0, from: minute * 4);
+    await until('it loads', () => page.isLoading);
+    await page.press('Stop');
+    await until('it is over', () => sut.news.value?.trouble == CastTrouble.gaveUp);
+
+    await remote.play([film], start: 0, from: minute * 4);
+    await until('it moves', () => remote.position > minute * 4 + second * 3);
+
+    expect(page.isCovered, isFalse);
+  });
+
   test('the end of the last film is one for the server as well', () async {
     final film = films.first;
     await keepState(film);
