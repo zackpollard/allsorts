@@ -1596,6 +1596,30 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 **Check:** with channels 1, 10.1, 10.2 and 11, tap 1 and wait; 1 and 1; 1, 0 and wait; 1, 0 and a tap on the second; 1, 0, point, and see both stay; 2. Type 99, and then a right one. Do it from the list, from the guide and over a channel, on a phone held both ways and on a tablet. Connect a keyboard and type a number without opening the sheet. With TalkBack or VoiceOver on, type 1, wait for ten seconds, and type another 1.
 
+### PHN-23: the page of what plays, under a thumb
+
+- Held upright, everything is in sight at once, on every phone and with the largest texts, because the cover takes what the rest leaves. Below it are the name, who plays it and the heart, then the line with its times, five buttons with pause in white, and as quick things the lyrics, the queue, the sleep timer and "More". The way to other devices is at the top right.
+- On a phone on its side the cover has one half and all the rest the other. A tablet on its side has the page of a TV, with pause in white under a finger.
+- It comes up from below, and pulling it down leaves it. The arrow at the top left points down for that.
+- Lyrics take the place of the cover, which stands small above them. A tap on a line goes there in the song, and they wait while someone reads on (MUS-3). When a song has none, its button says "No lyrics" and stays where it is, so that no other button moves with the next song.
+- An audiobook has buttons that go back and on by the seconds chosen in the settings, and, where it has chapters or several files, those to the one before and after. The name of the chapter stands above the cover. Chapters and speed are quick things. None of the large buttons goes to the start of the whole book by mistake.
+- The strip at the lower edge (PHN-7) says for a book which chapter it is and how much is left of it. It goes with the end of the queue, when the music goes on with another device, and when someone else takes over.
+- When a song cannot be played, the reason stands where its album was.
+
+**Check:** play an album on a phone with little room, such as 360 by 640, and use every button. Do it with the largest texts, with a song with lyrics and one without, and with the phone on its side. Go to a line of the lyrics, scroll ahead, and wait. Pull the page down, open it from the strip. Listen to a book with chapters: go back 30 seconds and one chapter, and look at the strip. Send the music to another device and take it back.
+
+### PHN-24: the queue under a finger
+
+- It is a sheet that is no higher than its songs need, opens at the one that plays, and says how many there are and how long all of it takes. Beside the cover of a tablet on its side it stands as on a TV. The videos that are lined up are the sheet of PHN-18.
+- A song that is pulled by its grip goes to another place, and the others make room. What plays next changes only once it is let go. When another song begins meanwhile, the one under the finger stays there.
+- A song pulled to a side leaves the queue. For seven seconds a word brings it back to where it was, also in the order it has without Shuffle. The song that plays cannot be pulled out.
+- A tap plays a song, and its three dots or holding open its menu.
+- At the foot are Shuffle, Repeat, saving it as a playlist, and clearing it. The song that plays goes on through all of them.
+- In a group (watching together) the group decides. A song that was pulled out comes back until the group has let it go, and no word promises to undo that.
+- With hundreds of songs it opens and scrolls as quickly as with ten.
+
+**Check:** with an album playing, open the queue, pull the last song to the top and one from the middle out, and bring that back. Let a song end while another one is held by its grip. Shuffle, turn that off, repeat, save it as a playlist, and clear it. Do it with 300 songs, and in a group with somebody else.
+
 ### PHN-27: signing in on a phone or a tablet
 
 - Nobody sees any of this at every start: the app opens with whoever used it last (PHN-4). It is there when nobody is signed in, when the server has signed somebody out, and for those who want to be asked who is watching.
@@ -1642,6 +1666,8 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - When the episodes do not come, that is said in their place, with a button to try again. The rest of the page stays.
 - Cast, similar titles and the rest come after the episodes. Nothing of it hides behind a tab.
 - With 600 units or more, a series has its episodes beside each other, as on a TV. Turned to its side, a phone shows the seasons and the row with the episode that was in sight. Turned back, the page is where it was, or at the episode that someone went to meanwhile. A playlist and a season go on from the lines that were in sight as well when their picture moves from above the list to its side or back. A page that is low has its buttons in one line. Where icons are the same, as with genres, their names stay and the line scrolls.
+- An album has its cover beside its name, its buttons below that, and then its songs with their numbers, and all of it scrolls as one. A tap on a song plays from there on (MUS-2), its three dots and holding open its menu, and a tap on the artist leads there. On a tablet on its side the cover and the buttons stay where they are, and the songs with everything after them go up beside those.
+- An artist has their photo beside the name, below that the story and the buttons, and then the first five songs as lines, with a way to all of them.
 - The titles of a collection are part of the page and scroll with it. Someone from the cast has their photo beside their name, and what there is to read below that.
 - A screen reader says first what the page is about, with its facts, and then the story, which it can open. That and the title of each row are headings, so it can go from one to the next. Of a card it says the name once, and whether it was watched.
 - In a playlist that someone may change, each line has a grip at its end. Pulled by it, the line lies under the finger, the others make room, and near the top or the foot the list goes on by itself. The line stays where it is let go, and goes back when the system takes the finger away. A grip that is only touched moves nothing, also near the top or the foot. Nothing else on the line moves it, and the grip does nothing else, also while the server is still busy with another line.
@@ -1663,7 +1689,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### PHN-25: a library in the hand
 
 - Above a library stand its name and how many titles there are. The name leads straight to the other libraries, on a sheet with all of them. With one library only it is just a name.
-- What is done with the list stands in one line that goes up with it: the order, the filters, shuffling, and all else behind the last button. On a tablet it stays above the list, as on a TV.
+- What is done with the list stands in one line that goes up with it: the order, the filters, shuffling, and all else behind the last button. On a tablet it stays above the list, as on a TV. A library of music has the same line, with playing and shuffling what the list has.
 - Three posters stand beside each other on a phone held upright, two with large texts, four on a tablet and six on one on its side.
 - A finger slides along the letters at the side. The one it is on shows large beside it, and the list goes there as soon as the finger rests a moment, without loading what is in between. The letter of what is in sight is lit. One that nobody has leads to the next title. Where the letters have no room for all, every second one is a dot and can still be chosen.
 - In an order other than that of names, a letter shows only its titles, once the finger is lifted.
