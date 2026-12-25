@@ -22,3 +22,5 @@ apps/client/ios/Flutter/flutter_export_environment.sh
 apps/client/ios/Flutter/ephemeral/
 apps/client/ios/Runner/GeneratedPluginRegistrant.*
 apps/client/.flutter-plugins-dependencies
+.terraform/
+*.tfplan
