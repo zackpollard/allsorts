@@ -4,6 +4,8 @@ import 'package:client/platform/shared/input_methods.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'bare_app.dart';
+
 void main() {
   testWidgets('input methods work only where words are typed', (tester) async {
     final told = <Object?>[];
@@ -19,11 +21,8 @@ void main() {
 
     InputMethods().follow();
     await tester.pumpWidget(
-      WidgetsApp(
-        color: const Color(0xFF000000),
-        pageRouteBuilder: <T>(settings, builder) =>
-            PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context)),
-        home: Column(
+      newBareApp(
+        Column(
           children: [
             DeskText(controller: text, label: 'Name', focusNode: name, isAutofocused: false),
             DeskText(controller: text, label: 'Password', focusNode: password, isAutofocused: false, isPrivate: true),
