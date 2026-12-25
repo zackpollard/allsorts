@@ -32,6 +32,9 @@ Future<void> openControlMenu(BuildContext context, RemotePlayer remote, {List<Se
       ),
     );
 
+/// Whether there is anything else. A Chromecast can hardly do more than play.
+bool hasControlMenu(RemotePlayer remote, {bool isOnPage = false}) => _rows(remote, isOnPage: isOnPage).isNotEmpty;
+
 /// Leaves out what [isOnPage] already.
 List<SettingRow> _rows(RemotePlayer remote, {required bool isOnPage}) {
   final repeat = remote.playState.repeatMode ?? RepeatMode.repeatNone;

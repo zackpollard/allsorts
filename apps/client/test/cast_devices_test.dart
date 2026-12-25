@@ -433,6 +433,19 @@ void main() {
     testWidgets('goes on here from the same place, and stops there', (tester) async {
       final ctx = await play(tester);
 
+    for (final (where, phone, window) in [('a phone', _phone, null), ('a computer', null, const Size(1280, 800))]) {
+      testWidgets('has no More with nothing under it on $where', (tester) async {
+        final ctx = await newContext(tester, phone: phone, window: window);
+        await ctx.cast();
+        openControls(tester.state(find.byType(Navigator).first));
+        await ctx.settle();
+
+        expect(find.text('Nothing is playing there'), findsOneWidget);
+        expect(find.text('More'), findsNothing);
+        await ctx.finish();
+      });
+    }
+
       await tap(ctx, find.text('Continue on this phone'), wait: const Duration(seconds: 3));
 
       expect(find.byType(PlayerScreen), findsOneWidget);

@@ -326,7 +326,8 @@ class _ControlsState extends State<_Controls> {
           isOn: isFavorite,
           onSelect: () => unawaited(_setFavorite(item, isFavorite: !isFavorite)),
         ),
-      RowAction(label: t('more'), icon: AppIcons.more, onSelect: () => unawaited(openControlMenu(context, _remote))),
+      if (hasControlMenu(_remote))
+        RowAction(label: t('more'), icon: AppIcons.more, onSelect: () => unawaited(openControlMenu(context, _remote))),
     ];
   }
 
@@ -384,11 +385,12 @@ class _ControlsState extends State<_Controls> {
       RowAction(label: t('guide'), icon: AppIcons.guide, onSelect: () => unawaited(_remote.open(Place.guide))),
     if (!HandPad.isFor(_remote) && _hasQueue)
       RowAction(label: t('queue'), icon: AppIcons.queue, onSelect: () => unawaited(_chooseFromQueue())),
-    RowAction(
-      label: t('more'),
-      icon: AppIcons.more,
-      onSelect: () => unawaited(openControlMenu(context, _remote, first: _lesser)),
-    ),
+    if (_remote.item != null || hasControlMenu(_remote, isOnPage: true))
+      RowAction(
+        label: t('more'),
+        icon: AppIcons.more,
+        onSelect: () => unawaited(openControlMenu(context, _remote, first: _lesser)),
+      ),
   ];
 
   /// What a TV has as buttons on this page.
@@ -579,7 +581,7 @@ class _ControlsState extends State<_Controls> {
         ),
       _row('transport', _transport, detail: _remote.can(GeneralCommandType.setVolume) ? _describeVolume() : null),
     ],
-    _row('choices', _choices),
+    if (_choices case final choices when choices.isNotEmpty) _row('choices', choices),
     _row('ways', _ways),
   ];
 
