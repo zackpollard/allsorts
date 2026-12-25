@@ -17,7 +17,7 @@ typedef TimerFactory = Timer Function(Duration duration, void Function() onDone)
 /// Plays the song or video that belongs to a title, softly, while someone reads about it.
 ///
 /// It never plays over what someone chose: it does not start while the queue is busy, and gives the
-/// player up at once when the queue wants it. Each theme plays once.
+/// player up at once when the queue wants it. Each theme plays once, and a video only where people may see one.
 class ThemePlayer {
   ThemePlayer({
     required JellyfinClient client,
@@ -38,6 +38,7 @@ class ThemePlayer {
        _settling = _Pause(newTimer),
        _fading = _Pause(newTimer) {
     queue.state.listen((_) => queue.isIdle ? null : unawaited(stop()));
+    queue.isPictureHidden.listen((isHidden) => isHidden && _isVideo ? unawaited(stop()) : null);
   }
 
   static const _kinds = {
@@ -76,6 +77,9 @@ class ThemePlayer {
   /// The title whose theme plays or has played. Its other pages do not start it again.
   String? _ownerId;
   PlayerSession? _session;
+
+  /// Whether that is a video, also before anybody sees it.
+  bool _isVideo = false;
   double _volume = 0;
 
   /// Plays the theme of [item], or goes on with the one it shares with the page before.
@@ -156,7 +160,7 @@ class ThemePlayer {
         sortBy: [ItemSortBy.random],
       );
       final results = [
-        if (_person.hasThemeVideos.value) found.themeVideosResult,
+        if (_person.hasThemeVideos.value && !_queue.isPictureHidden.value) found.themeVideosResult,
         if (_person.hasThemeSongs.value) found.themeSongsResult,
       ];
       for (final result in results.nonNulls) {
@@ -208,7 +212,8 @@ class ThemePlayer {
 
   /// Returns whether it plays, or has nothing left to do because something else came first.
   Future<bool> _play(BaseItemDto item, int attempt, {required String? ownerId}) async {
-    bool isStale() => attempt != _attempt || !_queue.isIdle;
+    final isVideo = item.mediaType == MediaType.video;
+    bool isStale() => attempt != _attempt || !_queue.isIdle || (isVideo && _queue.isPictureHidden.value);
     try {
       final session = await _turns.take(() async {
         if (isStale()) {
@@ -218,6 +223,7 @@ class ThemePlayer {
         final opened = await _player.open(_uriOf(item), picture: _expectPicture(item.mediaSources.first));
         if (!isStale()) {
           _ownerId = ownerId;
+          _isVideo = isVideo;
           _volume = 0;
           return _session = opened;
         }
@@ -237,7 +243,7 @@ class ThemePlayer {
         await session.play();
       }
       if (_session == session) {
-        hasPicture.value = item.mediaType == MediaType.video;
+        hasPicture.value = isVideo;
         unawaited(_fadeTo(themeVolume));
       }
       return true;
@@ -282,6 +288,7 @@ class ThemePlayer {
     }
 
     _session = null;
+    _isVideo = false;
     hasPicture.value = false;
     await _turns.take(session.close);
     if (_session == null && _queue.isIdle) {

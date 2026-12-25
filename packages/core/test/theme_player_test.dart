@@ -349,6 +349,55 @@ void main() {
     expect(ctx.sut.hasPicture.value, isFalse);
   });
 
+  test('stops a video that nobody may see any longer, and has the song instead of the next one', () async {
+    final ctx = TestContext(hasVideos: true);
+    for (final id in ['film', 'other']) {
+      ctx.server.answers['GET /Items/$id/ThemeMedia'] = _newAnswer(
+        id,
+        songs: [_newTheme('song')],
+        videos: [_newTheme('clip', kind: 'Video', container: 'mkv', codec: 'h264')],
+      );
+    }
+    await ctx.show('page', 'film', type: 'Movie');
+
+    ctx.queue.hidePicture();
+    await pumpEventQueue();
+    expect((ctx.sut.hasPicture.value, ctx.player.current.isClosed), (false, true));
+
+    await ctx.show('next', 'other', type: 'Movie');
+    expect(ctx.opened, ['/Videos/clip/stream.mkv', '/Audio/song/stream.mp3']);
+    ctx.queue.showPicture();
+    await pumpEventQueue();
+    expect(ctx.player.current.isClosed, isFalse, reason: 'the song goes on');
+  });
+
+  test('leaves a song alone that plays when nobody may see a video any longer', () async {
+    final ctx = TestContext();
+    ctx.server.answers['GET /Items/film/ThemeMedia'] = _newAnswer('film', songs: [_newTheme('song')]);
+    await ctx.show('page', 'film', type: 'Movie');
+
+    ctx.queue.hidePicture();
+    await pumpEventQueue();
+
+    expect(ctx.player.current.isClosed, isFalse);
+  });
+
+  test('shows no video that it was still loading when nobody may see one any longer', () async {
+    final ctx = TestContext(hasVideos: true);
+    ctx.server.answers['GET /Items/film/ThemeMedia'] = _newAnswer(
+      'film',
+      videos: [_newTheme('clip', kind: 'Video', container: 'mkv', codec: 'h264')],
+    );
+    ctx.player.holdPrepare = Completer();
+    await ctx.show('page', 'film', type: 'Movie');
+
+    ctx.queue.hidePicture();
+    ctx.player.holdPrepare!.complete();
+    await pumpEventQueue();
+
+    expect((ctx.sut.hasPicture.value, ctx.player.current.isClosed), (false, true));
+  });
+
   test('tries the next one when the first fails', () async {
     final ctx = TestContext();
     ctx.server.answers['GET /Items/film/ThemeMedia'] = _newAnswer(
