@@ -3,6 +3,8 @@ import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/settings/profile_page.dart';
 import 'package:client/screens/settings/settings_page.dart';
 import 'package:core/core.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
@@ -87,7 +89,7 @@ void main() {
     });
   });
 
-  group("who's watching", () {
+  group('the people on a device', () {
     testWidgets('can be asked each time on a phone with several people', (tester) async {
       final ctx = await openAllSettings(tester, hasOthers: true);
       await ctx.tapRow('Profile');
@@ -96,6 +98,25 @@ void main() {
       await ctx.tapRow("Always show who's watching");
 
       expect(ctx.services.preferences.isAskingWho.value, isTrue);
+      await ctx.finish();
+    });
+
+    testWidgets('are there with their whole names, also with the largest texts', (tester) async {
+      final ctx = await openAllSettings(tester, hasOthers: true, textScale: 2);
+      const name = 'Alexandra-Marie';
+      final accounts = ctx.services.accounts;
+      await accounts.update(accounts.all.value.last, (known) => known.copyWith(userName: name));
+      await ctx.tapRow('Profile');
+      await ctx.fingers.pull(const Offset(200, 700), const Offset(200, 400));
+      await ctx.settle();
+
+      await ctx.tapRow('Manage people');
+
+      final words = find.descendant(of: find.widgetWithText(Face, name), matching: find.byType(RichText));
+      expect(
+        tester.renderObjectList<RenderParagraph>(words).map((text) => text.didExceedMaxLines),
+        everyElement(isFalse),
+      );
       await ctx.finish();
     });
 

@@ -62,6 +62,9 @@ class Face extends StatelessWidget {
 
   bool get _isLarge => size > small;
 
+  /// For the name. Small faces are in a row that is as high as [heightOf] says.
+  int get _lines => _isLarge ? 2 : 1;
+
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
@@ -90,7 +93,8 @@ class Face extends StatelessWidget {
               Flexible(
                 child: Text(
                   name,
-                  maxLines: 1,
+                  maxLines: _lines,
+                  textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: (_isLarge ? TextStyles.label : TextStyles.small).copyWith(
                     color: isHere || isFocused ? Palette.text : null,
@@ -101,7 +105,13 @@ class Face extends StatelessWidget {
             ],
           ),
           if (detail case final String detail)
-            Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small),
+            Text(
+              detail,
+              maxLines: _lines,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyles.small,
+            ),
         ],
       ),
     ),

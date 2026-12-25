@@ -18,6 +18,7 @@ Future<TestContext> openAllSettings(
   String? pin,
   bool hasOthers = false,
   bool canChange = true,
+  double textScale = 1,
 }) async {
   final ctx = TestContext(tester, {
     'GET /Users/Me': {
@@ -31,7 +32,7 @@ Future<TestContext> openAllSettings(
       {'Name': 'Danish', 'DisplayName': 'Danish', 'ThreeLetterISOLanguageName': 'dan'},
     ],
   });
-  await ctx.start(phone: phone, window: window, edges: phoneEdges);
+  await ctx.start(phone: phone, window: window, edges: phoneEdges, textScale: textScale);
   final accounts = ctx.services.accounts;
   if (hasOthers) {
     await accounts.signIn(
