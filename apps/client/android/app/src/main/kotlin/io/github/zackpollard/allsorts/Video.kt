@@ -2,11 +2,9 @@ package io.github.zackpollard.allsorts
 
 import android.app.ActivityManager
 import android.content.Context
-import android.net.TrafficStats
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.os.SystemClock
 import android.view.Surface
 import androidx.annotation.OptIn
@@ -20,7 +18,10 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -38,6 +39,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.extractor.ts.TsExtractor
+import java.util.concurrent.atomic.AtomicLong
 
 private const val CONNECT_MS = 10_000
 
@@ -54,6 +56,9 @@ private const val LIST_BEGINNING_MS = 1L
 
 /** A jump to the very end of a video that is still being made would wait for a piece that may never come. */
 private const val OFF_THE_END_MS = 1_000L
+
+/** Where this app offers its own lists, as in `LoopbackRelay` in Dart. */
+private const val OWN_HOST = "127.0.0.1"
 
 /** The places in a file without an index are found by its clock, of which there is little where a second takes much. */
 private const val CLOCK_SEARCH_BYTES = 1_500 * TsExtractor.TS_PACKET_SIZE
@@ -84,6 +89,29 @@ class Wish(
 @OptIn(UnstableApi::class)
 private class TrackChoice(context: Context) : DefaultTrackSelector(context) {
     fun chooseAgain() = invalidate(null)
+}
+
+/**
+ * Counts what the player gets. Android counts too, but newer versions say the same for a second before they look again, and
+ * then a line that is busy all the time seems to stop every other second.
+ */
+@OptIn(UnstableApi::class)
+private class Received : TransferListener {
+    private val count = AtomicLong()
+    val bytes get() = count.get()
+
+    override fun onBytesTransferred(source: DataSource, spec: DataSpec, isNetwork: Boolean, bytes: Int) {
+        // What this app hands out itself did not come over the line.
+        if (spec.uri.host != OWN_HOST) {
+            count.addAndGet(bytes.toLong())
+        }
+    }
+
+    override fun onTransferInitializing(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
+
+    override fun onTransferStart(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
+
+    override fun onTransferEnd(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
 }
 
 /** What came of something that was asked for. */
@@ -119,6 +147,7 @@ class Video(
     private var preparing: Answer? = null
     private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
     private val losses = LossWatch()
+    private val received = Received()
     private val decoderWait = DecoderWait(chip)
     private val look = object : Runnable {
         override fun run() {
@@ -193,6 +222,7 @@ class Video(
             .setConnectTimeoutMs(CONNECT_MS)
             .setReadTimeoutMs(ANSWER_MS)
             .setAllowCrossProtocolRedirects(true)
+            .setTransferListener(received)
         // Broadcasts begin where their encoder calls it a good place to, which is not always one by the book.
         val flags = DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
         if (!isList) {
@@ -342,7 +372,7 @@ class Video(
             C.COLOR_TRANSFER_HLG -> "hlg"
             else -> null
         },
-        "received" to TrafficStats.getUidRxBytes(Process.myUid()),
+        "received" to received.bytes,
         "buffered" to player.totalBufferedDuration,
     )
 

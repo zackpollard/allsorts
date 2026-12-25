@@ -198,8 +198,7 @@ class SystemPlayerSession implements PlayerSession {
   @override
   Future<Arrival> getArrival() async => switch (await _describe()) {
     {'received': final int received, 'buffered': final int buffered} => Arrival(
-      // This is how it says that it does not count.
-      received: received < 0 ? null : received,
+      received: received,
       buffered: Duration(milliseconds: buffered),
     ),
     _ => const Arrival(),
