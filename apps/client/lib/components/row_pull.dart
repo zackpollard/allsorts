@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -33,7 +35,8 @@ class PulledRow extends ChangeNotifier {
     _ticker = vsync.createTicker(_onTick);
   }
 
-  /// So close to an edge the list goes on, the faster the closer.
+  /// So close to an edge the list goes on, the faster the closer. A finger that is only there has not pulled: it has to
+  /// come closer by [kTouchSlop] first.
   static const _edge = 72.0;
   static const _fastest = 900.0;
 
@@ -62,6 +65,10 @@ class PulledRow extends ChangeNotifier {
   int _index = 0;
   double _y = 0;
 
+  /// The furthest up and down that it was.
+  double _highest = 0;
+  double _lowest = 0;
+
   /// How far below the top of the row the finger is.
   double _hold = 0;
   RowPull? _pull;
@@ -74,7 +81,7 @@ class PulledRow extends ChangeNotifier {
   void _onDown(PointerDownEvent event, int index) {
     if (_finger.canBegin(event)) {
       _index = index;
-      _y = _placeOf(event);
+      _y = _highest = _lowest = _placeOf(event);
       _hold = _y - topOf(index);
       _lift();
     }
@@ -92,6 +99,8 @@ class PulledRow extends ChangeNotifier {
 
   void _onMove(PointerMoveEvent event) {
     _y = _placeOf(event);
+    _highest = min(_highest, _y);
+    _lowest = max(_lowest, _y);
     if (_pull == null) {
       _lift();
     }
@@ -105,7 +114,11 @@ class PulledRow extends ChangeNotifier {
     final seconds = (elapsed - _last).inMicroseconds / Duration.microsecondsPerSecond;
     _last = elapsed;
     final (box: _, :height) = boxOf();
-    final share = _y < _edge ? _y / _edge - 1 : (_y > height - _edge ? 1 - (height - _y) / _edge : 0.0);
+    final share = switch (_y) {
+      final y when y < _edge && _lowest - y > kTouchSlop => y / _edge - 1,
+      final y when y > height - _edge && y - _highest > kTouchSlop => 1 - (height - y) / _edge,
+      _ => 0.0,
+    };
     if (share != 0) {
       scrollBy(share.clamp(-1, 1) * _fastest * seconds);
       onMove(top!);

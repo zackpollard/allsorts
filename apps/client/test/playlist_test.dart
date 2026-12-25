@@ -467,6 +467,40 @@ void main() {
     });
 
     for (final (form, size) in [('a phone', const Size(390, 844)), ('a tablet on its side', const Size(1180, 820))]) {
+      testWidgets('a grip at the edge of the list that is only touched moves nothing on $form', (tester) async {
+        final ctx = await onPhone(tester, films: 40, size: size);
+        final edge = tester.getRect(find.byType(RowList));
+        final middle = size.center(Offset.zero);
+        for (final isLast in [true, false]) {
+          Offset grip() {
+            final grips = find.byType(RowGrip).hitTestable();
+            return tester.getCenter(isLast ? grips.last : grips.first);
+          }
+
+          while (isLast ? grip().dy < edge.bottom - 90 : grip().dy > edge.top + 60) {
+            await ctx.fingers.pull(middle, middle - const Offset(0, 30));
+            await ctx.settle();
+          }
+          final (place, title) = (grip(), _titles(tester)[3]);
+          final before = tester.getTopLeft(find.text(title));
+
+          for (final frames in [10, 60]) {
+            final finger = await ctx.fingers.touch(place);
+            for (var i = 0; i < frames; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            await finger.up();
+            await ctx.settle();
+          }
+
+          expect(moves(ctx), isEmpty);
+          expect(tester.getTopLeft(find.text(title)), before);
+        }
+        await ctx.finish();
+      });
+    }
+
+    for (final (form, size) in [('a phone', const Size(390, 844)), ('a tablet on its side', const Size(1180, 820))]) {
       testWidgets('the list stays where it is while someone lifts a line of it on $form', (tester) async {
         final ctx = await onPhone(tester, films: 40, size: size);
         // Whoever was on the lines before has the highlight there.
