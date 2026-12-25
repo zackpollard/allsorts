@@ -74,11 +74,11 @@ The signature lasts 7 days. AltStore signs again by itself while the computer is
 
 There is no download for it yet. `tool/build_windows.sh` makes it. This is how a download will go. It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD.
 
-1. Download `allsorts-<version>-windows-x64-setup.exe`. The browser may say that hardly anybody downloads this file. Choose to keep it.
+1. Download `allsorts-<version>-windows-x64-setup.exe`. The browser may say that hardly anybody downloads this file, and wants to be told to keep it. In Edge, point at the file, press the three dots and "Keep", then the arrow beside "Delete" and "Keep anyway".
 2. Open it. Windows says "Windows protected your PC", because nobody paid for a certificate that it knows. Press "More info", then "Run anyway".
 3. Press Install. It is only for you, so nobody asks for the password of an administrator, and nothing else is installed. Allsorts is in the start menu after that.
 
-The app says when a new version is there, and opens the page to download it from. Install it the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
+The app says when a new version is there, and opens the page to download it from. Install it the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. If Allsorts is open then, Setup has one page more, on which Next closes it. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
 
 If you would rather install nothing, take `allsorts-<version>-windows-x64.zip`, extract all of it to wherever you like, and open `allsorts.exe` in there. The same warning comes once.
 
