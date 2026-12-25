@@ -112,6 +112,9 @@ class _LetterRailState extends State<LetterRail> {
   /// The finger that is on them.
   int? _finger;
 
+  /// The letter under it.
+  int? _under;
+
   /// The letter that the list went to while it slid.
   int? _reached;
   Timer? _rest;
@@ -154,9 +157,13 @@ class _LetterRailState extends State<LetterRail> {
 
   void _slideTo(Offset place) {
     final index = (place.dy / context.size!.height * _letters.length).floor().clamp(0, _letters.length - 1);
-    setState(() => _index = index);
+    if (index == _under) {
+      return;
+    }
+
+    _rest?.cancel();
+    setState(() => _index = _under = index);
     if (widget.isInOrder && index != _reached) {
-      _rest?.cancel();
       _rest = Timer(letterDelay, () {
         _reached = index;
         _select(index);
@@ -169,7 +176,7 @@ class _LetterRailState extends State<LetterRail> {
     if (!isTaken && _index != _reached) {
       _select(_index);
     }
-    setState(() => _finger = _reached = null);
+    setState(() => _finger = _under = _reached = null);
   }
 
   @override

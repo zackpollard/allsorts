@@ -132,9 +132,7 @@ class ItemGridState extends State<ItemGrid> {
   void initState() {
     super.initState();
     _listen();
-    if (widget.onPlace != null) {
-      _scroll.addListener(_tellPlace);
-    }
+    _scroll.addListener(_tellPlace);
   }
 
   @override

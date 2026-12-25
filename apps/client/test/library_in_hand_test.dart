@@ -6,6 +6,7 @@ import 'package:client/components/letter_rail.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/panel.dart';
 import 'package:client/components/pressable.dart';
+import 'package:client/constants.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/libraries_view.dart';
 import 'package:client/screens/library_view.dart';
@@ -310,6 +311,35 @@ void main() {
       expect(large, findsNothing);
       expect(lit(tester), 'T');
       expect(find.byType(LetterRail), findsOneWidget, reason: 'and nothing was opened');
+      await ctx.finish();
+    });
+
+    testWidgets('leave the list at the one that the finger came back to', (tester) async {
+      final ctx = await open(tester);
+      final finger = await ctx.fingers.touch(placeOf(tester, 'B'));
+      await ctx.settle();
+
+      await finger.moveTo(placeOf(tester, 'T'));
+      await tester.pump(letterDelay ~/ 2);
+      await finger.moveTo(placeOf(tester, 'B'));
+      await ctx.settle();
+
+      expect(firstRow(ctx), contains(startsWith('B')));
+      await finger.up();
+      await ctx.finish();
+    });
+
+    testWidgets('take the list along under a finger that trembles', (tester) async {
+      final ctx = await open(tester);
+      final finger = await ctx.fingers.touch(placeOf(tester, 'T'));
+
+      for (var i = 0; i < 20; i++) {
+        await finger.moveBy(Offset(0, i.isEven ? 2 : -2));
+        await tester.pump(letterDelay ~/ 4);
+      }
+
+      expect(firstRow(ctx), contains(startsWith('T')));
+      await finger.up();
       await ctx.finish();
     });
 
