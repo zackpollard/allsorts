@@ -7,9 +7,10 @@ import '../theme.dart';
 
 /// Appears only when the wait is long enough to wonder about.
 class Spinner extends StatefulWidget {
-  const Spinner({super.key, this.size = 48});
+  const Spinner({super.key, this.size = 48, this.color = Palette.accent});
 
   final double size;
+  final Color color;
 
   @override
   State<Spinner> createState() => _SpinnerState();
@@ -34,15 +35,17 @@ class _SpinnerState extends State<Spinner> with SingleTickerProviderStateMixin {
         ? SizedBox.square(dimension: widget.size)
         : RotationTransition(
             turns: _turning,
-            child: CustomPaint(size: Size.square(widget.size), painter: const _ArcPainter()),
+            child: CustomPaint(size: Size.square(widget.size), painter: _ArcPainter(widget.color)),
           ),
   );
 }
 
 class _ArcPainter extends CustomPainter {
-  const _ArcPainter();
+  const _ArcPainter(this.color);
 
   static const _width = 4.0;
+
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) => canvas.drawArc(
@@ -51,12 +54,12 @@ class _ArcPainter extends CustomPainter {
     pi * 1.4,
     false,
     Paint()
-      ..color = Palette.accent
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = _width,
   );
 
   @override
-  bool shouldRepaint(_ArcPainter old) => false;
+  bool shouldRepaint(_ArcPainter old) => color != old.color;
 }

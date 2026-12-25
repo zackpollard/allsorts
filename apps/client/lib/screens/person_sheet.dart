@@ -8,7 +8,7 @@ import '../app.dart';
 import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/card_row.dart';
-import '../components/focus_frame.dart';
+import '../components/face.dart';
 import '../components/observe.dart';
 import '../components/option_menu.dart';
 import '../components/panel.dart';
@@ -258,8 +258,8 @@ class _PersonSheetState extends State<_PersonSheet> {
         isAutofocused: isAutofocused,
         margins: EdgeInsetsDirectional.zero,
         count: people.length + 1,
-        extent: _Face.widthIn(room.maxWidth, count: people.length + 1),
-        height: _Face.heightOf(
+        extent: Face.widthIn(room.maxWidth, count: people.length + 1),
+        height: Face.heightOf(
           context,
           hasDetails: people.any((account) => _detailOf(account, hasServers: hasServers) != null),
         ),
@@ -268,15 +268,15 @@ class _PersonSheetState extends State<_PersonSheet> {
         idOf: (index) => people.elementAtOrNull(index)?.id ?? '',
         onSelect: (index) => _select(people.elementAtOrNull(index)),
         builder: (context, index, {required isFocused}) => switch (people.elementAtOrNull(index)) {
-          final Account account => _Face(
+          final Account account => Face(
             name: account.userName,
             detail: _detailOf(account, hasServers: hasServers),
             isLocked: account.pin != null,
             isHere: account.id == _session.account.id,
             isFocused: isFocused,
-            picture: Avatar(account: account, size: _Face.size),
+            picture: Avatar(account: account, size: Face.small),
           ),
-          null => _Face(name: t('add'), isFocused: isFocused, picture: const _Plus()),
+          null => Face(name: t('add'), isFocused: isFocused, picture: const _Plus()),
         },
       ),
     );
@@ -301,95 +301,13 @@ class _Line extends StatelessWidget {
   );
 }
 
-/// Someone who can be chosen, with their name.
-class _Face extends StatelessWidget {
-  const _Face({
-    required this.name,
-    required this.picture,
-    required this.isFocused,
-    this.detail,
-    this.isLocked = false,
-    this.isHere = false,
-  });
-
-  static const size = 56.0;
-
-  /// Between a face and what is around it.
-  static const _ring = 5.0;
-  static const _nameHeight = 20.0;
-
-  /// So many are in sight. The one that is only half there says that there are more.
-  static const _most = 5;
-
-  final String name;
-  final String? detail;
-  final Widget picture;
-
-  /// Whether they have a PIN.
-  final bool isLocked;
-
-  /// Whether it is who is watching.
-  final bool isHere;
-  final bool isFocused;
-
-  static double widthIn(double room, {required int count}) =>
-      (room / (count > _most ? _most - 0.5 : _most)).clamp(size + 2, 96);
-
-  static double heightOf(BuildContext context, {required bool hasDetails}) =>
-      size + 2 * _ring + 6 + _nameHeight * (hasDetails ? 2 : 1) * RoomText.growthOf(context);
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: isHere,
-    child: SizedBox(
-      width: double.infinity,
-      child: Column(
-        children: [
-          Container(
-            width: size + 2 * _ring,
-            height: size + 2 * _ring,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: isHere ? Border.all(color: Palette.accent, width: 2) : null,
-            ),
-            child: FocusFrame(isFocused: isFocused, radius: size / 2, child: picture),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 3,
-            children: [
-              if (isLocked) const Icon(AppIcons.lock, size: 13, color: Palette.textMuted),
-              Flexible(
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyles.small.copyWith(
-                    color: isHere || isFocused ? Palette.text : null,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (detail case final String detail)
-            Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyles.small),
-        ],
-      ),
-    ),
-  );
-}
-
 class _Plus extends StatelessWidget {
   const _Plus();
 
   @override
   Widget build(BuildContext context) => Container(
-    width: _Face.size,
-    height: _Face.size,
+    width: Face.small,
+    height: Face.small,
     decoration: const BoxDecoration(color: Palette.surfaceRaised, shape: BoxShape.circle),
     child: const Icon(AppIcons.add, size: 26, color: Palette.text),
   );
