@@ -76,8 +76,10 @@ bool show_in_menu(int id) {
   int number = 0;
   link->GetPath(target, MAX_PATH, nullptr, SLGP_RAWPATH);
   link->GetIconLocation(shown, MAX_PATH, &number);
+  // An entry without an icon of its own has the first one of the program.
+  const bool is_there = shown[0] == L'\0' ? id == IDI_SUNSET : number == -id && program == shown;
   std::error_code none;
-  if (!std::filesystem::equivalent(target, program, none) || (number == -id && program == shown)) {
+  if (is_there || !std::filesystem::equivalent(target, program, none)) {
     return false;
   }
 

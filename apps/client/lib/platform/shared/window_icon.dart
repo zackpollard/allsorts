@@ -7,12 +7,14 @@ import '../../app_icon.dart';
 import '../platform.dart';
 import 'computer.dart';
 
-/// The icon of the window, and of the app among those that are open. The program itself keeps its own, so this one is shown
-/// anew at every start.
+/// The icon of the window, and of the app among those that are open. The program itself keeps its own, so another one is
+/// shown anew at every start.
 class WindowIcon implements IconChoice {
   WindowIcon(KeyValueStore store, this._logger, {this.isPassing = true})
     : icon = Setting.choice(store, 'app_icon', AppIcon.values, initial: AppIcon.values.first) {
-    if (icon.value != icon.initial) {
+    // What stays outside of the window, as in the Start menu, may still have the last one. Another copy of the app has the
+    // same settings, but no entry there.
+    if (!isPassing || icon.value != icon.initial) {
       unawaited(_show(icon.value));
     }
   }

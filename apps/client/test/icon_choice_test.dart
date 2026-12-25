@@ -48,6 +48,14 @@ void main() {
       expect(shown().last, ('showIcon', 'sunset'));
     });
 
+    test('is shown at every start where it is kept outside of the window, also the one of the program', () async {
+      final sut = WindowIcon(store, logger, isPassing: false);
+      await pumpEventQueue();
+
+      expect(sut.icon.value, AppIcon.sunset);
+      expect(shown(), [('showIcon', 'sunset')]);
+    });
+
     test('stays as it is when the system refuses', () async {
       final sut = WindowIcon(store, logger);
       computer.refusal = PlatformException(code: 'failed');
