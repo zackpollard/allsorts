@@ -310,6 +310,64 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a film has its picture back when the computer woke up before the server knew that it sleeps', (
+    tester,
+  ) async {
+    final report = Completer<Object?>();
+    final title = _newTitle(isMusic: false);
+    final ctx = TestContext(tester, {
+      'POST /Items/title/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': title['MediaSources']},
+      'POST /Sessions/Playing/Stopped': report,
+    });
+    ctx.platform.whileHidden = WhileHidden.everything;
+    final sleep = ctx.platform.sleep = FakeSleep();
+    await ctx.start();
+    await ctx.play(title, from: _place);
+    await ctx.settle();
+    unawaited(sleep.fallAsleep());
+    await ctx.settle();
+
+    sleep.wakeUp();
+    await ctx.settle();
+    report.complete(null);
+    await ctx.settle();
+
+    expect(ctx.platform.player.sessions, hasLength(2));
+    expect(ctx.socket.isOpen, isTrue);
+    expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
+    await ctx.finish();
+  });
+
+  for (final (what, comeBack) in [
+    (
+      'its window was away',
+      (WidgetTester tester, FakeSleep sleep) {
+        hideApp(tester);
+        showApp(tester);
+      },
+    ),
+    ('it woke up', (WidgetTester tester, FakeSleep sleep) => sleep.wakeUp()),
+  ]) {
+    testWidgets('a film is kept once more by a computer that sleeps again after $what', (tester) async {
+      final ctx = TestContext(tester, const {})..platform.isComingBack = false;
+      ctx.platform.whileHidden = WhileHidden.everything;
+      final sleep = ctx.platform.sleep = FakeSleep();
+      await ctx.start();
+      await ctx.play(newFilm(1), from: _place);
+      await sleep.fallAsleep();
+      comeBack(tester, sleep);
+      await ctx.settle();
+      expect(ctx.platform.store.values, isNot(contains('left_halfway')));
+      ctx.server.requests.clear();
+
+      await sleep.fallAsleep();
+
+      expect(ctx.platform.store.values, contains('left_halfway'));
+      expect(ctx.server.requests.map((request) => request.uri.path), contains('/Sessions/Playing/Stopped'));
+      await ctx.finish();
+    });
+  }
+
   testWidgets('a computer that wakes up in sight has its line to the server back', (tester) async {
     final ctx = TestContext(tester, const {});
     final sleep = ctx.platform.sleep = FakeSleep();

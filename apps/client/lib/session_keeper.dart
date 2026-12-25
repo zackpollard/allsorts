@@ -226,9 +226,16 @@ class SessionKeeper {
   Future<void> _hangUp(Future<void> stop) async {
     _isLeaving = true;
     await _session.untilReported(stop);
-    if (_isLeaving) {
-      await _session.events.close();
+    if (!_isLeaving && !_isWaking) {
+      return;
     }
+
+    final closed = _session.events.close();
+    // Someone woke the computer before the server had heard of its sleep. Only a new line says when it can be reached.
+    if (!_isLeaving) {
+      _session.events.open();
+    }
+    await closed;
   }
 
   /// Something was added, or watched on another device.
