@@ -1,3 +1,4 @@
+import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/people_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,36 @@ void main() {
     expect(find.text(_sheet), findsNothing);
     await ctx.finish();
   });
+
+  for (final (what, open) in [
+    ('that sheet', (GuestContext ctx) async => ctx.platform.links!.open!(_link(newRequest(ctx.door)))),
+    (
+      'a sheet that waits for a PIN',
+      (GuestContext ctx) async {
+        ctx.platform.links!.open!(_link(newRequest(ctx.door)));
+        await ctx.settle();
+        await ctx.tap('Ben');
+        expect(find.text('PIN for Ben'), findsOneWidget);
+      },
+    ),
+  ]) {
+    testWidgets('another code takes the place of $what', (tester) async {
+      final ctx = await GuestContext.withGuests(tester, here: ['amy', 'ben'], withPin: {'ben'});
+      await open(ctx);
+      await ctx.settle();
+
+      final request = newRequest(ctx.door, places: 2);
+      ctx.platform.links!.open!(_link(request));
+      await ctx.settle();
+      expect(find.text(_sheet), findsOneWidget);
+      await ctx.tap('Sign in as Amy');
+
+      expect(ctx.door.approved, {request.codes.first: 'amy'});
+      expect(find.text(_sheet), findsNothing);
+      expect(find.byType(HomeShell).hitTestable(), findsOneWidget);
+      await ctx.finish();
+    });
+  }
 
   testWidgets('it waits until whoever is asked for their PIN has entered it', (tester) async {
     final ctx = await GuestContext.withGuests(tester, here: ['amy', 'ben'], withPin: {'amy'}, isAskedWho: true);

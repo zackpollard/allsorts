@@ -75,6 +75,7 @@ class _GuestSheetState extends State<_GuestSheet> {
   /// Those who have entered their PIN here.
   final _proven = <String>{};
   bool _isFull = false;
+  late final void Function() _stopListening;
 
   LettingIn get _letting => widget.letting;
 
@@ -84,14 +85,19 @@ class _GuestSheetState extends State<_GuestSheet> {
   void initState() {
     super.initState();
     unawaited(_letting.look());
+    // Another code has been read outside of the app, and gets a sheet of its own.
+    _stopListening = ServicesScope.of(context).guestRequest.listen((request) => request == null ? null : _leave());
   }
 
   @override
   void dispose() {
+    _stopListening();
     _list.dispose();
     _button.dispose();
     super.dispose();
   }
+
+  void _leave() => (ModalRoute.of(context)! as OverRoute<void>).leave();
 
   Future<void> _toggle(Account account) async {
     if (_chosen.contains(account)) {
@@ -136,7 +142,7 @@ class _GuestSheetState extends State<_GuestSheet> {
     }
 
     if (failures.isEmpty) {
-      return Navigator.of(context).pop();
+      return _leave();
     }
 
     final isOver = failures.values.every((failure) => failure is CodeGone);
@@ -148,7 +154,7 @@ class _GuestSheetState extends State<_GuestSheet> {
     );
     // There is nothing left to let anybody in with.
     if (isOver && mounted) {
-      Navigator.of(context).pop();
+      _leave();
     }
   }
 
