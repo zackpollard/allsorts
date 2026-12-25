@@ -591,6 +591,22 @@ void main() {
       expect(ctx.device.page, isNull);
       expect(ctx.ended, ['cast-token-1']);
     });
+
+    for (final millis in [100, 500, 1500]) {
+      check('before a proof that takes $millis ms leaves no sign-in', (ctx) async {
+        ctx.device.proofTime = Duration(milliseconds: millis);
+        final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+        await ctx.time.pass(const Duration(milliseconds: 50));
+
+        ctx.sut.release();
+        await ctx.time.pass(second * 10);
+
+        expect(await done, isFalse);
+        expect(ctx.tokens, ['t1']);
+        expect(ctx.store.values, isEmpty);
+        expect(ctx.device.page, isNull);
+      });
+    }
   });
 
   group('watching here', () {

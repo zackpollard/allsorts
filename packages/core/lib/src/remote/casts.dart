@@ -337,6 +337,11 @@ class Casts {
     // It takes seconds until the page is there, and nobody has told it anything until then.
     final launching = link.launch()..ignore();
     await link.stage.vouch();
+    if (link.isLeft) {
+      // Nobody would end the sign-in.
+      throw const CastLineOver(LineEnd.left);
+    }
+
     _letIn = cast;
     link.sender = _speakFor(cast, await _signIn.renew(name: cast.device.name));
     await launching;
