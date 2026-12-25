@@ -662,19 +662,19 @@ void main() {
       ..servePictures();
     await ctx.press([right, right, select]);
     await ctx.settlePictures();
-    int? level() => tester.widget<PhotoPage>(find.byType(PhotoPage).last).zoom?.level;
+    double? scale() => tester.widget<PhotoPage>(find.byType(PhotoPage).last).zoom?.scale;
 
     for (final place in [const Offset(640, 400), const Offset(1200, 400)]) {
       final finger = await tester.startGesture(place);
       await ctx.settle();
-      expect(level(), 1);
+      expect(scale(), 2);
       await finger.up();
       await ctx.settle();
 
-      expect(level(), 1);
+      expect(scale(), 2);
       expect(shown(tester), 'Photo 1');
       await ctx.back();
-      expect(level(), 0);
+      expect(scale(), 1);
     }
     await ctx.finish();
   });

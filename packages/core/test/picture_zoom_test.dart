@@ -56,4 +56,58 @@ void main() {
     expect((closer.x, closer.y), (0, -1));
     expect((closer.reset().x, closer.reset().y), (0, 0));
   });
+
+  group('under fingers', () {
+    test('grows by any amount around what lies between them', () {
+      // A point a quarter of the screen from the middle stays below the finger.
+      final sut = newZoom(1600, 900).by(2, right: 400, down: 0);
+
+      expect(sut.scale, 2);
+      expect(sut.offset.x * 1600, closeTo(-400, 1e-9));
+      expect(sut.offset.y, 0);
+    });
+
+    test('grows no further than two steps, and gets no smaller than all of it', () {
+      final sut = newZoom(1600, 900);
+
+      expect(sut.by(100, right: 0, down: 0).scale, 4);
+      expect(sut.by(3, right: 300, down: 0).by(0.1, right: 0, down: 0).isClose, isFalse);
+      expect(sut.by(3, right: 300, down: 0).by(0.1, right: 0, down: 0).offset, (x: 0.0, y: 0.0));
+    });
+
+    test('goes along with a finger to its edges', () {
+      final sut = newZoom(1600, 900).closer().pull(right: 100, down: -50);
+
+      expect(sut.offset, (x: 100 / 1600, y: -50 / 900));
+      expect(sut.pull(right: 9999).offset.x, 0.5);
+    });
+
+    test('says whether there is more of it on a side', () {
+      final sut = newZoom(1600, 900).closer();
+
+      expect((sut.canPull(isRight: true), sut.canPull(isRight: false)), (true, true));
+      final atItsLeft = sut.pull(right: 9999);
+      expect((atItsLeft.canPull(isRight: true), atItsLeft.canPull(isRight: false)), (false, true));
+      expect(newZoom(1600, 900).canPull(isRight: true), isFalse);
+      // Upright on a wide screen, so there is nothing at its sides at first.
+      expect(newZoom(450, 900).by(1.5, right: 0, down: 0).canPull(isRight: true), isFalse);
+    });
+
+    test('comes close to where it was touched twice, and back', () {
+      final sut = newZoom(1600, 900).toggle(right: 200, down: 100);
+
+      expect(sut.scale, 2);
+      expect(sut.offset.x * 1600, closeTo(-200, 1e-9));
+      expect(sut.offset.y * 900, closeTo(-100, 1e-9));
+      expect(sut.toggle(right: 0, down: 0).isClose, isFalse);
+      expect(newZoom(1600, 900).by(1.3, right: 0, down: 0).closer().scale, 2);
+    });
+
+    test('shows the same part on a screen that was turned', () {
+      final sut = newZoom(1600, 900).closer().pull(right: 9999).turned(screenWidth: 900, screenHeight: 1600);
+
+      expect((sut.scale, sut.x), (2, -1));
+      expect(sut.offset.x, 0.5);
+    });
+  });
 }
