@@ -82,6 +82,25 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('stays off when the app is out of sight by the time of the answer', (tester) async {
+      final ctx = await GuestContext.withGuests(tester);
+      final answer = Completer<CameraAnswer>();
+      ctx.camera
+        ..mayLook = false
+        ..later = answer.future;
+      await ctx.openPage();
+      await ctx.tap(_offer);
+      hideApp(tester);
+      answer.complete(CameraAnswer.yes);
+      await ctx.settle();
+      expect(ctx.camera.isOn, isFalse);
+
+      showApp(tester);
+      await ctx.settle();
+      expect(ctx.camera.isOn, isTrue);
+      await ctx.finish();
+    });
+
     testWidgets('leaves the six digits as they were', (tester) async {
       final ctx = await GuestContext.withGuests(tester);
       ctx.camera
@@ -284,11 +303,15 @@ void main() {
       final ctx = await GuestContext.withGuests(tester);
       ctx.platform.otherApps = FakeApps();
       await ctx.openPage();
+      await ctx.tap('4');
+      final typed = find.text('4').evaluate().length;
       final asked = ctx.server.requests.length;
       ctx.camera.show('https://films.example.org/web/#/quickconnect?code=482913&at=12345678');
       await ctx.settle();
 
       expect(find.textContaining('for another server, films.example.org'), findsOneWidget);
+      expect(typed, greaterThan(1));
+      expect(find.text('4'), findsNWidgets(typed));
       expect(ctx.isAsking, isFalse);
       expect(ctx.server.requests, hasLength(asked));
       expect(ctx.platform.otherApps!.opened, isEmpty);

@@ -1176,6 +1176,7 @@
   "sign_in_title": "Sign in to {server}",
   "sign_in_tv": "Sign in a TV",
   "sign_in_tv_detail": "With the six digits it shows",
+  "sign_in_tv_detail_camera": "With the camera, or the six digits it shows",
   "sign_in_with_password": "Sign in with a password",
   "sign_out": "Sign out",
   "sign_out_elsewhere": "Sign out on other devices",

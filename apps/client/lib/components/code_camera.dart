@@ -144,7 +144,7 @@ class _CodeCameraState extends State<CodeCamera> {
 
   Future<void> _ask() async {
     final answer = await widget.reader.ask();
-    if (!mounted) {
+    if (!mounted || !_isLooking) {
       return;
     }
 

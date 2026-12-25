@@ -110,7 +110,8 @@ class _ApproveDeviceScreenState extends State<ApproveDeviceScreen> {
 
     final serverId = request.findServer(ServicesScope.of(context).accounts);
     if (serverId == null) {
-      return _reject(describeStrangeServer(request));
+      // What was typed meanwhile stays.
+      return setState(() => _message = describeStrangeServer(request));
     }
 
     setState(() => _message = '');

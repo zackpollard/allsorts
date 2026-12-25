@@ -347,6 +347,18 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says what a TV can be signed in with', (tester) async {
+      final ctx = await open(tester);
+      await openSheet(ctx);
+      expect(onSheet('With the six digits it shows'), findsOneWidget);
+      await ctx.back();
+
+      ctx.platform.codeReader = FakeCodeReader();
+      await openSheet(ctx);
+      expect(onSheet('With the camera, or the six digits it shows'), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('says why no TV can be signed in', (tester) async {
       for (final (answer, title) in [
         (false, 'Quick Connect is turned off'),

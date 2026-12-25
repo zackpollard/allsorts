@@ -404,6 +404,9 @@ class FakeCodeReader implements CodeReader {
 
   /// What somebody will say when asked.
   CameraAnswer answer = CameraAnswer.yes;
+
+  /// The same, once they have thought about it.
+  Future<CameraAnswer>? later;
   final quarters = Observable(1);
 
   /// How often the device had to ask, and how often its settings were opened.
@@ -432,6 +435,7 @@ class FakeCodeReader implements CodeReader {
   @override
   Future<CameraAnswer> ask() async {
     questions++;
+    answer = await (later ?? Future.value(answer));
     mayLook = answer == CameraAnswer.yes;
     return answer;
   }

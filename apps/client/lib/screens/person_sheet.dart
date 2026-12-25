@@ -92,6 +92,7 @@ class _PersonSheetState extends State<_PersonSheet> {
   late final Session _session = SessionScope.of(context);
   late final AccountStore _accounts = ServicesScope.of(context).accounts;
   late final bool _hasOthers = _accounts.all.value.length > 1;
+  late final bool _canScan = ServicesScope.of(context).platform.codeReader != null;
 
   /// What it takes to have everyone at the foot and something above them. Larger texts take that much more.
   static const _leastHeight = 360.0;
@@ -206,7 +207,7 @@ class _PersonSheetState extends State<_PersonSheet> {
     Option(
       value: () => unawaited(openDeviceApproval(widget.pages)),
       label: t('sign_in_tv'),
-      detail: t('sign_in_tv_detail'),
+      detail: t(_canScan ? 'sign_in_tv_detail_camera' : 'sign_in_tv_detail'),
       icon: AppIcons.devices,
     ),
     ?_unnoted(widget.pages),
