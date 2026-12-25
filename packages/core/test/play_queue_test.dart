@@ -128,6 +128,31 @@ void main() {
       expect(_current(sut), 'c');
     });
 
+    test('goes to its place in the original order once that is back in force', () {
+      for (final id in 'abdef'.split('')) {
+        final sut = newSut('abcdef', start: 2)..setOrder(PlaybackOrder.shuffle);
+        final putBack = sut.takeOut(_entry(sut, id).id)!;
+
+        sut.setOrder(PlaybackOrder.defaultValue);
+        putBack();
+
+        expect((_ids(sut), _current(sut)), ('abcdef', 'c'));
+      }
+    });
+
+    test('still plays when the queue was shuffled meanwhile', () {
+      final sut = newSut('abcdef', start: 2);
+      final putBack = sut.takeOut(_entry(sut, 'a').id)!;
+
+      sut.setOrder(PlaybackOrder.shuffle);
+      putBack();
+
+      expect((_ids(sut)[0], _current(sut)), ('c', 'c'));
+      expect(_ids(sut), hasLength(6));
+      sut.setOrder(PlaybackOrder.defaultValue);
+      expect(_ids(sut), 'abcdef');
+    });
+
     test('goes to the end when the queue got shorter meanwhile', () {
       final sut = newSut('abcd');
 

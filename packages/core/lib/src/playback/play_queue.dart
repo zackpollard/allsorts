@@ -92,6 +92,9 @@ class PlayQueue {
   /// Goes up with each new queue, so that what was taken out of one never gets into another.
   int _queues = 0;
 
+  /// Goes up with each new shuffled order, in which the places of an earlier one say nothing.
+  int _shuffles = 0;
+
   /// Someone else decides what is in it, so nothing may be added on our own account.
   bool get isAdopted => _isAdopted;
 
@@ -132,7 +135,7 @@ class PlayQueue {
 
     final mixed = [...entries];
     for (final entry in added) {
-      mixed.insert(index + 1 + _random.nextInt(mixed.length - index), entry);
+      mixed.insert(_drawPlace(after: index, count: mixed.length), entry);
     }
     _ordered = [..._ordered, ...added];
     _set(entries: mixed);
@@ -199,7 +202,8 @@ class PlayQueue {
     _keep(current, [...state.value.entries.where((entry) => entry.id != id)]);
   }
 
-  /// As [remove]. Returns what puts it back where it was, as long as there is this queue. Null where a [director] decides,
+  /// As [remove]. Returns what puts it back where it was, as long as there is this queue: after another shuffle that is
+  /// anywhere among those to come, and without one its place in the original order. Null where a [director] decides,
   /// who only ever puts something at the end, and for the one playing.
   void Function()? takeOut(String id) {
     final QueueState(:entries, :current) = state.value;
@@ -211,19 +215,27 @@ class PlayQueue {
     }
 
     final entry = entries[place];
-    final queue = _queues;
-    return () => _putBack(entry, place: place, orderedPlace: orderedPlace, queue: queue);
+    final (queue, shuffle) = (_queues, _shuffles);
+    return () => queue == _queues
+        ? _putBack(entry, place: shuffle == _shuffles ? place : null, orderedPlace: orderedPlace)
+        : null;
   }
 
-  void _putBack(QueueEntry entry, {required int place, required int orderedPlace, required int queue}) {
-    final QueueState(:entries, :current) = state.value;
-    if (current == null || queue != _queues || entries.any((other) => other.id == entry.id)) {
+  /// Without a [place] in the shuffled order it gets a new one.
+  void _putBack(QueueEntry entry, {required int? place, required int orderedPlace}) {
+    final QueueState(:entries, :index, :current, :isShuffled) = state.value;
+    if (current == null || entries.any((other) => other.id == entry.id)) {
       return;
     }
 
+    final count = entries.length;
+    final here = isShuffled ? place ?? _drawPlace(after: index, count: count) : orderedPlace;
     _ordered = [..._ordered]..insert(min(orderedPlace, _ordered.length), entry);
-    _keep(current, [...entries]..insert(min(place, entries.length), entry));
+    _keep(current, [...entries]..insert(min(here, count), entry));
   }
+
+  /// Any place that one more entry can have after the one at [after], where there are [count] now.
+  int _drawPlace({required int after, required int count}) => after + 1 + _random.nextInt(count - after);
 
   /// Takes away everything but the one playing.
   void keepCurrent() {
@@ -305,7 +317,11 @@ class PlayQueue {
       return;
     }
 
-    final entries = order == PlaybackOrder.shuffle
+    final isShuffled = order == PlaybackOrder.shuffle;
+    if (isShuffled) {
+      _shuffles++;
+    }
+    final entries = isShuffled
         ? [current, ..._ordered.where((entry) => entry.id != current.id).toList()..shuffle(_random)]
         : _ordered;
     _set(entries: entries, index: entries.indexWhere((entry) => entry.id == current.id), order: order);

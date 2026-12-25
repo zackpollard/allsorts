@@ -1617,7 +1617,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 - It is a sheet that is no higher than its songs need, opens at the one that plays, and says how many there are and how long all of it takes. Beside the cover of a tablet on its side it stands as on a TV. The videos that are lined up are the sheet of PHN-18.
 - A song that is pulled by its grip goes to another place, and the others make room. What plays next changes only once it is let go. When another song begins meanwhile, the one under the finger stays there.
-- A song pulled to a side leaves the queue. For seven seconds a word brings it back to where it was, also in the order it has without Shuffle. The song that plays cannot be pulled out.
+- A song pulled to a side leaves the queue. For seven seconds a word brings it back to where it was, also in the order it has without Shuffle. Once it was shuffled anew meanwhile, it comes anywhere after the song that plays. The song that plays cannot be pulled out.
 - A tap plays a song, and its three dots or holding open its menu.
 - At the foot are Shuffle, Repeat, saving it as a playlist, and clearing it. The song that plays goes on through all of them.
 - In a group (watching together) the group decides. A song that was pulled out comes back until the group has let it go, and no word promises to undo that.
