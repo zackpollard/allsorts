@@ -389,6 +389,34 @@ void main() {
       expect((highlighted(tester), topOf(tester, 'title')), ('+TRACKS', 0));
     });
 
+    testWidgets('leave the rows in sight when they get lower than how far someone has scrolled', (tester) async {
+      await showPage(tester);
+      await tester.drag(find.text('TITLE'), const Offset(0, -200), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(topOf(tester, 'row0'), inInclusiveRange(100, 200));
+
+      top = {'title': 20};
+      await showPage(tester);
+      expect(topOf(tester, 'row0'), 0);
+
+      top = {'title': 230};
+      await showPage(tester);
+      expect(topOf(tester, 'row0'), 0);
+    });
+
+    testWidgets('leave the list exactly where it is while nothing changes', (tester) async {
+      // Sums of such numbers are rounded.
+      top = {'title': 1000 / 9};
+      await showPage(tester);
+      final position = tester.stateList<ScrollableState>(find.byType(Scrollable)).first.position;
+
+      for (var place = 10 / 7; place < 1000; place += 100 / 7) {
+        position.jumpTo(place);
+        await tester.pump();
+        expect(position.pixels, place);
+      }
+    });
+
     testWidgets('push down what is below while they are in sight', (tester) async {
       await showPage(tester);
 

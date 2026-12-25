@@ -457,7 +457,8 @@ class _RenderMeasured extends RenderProxyBox {
   }
 }
 
-/// What is above all rows and as high as it needs to be. The rows stay in their place when that changes out of sight.
+/// What is above all rows and as high as it needs to be. The rows stay in their place when that changes out of sight, and
+/// are never scrolled away because it got lower.
 class _Above extends SliverToBoxAdapter {
   const _Above({required super.child});
 
@@ -470,11 +471,12 @@ class _RenderAbove extends RenderSliverToBoxAdapter {
 
   @override
   void performLayout() {
-    final before = _height;
+    final (before, offset) = (_height, constraints.scrollOffset);
     super.performLayout();
     _height = child!.size.height;
-    if (_height != before && before > 0 && constraints.scrollOffset >= before) {
-      geometry = SliverGeometry(scrollOffsetCorrection: _height - before);
+    final change = offset >= before ? _height - before : min(0.0, _height - offset);
+    if (before > 0 && change != 0) {
+      geometry = SliverGeometry(scrollOffsetCorrection: change);
     }
   }
 }

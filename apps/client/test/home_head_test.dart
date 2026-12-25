@@ -264,6 +264,44 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('leaves someone at the row they were on when the phone is turned, and turned back', (tester) async {
+      final ctx = await open(
+        tester,
+        answers: {
+          'GET /UserViews': newPage([
+            for (var i = 0; i < 8; i++)
+              {'Id': 'films$i', 'Name': 'Films $i', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+          ]),
+          'GET /UserItems/Resume': newPage([newFilm(1), newFilm(2)]),
+        },
+      );
+      Future<void> scroll(double way) async {
+        await ctx.fingers.pull(Offset(200, 100 + way), const Offset(200, 100));
+        await ctx.settle();
+      }
+
+      /// In the first frame after it, because nothing may move there.
+      Future<double> turn(Size size, String row) async {
+        await ctx.settle();
+        tester.view.physicalSize = size;
+        await tester.pump();
+        return tester.getRect(find.text(row)).top;
+      }
+
+      // The head is half gone, so the rows begin where it did.
+      await scroll(250);
+      final first = await turn(_lying, 'Continue watching');
+      expect(first, inInclusiveRange(0, 20));
+      expect(await turn(_phone, 'Continue watching'), first);
+
+      await scroll(500);
+      final top = tester.getRect(find.text('New in Films 1')).top;
+      expect(top, inInclusiveRange(0, _lying.height));
+      expect(await turn(_lying, 'New in Films 1'), moreOrLessEquals(top));
+      expect(await turn(_phone, 'New in Films 1'), moreOrLessEquals(top));
+      await ctx.finish();
+    });
+
     testWidgets('is not on a TV, nor in the wide window of a computer that has no touchscreen', (tester) async {
       for (final window in [null, const Size(1280, 800)]) {
         final ctx = await open(tester, phone: null, window: window);

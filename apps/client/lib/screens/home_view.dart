@@ -92,11 +92,13 @@ class _HomeViewState extends State<HomeView> {
                           builder: (node, {required isAutofocused}) =>
                               HomeHead(item: shown?.item, focusNode: node, isAutofocused: isAutofocused),
                         )
-                      : Section(
+                      // As high as what is in it as well, so that it is the same list when the page is turned.
+                      : Section.flowing(
                           id: 'top',
-                          height: Room.of(context).isTight ? _topOfRows : Room.of(context).topBar + _topOfRows,
                           canFocus: false,
-                          builder: (_, {required isAutofocused}) => const SizedBox.shrink(),
+                          builder: (_, {required isAutofocused}) => SizedBox(
+                            height: Room.of(context).isTight ? _topOfRows : Room.of(context).topBar + _topOfRows,
+                          ),
                         ),
               ],
             ),
