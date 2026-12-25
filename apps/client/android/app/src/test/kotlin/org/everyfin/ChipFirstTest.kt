@@ -13,13 +13,42 @@ class ChipFirstTest {
     private var mayWait = true
     private val sut = ChipFirst { mayWait }
 
-    private fun refuse(fault: Exception) = assertThrows(fault.javaClass) { sut.open(chip) { throw fault } }
+    private fun refuse(fault: Exception) = assertThrows(fault.javaClass) { sut.open(chip, { true }) { throw fault } }
+
+    private fun openTooSlow() = sut.open(program, keepsUp = { false }) { "far too slow" }
+
+    @Test
+    fun `no program takes over that is too slow for the film, whatever is the matter with the chip`() {
+        val broken = IllegalStateException("Failed to begin")
+        mayWait = false
+        refuse(broken)
+
+        assertSame(broken, assertThrows(IllegalStateException::class.java) { openTooSlow() })
+        assertSame("nor later", broken, assertThrows(IllegalStateException::class.java) { openTooSlow() })
+    }
+
+    @Test
+    fun `nor from a chip that showed nothing`() {
+        sut.open(chip, { true }) { "at work" }
+        sut.noteFailure(chip, IllegalStateException("No picture came"))
+
+        assertThrows(IllegalStateException::class.java) { openTooSlow() }
+    }
+
+    @Test
+    fun `where the chip does not know the film at all, a program tries what it can`() {
+        assertEquals("far too slow", openTooSlow())
+
+        sut.noteFailure(program, IllegalStateException("No picture came"))
+
+        assertEquals("far too slow", openTooSlow())
+    }
 
     @Test
     fun `no program takes over from a chip that is worth waiting for`() {
         refuse(taken)
 
-        assertSame(taken, assertThrows(IOException::class.java) { sut.open(program) { "far too slow" } })
+        assertSame(taken, assertThrows(IOException::class.java) { sut.open(program, { true }) { "slow" } })
     }
 
     @Test
@@ -27,7 +56,7 @@ class ChipFirstTest {
         mayWait = false
         refuse(taken)
 
-        assertEquals("slow", sut.open(program) { "slow" })
+        assertEquals("slow", sut.open(program, { true }) { "slow" })
     }
 
     @Test
@@ -35,14 +64,14 @@ class ChipFirstTest {
         refuse(IllegalArgumentException("No such size"))
         refuse(taken)
 
-        assertEquals("slow", sut.open(program) { "slow" })
+        assertEquals("slow", sut.open(program, { true }) { "slow" })
     }
 
     @Test
     fun `another decoder of the chip gets its turn at once`() {
         refuse(taken)
 
-        assertEquals("the other one", sut.open(chip) { "the other one" })
-        assertEquals("later, for another kind of video", sut.open(program) { "later, for another kind of video" })
+        assertEquals("the other one", sut.open(chip, { true }) { "the other one" })
+        assertEquals("later, for another kind of video", sut.open(program, { true }) { "later, for another kind of video" })
     }
 }

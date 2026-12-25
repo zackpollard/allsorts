@@ -1,9 +1,17 @@
 package org.everyfin
 
+import androidx.annotation.OptIn
+import androidx.media3.common.Format
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+
 private val RATES = listOf(120, 60, 50, 30, 24)
 
 /** Every processor keeps up with a DVD. For anything larger Android has to say so. */
 private const val SMALL_WIDTH = 720
+
+/** A rate that is written down as 24 can be a little more. */
+private const val NEARLY = 0.1
 
 /**
  * How many pictures of one size a decoder decodes a second, by what Android says of it. 0 for none. A processor [takes]
@@ -21,6 +29,25 @@ fun findRate(width: Int, isChip: Boolean, takes: (rate: Int) -> Boolean, manages
     val managed = manages() ?: 0.0
     RATES.firstOrNull { it <= minOf(managed, fastest.toDouble()) } ?: 0
 }.getOrDefault(0)
+
+@OptIn(UnstableApi::class)
+fun MediaCodecInfo.findRate(width: Int, height: Int) = findRate(
+    maxOf(width, height),
+    isChip = hardwareAccelerated,
+    takes = { isVideoSizeAndRateSupportedV21(width, height, it.toDouble()) },
+    manages = { capabilities?.videoCapabilities?.getAchievableFrameRatesFor(width, height)?.lower },
+)
+
+/** Whether it decodes this video in time, as far as anybody can tell. The server may know its [rate] where Media3 does not. */
+@OptIn(UnstableApi::class)
+fun keepsUp(video: Format, rate: Double?, findRate: (width: Int, height: Int) -> Int): Boolean {
+    if (video.width <= 0 || video.height <= 0) {
+        return true
+    }
+
+    val pictures = rate ?: video.frameRate.toDouble().takeIf { it > 0 } ?: RATES.last().toDouble()
+    return findRate(video.width, video.height) >= pictures - NEARLY
+}
 
 /** Whether a decoder has the largest of its [sizes], which are width, height and rate, just as fast with its sides swapped. */
 fun isUprightShown(sizes: List<Triple<Int, Int, Int>>, rateOf: (width: Int, height: Int) -> Int): Boolean {

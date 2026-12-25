@@ -1,10 +1,14 @@
 package org.everyfin
 
+import androidx.annotation.OptIn
+import androidx.media3.common.Format
+import androidx.media3.common.util.UnstableApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(UnstableApi::class)
 class DecoderSpeedTest {
     private fun rateOf(width: Int = 1920, isChip: Boolean = false, fastest: Int = 60, manages: () -> Double? = { 1_000.0 }) =
         findRate(width, isChip, takes = { it <= fastest }, manages)
@@ -32,6 +36,19 @@ class DecoderSpeedTest {
 
         assertEquals(0, rateOf(manages = { fail() }))
         assertEquals(0, findRate(1920, isChip = true, takes = { fail() }, manages = { null }))
+    }
+
+    @Test
+    fun `a program keeps up with a film as far as anybody can tell`() {
+        fun film(rate: Float = Format.NO_VALUE.toFloat(), width: Int = 1920, height: Int = 1080) =
+            Format.Builder().setWidth(width).setHeight(height).setFrameRate(rate).build()
+
+        assertTrue(keepsUp(film(24f), rate = null) { _, _ -> 24 })
+        assertFalse(keepsUp(film(25f), rate = null) { _, _ -> 24 })
+        assertFalse("the server knows better", keepsUp(film(24f), rate = 50.0) { _, _ -> 30 })
+        assertFalse("not at this size", keepsUp(film(width = 3840, height = 2160), rate = 23.976) { width, _ -> if (width > 1920) 0 else 60 })
+        assertFalse("nobody knows how many there are", keepsUp(film(), rate = null) { _, _ -> 0 })
+        assertTrue("nobody knows how large it is", keepsUp(film(width = Format.NO_VALUE, height = Format.NO_VALUE), rate = 24.0) { _, _ -> 0 })
     }
 
     @Test

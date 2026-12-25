@@ -56,8 +56,13 @@ fun findLoss(picture: Part, sound: Part, isKnownToReceiver: Boolean) = when {
     else -> null
 }
 
-/** Whether it changes nothing to try the file again, going by where Media3 gave up and what it says was the matter. */
-fun isRefusal(errorCode: Int, causes: List<Throwable>) = errorCode in REFUSALS && !isDecoderTaken(errorCode, causes)
+/**
+ * Whether it changes nothing to try the file again, going by where Media3 gave up and what it says was the matter. A chip that
+ * another video had until just then can say anything, and nothing of it is about this one.
+ */
+fun isRefusal(errorCode: Int, causes: List<Throwable>, isRightAfter: Boolean) = errorCode in REFUSALS &&
+    !isDecoderTaken(errorCode, causes) &&
+    !(isRightAfter && errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)
 
 /** Whether a decoder gave up on a video that it had taken, and not because something else needed it more. */
 fun isDecoderLost(errorCode: Int, causes: List<Throwable>) =

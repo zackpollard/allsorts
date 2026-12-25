@@ -1231,10 +1231,11 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - Films, channels, recordings and music play as on a Samsung TV: from where someone stopped, with jumps, other sound, other speeds, and back to live.
 - A film never plays without its picture or without its sound because the device cannot decode it. Then the server converts it.
 - When the device still holds on to the last film, what plays next waits for it, and is tried twice more within about 15 seconds. Only then the server helps.
+- When the chip does not do it, a decoder without a chip takes over only for a video that Android says it keeps up with, never for a film in 4K on a TV. Otherwise the server helps at once. When that was right after another film, this one is tried as it is again the next time.
 - When the decoder of the device gives up on a film, it goes on at the same place. When that happens a second time, the server converts the rest of it, if it can, and the app says so. Only for this time, and never for a channel.
 - What plays next begins without the menus of the app ever standing still, also when the server does not answer.
 
-**Check:** `tool/test_android_player.sh <device>` passes. Play a film from the start and from the middle, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Go from one 4K episode to the next with "Next" five times: each plays as it is. That matters most on a TV with a chip from Realtek, and none has shown it yet. On a Fire TV with a chip from MediaTek, play `trailing-pps.mp4` of [androidx/media#3648](https://github.com/androidx/media/issues/3648) to its end.
+**Check:** `tool/test_android_player.sh <device>` passes. Play a film from the start and from the middle, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Go from one 4K episode to the next with "Next" five times: each plays as it is. That matters most on a TV with a chip from Realtek, and none has shown it yet. Open a film in 4K and HDR10 five seconds after leaving it: it plays, as it is or from the server, and the playback information never names a decoder without a chip. On a Fire TV with a chip from MediaTek, play `trailing-pps.mp4` of [androidx/media#3648](https://github.com/androidx/media/issues/3648) to its end.
 
 ### ATV-6: what the device can play
 

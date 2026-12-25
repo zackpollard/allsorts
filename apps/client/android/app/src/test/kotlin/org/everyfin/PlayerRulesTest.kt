@@ -53,12 +53,18 @@ class PlayerRulesTest {
 
     @Test
     fun `only what is wrong with the file is a refusal`() {
-        fun isRefusal(errorCode: Int, cause: Exception? = null) = isRefusal(errorCode, listOfNotNull(cause))
+        fun isRefusal(errorCode: Int, cause: Exception? = null, isRightAfter: Boolean = false) =
+            isRefusal(errorCode, listOfNotNull(cause), isRightAfter)
 
         assertTrue(isRefusal(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, IOException("No use for it")))
         assertTrue("no decoder", isRefusal(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
         assertTrue(isRefusal(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, IllegalArgumentException("No such size")))
         assertFalse("busy", isRefusal(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, IOException("None to be had")))
+        assertFalse(
+            "it may be about the video before",
+            isRefusal(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, IllegalStateException("Broken"), isRightAfter = true),
+        )
+        assertTrue(isRefusal(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, isRightAfter = true))
         assertFalse(isRefusal(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
         assertFalse(isRefusal(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))
         assertFalse(isRefusal(PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED))

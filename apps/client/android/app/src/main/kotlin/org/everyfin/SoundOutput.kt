@@ -74,8 +74,12 @@ class SoundOutput(private val sink: AudioSink) : ForwardingAudioSink(sink) {
 
 /** What turns a video into pictures and sound. */
 @OptIn(UnstableApi::class)
-class Renderers(context: Context, decoders: MediaCodecSelector, mayWait: () -> Boolean) :
-    DefaultRenderersFactory(context) {
+class Renderers(
+    context: Context,
+    decoders: MediaCodecSelector,
+    private val frameRate: Double?,
+    mayWait: () -> Boolean,
+) : DefaultRenderersFactory(context) {
     val sound = SoundOutput(DefaultAudioSink.Builder(context).build())
     private val chipFirst = ChipFirst(mayWait)
 
@@ -89,11 +93,15 @@ class Renderers(context: Context, decoders: MediaCodecSelector, mayWait: () -> B
         setEnableDecoderFallback(true)
     }
 
+    /** No picture came out of it, although it says that it is at work. */
+    fun giveUp(decoder: MediaCodecInfo) = chipFirst.noteFailure(decoder, IllegalStateException("No picture came out of $decoder"))
+
     override fun getCodecAdapterFactory() = MediaCodecAdapter.Factory { wanted ->
         val decoder = wanted.codecInfo
         val open = { super.getCodecAdapterFactory().createAdapter(wanted) }
         if (MimeTypes.isVideo(decoder.mimeType)) {
-            chipFirst.open(decoder, open).also { pictureDecoder = decoder }
+            val keepsUp = { keepsUp(wanted.format, frameRate, decoder::findRate) }
+            chipFirst.open(decoder, keepsUp, open).also { pictureDecoder = decoder }
         } else {
             open()
         }

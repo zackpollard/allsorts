@@ -8,7 +8,7 @@ import org.junit.Test
 
 class DecoderWaitTest {
     private val chip = Chip()
-    private val sut = DecoderWait(chip)
+    private val sut = DecoderWait(chip, openedAt = 0)
 
     @Test
     fun `a decoder that the last video still has is asked for twice more`() {
@@ -53,6 +53,16 @@ class DecoderWaitTest {
         chip.onReleased(newDecoder(), 5_500)
 
         assertEquals(4_000L, sut.findNext(9_000))
+    }
+
+    @Test
+    fun `a video is right after another for as long as a chip can need to let go`() {
+        assertFalse(sut.isRightAfter)
+
+        chip.onReleased(newDecoder(), 10_000)
+
+        assertTrue(DecoderWait(chip, openedAt = 15_000).isRightAfter)
+        assertFalse(DecoderWait(chip, openedAt = 18_001).isRightAfter)
     }
 
     @Test
