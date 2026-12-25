@@ -125,6 +125,7 @@ class HandRemote extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, space) => switch (_divide(space.maxWidth)) {
               final halves? when _hasPad && (room.isLow || room.isWide) => _buildHalves(context, space, halves),
+              final halves? when !_hasPad && room.isLow && item != null => _buildBeside(context, space, halves),
               _ => _buildUpright(context, space),
             },
           ),
@@ -298,6 +299,57 @@ class HandRemote extends StatelessWidget {
     );
   }
 
+  /// For a device without arrows: what it has on, and everything for that beside it.
+  Widget _buildBeside(
+    BuildContext context,
+    BoxConstraints space,
+    ({double buttons, double middle, double pad}) halves,
+  ) {
+    const foot = 6.0;
+    final growth = RoomText.growthOf(context);
+    final name = Room.of(context).hasColumn ? Sizes.corner + 4.0 : 0.0;
+    final height = space.maxHeight - name - foot;
+    final least = _controlsHeight + (_hasVolume ? _lineHeight : 0) + _wayHeight * growth;
+    // With no room for a line of their own, the tiles are signs beside the way back to this device.
+    final hasTiles = tiles.isNotEmpty && height - least >= _lineHeight;
+    final left = height - least - (hasTiles ? _lineHeight : 0);
+    final hasWords = left >= _tileHeight - _lineHeight && !RoomText.isLarge(context);
+    final gap = ((left - (hasWords ? _tileHeight - _lineHeight : 0)) / 2).clamp(2.0, 12.0);
+    final picture = min(height - _belowPicture - _wordsHeight(0, growth), halves.pad / (item!.isHeard ? 1 : _ratio));
+    return _Scrolling(
+      height: space.maxHeight,
+      child: Padding(
+        padding: EdgeInsets.only(top: name, bottom: foot),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: halves.middle,
+          children: [
+            SizedBox(
+              width: halves.pad,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: _belowPicture,
+                children: [_buildLargePicture(Size(halves.pad, picture)), _buildWords(context)],
+              ),
+            ),
+            SizedBox(
+              width: halves.buttons,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ..._buildControls(0, hasVolume: _hasVolume),
+                  if (hasTiles) ...[SizedBox(height: gap), _buildTiles(hasWords: hasWords)],
+                  SizedBox(height: gap),
+                  _buildWays(beside: hasTiles ? const [] : tiles),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   double _wordsHeight(double air, double growth) =>
       max((_smallPicture.height + (_picture.height - _smallPicture.height) * air), 58 * growth);
 
@@ -412,7 +464,16 @@ class HandRemote extends StatelessWidget {
   Widget _buildTiles({required bool hasWords}) =>
       ButtonRow(kind: hasWords ? RowKind.tiles : RowKind.tools, focusNode: tilesNode, actions: tiles);
 
-  Widget _buildWays() => ButtonRow(kind: RowKind.start, focusNode: waysNode, isAutofocused: true, actions: ways);
+  Widget _buildWays({List<RowAction> beside = const []}) => ButtonRow(
+    kind: RowKind.start,
+    focusNode: waysNode,
+    isAutofocused: true,
+    actions: [
+      ...ways,
+      for (final RowAction(:label, :icon, :onSelect) in beside)
+        RowAction(label: label, icon: icon, isIconOnly: true, onSelect: onSelect),
+    ],
+  );
 }
 
 /// As high as the page, or higher and then it scrolls.

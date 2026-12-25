@@ -30,6 +30,9 @@ const _edges = EdgeInsets.only(top: 47, bottom: 34);
 /// What a second copy of this app says it can do.
 final _ours = [for (final command in RemoteCommands.supported) command.value];
 
+/// As little as a Chromecast can do.
+const _least = ['SetVolume', 'Mute', 'Unmute'];
+
 void main() {
   final strip = find.byType(DeviceStrip);
 
@@ -188,10 +191,16 @@ void main() {
       ('a tablet', const Size(820, 1180), const EdgeInsets.symmetric(vertical: 24)),
       ('a tablet on its side', const Size(1180, 820), const EdgeInsets.symmetric(vertical: 24)),
     ]) {
-      for (final textScale in [1.0, 1.3, 2.0]) {
-        testWidgets('has room for everything on $name with texts at $textScale', (tester) async {
+      for (final (textScale, commands, what) in [
+        for (final textScale in [1.0, 1.3, 2.0]) ...[
+          (textScale, _ours, 'everything'),
+          (textScale, _least, 'a device without arrows'),
+        ],
+      ]) {
+        testWidgets('has room for $what on $name with texts at $textScale', (tester) async {
           await TestContext.loadRealText();
-          final ctx = await control(tester, phone: phone, edges: edges, textScale: textScale);
+          final tv = newTv(commands: commands);
+          final ctx = await control(tester, tv: tv, phone: phone, edges: edges, textScale: textScale);
 
           expectTargets(tester);
           if (textScale < 2) {
@@ -409,7 +418,7 @@ void main() {
     });
 
     testWidgets('leaves out what a device does not know', (tester) async {
-      final ctx = await control(tester, tv: newTv(commands: ['SetVolume', 'Mute']));
+      final ctx = await control(tester, tv: newTv(commands: _least));
 
       expect(find.byType(HandPad), findsNothing);
       for (final label in ['Type', 'Number', 'Guide']) {
