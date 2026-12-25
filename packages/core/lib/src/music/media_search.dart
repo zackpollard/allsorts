@@ -26,7 +26,7 @@ class MediaWish {
 /// How well a name fits what was said, the best first.
 enum _Fit { same, begins, contains }
 
-/// Finds music and audiobooks by what people say.
+/// Finds music, audiobooks, films, series and channels by what people say.
 class MediaSearch {
   MediaSearch({required JellyfinClient client, required MediaShelves shelves}) : _client = client, _shelves = shelves;
 
@@ -37,6 +37,9 @@ class MediaSearch {
     BaseItemKind.musicArtist,
     BaseItemKind.playlist,
     BaseItemKind.audioBook,
+    BaseItemKind.movie,
+    BaseItemKind.series,
+    BaseItemKind.tvChannel,
   ];
 
   /// Between a title and whose it is.
@@ -186,6 +189,7 @@ class MediaSearch {
           switch (kind) {
             BaseItemKind.audioBook => _findBooks(name, artistIds: artistIds),
             BaseItemKind.musicArtist => _shelves.findArtists(name),
+            BaseItemKind.tvChannel => _findChannels(name),
             _ => _ask(name, kind, artistIds: artistIds),
           },
       ]);
@@ -210,6 +214,15 @@ class MediaSearch {
     return [
       for (final book in await _shelves.getBooks())
         if (spokenName(book.name).contains(wanted) && (artistIds == null || _isBy(book, artistIds))) book.first,
+    ].take(mediaSearchLimit).toList();
+  }
+
+  /// The server lists no channels among all else.
+  Future<List<BaseItemDto>> _findChannels(String name) async {
+    final wanted = spokenName(name);
+    return [
+      for (final channel in await _shelves.getChannels())
+        if (spokenName(channel.name ?? '').contains(wanted)) channel,
     ].take(mediaSearchLimit).toList();
   }
 

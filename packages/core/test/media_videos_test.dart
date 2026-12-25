@@ -1,0 +1,211 @@
+import 'package:core/core.dart';
+import 'package:test/test.dart';
+
+import 'fake_music.dart';
+import 'media_tree_context.dart';
+
+/// What of an entry says what it is about.
+typedef _Shown = (String? heading, String title, String detail, String id);
+
+Future<List<_Shown>> _show(TreeContext ctx, String id) async => [
+  for (final MediaEntry(:heading, :title, :detail, :id) in await ctx.tree.open(id)) (heading, title, detail, id),
+];
+
+void main() {
+  group('films and TV', () {
+    test('have what someone would go on with first, and then the places', () async {
+      final ctx = TreeContext([
+        aFilm('Half', year: 2019, heard: 30),
+        aFilm('Whole', year: 2020),
+        aFilm('Clip', type: 'MusicVideo'),
+        aSeries('Show'),
+        anEpisode('Show', 1, isPlayed: true),
+        anEpisode('Show', 2),
+        aSeries('Never begun'),
+        anEpisode('Never begun', 1),
+      ]);
+      ctx.server.channels.addAll([aChannel('1', 'One'), aChannel('2', 'Two', isFavorite: true, isOn: 'News')]);
+
+      expect(await _show(ctx, 'watch'), const <_Shown>[
+        ('leftHalfway', 'Half', '2019', 'play/film/film Half'),
+        ('nextUp', 'Show', 'S1 E2 · Part 2', 'play/episode/Show 1 2'),
+        ('favoriteChannels', '2  Two', 'News', 'play/channel/channel 2'),
+        ('watch', 'films', '', 'films'),
+        ('watch', 'series', '', 'series'),
+        ('watch', 'videos', '', 'videos'),
+        ('watch', 'channels', '', 'channels'),
+        ('watch', 'recordings', '', 'recordings'),
+      ]);
+      expect((await ctx.tree.open('watch')).first.progress, 0.5);
+    });
+
+    for (final (name, items, places) in [
+      ('films only', [aFilm('One')], ['films']),
+      ('series only', [aSeries('One'), anEpisode('One', 1)], ['series']),
+      ('home videos only', [aFilm('One', type: 'Video')], ['videos']),
+    ]) {
+      test('names no place that holds nothing, with $name', () async {
+        final ctx = TreeContext(items);
+
+        expect([for (final (_, _, _, id) in await _show(ctx, 'watch')) id], places);
+        expect(ctx.server.to('/LiveTv/Channels'), isEmpty);
+      });
+    }
+
+    test(
+      'say that there is nothing where there are neither',
+      () => expectLater(TreeContext([aSong('One')]).tree.open('watch'), failsWith(MediaProblem.nothingHere)),
+    );
+
+    test('change with what is on', () async {
+      final ctx = TreeContext();
+      ctx.tree.changes.listen(ctx.changes.add);
+
+      ctx.left(['song One']);
+      ctx.left(['film Half'], type: 'Movie');
+      ctx.left(['song One']);
+
+      expect(ctx.changes, ['home', 'home', 'watch', 'home', 'watch']);
+    });
+  });
+
+  group('a series', () {
+    test('has the episode to go on with above all of them, by season and with specials last', () async {
+      final ctx = TreeContext([
+        aSeries('Show'),
+        anEpisode('Show', 1, season: 0),
+        anEpisode('Show', 1, isPlayed: true),
+        anEpisode('Show', 2, heard: 15),
+        anEpisode('Show', 1, season: 2),
+      ]);
+
+      expect(await _show(ctx, 'series/series Show'), const <_Shown>[
+        (null, 'goOn', 'S1 E2 · Part 2', 'play/series/series Show'),
+        ('Season 1', 'Part 1', 'S1 E1', 'play/episode/Show 1 1'),
+        ('Season 1', 'Part 2', 'S1 E2', 'play/episode/Show 1 2'),
+        ('Season 2', 'Part 1', 'S2 E1', 'play/episode/Show 2 1'),
+        ('Specials', 'Part 1', 'S0 E1', 'play/episode/Show 0 1'),
+      ]);
+      expect(
+        [for (final entry in await ctx.tree.open('series/series Show')) entry.progress],
+        [0.25, 1, 0.25, null, null],
+      );
+    });
+
+    test('of more episodes than fit shows those around the next one', () async {
+      final ctx = TreeContext([
+        aSeries('Long'),
+        for (var number = 1; number <= 500; number++) anEpisode('Long', number, isPlayed: number < 400),
+      ]);
+
+      final entries = await ctx.tree.open('series/series Long');
+
+      expect(entries, hasLength(mediaListLimit));
+      expect(entries.skip(1).map((entry) => entry.id), contains('play/episode/Long 1 400'));
+    });
+  });
+
+  group('playing', () {
+    late TreeContext ctx;
+    setUp(() {
+      ctx = TreeContext([
+        aFilm('Half', heard: 30),
+        aSeries('Show'),
+        anEpisode('Show', 1, isPlayed: true),
+        anEpisode('Show', 2, heard: 15),
+        anEpisode('Show', 3),
+      ]);
+      ctx.server.channels.add(aChannel('1', 'One'));
+      ctx.server.recordingNow.add(aFilm('Match', type: 'Recording'));
+    });
+
+    for (final (id, ids, minutes) in [
+      ('play/film/film Half', ['film Half'], 30),
+      ('play/episode/Show 1 2', ['Show 1 2', 'Show 1 3'], 15),
+      ('play/episode/Show 1 3', ['Show 1 3'], 0),
+      ('play/series/series Show', ['Show 1 2', 'Show 1 3'], 15),
+      ('play/channel/channel 1', ['channel 1'], 0),
+      ('play/recording/film Match', ['film Match'], 0),
+    ]) {
+      test('$id is the sound from where it was left, and what comes after it', () async {
+        final play = await ctx.tree.play(id);
+
+        expect(describePlay(play), ids);
+        expect(play.from ?? Duration.zero, Duration(minutes: minutes));
+        expect(play.items.map((item) => item.isSoundAlone), everyElement(isTrue));
+      });
+    }
+
+    test('goes on with the film of last time, where the server knows someone to be', () async {
+      ctx.left(['film Half'], type: 'Movie', position: const Duration(minutes: 10));
+
+      final play = await ctx.tree.play(MediaTree.goOn);
+
+      expect((play.items.single.isSoundAlone, play.from), (true, const Duration(minutes: 30)));
+    });
+
+    test('goes on at the remembered place, which is too close to the beginning for the server', () async {
+      ctx.left(['Show 1 3'], type: 'Episode', position: const Duration(seconds: 40));
+
+      expect((await ctx.tree.play(MediaTree.goOn)).from, const Duration(seconds: 40));
+    });
+
+    test('of something that is gone says so', () async {
+      for (final id in ['play/film/x', 'play/episode/x', 'play/channel/x', 'play/series/x']) {
+        await expectLater(ctx.tree.play(id), failsWith(MediaProblem.nothingHere), reason: id);
+      }
+    });
+  });
+
+  test('recordings have those that are being made first, and each only once', () async {
+    final ctx = TreeContext();
+    ctx.server.recordingNow.add(aFilm('Match', type: 'Recording'));
+    ctx.server.recorded.addAll([aFilm('Match', type: 'Recording'), aFilm('Old', type: 'Recording')]);
+
+    expect(await _show(ctx, 'recordings'), const <_Shown>[
+      ('recordingNow', 'Match', '', 'play/recording/film Match'),
+      ('recordings', 'Old', '', 'play/recording/film Old'),
+    ]);
+  });
+
+  group('channels', () {
+    test('come by number, the favourites first, with what is on', () async {
+      final ctx = TreeContext();
+      ctx.server.channels.addAll([
+        aChannel('1', 'One', isOn: 'News'),
+        aChannel('2', 'Two', isFavorite: true),
+        aChannel('10', 'Ten'),
+      ]);
+
+      expect(await _show(ctx, 'channels'), const <_Shown>[
+        ('favoriteChannels', '2  Two', '', 'play/channel/channel 2'),
+        ('allChannels', '1  One', 'News', 'play/channel/channel 1'),
+        ('allChannels', '10  Ten', '', 'play/channel/channel 10'),
+      ]);
+    });
+
+    test('are asked for again once something else may be on', () async {
+      final ctx = TreeContext();
+      ctx.server.channels.add(aChannel('1', 'One', isOn: 'News'));
+      await ctx.tree.open('channels');
+      await ctx.tree.open('channels');
+      expect(ctx.server.to('/LiveTv/Channels'), hasLength(1));
+
+      ctx.server.channels[0] = aChannel('1', 'One', isOn: 'Weather');
+      ctx.now = ctx.now.add(mediaRecentsRest);
+
+      expect((await _show(ctx, 'channels')).single.$3, 'Weather');
+    });
+
+    test('are found by what someone says, and only asked for where there are some', () async {
+      final ctx = TreeContext([aSong('Harbour')]);
+      expect(await ctx.play((await ctx.tree.search('harbour')).single.id), ['song Harbour']);
+      expect(ctx.server.to('/LiveTv/Channels'), isEmpty);
+
+      final other = TreeContext();
+      other.server.channels.addAll([aChannel('1', 'Harbour One'), aChannel('2', 'City')]);
+      final play = await other.tree.playWish(const MediaWish(words: 'harbour one'));
+      expect((play.items.single.id, play.items.single.isSoundAlone), ('channel 1', true));
+    });
+  });
+}

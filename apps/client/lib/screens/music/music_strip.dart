@@ -82,7 +82,7 @@ class MusicStrip extends StatelessWidget {
           ? const Center(child: Spinner(size: 24))
           : Cover(item: song, size: PlayingStrip.pictureSize),
       title: song.name ?? '',
-      text: music.hasFailed ? describeMusicFailure(session) : song.artistLine,
+      text: music.hasFailed ? describeMusicFailure(session) : song.playedLine,
       progress: _Progress(player: player),
       onOpen: () => SessionHost.showMusic(context),
       actions: [

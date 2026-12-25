@@ -93,7 +93,15 @@ void main() {
     }
 
     /// These are about television, or the label of a button.
-    const always = {'about_airs', 'live_tv_opens_on', 'new_version_permit_fire_tv', 'ok', 'on_tv', 'sign_in_tv'};
+    const always = {
+      'about_airs',
+      'films_and_tv',
+      'live_tv_opens_on',
+      'new_version_permit_fire_tv',
+      'ok',
+      'on_tv',
+      'sign_in_tv',
+    };
 
     for (final (device, foreign) in [
       // What Escape does is not for a text to promise: in full screen it only brings the window back at first.

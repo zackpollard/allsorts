@@ -178,7 +178,7 @@ class ControlsLink {
           QueuedTitle(
             id: id,
             name: item.name ?? '',
-            detail: _join([item.artistLine]),
+            detail: _join([item.playedLine]),
             length: item.runTimeTicks?.ticks,
             picture: item.poster,
           ),
@@ -203,21 +203,13 @@ class ControlsLink {
       id: id,
       isVideo: !item.isHeard,
       name: isTold ? item.name ?? '' : null,
-      detail: isTold ? _join(_findDetails(item)) : null,
+      detail: isTold ? _join([item.playedLine]) : null,
       album: isTold && item.isHeard ? _join([item.album]) : null,
       picture: isTold ? _findPicture(item.poster) : null,
       length: length,
     );
     return title == _shown?.title ? _shown!.title : title;
   }
-
-  List<String?> _findDetails(BaseItemDto item) => switch (item.type) {
-    BaseItemKind.episode => [item.seriesName, item.episodeCode],
-    BaseItemKind.recording => [item.episodeCode, item.episodeTitle],
-    BaseItemKind.musicVideo => [item.albumArtist ?? item.artists.firstOrNull],
-    _ when item.isHeard => [item.artistLine],
-    _ => const [],
-  };
 
   String? _join(List<String?> facts) {
     final known = facts.nonNulls.where((fact) => fact.isNotEmpty);

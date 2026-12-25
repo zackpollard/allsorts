@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tv of the Material icons, see Shelves.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF" android:pathData="M21 3H3C1.92 3 0.98 3.89 0.98 5.02V17.02C0.98 18.09 1.92 18.98 3 18.98H8.02V21H15.98V18.98H21C22.08 18.98 22.97 18.09 22.97 17.02L23.02 5.02C23.02 3.89 22.08 3 21 3ZM21 17.02H3V5.02H21V17.02Z"/>
+</vector>

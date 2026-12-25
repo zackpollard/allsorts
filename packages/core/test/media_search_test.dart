@@ -9,11 +9,13 @@ MediaSearch _over(List<Map<String, Object?>> items) => _of(FakeMusic(items));
 
 MediaSearch _of(FakeMusic server) {
   final client = server.client();
+  final library = Library(client: client, logger: MemoryLogger());
   return MediaSearch(
     client: client,
     shelves: MediaShelves(
       client: client,
-      library: Library(client: client, logger: MemoryLogger()),
+      library: library,
+      videos: newVideos(client: client, library: library),
       now: () => DateTime.utc(2026),
     ),
   );
@@ -38,6 +40,8 @@ void main() {
       newBookFile('b1', name: 'Part 1', book: 'The Night Ferry'),
       newBookFile('b2', name: 'Part 2', book: 'The Night Ferry'),
       aSong('Day'),
+      aFilm('Night Boat'),
+      aSeries('Nights'),
     ]).find('night');
 
     expect(
@@ -50,13 +54,18 @@ void main() {
         ['artist Nightwish'],
         ['list Night songs'],
         ['b1'],
+        ['film Night Boat'],
+        ['series Nights'],
+        <String>[],
       ],
     );
   });
 
   group('what someone says', () {
-    test('means a song before an album, an artist, a playlist and a book of the same name', () async {
+    test('means a song before an album, an artist, a playlist, a book, a film and a series of the same name', () async {
       final all = [
+        aSeries('Home'),
+        aFilm('Home'),
         newBookFile('b1', name: 'Home'),
         aPlaylist('Home'),
         anArtist('Home'),
@@ -68,7 +77,7 @@ void main() {
           await _best(all.sublist(0, count), const MediaWish(words: 'home')),
       ];
 
-      expect(order, ['song Home', 'album Home', 'artist Home', 'list Home', 'b1']);
+      expect(order, ['song Home', 'album Home', 'artist Home', 'list Home', 'b1', 'film Home', 'series Home']);
     });
 
     test('means what has exactly that name before what only holds it', () async {

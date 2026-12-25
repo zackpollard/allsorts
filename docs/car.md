@@ -1,6 +1,6 @@
 # Trying it in a car
 
-Allsorts plays music and audiobooks through Android Auto: the phone does the work, and the car shows it. This is for a car or a radio with Android Auto, by cable or without, and a phone or tablet with Android 9 or later that has Allsorts on it. It has only been tried with a program that behaves like a car so far, never in a real one. So the steps with Android Auto itself are what Google describes, and the menus can have slightly different names on yours.
+Allsorts plays music and audiobooks through Android Auto, and the sound of films, series and channels: the phone does the work, and the car shows it. This is for a car or a radio with Android Auto, by cable or without, and a phone or tablet with Android 9 or later that has Allsorts on it. It has only been tried with a program that behaves like a car so far, never in a real one. So the steps with Android Auto itself are what Google describes, and the menus can have slightly different names on yours.
 
 ## Letting Android Auto show it
 
@@ -13,13 +13,13 @@ Android Auto shows an app only when it came from Google's store. Allsorts does n
 
 If Allsorts is gone from the car one day, look at step 3 again: an update of Android Auto may have turned it off.
 
-Open Allsorts on the phone and sign in before you drive. After that the phone can stay in your pocket, locked. The car plays the music of whoever used Allsorts on the phone last, and does not ask for a PIN.
+Open Allsorts on the phone and sign in before you drive. After that the phone can stay in your pocket, locked. The car plays the music of whoever used Allsorts on the phone last, and does not ask for a PIN. What that person may see at home, they find in the car as well, under Films & TV.
 
 A phone that is connected by Bluetooth alone has the title in the car and its buttons work, but there are no lists to choose from.
 
 ## Saying it
 
-Press the button for the voice on the wheel and say what you want, with the name of the app at the end: "Play Harbour on Allsorts". It finds songs, albums, artists, playlists and books by their names. "Play Allsorts" goes on with what was on last.
+Press the button for the voice on the wheel and say what you want, with the name of the app at the end: "Play Harbour on Allsorts". It finds songs, albums, artists, playlists, books, films, series and channels by their names. "Play Allsorts" goes on with what was on last.
 
 ## Without a car
 

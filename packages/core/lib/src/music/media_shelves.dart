@@ -8,6 +8,7 @@ import '../library/name_groups.dart';
 import '../library/plain_names.dart';
 import '../once.dart';
 import 'media_entry.dart';
+import 'media_videos.dart';
 
 /// The lists of a [MediaTree] that can be long. Their names are part of the IDs in it, which a car keeps.
 enum MediaShelf {
@@ -15,6 +16,10 @@ enum MediaShelf {
   artists,
   genres,
   playlists,
+  films,
+  series,
+  videos,
+  channels,
   books,
   favoriteAlbums,
   favoriteArtists,
@@ -22,21 +27,27 @@ enum MediaShelf {
   favoriteSongs;
 
   /// Whether what someone plays and likes changes nothing in it.
-  bool get _isForEveryone => index <= playlists.index;
+  bool get _isForEveryone => index <= channels.index;
 }
 
 /// Everything of a kind, by name. Each list is asked for once and then kept for a while, because someone who looks for
 /// a name comes back to it for every letter.
 class MediaShelves {
-  MediaShelves({required JellyfinClient client, required Library library, required DateTime Function() now})
-    : _client = client,
-      _library = library,
-      _now = now {
+  MediaShelves({
+    required JellyfinClient client,
+    required Library library,
+    required MediaVideos videos,
+    required DateTime Function() now,
+  }) : _client = client,
+       _library = library,
+       _videos = videos,
+       _now = now {
     library.revision.listen((_) => _drop(library.change));
   }
 
   final JellyfinClient _client;
   final Library _library;
+  final MediaVideos _videos;
   final DateTime Function() _now;
   late final _books = _Fresh(_loadBooks, now: _now);
 
@@ -49,11 +60,27 @@ class MediaShelves {
     ],
     now: _now,
   );
-  late final _titles = {for (final shelf in MediaShelf.values) shelf: _Fresh(() => _load(shelf), now: _now)};
+  late final _places = _Fresh(_videos.findPlaces, now: _now);
+
+  /// What is on changes.
+  late final _channels = _Fresh(_videos.getChannels, now: _now, life: mediaRecentsRest);
+  late final _titles = {
+    for (final shelf in MediaShelf.values)
+      shelf: _Fresh(
+        () => _load(shelf),
+        now: _now,
+        life: shelf == MediaShelf.channels ? mediaRecentsRest : mediaListLife,
+      ),
+  };
 
   Future<List<MediaTitle>> get(MediaShelf shelf) => _titles[shelf]!.get();
 
   Future<List<Audiobook>> getBooks() => _books.get();
+
+  Future<MediaVideoPlaces> getPlaces() => _places.get();
+
+  /// None for whoever may not watch any. The server would say so in anger.
+  Future<List<BaseItemDto>> getChannels() async => (await getPlaces()).hasLiveTv ? await _channels.get() : const [];
 
   Future<List<Audiobook>> _loadBooks() async {
     final books = await Audiobooks(client: _client).getAll();
@@ -62,8 +89,15 @@ class MediaShelves {
   }
 
   /// The same list cut into parts that fit in one place.
-  Future<List<NameGroup<MediaTitle>>> getGroups(MediaShelf shelf) async =>
-      groupByName(await get(shelf), nameOf: (title) => title.sortName ?? title.name, limit: mediaListLimit);
+  Future<List<NameGroup<MediaTitle>>> getGroups(MediaShelf shelf) async {
+    final titles = await get(shelf);
+    return groupByName(
+      // These come by their numbers.
+      shelf == MediaShelf.channels ? _sort(titles) : titles,
+      nameOf: (title) => title.sortName ?? title.name,
+      limit: mediaListLimit,
+    );
+  }
 
   /// Someone listened to a book, so it is not where it was.
   void dropBooks() {
@@ -79,6 +113,8 @@ class MediaShelves {
     }
     if (change.isContent) {
       _libraries.drop();
+      _places.drop();
+      _channels.drop();
     }
     for (final MapEntry(key: shelf, value: titles) in _titles.entries) {
       if (change.isContent || !shelf._isForEveryone) {
@@ -95,21 +131,25 @@ class MediaShelves {
     MediaShelf.genres => await _loadGenres(),
     MediaShelf.artists => await _loadArtists(isFavorite: false),
     MediaShelf.favoriteArtists => await _loadArtists(isFavorite: true),
-    MediaShelf.albums => await _loadItems(BaseItemKind.musicAlbum),
-    MediaShelf.playlists => await _loadItems(BaseItemKind.playlist),
-    MediaShelf.favoriteAlbums => await _loadItems(BaseItemKind.musicAlbum, isFavorite: true),
-    MediaShelf.favoritePlaylists => await _loadItems(BaseItemKind.playlist, isFavorite: true),
-    MediaShelf.favoriteSongs => await _loadItems(BaseItemKind.audio, isFavorite: true),
+    MediaShelf.albums => await _loadItems(const [BaseItemKind.musicAlbum]),
+    MediaShelf.playlists => await _loadItems(const [BaseItemKind.playlist]),
+    MediaShelf.films => await _loadItems(const [BaseItemKind.movie]),
+    MediaShelf.series => await _loadItems(const [BaseItemKind.series]),
+    MediaShelf.videos => await _loadItems(MediaVideos.looseVideos),
+    MediaShelf.channels => [for (final channel in await getChannels()) MediaTitle.of(channel)],
+    MediaShelf.favoriteAlbums => await _loadItems(const [BaseItemKind.musicAlbum], isFavorite: true),
+    MediaShelf.favoritePlaylists => await _loadItems(const [BaseItemKind.playlist], isFavorite: true),
+    MediaShelf.favoriteSongs => await _loadItems(const [BaseItemKind.audio], isFavorite: true),
   };
 
-  Future<List<MediaTitle>> _loadItems(BaseItemKind kind, {bool isFavorite = false}) async {
+  Future<List<MediaTitle>> _loadItems(List<BaseItemKind> kinds, {bool isFavorite = false}) async {
     // A song is sorted by its number on the album.
-    final isSong = kind == BaseItemKind.audio;
+    final isSong = kinds.contains(BaseItemKind.audio);
     final items = (await _client.library.getItems(
       recursive: true,
-      includeItemTypes: [kind],
+      includeItemTypes: kinds,
       // Those of films are kept in the same place.
-      mediaTypes: kind == BaseItemKind.playlist ? const [MediaType.audio] : null,
+      mediaTypes: kinds.contains(BaseItemKind.playlist) ? const [MediaType.audio] : null,
       filters: isFavorite ? const [ItemFilter.isFavorite] : null,
       sortBy: [if (isSong) ItemSortBy.name else ItemSortBy.sortName],
       fields: isSong ? null : const [ItemFields.sortName],
@@ -178,15 +218,16 @@ class MediaShelves {
 
 /// An answer that is good for a while.
 class _Fresh<T> {
-  _Fresh(this._ask, {required DateTime Function() now}) : _now = now;
+  _Fresh(this._ask, {required DateTime Function() now, Duration life = mediaListLife}) : _now = now, _life = life;
 
   final Future<T> Function() _ask;
+  final Duration _life;
   final DateTime Function() _now;
   (Once<T> answer, DateTime askedAt)? _known;
 
   Future<T> get() {
     final now = _now();
-    if (_known case (final answer, final askedAt) when now.difference(askedAt) < mediaListLife) {
+    if (_known case (final answer, final askedAt) when now.difference(askedAt) < _life) {
       return answer.get();
     }
 

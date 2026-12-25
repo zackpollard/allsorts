@@ -63,6 +63,11 @@ void main() {
       MediaWord.allBooks,
       MediaWord.lastPlayed,
       MediaWord.allPlaylists,
+      MediaWord.leftHalfway,
+      MediaWord.nextUp,
+      MediaWord.favoriteChannels,
+      MediaWord.allChannels,
+      MediaWord.recordingNow,
     };
     expect(signs.keys, unorderedEquals(MediaWord.values.toSet().difference(headings).map((word) => word.name)));
     for (final sign in signs.values) {

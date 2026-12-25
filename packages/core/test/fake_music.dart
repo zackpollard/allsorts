@@ -3,9 +3,10 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fake_line.dart';
 import 'fakes.dart';
 
-/// Answers questions about music and audiobooks the way the server does, out of [items].
+/// Answers questions about music, audiobooks and videos the way the server does, out of [items].
 class FakeMusic extends FakeServer {
   FakeMusic(Iterable<Map<String, Object?>> items) : items = [...items] {
     answers.addAll({
@@ -18,11 +19,38 @@ class FakeMusic extends FakeServer {
       for (final path in ['/Artists', '/Artists/AlbumArtists'])
         'GET $path': (request) => _answer(_artists, request.uri.queryParametersAll),
       'GET /Genres': (request) => _answer(_genres, request.uri.queryParametersAll),
-      'GET /UserViews': {
+      'GET /UserViews': (request) => {
         'Items': [
           {'Id': 'music', 'Name': 'Music', 'Type': 'CollectionFolder', 'CollectionType': 'music'},
+          if (channels.isNotEmpty) {'Id': 'tv', 'Name': 'TV', 'Type': 'UserView', 'CollectionType': 'livetv'},
         ],
       },
+      'GET /Users/Me': {'Id': 'u1', 'Policy': <String, Object?>{}, 'Configuration': <String, Object?>{}},
+      'GET /UserItems/Resume': (request) => {
+        'Items': [
+          for (final item in this.items)
+            if (item['MediaType'] == request.uri.queryParameters['mediaTypes'] && _placeOf(item) > 0) item,
+        ],
+      },
+      // It never sends anybody to a special.
+      'GET /Shows/NextUp': (request) {
+        final series = request.uri.queryParameters['seriesId'];
+        final next = <Object?, Map<String, Object?>>{};
+        for (final item in this.items) {
+          final isLeft = item['Type'] == 'Episode' && item['ParentIndexNumber'] != 0 && _data(item)['Played'] != true;
+          if (isLeft && (series == null ? _hasBegun(item['SeriesId']) : item['SeriesId'] == series)) {
+            next.putIfAbsent(item['SeriesId'], () => item);
+          }
+        }
+        return {
+          'Items': [...next.values],
+        };
+      },
+      'GET /LiveTv/Channels': (request) => {'Items': channels},
+      'GET /LiveTv/Recordings': (request) => {
+        'Items': request.uri.queryParameters['isInProgress'] == 'true' ? recordingNow : recorded,
+      },
+      'GET /LiveTv/Timers': {'Items': <Object>[]},
     });
   }
 
@@ -31,6 +59,15 @@ class FakeMusic extends FakeServer {
   /// What is in each playlist, by its ID.
   final entries = <String, List<Map<String, Object?>>>{};
 
+  final channels = <Map<String, Object?>>[];
+  final recordingNow = <Map<String, Object?>>[];
+  final recorded = <Map<String, Object?>>[];
+
+  bool _hasBegun(Object? seriesId) =>
+      items.any((item) => item['SeriesId'] == seriesId && _data(item)['Played'] == true);
+
+  static int _placeOf(Map<String, Object?> item) => _data(item)['PlaybackPositionTicks'] as int? ?? 0;
+
   Iterable<Map<String, Object?>> get _artists => items.where((item) => item['Type'] == 'MusicArtist');
 
   Iterable<Map<String, Object?>> get _genres => items.where((item) => item['Type'] == 'MusicGenre');
@@ -38,8 +75,14 @@ class FakeMusic extends FakeServer {
   @override
   Future<ApiResponse> send(ApiRequest request) {
     final path = request.uri.path;
-    final found = switch (request.uri.pathSegments) {
-      ['Items', final id] => items.where((item) => item['Id'] == id).firstOrNull,
+    final Object? found = switch (request.uri.pathSegments) {
+      ['Items', final id] => [
+        ...items,
+        ...channels,
+        ...recordingNow,
+        ...recorded,
+      ].where((item) => item['Id'] == id).firstOrNull,
+      ['Shows', final id, 'Episodes'] => (request) => _answerEpisodes(id, request.uri.queryParameters),
       ['Items', final id, 'InstantMix'] => switch (items.where((item) => item['Id'] == id).firstOrNull) {
         final song? => {
           'Items': [song, ...items.where((item) => item['Type'] == 'Audio' && item != song).take(9)],
@@ -52,6 +95,19 @@ class FakeMusic extends FakeServer {
       answers.putIfAbsent('GET $path', () => found);
     }
     return super.send(request);
+  }
+
+  /// Specials come first, as from the server.
+  Map<String, Object?> _answerEpisodes(String seriesId, Map<String, String> query) {
+    int? read(String name) => int.tryParse(query[name] ?? '');
+    final episodes = [...items.where((item) => item['Type'] == 'Episode' && item['SeriesId'] == seriesId)]
+      ..sort((a, b) => (a['ParentIndexNumber']! as int).compareTo(b['ParentIndexNumber']! as int));
+    final season = read('season');
+    final found = [...episodes.where((item) => season == null || item['ParentIndexNumber'] == season)];
+    final start = max(0, found.indexWhere((item) => item['Id'] == query['startItemId']));
+    return {
+      'Items': [...found.skip(start).take(read('limit') ?? found.length)],
+    };
   }
 
   /// Adds a playlist with the songs in it.
@@ -176,6 +232,59 @@ Map<String, Object?> anArtist(String name, {bool isFavorite = false}) => {
 
 Map<String, Object?> aGenre(String name) => {'Id': 'genre $name', 'Name': name, 'Type': 'MusicGenre'};
 
+/// [heard] is how many of its 60 minutes someone has seen.
+Map<String, Object?> _watched({int heard = 0, bool isPlayed = false}) => {
+  'RunTimeTicks': const Duration(minutes: 60).inTicks,
+  'UserData': {
+    'Played': isPlayed,
+    'PlaybackPositionTicks': Duration(minutes: heard).inTicks,
+    'PlayedPercentage': heard / 60 * 100,
+  },
+};
+
+/// A film, or another [type] of video that stands by itself.
+Map<String, Object?> aFilm(String name, {String type = 'Movie', int? year, int heard = 0}) => {
+  'Id': 'film $name',
+  'Name': name,
+  'SortName': plainName(name),
+  'Type': type,
+  'MediaType': 'Video',
+  'ProductionYear': year,
+  'ImageTags': {'Primary': 'tag'},
+  ..._watched(heard: heard),
+};
+
+Map<String, Object?> aSeries(String name) => {
+  'Id': 'series $name',
+  'Name': name,
+  'SortName': plainName(name),
+  'Type': 'Series',
+};
+
+Map<String, Object?> anEpisode(String series, int number, {int season = 1, int heard = 0, bool isPlayed = false}) => {
+  'Id': '$series $season $number',
+  'Name': 'Part $number',
+  'Type': 'Episode',
+  'MediaType': 'Video',
+  'SeriesId': 'series $series',
+  'SeriesName': series,
+  'SeasonName': season == 0 ? 'Specials' : 'Season $season',
+  'ParentIndexNumber': season,
+  'IndexNumber': number,
+  ..._watched(heard: heard, isPlayed: isPlayed),
+};
+
+Map<String, Object?> aChannel(String number, String name, {bool isFavorite = false, String? isOn}) => {
+  'Id': 'channel $number',
+  'Name': name,
+  'Type': 'TvChannel',
+  'ChannelType': 'TV',
+  'MediaType': 'Video',
+  'ChannelNumber': number,
+  'CurrentProgram': isOn == null ? null : {'Id': 'on $number', 'Name': isOn, 'Type': 'Program'},
+  'UserData': {'IsFavorite': isFavorite},
+};
+
 Map<String, Object?> aPlaylist(String name, {bool isFavorite = false}) => {
   'Id': 'list $name',
   'Name': name,
@@ -184,3 +293,28 @@ Map<String, Object?> aPlaylist(String name, {bool isFavorite = false}) => {
   'MediaType': 'Audio',
   ..._heard(isFavorite: isFavorite),
 };
+
+/// What there is to watch, for a tree that is about music.
+MediaVideos newVideos({required JellyfinClient client, required Library library, String userId = 'u1'}) {
+  final logger = MemoryLogger();
+  final store = MemoryStore();
+  final profile = Profile(client: client, logger: logger);
+  final liveTv = LiveTv(
+    client: client,
+    userId: userId,
+    profile: profile,
+    events: ServerEvents(client: client, connector: FakeLine(), logger: logger),
+    logger: logger,
+    now: () => DateTime.utc(2026, 2),
+  );
+  final home = Home(
+    client: client,
+    library: library,
+    profile: profile,
+    preferences: PersonPreferences(store, userId),
+    logger: logger,
+    liveTv: liveTv,
+    kept: KeptViews(store: store, accountId: userId, isKnown: () => true),
+  );
+  return MediaVideos(client: client, library: library, liveTv: liveTv, findHome: () => home);
+}

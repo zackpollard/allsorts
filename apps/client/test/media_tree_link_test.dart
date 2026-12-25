@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/platform/platform.dart';
+import 'package:client/screens/player_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +74,7 @@ void main() {
   testWidgets('a car gets the places, what is in them and what somebody looks for', (tester) async {
     final ctx = await _begin(tester);
 
-    expect(await ctx.list(null), ['home', 'library', 'playlists', 'books']);
+    expect(await ctx.list(null), ['home', 'library', 'books', 'watch']);
     expect(await ctx.list('albums'), contains('play/album/al1'));
     final found = (await ctx.ask((car) => car.search('song 1')))! as List<MediaEntry>;
     expect(found.map((entry) => entry.title), contains('Song 1'));
@@ -93,6 +94,41 @@ void main() {
 
     expect(ctx.phase, PlaybackPhase.playing);
     expect(ctx.queue, ['Song 1', 'Song 2', 'Song 3']);
+    await ctx.finish();
+  });
+
+  testWidgets('a film is only listened to, without a page and with one', (tester) async {
+    final ctx = await _begin(tester);
+    final film = newFilm(
+      1,
+      extra: {
+        'MediaSources': [
+          {
+            'Id': 'source1',
+            'Protocol': 'File',
+            'Container': 'mkv',
+            'MediaStreams': [
+              {'Type': 'Video', 'Index': 0, 'Codec': 'h264'},
+              {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Channels': 2},
+            ],
+          },
+        ],
+      },
+    );
+    ctx.server.answers.addAll({
+      'GET /Items': newPage([film]),
+      'GET /Items/m1': film,
+    });
+
+    expect(await ctx.tapInCar('play/film/m1'), isNull);
+
+    expect(ctx.queue, ['Film 1']);
+    expect((ctx.phase, ctx.session.player.hasVideo), (PlaybackPhase.playing, false));
+
+    ctx.platform.hasWindow!.value = true;
+    await ctx.settle();
+    expect(ctx.phase, PlaybackPhase.playing);
+    expect(find.byType(PlayerScreen), findsNothing);
     await ctx.finish();
   });
 

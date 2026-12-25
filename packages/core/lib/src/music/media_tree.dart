@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../books/audiobooks.dart';
 import '../constants.dart';
+import '../library/artwork.dart';
 import '../library/item_facts.dart';
 import '../library/item_filters.dart';
 import '../library/library.dart';
@@ -17,11 +18,12 @@ import 'media_entry.dart';
 import 'media_memory.dart';
 import 'media_search.dart';
 import 'media_shelves.dart';
+import 'media_videos.dart';
 import 'music.dart';
 import 'music_facts.dart';
 import 'music_query.dart';
 
-/// What of music and audiobooks is on this device, for a [MediaTree] that has to do without the server.
+/// What there is to listen to on this device, for a [MediaTree] that has to do without the server.
 abstract interface class MediaOnDevice {
   /// Albums, playlists, books and songs, in the order to show them in.
   Future<List<BaseItemDto>> getTitles();
@@ -30,9 +32,9 @@ abstract interface class MediaOnDevice {
   Future<List<BaseItemDto>> getSongs(String id);
 }
 
-/// Music and audiobooks as places to open and things to play, for a car or anything else that draws them itself. What
-/// may be in it is little, because people look at it while they drive: four places at the top, three levels below
-/// them, and no more than [mediaListLimit] entries in one place.
+/// Music, audiobooks and the sound of videos as places to open and things to play, for a car or anything else that draws
+/// them itself. What may be in it is little, because people look at it while they drive: four places at the top, three
+/// levels below them, and no more than [mediaListLimit] entries in one place.
 ///
 /// Every entry has an ID that says what it is, and nothing else has to be known to open or play it. So one that
 /// a car has kept for a week still works.
@@ -41,6 +43,7 @@ class MediaTree {
     required JellyfinClient client,
     required Library library,
     required Music music,
+    required MediaVideos videos,
     required MediaMemory memory,
     required String Function(MediaWord word) say,
     required Logger logger,
@@ -49,6 +52,7 @@ class MediaTree {
   }) : _client = client,
        _library = library,
        _music = music,
+       _videos = videos,
        _memory = memory,
        _say = say,
        _logger = logger,
@@ -67,17 +71,28 @@ class MediaTree {
     BaseItemKind.musicGenre: 'genre',
     BaseItemKind.playlist: 'playlist',
     BaseItemKind.audioBook: 'book',
+    BaseItemKind.movie: 'film',
+    BaseItemKind.video: 'film',
+    BaseItemKind.musicVideo: 'film',
+    BaseItemKind.episode: 'episode',
+    BaseItemKind.series: 'series',
+    BaseItemKind.tvChannel: 'channel',
+    BaseItemKind.recording: 'recording',
   };
+
+  /// What holds nothing to look through, so it plays wherever it is.
+  static const _whole = {BaseItemKind.musicAlbum, ...shownKinds};
 
   final JellyfinClient _client;
   final Library _library;
   final Music _music;
+  final MediaVideos _videos;
   final MediaMemory _memory;
   final String Function(MediaWord word) _say;
   final Logger _logger;
   final DateTime Function() _now;
   final MediaOnDevice? _onDevice;
-  late final _shelves = MediaShelves(client: _client, library: _library, now: _now);
+  late final _shelves = MediaShelves(client: _client, library: _library, videos: _videos, now: _now);
   late final _search = MediaSearch(client: _client, shelves: _shelves);
   final _changes = StreamController<String>.broadcast(sync: true);
   LastQueue? _heard;
@@ -92,8 +107,8 @@ class MediaTree {
     for (final (id, word) in const [
       ('home', MediaWord.home),
       ('library', MediaWord.library),
-      ('playlists', MediaWord.playlists),
       ('books', MediaWord.books),
+      ('watch', MediaWord.watch),
     ])
       _place(id, word),
   ];
@@ -118,7 +133,16 @@ class MediaTree {
     }
 
     final found = await _search.find(words);
-    const headings = [MediaWord.songs, MediaWord.albums, MediaWord.artists, MediaWord.playlists, MediaWord.books];
+    const headings = [
+      MediaWord.songs,
+      MediaWord.albums,
+      MediaWord.artists,
+      MediaWord.playlists,
+      MediaWord.books,
+      MediaWord.films,
+      MediaWord.series,
+      MediaWord.channels,
+    ];
     final entries = [
       for (final (index, items) in found.indexed)
         for (final item in items)
@@ -151,6 +175,14 @@ class MediaTree {
   Future<List<MediaEntry>> _open(List<String> path) async => switch (path) {
     ['home'] => await _openHome(),
     ['library'] => _openLibrary(),
+    ['watch'] => await _openWatch(),
+    ['channels'] => await _openShelf(
+      MediaShelf.channels,
+      first: await _getFavoriteChannels(),
+      words: (MediaWord.favoriteChannels, MediaWord.allChannels),
+    ),
+    ['recordings'] => await _openRecordings(),
+    ['series', final id] => await _openSeries(id),
     ['onDevice'] => await _openDevice(),
     ['favorites'] => await _openFavorites(),
     ['playlists'] => await _openShelf(
@@ -250,7 +282,7 @@ class MediaTree {
 
   List<MediaEntry> _listRecents(MediaRecents recents) {
     final last = _memory.last.value;
-    final song = last == null || last.isBook ? recents.song : last.title;
+    final song = last == null || !last.isSong ? recents.song : last.title;
     return [
       if (recents.hasSongs) _action('play/everything', MediaWord.everything, heading: MediaWord.shuffle),
       if (recents.hasFavorites) _action('play/favorites', MediaWord.favorites, heading: MediaWord.shuffle),
@@ -268,11 +300,73 @@ class MediaTree {
     final device = [if (_onDevice != null) _place('onDevice', MediaWord.onDevice)];
     return [
       if (_isServerAway) ...device,
+      _place('playlists', MediaWord.playlists),
       _place('albums', MediaWord.albums),
       _place('artists', MediaWord.artists),
       _place('genres', MediaWord.genres),
       _place('favorites', MediaWord.favorites),
       if (!_isServerAway) ...device,
+    ];
+  }
+
+  /// What someone would go on with comes first, and below it the places for all else, as far as the server has them.
+  Future<List<MediaEntry>> _openWatch() async {
+    final places = await _shelves.getPlaces();
+    final hasFiles = places.hasFilms || places.hasSeries || places.hasVideos;
+    final [begun, nextUp, channels] = await Future.wait([
+      hasFiles ? _videos.getBegun() : Future.value(const []),
+      places.hasSeries ? _videos.getNextUp() : Future.value(const []),
+      _getFavoriteChannels(),
+    ]);
+    return [
+      for (final title in begun) _entry(title, heading: MediaWord.leftHalfway),
+      for (final title in nextUp) _entry(title, heading: MediaWord.nextUp),
+      for (final title in channels) _entry(title, heading: MediaWord.favoriteChannels),
+      if (places.hasFilms) _place('films', MediaWord.films, heading: MediaWord.watch),
+      if (places.hasSeries) _place('series', MediaWord.series, heading: MediaWord.watch),
+      if (places.hasVideos) _place('videos', MediaWord.videos, heading: MediaWord.watch),
+      if (places.hasLiveTv) ...[
+        _place('channels', MediaWord.channels, heading: MediaWord.watch),
+        _place('recordings', MediaWord.recordings, heading: MediaWord.watch),
+      ],
+    ];
+  }
+
+  Future<List<MediaTitle>> _getFavoriteChannels() async => [
+    for (final channel in (await _shelves.getChannels()).where((channel) => channel.isFavorite).take(mediaRecentLimit))
+      MediaTitle.of(channel),
+  ];
+
+  Future<List<MediaEntry>> _openRecordings() async {
+    final (:running, :finished) = await _videos.getRecordings();
+    return [
+      for (final title in running) _entry(title, heading: MediaWord.recordingNow),
+      for (final title in finished) _entry(title, heading: running.isEmpty ? null : MediaWord.recordings),
+    ];
+  }
+
+  /// The episode to go on with, and then all of them by season. Of too many, those around that one.
+  Future<List<MediaEntry>> _openSeries(String id) async {
+    final (:next, :episodes) = await _videos.openSeries(id, limit: mediaListLimit - 1);
+    return [
+      if (next != null)
+        MediaEntry(
+          // Not that of the episode, which is in the list as well.
+          id: 'play/series/$id',
+          title: _say(MediaWord.goOn),
+          detail: MediaTitle.describeEpisode(next),
+          word: MediaWord.goOn,
+          progress: next.progress,
+        ),
+      for (final episode in episodes)
+        MediaEntry(
+          id: 'play/episode/${episode.id}',
+          title: episode.name ?? '',
+          detail: episode.episodeCode ?? '',
+          picture: episode.poster,
+          heading: episode.seasonName,
+          progress: episode.isPlayed ? 1 : episode.progress,
+        ),
     ];
   }
 
@@ -312,10 +406,10 @@ class MediaTree {
       ),
   ];
 
-  /// The last level, so all in it plays. Only books and playlists begin a level higher.
+  /// The last level, so all in it plays. Only books begin a level higher.
   Future<List<MediaEntry>> _openGroup(MediaShelf shelf, String first, int part) async {
     final groups = await _shelves.getGroups(shelf);
-    final isAtEnd = shelf != MediaShelf.books && shelf != MediaShelf.playlists;
+    final isAtEnd = shelf != MediaShelf.books;
     return groups.isEmpty
         ? const []
         : [for (final title in findGroup(groups, first, part: part).items) _list(shelf, title, isPlayed: isAtEnd)];
@@ -482,6 +576,9 @@ class MediaTree {
     ['play', 'playlist', final id] => MediaPlay(await _getEntries(id)),
     ['play', 'playlist', final id, final index, final songId] => _playFrom(await _getEntries(id), index, songId),
     ['shuffle', 'playlist', final id] => MediaPlay(await _getEntries(id, isShuffled: true), isShuffled: true),
+    ['play', 'film' || 'channel' || 'recording', final id] => await _videos.playOne(id),
+    ['play', 'episode', final id] => await _videos.playEpisode(id),
+    ['play', 'series', final id] => await _videos.playSeries(id),
     ['play', final name, final id] when _findKind(name) != null => MediaPlay(
       await _music.getSongs(BaseItemDto.of(id: id, type: _findKind(name))),
     ),
@@ -497,9 +594,11 @@ class MediaTree {
     _ => const MediaPlay([]),
   };
 
-  /// Not for books, which have no songs.
-  static BaseItemKind? _findKind(String name) =>
-      _names.entries.where((kind) => kind.value == name && kind.key != BaseItemKind.audioBook).firstOrNull?.key;
+  /// Only of what has songs.
+  static BaseItemKind? _findKind(String name) => switch (name) {
+    'album' || 'artist' || 'genre' || 'playlist' => _names.entries.firstWhere((kind) => kind.value == name).key,
+    _ => null,
+  };
 
   Future<MediaPlay> _shuffle(MusicQuery query) async => MediaPlay(await _music.pick(query), isShuffled: true);
 
@@ -521,11 +620,14 @@ class MediaTree {
     }
   }
 
-  /// What can be heard in a playlist, which may hold videos as well.
+  /// What can be heard in a playlist. Of the videos in one it is the sound.
   Future<List<BaseItemDto>> _getEntries(String id, {bool isShuffled = false}) async {
     final playlist = BaseItemDto.of(id: id, type: BaseItemKind.playlist);
     final songs = await (isShuffled ? _music.getSongsToMix(playlist) : _music.getSongs(playlist));
-    return [...songs.where((song) => song.isHeard)];
+    return [
+      for (final song in songs)
+        if (song.isHeard || shownKinds.contains(song.type)) song.asSound,
+    ];
   }
 
   Future<MediaPlay> _playFavorite(String id) async {
@@ -583,7 +685,18 @@ class MediaTree {
     }
 
     // The same song may be in there more than once.
-    return MediaPlay(items, start: itemIds.take(index).where(found.contains).length, from: position);
+    final start = itemIds.take(index).where(found.contains).length;
+    if (last.isSong) {
+      return MediaPlay(items, start: start, from: position);
+    }
+
+    // Someone may have watched on elsewhere. Of a place close to the beginning the server says nothing.
+    final known = items[start].resumePosition;
+    return MediaPlay(
+      [for (final item in items) item.asSound],
+      start: start,
+      from: known == Duration.zero ? position : known,
+    );
   }
 
   /// The one with this file. The server knows best where someone is in it. One that is on this device does not wait long
@@ -630,7 +743,8 @@ class MediaTree {
       )).items;
 
   /// A place of ours.
-  MediaEntry _place(String id, MediaWord word) => MediaEntry(id: id, title: _say(word), word: word, opens: true);
+  MediaEntry _place(String id, MediaWord word, {MediaWord? heading}) =>
+      MediaEntry(id: id, title: _say(word), word: word, heading: _sayOrNull(heading), opens: true);
 
   /// Something of ours to play, which may be about [title].
   MediaEntry _action(String id, MediaWord word, {MediaTitle? title, MediaWord? heading}) => MediaEntry(
@@ -650,7 +764,7 @@ class MediaTree {
       return _show(title, id: 'play/mix/$id', heading: heading);
     }
 
-    if (!isPlayed && type != BaseItemKind.musicAlbum) {
+    if (!isPlayed && !_whole.contains(type)) {
       return _show(title, id: '$name/$id', heading: heading, opens: true);
     }
 
@@ -684,6 +798,9 @@ class MediaTree {
       _shelves.dropBooks();
     }
     _changes.add('home');
+    if ([before, queue].any((queue) => queue?.title.isVideo ?? false)) {
+      _changes.add('watch');
+    }
   }
 
   Future<T> _answer<T>(Future<T> Function() ask, {bool isFromServer = true}) async {

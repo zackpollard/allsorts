@@ -479,7 +479,7 @@ class _Title extends StatelessWidget {
           isBig ? TextStyles.display : TextStyles.title.copyWith(fontSize: 26),
           lines: isBig ? 3 : 1,
         ),
-        if (song.artistLine.isNotEmpty) _text(song.artistLine, isBig ? TextStyles.title : TextStyles.heading),
+        if (song.playedLine.isNotEmpty) _text(song.playedLine, isBig ? TextStyles.title : TextStyles.heading),
         if (album.isNotEmpty) _text(album, isBig ? TextStyles.heading : TextStyles.label, color: Palette.textMuted),
         if (line.text.isNotEmpty)
           Padding(

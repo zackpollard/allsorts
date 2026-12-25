@@ -5,9 +5,10 @@ import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
+import 'fake_music.dart' show newVideos;
 import 'live.dart';
 
-/// What of the tree a server with music and audiobooks fills. Changes nothing there.
+/// What of the tree a server fills. Changes nothing there.
 void main() => withServer('media', (find) {
   late MediaTree tree;
   setUp(() {
@@ -17,6 +18,7 @@ void main() => withServer('media', (find) {
       client: client,
       library: library,
       music: Music(client: client, library: library, logger: logger, store: store, accountId: accountId),
+      videos: newVideos(client: client, library: library, userId: accountId),
       memory: MediaMemory(store: store, accountId: accountId, isKnown: () => true, now: DateTime.now),
       say: (word) => word.name,
       logger: logger,
@@ -35,7 +37,19 @@ void main() => withServer('media', (find) {
     }
   }
 
-  for (final id in ['albums', 'artists', 'genres', 'playlists', 'books', 'favorites', 'home']) {
+  for (final id in [
+    'albums',
+    'artists',
+    'genres',
+    'playlists',
+    'books',
+    'favorites',
+    'home',
+    'films',
+    'series',
+    'videos',
+    'watch',
+  ]) {
     test('$id open and play to the end', () async {
       final entries = await open(id);
       for (final entry in entries == null ? const <MediaEntry>[] : [entries.first, entries.last]) {

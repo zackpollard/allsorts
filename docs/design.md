@@ -222,6 +222,10 @@ Every entry has an ID that is a path, such as `playlist/<id>` or `play/playlist/
 
 Jellyfin 12 compares names with a space for every sign, and 10.11 with the signs. So neither finds "Don't Stop" for "dont stop", nor "&" for "and". When nothing is called what someone said, `MediaSearch` asks once more for the longest word of it, and compares the names itself. "ACDC" for "AC/DC" is still not found.
 
+Films, series and channels are in the tree as sound (`MediaVideos`). `asSound` makes a title one that is only listened to: the same item with the media type of a song. So all that asks whether there is something to see treats it like a song, on a page, out of sight and in the queue, and `isSoundAlone` is asked only where it is not one: in what the server is asked for (`_planSound`, `_spare`), and in what the player leaves out (`VideoPlayer.open`). It is no other way to play. The place, what is watched and what follows come from the same code as for a video.
+
+`/Audio/{id}/stream.aac` is the sound of a file alone (`SoundSession`). It has no length and no way back, so a jump asks for it anew from there, which takes about as long as a jump in a film that is converted. Tried on 12.4: the same in pieces (`main.m3u8`) finds nothing for files with subtitles in them, and of a channel the sound alone comes in bursts of 16 s. Nor is the server told which language to take there. In these cases the video comes in pieces with a picture 160 wide.
+
 `MediaMemory` keeps for each person what was on last, with its place every 30 s, the playlists started here, and what the server said was heard last. Home in a car stands on that, so it does not wait for the server.
 
 ### Titles that are on the device

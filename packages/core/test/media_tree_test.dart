@@ -7,57 +7,13 @@ import 'package:test/test.dart';
 import 'audiobooks_test.dart' show newBookFile;
 import 'fake_music.dart';
 import 'fakes.dart';
+import 'media_tree_context.dart';
 
 /// Places below the four at the top.
 const _levels = 3;
 
 /// The longest list that a car takes, in bytes. Text is sent with two for each character.
 const _listBytes = 200000;
-
-class _Context {
-  _Context([Iterable<Map<String, Object?>> items = const [], this.onDevice]) : server = FakeMusic(items);
-
-  final FakeMusic server;
-  final MediaOnDevice? onDevice;
-  final store = MemoryStore();
-  final logger = MemoryLogger();
-  var now = DateTime.utc(2026, 2);
-  late final client = server.client();
-  late final library = Library(client: client, logger: logger);
-  late final memory = MediaMemory(store: store, accountId: 'a', isKnown: () => true, now: () => now);
-  late final tree = newTree();
-  late final changes = <String>[];
-
-  /// As after a restart.
-  MediaTree newTree() => MediaTree(
-    client: client,
-    library: library,
-    music: Music(client: client, library: library, logger: logger, store: store, accountId: 'a'),
-    memory: memory,
-    say: (word) => word.name,
-    logger: logger,
-    now: () => now,
-    onDevice: onDevice,
-  );
-
-  void left(List<String> ids, {int index = 0, String type = 'Audio', Duration position = Duration.zero}) =>
-      memory.last.value = LastQueue(
-        title: MediaTitle.of(BaseItemDto({'Id': ids[index], 'Name': 'Left ${ids[index]}', 'Type': type})),
-        left: Halfway(itemIds: ids, index: index, position: position),
-      );
-
-  Future<List<(String, String)>> list(String id) async => [
-    for (final entry in await tree.open(id)) (entry.id, entry.title),
-  ];
-
-  Future<List<String?>> play(String id) async => _describe(await tree.play(id));
-}
-
-/// The IDs of what plays, from where it starts.
-List<String?> _describe(MediaPlay play) => [for (final item in play.items.skip(play.start)) item.id];
-
-Matcher _fails(MediaProblem problem) =>
-    throwsA(isA<MediaException>().having((error) => error.problem, 'problem', problem));
 
 int _measure(MediaEntry entry, JellyfinClient client) => [
   entry.id,
@@ -89,16 +45,11 @@ const _letters = ['A', 'B', 'S', 'S', 'S', 'É', '2', 'Щ', '音'];
 
 void main() {
   test('there are four places at the top, whatever the server says', () {
-    final tabs = _Context().tree.tabs;
+    final tabs = TreeContext().tree.tabs;
 
     expect(
       [for (final tab in tabs) (tab.id, tab.title, tab.opens)],
-      const [
-        ('home', 'home', true),
-        ('library', 'library', true),
-        ('playlists', 'playlists', true),
-        ('books', 'books', true),
-      ],
+      const [('home', 'home', true), ('library', 'library', true), ('books', 'books', true), ('watch', 'watch', true)],
     );
   });
 
@@ -113,7 +64,7 @@ void main() {
     ];
 
     test('has everything to go on with, and all of it plays', () async {
-      final ctx = _Context([...songs, newBookFile('b1', name: 'Tales', heard: 15, day: 3), newBookFile('b2')]);
+      final ctx = TreeContext([...songs, newBookFile('b1', name: 'Tales', heard: 15, day: 3), newBookFile('b2')]);
       ctx.server.addPlaylist(aPlaylist('Trip'), [songs.first]);
       await ctx.memory.notePlaylist(BaseItemDto(aPlaylist('Trip')));
       ctx.left(['song Song 1'], position: const Duration(seconds: 9));
@@ -138,7 +89,7 @@ void main() {
     });
 
     test('names the albums of single songs when there is nothing else', () async {
-      final ctx = _Context([aSong('Alone', by: 'Him', album: 'Third', plays: 1, at: DateTime.utc(2026))]);
+      final ctx = TreeContext([aSong('Alone', by: 'Him', album: 'Third', plays: 1, at: DateTime.utc(2026))]);
 
       final entries = await ctx.tree.open('home');
 
@@ -147,7 +98,7 @@ void main() {
     });
 
     test('says the book that is on only once', () async {
-      final ctx = _Context([
+      final ctx = TreeContext([
         newBookFile('b1', name: 'Part 1', book: 'Tales', isPlayed: true, day: 1),
         newBookFile('b2', name: 'Part 2', book: 'Tales', heard: 5, day: 2),
       ]);
@@ -162,7 +113,7 @@ void main() {
     });
 
     test('is there without the server, and corrected when it has answered', () async {
-      final ctx = _Context(songs);
+      final ctx = TreeContext(songs);
       final before = await ctx.tree.open('home');
       ctx.tree.changes.listen(ctx.changes.add);
       final held = Completer<Object?>();
@@ -183,7 +134,7 @@ void main() {
     });
 
     test('does not ask again at once, or tell of a change when there is none', () async {
-      final ctx = _Context(songs);
+      final ctx = TreeContext(songs);
       await ctx.tree.open('home');
       ctx.tree.changes.listen(ctx.changes.add);
       await ctx.tree.open('home');
@@ -202,7 +153,7 @@ void main() {
     });
 
     test('stays as it is while the server is away', () async {
-      final ctx = _Context(songs);
+      final ctx = TreeContext(songs);
       final before = await ctx.tree.open('home');
       ctx.server.answers['GET /Items'] = const ServerUnreachable('away');
       ctx.now = ctx.now.add(mediaRecentsRest);
@@ -214,7 +165,7 @@ void main() {
     });
 
     test('is something else when another title is on', () async {
-      final ctx = _Context(songs);
+      final ctx = TreeContext(songs);
       ctx.tree.changes.listen(ctx.changes.add);
 
       ctx.left(['s1', 's2']);
@@ -225,9 +176,9 @@ void main() {
     });
 
     group('asks for all books', () {
-      late _Context ctx;
+      late TreeContext ctx;
       setUp(() async {
-        ctx = _Context([...songs, newBookFile('b1', heard: 5), newBookFile('b2')])..left(['s1', 's2']);
+        ctx = TreeContext([...songs, newBookFile('b1', heard: 5), newBookFile('b2')])..left(['s1', 's2']);
         await ctx.tree.open('home');
       });
 
@@ -263,7 +214,7 @@ void main() {
     });
 
     test('leaves out playlists that are gone', () async {
-      final ctx = _Context(songs);
+      final ctx = TreeContext(songs);
       await ctx.memory.notePlaylist(BaseItemDto(aPlaylist('Gone')));
 
       expect([for (final entry in await ctx.tree.open('home')) entry.title], isNot(contains('Gone')));
@@ -273,7 +224,7 @@ void main() {
   group('a long list', () {
     for (final (count, isWhole) in [(1, true), (199, true), (200, true), (201, false), (5000, false)]) {
       test('of $count is ${isWhole ? 'one list' : 'cut by letter'}', () async {
-        final ctx = _Context(_collect(count: count));
+        final ctx = TreeContext(_collect(count: count));
 
         final entries = await ctx.tree.open('albums');
         final parts = isWhole ? [entries] : [for (final entry in entries) await ctx.tree.open(entry.id)];
@@ -288,15 +239,15 @@ void main() {
     }
 
     test('of nothing says so', () async {
-      final ctx = _Context();
+      final ctx = TreeContext();
 
       for (final id in ['home', 'albums', 'artists', 'genres', 'favorites', 'playlists', 'books', 'albums/s/1']) {
-        await expectLater(ctx.tree.open(id), _fails(MediaProblem.nothingHere), reason: id);
+        await expectLater(ctx.tree.open(id), failsWith(MediaProblem.nothingHere), reason: id);
       }
     });
 
     test('is asked for once, and again when it is old or something new has come', () async {
-      final ctx = _Context(_collect(count: 201));
+      final ctx = TreeContext(_collect(count: 201));
       final first = (await ctx.tree.open('albums')).first;
       Iterable<ApiRequest> asked() => ctx.server.to('/Items');
       await ctx.tree.open(first.id);
@@ -316,7 +267,7 @@ void main() {
     });
 
     test('of favourites is asked for again when someone marks something', () async {
-      final ctx = _Context([aSong('One', isFavorite: true)]);
+      final ctx = TreeContext([aSong('One', isFavorite: true)]);
       expect(await ctx.list('favorites'), hasLength(2));
 
       ctx.server.items.add(aSong('Two', isFavorite: true));
@@ -328,7 +279,7 @@ void main() {
 
   group('all of it', () {
     /// Opens what opens, each time as after a restart, and returns how many entries there are.
-    Future<int> walk(_Context ctx, String id, {required int level, required bool playsAll}) async {
+    Future<int> walk(TreeContext ctx, String id, {required int level, required bool playsAll}) async {
       final entries = await ctx.newTree().open(id);
       expect(entries.length, inInclusiveRange(1, mediaListLimit), reason: id);
       expect({for (final entry in entries) entry.id}, hasLength(entries.length), reason: id);
@@ -348,20 +299,37 @@ void main() {
     }
 
     /// [suffix] goes behind every name.
-    _Context collect(int count, {String suffix = ''}) {
+    TreeContext collect(int count, {String suffix = ''}) {
       final all = _collect(count: count);
       final songs = [...all.where((item) => item['Type'] == 'Audio')];
       final playlists = [for (var number = 0; number < count; number++) aPlaylist('List $number')];
       final books = [for (var number = 0; number < count; number++) newBookFile('b$number', heard: number % 60)];
-      for (final item in [...all, ...playlists, ...books]) {
-        for (final field in ['Name', 'SortName', 'Album', 'AlbumArtist']) {
+      final videos = [
+        for (var number = 0; number < count; number++) ...[
+          aFilm('${_letters[number % _letters.length]} film $number', heard: number % 60),
+          aFilm('Clip $number', type: 'MusicVideo'),
+          aSeries('${_letters[number % _letters.length]} series $number'),
+          anEpisode('${_letters[number % _letters.length]} series $number', 1),
+          anEpisode('${_letters[0]} series 0', number + 2, isPlayed: number == 0),
+        ],
+      ];
+      for (final item in [...all, ...playlists, ...books, ...videos]) {
+        for (final field in ['Name', 'SortName', 'Album', 'AlbumArtist', 'SeriesName']) {
           item.update(field, (name) => '$name$suffix', ifAbsent: () => null);
         }
-        if (!books.contains(item)) {
+        if (!books.contains(item) && !videos.contains(item)) {
           item['UserData'] = {'IsFavorite': true, 'Played': true, 'LastPlayedDate': '2026-01-01T00:00:00Z'};
         }
       }
-      final ctx = _Context([...all, ...books]);
+      final ctx = TreeContext([...all, ...books, ...videos]);
+      ctx.server.channels.addAll([
+        for (var number = 0; number < count; number++)
+          aChannel('$number', 'Channel $number$suffix', isFavorite: number.isEven, isOn: 'News$suffix'),
+      ]);
+      ctx.server.recorded.addAll([
+        for (var number = 0; number < count; number++)
+          {...aFilm('Recorded $number', type: 'Recording'), 'Name': 'Recorded $number$suffix'},
+      ]);
       for (final (index, playlist) in playlists.indexed) {
         ctx.server.addPlaylist(playlist, [...songs.take(index == 0 ? 400 : 1)]);
       }
@@ -389,9 +357,12 @@ void main() {
 
   group('the library', () {
     test('has albums that play, and artists and genres that open', () async {
-      final ctx = _Context(_collect(count: 1));
+      final ctx = TreeContext(_collect(count: 1));
 
-      expect(await ctx.list('library'), hasLength(4));
+      expect(
+        [for (final (id, _) in await ctx.list('library')) id],
+        ['playlists', 'albums', 'artists', 'genres', 'favorites'],
+      );
       final [album] = await ctx.tree.open('albums');
       final [artist] = await ctx.tree.open('artists');
       final [genre] = await ctx.tree.open('genres');
@@ -405,7 +376,7 @@ void main() {
     });
 
     test('leaves out those who only wrote books', () async {
-      final ctx = _Context([anArtist('Singer')]);
+      final ctx = TreeContext([anArtist('Singer')]);
       await ctx.tree.open('artists');
 
       // There are none of them in a library of music.
@@ -413,7 +384,7 @@ void main() {
     });
 
     test('opens an artist with Shuffle on top of the albums', () async {
-      final ctx = _Context([
+      final ctx = TreeContext([
         anArtist('Her'),
         anAlbum('First', by: 'Her'),
         anAlbum('Other', by: 'Him'),
@@ -431,7 +402,7 @@ void main() {
     });
 
     test('has the songs of an artist without albums', () async {
-      final ctx = _Context([anArtist('Guest'), aSong('One', by: 'Guest'), aSong('Two', by: 'Guest')]);
+      final ctx = TreeContext([anArtist('Guest'), aSong('One', by: 'Guest'), aSong('Two', by: 'Guest')]);
 
       expect(await ctx.list('artist/artist Guest'), [
         ('shuffle/artist/artist Guest', 'shuffle'),
@@ -443,13 +414,13 @@ void main() {
     });
 
     test('says that there is nothing of an artist', () {
-      final ctx = _Context([anArtist('Nobody')]);
+      final ctx = TreeContext([anArtist('Nobody')]);
 
-      expect(ctx.tree.open('artist/artist Nobody'), _fails(MediaProblem.nothingHere));
+      expect(ctx.tree.open('artist/artist Nobody'), failsWith(MediaProblem.nothingHere));
     });
 
     test('has the genres of every library of music', () async {
-      final ctx = _Context([aGenre('Rock'), aGenre('Jazz')]);
+      final ctx = TreeContext([aGenre('Rock'), aGenre('Jazz')]);
       ctx.server.answers['GET /UserViews'] = {
         'Items': [
           {'Id': 'music', 'CollectionType': 'music'},
@@ -463,7 +434,7 @@ void main() {
     });
 
     test('has favourites of four kinds, and Shuffle for the songs', () async {
-      final ctx = _Context([
+      final ctx = TreeContext([
         anAlbum('Album', isFavorite: true),
         anAlbum('Other'),
         anArtist('Artist', isFavorite: true),
@@ -492,7 +463,7 @@ void main() {
     });
 
     test('takes the favourites around the chosen one of a very long list', () async {
-      final ctx = _Context([for (var number = 0; number < 1000; number++) aSong('Song $number', isFavorite: true)]);
+      final ctx = TreeContext([for (var number = 0; number < 1000; number++) aSong('Song $number', isFavorite: true)]);
 
       final MediaPlay(:items, :start) = await ctx.tree.play('play/favoriteSongs/song Song 700');
 
@@ -500,16 +471,16 @@ void main() {
     });
 
     test('says when a favourite is one no longer', () {
-      final ctx = _Context([aSong('One', isFavorite: true)]);
+      final ctx = TreeContext([aSong('One', isFavorite: true)]);
 
-      expect(ctx.tree.play('play/favoriteSongs/song Two'), _fails(MediaProblem.nothingHere));
+      expect(ctx.tree.play('play/favoriteSongs/song Two'), failsWith(MediaProblem.nothingHere));
     });
   });
 
   group('playlists', () {
-    _Context collect({int songs = 3}) {
+    TreeContext collect({int songs = 3}) {
       final all = [for (var number = 0; number < songs; number++) aSong('Song $number')];
-      final ctx = _Context(all);
+      final ctx = TreeContext(all);
       for (final name in ['Alpha', 'Beta', 'Gamma']) {
         ctx.server.addPlaylist(aPlaylist(name), all);
       }
@@ -552,7 +523,7 @@ void main() {
     });
 
     test('may have the same song twice', () async {
-      final ctx = _Context();
+      final ctx = TreeContext();
       ctx.server.addPlaylist(aPlaylist('Twice'), [aSong('One'), aSong('Two'), aSong('One')]);
 
       expect((await ctx.tree.play('play/playlist/list Twice/2/song One')).start, 2);
@@ -563,24 +534,25 @@ void main() {
       ctx.server.entries['list Alpha'] = [aSong('Song 2'), aSong('Song 0')];
 
       expect(await ctx.play('play/playlist/list Alpha/2/song Song 2'), ['song Song 2', 'song Song 0']);
-      await expectLater(ctx.tree.play('play/playlist/list Alpha/1/song Song 1'), _fails(MediaProblem.nothingHere));
+      await expectLater(ctx.tree.play('play/playlist/list Alpha/1/song Song 1'), failsWith(MediaProblem.nothingHere));
     });
 
-    test('leave out videos', () async {
-      final ctx = _Context();
+    test('have the sound of the videos in them', () async {
+      final ctx = TreeContext();
       ctx.server.addPlaylist(aPlaylist('Mixed'), [
         {'Id': 'v', 'Name': 'Video', 'Type': 'MusicVideo', 'MediaType': 'Video'},
         aSong('One'),
       ]);
 
-      expect(await ctx.list('playlist/list Mixed'), hasLength(3));
-      expect(await ctx.play('play/playlist/list Mixed'), ['song One']);
+      expect(await ctx.list('playlist/list Mixed'), hasLength(4));
+      final play = await ctx.tree.play('play/playlist/list Mixed');
+      expect([for (final item in play.items) (item.id, item.isSoundAlone)], [('v', true), ('song One', false)]);
     });
   });
 
   group('books', () {
     test('come with the begun ones first, and how far', () async {
-      final ctx = _Context([
+      final ctx = TreeContext([
         newBookFile('b1', name: 'Alpha'),
         newBookFile('b2', name: 'Beta', heard: 15, day: 1),
         newBookFile('b3', name: 'Gamma', heard: 30, day: 2),
@@ -599,7 +571,7 @@ void main() {
     });
 
     test('have Go on, and then their files', () async {
-      final ctx = _Context([
+      final ctx = TreeContext([
         newBookFile('b1', name: 'Part 1', book: 'Tales', isPlayed: true, day: 1),
         newBookFile('b2', name: 'Part 2', book: 'Tales', heard: 30, day: 2),
         newBookFile('b3', name: 'Part 3', book: 'Tales'),
@@ -625,7 +597,7 @@ void main() {
 
     test('in one file have its chapters', () async {
       final file = newBookFile('b1', name: 'Tales', heard: 25, day: 1);
-      final ctx = _Context([file]);
+      final ctx = TreeContext([file]);
       ctx.server.answers['GET /Items/b1'] = {
         ...file,
         'Chapters': [
@@ -645,13 +617,13 @@ void main() {
     });
 
     test('that nobody began and that have no parts can only be started', () async {
-      final ctx = _Context([newBookFile('b1')]);
+      final ctx = TreeContext([newBookFile('b1')]);
 
       expect(await ctx.list('book/b1'), [('play/book/b1/b1/0', 'fromStart')]);
     });
 
     test('of more files than fit show and play those around the place someone is at', () async {
-      final ctx = _Context([
+      final ctx = TreeContext([
         for (var number = 1000; number < 1500; number++)
           newBookFile('b$number', name: 'Part $number', book: 'Tales', heard: number == 1400 ? 5 : 0, day: 1),
       ]);
@@ -664,16 +636,16 @@ void main() {
     });
 
     test('that are gone say so', () {
-      final ctx = _Context();
+      final ctx = TreeContext();
 
-      expect(ctx.tree.open('book/b1'), _fails(MediaProblem.nothingHere));
-      expect(ctx.tree.play('play/book/b1/b1'), _fails(MediaProblem.nothingHere));
+      expect(ctx.tree.open('book/b1'), failsWith(MediaProblem.nothingHere));
+      expect(ctx.tree.play('play/book/b1/b1'), failsWith(MediaProblem.nothingHere));
     });
   });
 
   group('going on', () {
     test('takes up the last queue at its place', () async {
-      final ctx = _Context([for (final name in 'abc'.split('')) aSong(name)])
+      final ctx = TreeContext([for (final name in 'abc'.split('')) aSong(name)])
         ..left(['song a', 'song b', 'song a', 'song c'], index: 2, position: const Duration(seconds: 40));
 
       final MediaPlay(:items, :start, :from) = await ctx.tree.play(MediaTree.goOn);
@@ -682,20 +654,20 @@ void main() {
     });
 
     test('leaves out what is gone', () async {
-      final ctx = _Context([aSong('b'), aSong('c')])..left(['song a', 'song b', 'song c'], index: 1);
+      final ctx = TreeContext([aSong('b'), aSong('c')])..left(['song a', 'song b', 'song c'], index: 1);
 
       expect(await ctx.play(MediaTree.goOn), ['song b', 'song c']);
     });
 
     test('goes on in a book where the server knows someone to be', () async {
-      final ctx = _Context([
+      final ctx = TreeContext([
         newBookFile('b1', book: 'Tales', isPlayed: true, day: 1),
         newBookFile('b2', book: 'Tales', heard: 9, day: 2),
       ])..left(['b1', 'b2'], type: 'AudioBook');
 
       final play = await ctx.tree.play(MediaTree.goOn);
 
-      expect(_describe(play), ['b2']);
+      expect(describePlay(play), ['b2']);
       expect(play.from, isNull);
     });
 
@@ -703,9 +675,9 @@ void main() {
       final album = aSong('One', album: 'First', plays: 1, at: DateTime.utc(2026, 1, 5));
       final book = newBookFile('b1', heard: 9, day: 4);
 
-      expect(await _Context([album, book]).play(MediaTree.goOn), ['song One']);
+      expect(await TreeContext([album, book]).play(MediaTree.goOn), ['song One']);
       expect(
-        await _Context([
+        await TreeContext([
           album,
           {...book, ...newBookFile('b1', heard: 9, day: 6)},
         ]).play(MediaTree.goOn),
@@ -715,12 +687,12 @@ void main() {
 
     test('is anything at all where nothing was ever heard, or it is gone', () async {
       for (final ctx in [
-        _Context([aSong('One')]),
-        _Context([aSong('One')])..left(['song Gone']),
+        TreeContext([aSong('One')]),
+        TreeContext([aSong('One')])..left(['song Gone']),
       ]) {
         final play = await ctx.tree.play(MediaTree.goOn);
 
-        expect(_describe(play), ['song One']);
+        expect(describePlay(play), ['song One']);
         expect(play.isShuffled, isTrue);
       }
     });
@@ -737,7 +709,7 @@ void main() {
     ];
 
     test('lists what goes by the name, by kind', () async {
-      final ctx = _Context(items);
+      final ctx = TreeContext(items);
 
       final found = await ctx.tree.search('night');
 
@@ -753,20 +725,20 @@ void main() {
     });
 
     test('for nothing shows what there is to go on with', () async {
-      final ctx = _Context(items);
+      final ctx = TreeContext(items);
 
       expect(await ctx.tree.search(' '), await ctx.tree.open('home'));
     });
 
     test('says when nothing goes by that name', () async {
-      final ctx = _Context(items);
+      final ctx = TreeContext(items);
 
-      await expectLater(ctx.tree.search('dawn'), _fails(MediaProblem.nothingFound));
-      await expectLater(ctx.tree.playWish(const MediaWish(words: 'dawn')), _fails(MediaProblem.nothingFound));
+      await expectLater(ctx.tree.search('dawn'), failsWith(MediaProblem.nothingFound));
+      await expectLater(ctx.tree.playWish(const MediaWish(words: 'dawn')), failsWith(MediaProblem.nothingFound));
     });
 
     test('plays a song and what goes with it, and an artist mixed', () async {
-      final ctx = _Context(items);
+      final ctx = TreeContext(items);
 
       expect((await ctx.tree.playWish(const MediaWish(words: 'night'))).items.map((item) => item.id), [
         's1',
@@ -774,17 +746,17 @@ void main() {
         's3',
       ]);
       final artist = await ctx.tree.playWish(const MediaWish(words: 'nightwish'));
-      expect(_describe(artist), ['s3']);
+      expect(describePlay(artist), ['s3']);
       expect(artist.isShuffled, isTrue);
-      expect(await ctx.tree.playWish(const MediaWish(words: 'the night ferry')).then(_describe), ['b1']);
+      expect(await ctx.tree.playWish(const MediaWish(words: 'the night ferry')).then(describePlay), ['b1']);
     });
 
     test('for "play" alone goes on', () async {
-      final ctx = _Context(items)..left(['s2'], position: const Duration(seconds: 5));
+      final ctx = TreeContext(items)..left(['s2'], position: const Duration(seconds: 5));
 
       final play = await ctx.tree.playWish(const MediaWish());
 
-      expect(_describe(play), ['s2']);
+      expect(describePlay(play), ['s2']);
       expect(play.from, const Duration(seconds: 5));
     });
   });
@@ -798,33 +770,33 @@ void main() {
       (500, MediaProblem.failed),
     ]) {
       test('$answer is said as ${problem.name}', () async {
-        final ctx = _Context();
+        final ctx = TreeContext();
         ctx.server.answers['GET /Items'] = answer;
 
-        await expectLater(ctx.tree.open('albums'), _fails(problem));
-        await expectLater(ctx.tree.play('play/album/x'), _fails(problem));
-        await expectLater(ctx.tree.search('x'), _fails(problem));
-        await expectLater(ctx.tree.playWish(const MediaWish(words: 'x')), _fails(problem));
+        await expectLater(ctx.tree.open('albums'), failsWith(problem));
+        await expectLater(ctx.tree.play('play/album/x'), failsWith(problem));
+        await expectLater(ctx.tree.search('x'), failsWith(problem));
+        await expectLater(ctx.tree.playWish(const MediaWish(words: 'x')), failsWith(problem));
         expect(ctx.logger.errors, hasLength(problem == MediaProblem.failed ? 4 : 0));
       });
     }
 
     test('a server that does not answer in time is away', () async {
       final timers = HeldTimers();
-      final ctx = _Context();
+      final ctx = TreeContext();
       ctx.server.answers['GET /Items'] = Completer<Object?>();
 
-      final failure = timers.run(() => expectLater(ctx.tree.open('albums'), _fails(MediaProblem.serverAway)));
+      final failure = timers.run(() => expectLater(ctx.tree.open('albums'), failsWith(MediaProblem.serverAway)));
       await timers.elapse(mediaAnswerLimit);
 
       await failure;
     });
 
     test('a list that failed is asked for again', () async {
-      final ctx = _Context([anAlbum('One')]);
+      final ctx = TreeContext([anAlbum('One')]);
       final answer = ctx.server.answers['GET /Items'];
       ctx.server.answers['GET /Items'] = 500;
-      await expectLater(ctx.tree.open('albums'), _fails(MediaProblem.failed));
+      await expectLater(ctx.tree.open('albums'), failsWith(MediaProblem.failed));
 
       ctx.server.answers['GET /Items'] = answer;
 
@@ -832,11 +804,11 @@ void main() {
     });
 
     test('an ID that nobody knows leads nowhere', () async {
-      final ctx = _Context(_collect(count: 1));
+      final ctx = TreeContext(_collect(count: 1));
 
       for (final id in ['', 'x', 'x/y', 'x/y/z', 'albums/s', 'play/x', 'shuffle/book/b1']) {
-        await expectLater(ctx.tree.open(id), _fails(MediaProblem.nothingHere), reason: id);
-        await expectLater(ctx.tree.play(id), _fails(MediaProblem.nothingHere), reason: id);
+        await expectLater(ctx.tree.open(id), failsWith(MediaProblem.nothingHere), reason: id);
+        await expectLater(ctx.tree.play(id), failsWith(MediaProblem.nothingHere), reason: id);
       }
     });
   });
@@ -848,13 +820,13 @@ void main() {
     });
 
     test('is the last place, and the first when the server is away', () async {
-      final ctx = _Context(_collect(count: 1), device);
+      final ctx = TreeContext(_collect(count: 1), device);
       ctx.tree.changes.listen(ctx.changes.add);
       expect((await ctx.tree.open('library')).last.id, 'onDevice');
 
       final answer = ctx.server.answers['GET /Items'];
       ctx.server.answers['GET /Items'] = const ServerUnreachable('away');
-      await expectLater(ctx.tree.open('albums'), _fails(MediaProblem.serverAway));
+      await expectLater(ctx.tree.open('albums'), failsWith(MediaProblem.serverAway));
       expect((await ctx.tree.open('library')).first.id, 'onDevice');
       expect((await ctx.tree.open('library')).first.id, 'onDevice');
 
@@ -865,7 +837,7 @@ void main() {
     });
 
     test('plays without a word to the server', () async {
-      final ctx = _Context(const [], device);
+      final ctx = TreeContext(const [], device);
 
       expect(await ctx.list('onDevice'), const [
         ('shuffle/onDevice', 'shuffle'),
@@ -879,8 +851,8 @@ void main() {
     });
 
     group('has a book that goes on', () {
-      late _Context ctx;
-      setUp(() => ctx = _Context(const [], device));
+      late TreeContext ctx;
+      setUp(() => ctx = TreeContext(const [], device));
 
       Future<void> check() async {
         ctx.left(['b2'], type: 'AudioBook');
@@ -894,7 +866,7 @@ void main() {
       test('while the server is away', () async {
         ctx.server.answers['GET /Items'] = const ServerUnreachable('away');
         await check();
-        await expectLater(ctx.play('play/book/b7'), _fails(MediaProblem.serverAway));
+        await expectLater(ctx.play('play/book/b7'), failsWith(MediaProblem.serverAway));
       });
 
       test('after a second of a server that says nothing', () async {
@@ -915,11 +887,11 @@ void main() {
     });
 
     test('is not there where nothing can be', () async {
-      final ctx = _Context(_collect(count: 1));
+      final ctx = TreeContext(_collect(count: 1));
 
       expect([for (final (id, _) in await ctx.list('library')) id], isNot(contains('onDevice')));
-      await expectLater(ctx.tree.open('onDevice'), _fails(MediaProblem.nothingHere));
-      await expectLater(ctx.tree.play('play/onDevice/x'), _fails(MediaProblem.nothingHere));
+      await expectLater(ctx.tree.open('onDevice'), failsWith(MediaProblem.nothingHere));
+      await expectLater(ctx.tree.play('play/onDevice/x'), failsWith(MediaProblem.nothingHere));
     });
   });
 }

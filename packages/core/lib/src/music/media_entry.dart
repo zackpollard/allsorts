@@ -3,6 +3,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../library/artwork.dart';
+import '../library/item_facts.dart';
 import 'music_facts.dart';
 
 /// What the app itself says in a [MediaTree], apart from the names that come from the server. Whoever shows the tree
@@ -11,15 +12,21 @@ enum MediaWord {
   // The four places at the top.
   home,
   library,
-  playlists,
   books,
+  watch,
 
   // Places below them.
   onDevice,
+  playlists,
   albums,
   artists,
   genres,
   favorites,
+  films,
+  series,
+  videos,
+  channels,
+  recordings,
 
   // Headings.
   recent,
@@ -28,6 +35,11 @@ enum MediaWord {
   allBooks,
   lastPlayed,
   allPlaylists,
+  leftHalfway,
+  nextUp,
+  favoriteChannels,
+  allChannels,
+  recordingNow,
 
   /// A heading, and an entry that plays what is around it in no order.
   shuffle,
@@ -149,13 +161,14 @@ class MediaTitle {
     this.progress,
   });
 
-  MediaTitle.of(BaseItemDto item, {this.playedAt, this.progress})
+  MediaTitle.of(BaseItemDto item, {this.playedAt, double? progress})
     : id = item.id!,
       type = item.type!,
-      name = item.wholeName ?? item.name ?? '',
-      detail = item.artistLine,
-      sortName = item.sortName,
-      picture = item.poster;
+      name = _nameOf(item),
+      detail = _describe(item),
+      sortName = item.type == BaseItemKind.tvChannel ? item.name : item.sortName,
+      picture = item.poster,
+      progress = progress ?? (shownKinds.contains(item.type) ? item.progress : null);
 
   /// The album of a song.
   MediaTitle.albumOf(BaseItemDto song)
@@ -199,6 +212,26 @@ class MediaTitle {
 
   /// How far someone is in a book, from 0 to 1.
   final double? progress;
+
+  /// Whether it has a picture that moves, of which only the sound is played.
+  bool get isVideo => shownKinds.contains(type);
+
+  /// People look for the series, and find the episode below it.
+  static String _nameOf(BaseItemDto item) => switch (item.type) {
+    BaseItemKind.episode => item.seriesName ?? item.name ?? '',
+    BaseItemKind.tvChannel => [?item.channelNumber, ?item.name].join('  '),
+    _ => item.wholeName ?? item.name ?? '',
+  };
+
+  static String _describe(BaseItemDto item) => switch (item.type) {
+    BaseItemKind.episode when item.seriesName != null => describeEpisode(item),
+    BaseItemKind.tvChannel => item.currentProgram?.name ?? '',
+    BaseItemKind.movie || BaseItemKind.series => '${item.productionYear ?? ''}',
+    BaseItemKind.recording || BaseItemKind.musicVideo => item.playedLine,
+    _ => item.artistLine,
+  };
+
+  static String describeEpisode(BaseItemDto episode) => [?episode.episodeCode, ?episode.name].join(' · ');
 
   Map<String, Object?> toJson() => {
     'id': id,

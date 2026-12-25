@@ -298,11 +298,11 @@ class Home {
       for (final view in views)
         if (_hasLatest(view)) _latest(view),
     ],
-    HomeSection.continueWatching => [_shelf(section, () => _getResume(MediaType.video))],
-    HomeSection.continueListening => [_shelf(section, () => _getResume(MediaType.audio))],
-    HomeSection.continueReading => [_shelf(section, () => _getResume(MediaType.book))],
+    HomeSection.continueWatching => [_shelf(section, () => getResume(MediaType.video))],
+    HomeSection.continueListening => [_shelf(section, () => getResume(MediaType.audio))],
+    HomeSection.continueReading => [_shelf(section, () => getResume(MediaType.book))],
     HomeSection.onNow => [_shelf(section, _getOnNow, programmes: ProgrammeShelf.onNow, limit: nextUpLimit)],
-    HomeSection.nextUp => [_shelf(section, _getNextUp)],
+    HomeSection.nextUp => [_shelf(section, getNextUp)],
     HomeSection.recordings => [_shelf(section, _liveTv.getRunningRecordings)],
   };
 
@@ -395,7 +395,8 @@ class Home {
     ),
   );
 
-  Future<List<BaseItemDto>> _getResume(MediaType media) async => (await _client.library.getResumeItems(
+  /// What someone left halfway.
+  Future<List<BaseItemDto>> getResume(MediaType media) async => (await _client.library.getResumeItems(
     mediaTypes: [media],
     limit: shelfLimit,
     fields: _fields,
@@ -406,14 +407,15 @@ class Home {
 
   Future<List<BaseItemDto>> _getKeepWatching() async {
     final [started, nextUp, watched] = await Future.wait([
-      _getResume(MediaType.video),
-      _getNextUp(),
+      getResume(MediaType.video),
+      getNextUp(),
       _source.getLastEpisodes(),
     ]);
     return keepWatching(started: started, nextUp: nextUp, watched: watched);
   }
 
-  Future<List<BaseItemDto>> _getNextUp() async {
+  /// The next episode of each series someone is in, by their own settings.
+  Future<List<BaseItemDto>> getNextUp() async {
     final days = _preferences.nextUpDays.value;
     final result = await _client.show.getNextUp(
       limit: nextUpLimit,

@@ -387,9 +387,9 @@ How to try this, with a car or without one, is in [car.md](car.md).
 
 ### CAR-1: what is there to choose
 
-- Four places: Home, Library, Playlists and Books. Below each there are at most three levels, and no list has more than 200 entries, because cars cut longer ones off without a word.
+- Four places: Home, Music, Books, and Films & TV (CAR-5). Below each there are at most three levels, and no list has more than 200 entries, because cars cut longer ones off without a word. No car has room for a fifth place, so the playlists stand first in Music.
 - Home plays with one touch, whatever is chosen: everything mixed, the favourites mixed, or a mix that starts from the song heard last, then what was on last at its place, the books someone has begun, and the albums and playlists heard last. It is there at once, from what the device remembers, and corrected when the server has answered.
-- What has an order plays when it is chosen: an album, a playlist, a book. What is a heap opens, with Shuffle on top: an artist, a genre, the favourites. A song from a playlist takes the list along. A playlist opens with Shuffle and In order above its songs, and an artist or a genre with its albums, the newest first.
+- What has an order plays when it is chosen: an album, a playlist, a book. What is a heap opens, with Shuffle on top: an artist, a genre, the favourites. A song from a playlist takes the list along, and of a playlist with videos in it their sound plays. A playlist opens with Shuffle and In order above its songs, and an artist or a genre with its albums, the newest first.
 - A list of up to 200 names is one list. A longer one is cut by letter, and a letter with more than 200 names once more, such as "Sa – Sh". Below a letter an artist or a genre plays at once, because another level would be one too many. The favourites are cut by letter from 50 of a kind on.
 - A queue has room for 300 titles. Of a longer playlist the first ones play, of a book in more files those around the place someone is at, and Shuffle picks from all of it.
 - Playlists begin with those used last on this device, because the server does not know which those were. Books begin with those someone has begun, and say how far they are. A book has Go on and From the start above its chapters or files.
@@ -401,15 +401,15 @@ How to try this, with a car or without one, is in [car.md](car.md).
 
 ### CAR-2: asking for something
 
-- Someone says the name of a song, an album, an artist, a playlist or a book, in this order where a name is that of several. What is called exactly that comes before what only begins with it, and that before what has it somewhere. Of several songs with the same name, the favourite plays, or else the one heard most.
+- Someone says the name of a song, an album, an artist, a playlist, a book, a film, a series or a channel, in this order where a name is that of several. What is called exactly that comes before what only begins with it, and that before what has it somewhere. Of several songs with the same name, the favourite plays, or else the one heard most.
 - "Home by Someone" finds the song or album of that artist. "Stand by Me" is a name all the same.
 - Accents, capitals, signs and a "the" in front make no difference. "Simon and Garfunkel" finds "Simon & Garfunkel", and "dont stop" finds "Don't Stop".
-- A song goes on with others like it, an artist plays mixed, an album and a playlist in their order, and a book where it was left.
+- A song goes on with others like it, an artist plays mixed, an album and a playlist in their order, and a book or a film where it was left. A series goes on with the episode that is next.
 - "Play jazz" plays a genre mixed when the device understood it as one, and only where a genre is called exactly that.
 - When nothing goes by that name, it says so. It never plays something else instead.
 - "Play" and nothing more goes on with what was on last, at its place. Where this device knows of nothing, it is the album, playlist or book heard last on any device, and else the whole library mixed.
 
-**Check:** ask for each of the five kinds, for a song by its artist, for a name with an accent without saying it, and for a name that is both a song and an album. Ask for something that is not there. Pause a song in the middle, end the app and say "play".
+**Check:** ask for each of the eight kinds, for a song by its artist, for a name with an accent without saying it, and for a name that is both a song and an album. Ask for something that is not there. Pause a song in the middle, end the app and say "play".
 
 ### CAR-3: the car, with Android Auto
 
@@ -432,6 +432,18 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - No sentence asks anybody to do something on the phone while they drive.
 
 **Check:** sign out on the phone while the car shows a list, touch something, and sign in again. Switch the server off, open Playlists, switch it on and touch the sentence. Ask for something that is not there while a song plays. `adb shell am kill io.github.zackpollard.allsorts` while nothing plays, and choose an album in the car.
+
+### CAR-5: films, series and channels, to listen to
+
+- All that has a picture can be listened to in the car: films, series, music videos and other videos, channels and recordings, also one that is still being made. Never does any of it show a picture, or begin to when the car is parked.
+- Films & TV begins with what someone has begun, then the next episodes, then the favourite channels, each under its heading. Below stand Films, Series, Videos, Channels and Recordings, and only those that hold something for this person.
+- A film, a channel or a recording plays when it is chosen. A series opens, with Go on above its episodes, which stand by season with the specials last. A channel says what is on right now.
+- Everything goes on where it was left on any device, a film as well as an episode. The server hears where someone is and what they have finished, so it goes on from there at home.
+- An episode is followed by the next one, unless this person has switched that off (Settings, Playback). There is no question and nothing to skip, and no trailer comes first.
+- What plays says the name and the series with the number of the episode, on the car, the lock screen and in the app. There it looks like music, and has the buttons for back and on by some seconds, as far as this person has set them.
+- Only sound comes over the line: at most about 90 MB an hour, however large the film is. The server makes it on the way, as a radio station does. Where it cannot leave the picture out, which are channels, running recordings and another language than the usual one, it sends one the size of a stamp, and the phone does not even decode it. A server that may not convert for this person sends the file as it is.
+
+**Check:** begin a film at home and stop in the middle, choose it in the car, listen for five minutes and go on with it at home. Let an episode end in the car. Jump back and on, and look at the data that the phone has used after an hour. Choose a favourite channel, a recording that is still running, and a film of which you usually hear another language. Search for a series by its name.
 
 ## Without the server
 

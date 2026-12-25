@@ -22,6 +22,8 @@ class LastQueue {
   final Halfway left;
 
   bool get isBook => title.type == BaseItemKind.audioBook;
+
+  bool get isSong => !isBook && !title.isVideo;
 }
 
 /// What someone may want to go on with, as the server told it last time.

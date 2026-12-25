@@ -398,6 +398,7 @@ class Session {
     client: client,
     library: library,
     music: musicLibrary,
+    videos: MediaVideos(client: client, library: library, liveTv: liveTv, findHome: () => home),
     memory: memory,
     say: nameMediaWord,
     logger: _services.logger,
