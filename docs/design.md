@@ -667,7 +667,7 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 
 ### Music under a finger
 
-- **One page of what plays, three forms** (`PlayingForm`). The room decides, and only the frame differs (`ThumbPage`, or the two halves of a TV): the line, the buttons, the lyrics and the queue are the same parts everywhere. The cover is the one thing that can be of any size, so it gives way, and nothing on that page ever scrolls but the lyrics.
+- **One page of what plays, three forms** (`PlayingForm`). The room decides, and only the frame differs (`ThumbPage`, or the two halves of a TV): the line, the buttons, the lyrics and the queue are the same parts everywhere. The cover is the one thing that can be of any size, so it gives way, and nothing on that page ever scrolls but the lyrics. Whether the quick things below have words is reckoned from the heights of all texts (`ButtonRow.measureTiles`) with the longest name a song can have, so they stay as they are from one song to the next.
 - **What follows the clock is drawn again only when it says something else** (`ObserveWhat`). The position changes several times a second, the chapter of a book every half hour.
 - **The queue hears of a song under a finger only when that lets go.** The list shows it in its new place at once, but each move would tell the player, the notice of the system, a car and a group.
 - **A song that was taken out can come back only into the same queue** (`PlayQueue.takeOut`), and to its place in both orders, the shuffled one and the one without Shuffle.

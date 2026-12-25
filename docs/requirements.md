@@ -1603,7 +1603,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 ### PHN-23: the page of what plays, under a thumb
 
-- Held upright, everything is in sight at once, on every phone and with the largest texts, because the cover takes what the rest leaves. Below it are the name, who plays it and the heart, then the line with its times, five buttons with pause in white, and as quick things the lyrics, the queue, the sleep timer and "More". The way to other devices is at the top right.
+- Held upright, everything is in sight at once, on every phone and with the largest texts, because the cover takes what the rest leaves. Below it are the name, who plays it and the heart, then the line with its times, five buttons with pause in white, and as quick things the lyrics, the queue, the sleep timer and "More". Where the largest texts leave no room for their words, they are signs. The way to other devices is at the top right.
 - On a phone on its side the cover has one half and all the rest the other. A tablet on its side has the page of a TV, with pause in white under a finger.
 - It comes up from below, and pulling it down leaves it. The arrow at the top left points down for that.
 - Lyrics take the place of the cover, which stands small above them. A tap on a line goes there in the song, and they wait while someone reads on (MUS-3). When a song has none, its button says "No lyrics" and stays where it is, so that no other button moves with the next song.

@@ -1,4 +1,5 @@
 import 'package:client/components/button_tiles.dart';
+import 'package:client/components/line_mouse.dart';
 import 'package:client/components/pressable.dart';
 import 'package:client/components/row_pull.dart';
 import 'package:client/components/sheet.dart';
@@ -54,6 +55,44 @@ Map<String, Object?> _newBook({int chapters = 3, int number = 1}) => newSong(
   },
 );
 
+const _longName = "The Hitchhiker's Guide to the Galaxy, part 1";
+
+/// A book in several files, with all that such a page can have.
+final _longBook = _newBook()..addAll({'Name': _longName, 'AlbumArtist': 'Douglas Adams', 'ProductionYear': 1979});
+
+/// A film, of which the sound alone is played.
+final _film = <String, Object?>{
+  'GET /Items/m1': newFilm(
+    1,
+    extra: {'Name': _longName, 'MediaType': 'Video', 'Chapters': _newBook()['Chapters'], 'MediaSources': _filmFiles},
+  ),
+  'POST /Items/m1/PlaybackInfo': {'PlaySessionId': 'p', 'MediaSources': _filmFiles},
+};
+
+final _filmFiles = <Map<String, Object?>>[
+  {
+    'Id': 'source1',
+    'Protocol': 'File',
+    'Container': 'mkv',
+    'RunTimeTicks': const Duration(minutes: 90).inTicks,
+    'SupportsDirectPlay': true,
+    'MediaStreams': [
+      {'Type': 'Video', 'Index': 0, 'Codec': 'h264'},
+      {'Type': 'Audio', 'Index': 1, 'Codec': 'aac'},
+    ],
+  },
+];
+
+/// Everything to press but the lines of the lyrics is on the glass, and nothing runs out.
+void _expectAllInSight(WidgetTester tester, {required Size phone, required EdgeInsets edges}) {
+  expectTargets(tester);
+  final screen = edges.deflateRect(Offset.zero & phone).inflate(1);
+  for (final button in _aroundWords.evaluate()) {
+    final place = tester.getRect(find.byElementPredicate((element) => element == button));
+    expect(screen.expandToInclude(place), screen, reason: '$place is out of sight');
+  }
+}
+
 /// Plays some songs on a phone, with the page for that open.
 Future<TestContext> _listen(
   WidgetTester tester, {
@@ -66,7 +105,12 @@ Future<TestContext> _listen(
 }) async {
   final ctx = TestContext(tester, MusicServer(songs: songs, answers: answers).all());
   await ctx.start(phone: phone, edges: edges, textScale: textScale);
-  await ctx.playSongs(songs, extra: extra);
+  if (answers['GET /Items/m1'] case final Map<String, Object?> film) {
+    await ctx.session.music.playAll([BaseItemDto(film).asSound]);
+    await ctx.settle();
+  } else {
+    await ctx.playSongs(songs, extra: extra);
+  }
   return ctx;
 }
 
@@ -123,8 +167,11 @@ void main() {
     for (final (name, phone, edges) in const [
       ('a phone', _phone, _edges),
       ('a small phone', _small, _smallEdges),
+      ('a long phone', Size(360, 780), _smallEdges),
       ('a phone on its side', Size(844, 390), EdgeInsets.fromLTRB(59, 0, 59, 21)),
       ('a small phone on its side', Size(640, 360), EdgeInsets.only(bottom: 24)),
+      ('the smallest one on its side', Size(568, 320), EdgeInsets.zero),
+      ('half of a tablet', Size(600, 700), EdgeInsets.zero),
       ('a tablet', Size(820, 1180), EdgeInsets.only(top: 24, bottom: 20)),
       ('a tablet on its side', Size(1180, 820), EdgeInsets.only(top: 24, bottom: 20)),
       ('the smallest there is', Size(320, 480), EdgeInsets.zero),
@@ -133,6 +180,8 @@ void main() {
         ('a song', const <String, Object?>{}),
         ('words', _lyrics),
         ('a book', {'GET /Items/s1': _newBook()}),
+        ('a book with a long name', {'GET /Items/s1': _longBook}),
+        ('the sound of a film', _film),
       ]) {
         for (final textScale in [1.0, 1.3, 2.0]) {
           testWidgets('on $name, for $what with texts of ${(textScale * 100).round()} %', (tester) async {
@@ -140,13 +189,7 @@ void main() {
             await _tap(ctx, _button('pause'));
 
             expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.paused);
-            expectTargets(tester);
-            final screen = edges.deflateRect(Offset.zero & phone);
-            // Words may go on beyond what is in sight.
-            for (final button in _aroundWords.evaluate()) {
-              final place = tester.getRect(find.byElementPredicate((element) => element == button));
-              expect(screen.inflate(1).expandToInclude(place), screen.inflate(1), reason: '$place is out of sight');
-            }
+            _expectAllInSight(tester, phone: phone, edges: edges);
             await ctx.finish();
           });
         }
@@ -160,6 +203,16 @@ void main() {
     expect(tester.getSize(_cover).width, greaterThanOrEqualTo(120));
     expect(tester.getRect(_cover).bottom, lessThan(tester.getRect(find.text('Song 1')).top));
     await ctx.finish();
+  });
+
+  testWidgets('leaves a finger some of the line beside long times in large texts', (tester) async {
+    for (final phone in const [_small, Size(320, 480)]) {
+      final ctx = await _listen(tester, phone: phone, edges: EdgeInsets.zero, textScale: 2, answers: _film);
+
+      expect(tester.getSize(find.byType(LineMouse)).width, greaterThanOrEqualTo(72));
+      await ctx.finish();
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('pause is white for a finger, and where the keys are for those', (tester) async {
@@ -216,12 +269,59 @@ void main() {
     }
   });
 
-  testWidgets('says why there is no sound', (tester) async {
-    final ctx = await _listen(tester, songs: 1, answers: const {'POST /Items/s1/PlaybackInfo': 500});
-    await ctx.settle();
+  testWidgets('says why there is no sound, on small pages with large texts too', (tester) async {
+    for (final (phone, textScale) in const [
+      (_phone, 1.0),
+      (_small, 2.0),
+      (Size(640, 360), 2.0),
+      (Size(568, 320), 2.0),
+    ]) {
+      final ctx = await _listen(
+        tester,
+        songs: 1,
+        phone: phone,
+        edges: EdgeInsets.zero,
+        textScale: textScale,
+        answers: const {'POST /Items/s1/PlaybackInfo': 500},
+      );
+      await ctx.settle();
 
-    expect(find.text("This can't be played"), findsOneWidget);
-    await ctx.finish();
+      expect(find.text("This can't be played"), findsOneWidget);
+      _expectAllInSight(tester, phone: phone, edges: EdgeInsets.zero);
+      await ctx.finish();
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('has words below its signs where the longest name leaves room for them, whatever this one is', (
+    tester,
+  ) async {
+    const lying = (Size(844, 390), EdgeInsets.fromLTRB(59, 0, 59, 21));
+    for (final ((phone, edges), textScale, answers, hasWords) in [
+      ((_phone, _edges), 1.0, {'GET /Items/s1': _longBook}, true),
+      ((_phone, _edges), 1.3, {'GET /Items/s1': _longBook}, true),
+      ((_phone, _edges), 2.0, {'GET /Items/s1': _longBook}, false),
+      ((_phone, _edges), 2.0, {'GET /Items/s1': _newBook()}, false),
+      ((_phone, _edges), 2.0, const <String, Object?>{}, true),
+      (lying, 1.3, const <String, Object?>{}, true),
+      (lying, 2.0, const <String, Object?>{}, false),
+    ]) {
+      // A book in one file has one thing less to do with it.
+      final songs = answers.isEmpty ? 3 : 2;
+      final ctx = await _listen(
+        tester,
+        songs: songs,
+        phone: phone,
+        edges: edges,
+        textScale: textScale,
+        answers: answers,
+      );
+
+      expect(find.text(t('more')), hasWords ? findsOneWidget : findsNothing, reason: '$phone $textScale $answers');
+      expect(find.bySemanticsLabel(t('more')), findsOneWidget);
+      await ctx.finish();
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('the heart marks the song', (tester) async {

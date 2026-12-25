@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
@@ -21,6 +23,9 @@ class ButtonTile extends StatelessWidget {
   static const _height = 60.0;
   static const _padding = EdgeInsets.symmetric(horizontal: 3, vertical: 8);
   static const _lines = 2;
+
+  /// Between the icon and the word.
+  static const _gap = 4.0;
   static final _style = TextStyles.label.copyWith(fontSize: 13);
 
   final Widget? icon;
@@ -36,6 +41,12 @@ class ButtonTile extends StatelessWidget {
   /// Whether all [labels] can be read on tiles that are so [wide]. No word is ever taken apart.
   static bool canHold(Iterable<String> labels, {required double wide, required BuildContext around}) =>
       _canHold(labels, _style, wide: wide - _padding.horizontal, lines: _lines, around: around);
+
+  /// How high a tile that is so [wide] is with this [label], which it can hold.
+  static double measure(String label, {required double wide, required BuildContext around}) {
+    final words = _measureHeight(label, _style, wide: wide - _padding.horizontal, lines: _lines, around: around);
+    return max(_height, _padding.vertical + _Icon.size + _gap + words);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +64,7 @@ class ButtonTile extends StatelessWidget {
       padding: _padding,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 4,
+        spacing: _gap,
         children: [
           if (icon case final Widget icon) _Icon(color: color, child: icon),
           Text(
@@ -91,6 +102,9 @@ class BroadButton extends StatelessWidget {
   static const height = 52.0;
   static const _padding = EdgeInsets.symmetric(horizontal: 12, vertical: 8);
 
+  /// Between the icon and the name.
+  static const _gap = 12.0;
+
   final Widget? icon;
   final String label;
 
@@ -115,6 +129,12 @@ class BroadButton extends StatelessWidget {
   static bool canHold(Iterable<String> labels, {required double wide, int lines = 1, required BuildContext around}) =>
       _canHold(labels, TextStyles.label, wide: wide - _padding.horizontal, lines: lines, around: around);
 
+  /// How high one with an icon is that is so [wide], with as many lines as its [label] takes.
+  static double measure(String label, {required double wide, required BuildContext around}) {
+    final room = wide - _padding.horizontal - _Icon.size - _gap;
+    return max(height, _padding.vertical + _measureHeight(label, TextStyles.label, wide: room, around: around));
+  }
+
   @override
   Widget build(BuildContext context) {
     final color = switch (this) {
@@ -133,7 +153,7 @@ class BroadButton extends StatelessWidget {
       padding: _padding,
       child: Row(
         mainAxisAlignment: isCentered ? MainAxisAlignment.center : MainAxisAlignment.start,
-        spacing: 12,
+        spacing: _gap,
         children: [
           if (icon case final Widget icon) _Icon(color: color, child: icon),
           if (!isIconOnly)
@@ -225,17 +245,25 @@ bool _canHold(
       measureText(label, style, around, (text) => !text.didExceedMaxLines, width: wide, lines: lines),
 );
 
+double _measureHeight(
+  String label,
+  TextStyle style, {
+  required double wide,
+  int? lines,
+  required BuildContext around,
+}) => measureText(label, style, around, (text) => text.height, width: wide, lines: lines);
+
 class _Icon extends StatelessWidget {
   const _Icon({required this.color, required this.child});
 
-  static const _size = 22.0;
+  static const size = 22.0;
 
   final Color color;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => IconTheme(
-    data: IconThemeData(size: _size, color: color),
+    data: IconThemeData(size: size, color: color),
     child: child,
   );
 }

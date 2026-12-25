@@ -123,6 +123,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       _player.offer.listen((_) => _refresh()),
       _player.sleep.plan.listen((_) => _refresh()),
       _player.isPictureHidden.listen((_) => _refresh()),
+      _player.isUnnoted.listen((_) => _refresh()),
       _player.playback.state.listen((_) => _refresh()),
       _player.playback.notices.listen(_onNotice).cancel,
       ServicesScope.of(context).idle.protect(musicRestDelay),
@@ -458,11 +459,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       lyrics: _side == _Side.lyrics ? _buildLyrics() : null,
       timeline: _buildTimeline(),
       buttons: TransportRow(focusNode: _buttonsNode, buttons: _thumbButtons(), isSpread: true),
-      tiles: ({required hasWords}) => ButtonRow(
-        kind: hasWords ? RowKind.tiles : RowKind.tools,
-        focusNode: _tilesNode,
-        actions: _tiles(isIconOnly: !hasWords),
-      ),
+      tiles: _tiles,
+      tilesNode: _tilesNode,
       tools: [
         if (_hasVolume) VolumeControl(player: _player),
         if (_form == PlayingForm.upright)

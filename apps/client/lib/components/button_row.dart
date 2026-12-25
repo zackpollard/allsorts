@@ -162,6 +162,28 @@ class ButtonRow extends StatefulWidget {
   /// Sees every press first. Returns whether it used it.
   final bool Function(RemotePress press)? onPress;
 
+  /// How high [actions] are as [RowKind.tiles] that are so [wide] together, for a page that has to know before they are
+  /// there.
+  static double measureTiles(List<RowAction> actions, {required double wide, required BuildContext around}) {
+    final _Places(:lines, :hasTiles) = _ButtonRowState._placeTiles(actions, width: wide, around: around);
+    double measure(int index, {required int perLine}) {
+      final label = actions[index]._fewWords;
+      return hasTiles
+          ? ButtonTile.measure(
+              label,
+              wide: _ButtonRowState._widthOfTile(wide, perLine: perLine),
+              around: around,
+            )
+          : BroadButton.measure(label, wide: wide, around: around);
+    }
+
+    var height = BroadButton.gap * (lines.length - 1);
+    for (final line in lines) {
+      height += line.map((index) => measure(index, perLine: line.length)).reduce(max);
+    }
+    return height;
+  }
+
   @override
   State<ButtonRow> createState() => _ButtonRowState();
 }
@@ -440,7 +462,7 @@ class _ButtonRowState extends State<ButtonRow> {
       final places = _places = switch (widget.kind) {
         RowKind.actions => _placeActions(room.maxWidth),
         RowKind.start => _Places([_all]),
-        RowKind.tiles => _placeTiles(room.maxWidth),
+        RowKind.tiles => _placeTiles(widget.actions, width: room.maxWidth, around: context),
         RowKind.steps => _Places(_divide(widget.actions.length, perLine: 1)),
         _ => _placeChoices(room.maxWidth),
       };
@@ -483,6 +505,7 @@ class _ButtonRowState extends State<ButtonRow> {
       [for (final index in shown) widget.actions[index]._fewWords, if (hasMore) t('more')],
       perLine: tiles.length,
       width: width,
+      around: context,
     );
     return _Places(
       [
@@ -496,18 +519,29 @@ class _ButtonRowState extends State<ButtonRow> {
   }
 
   /// As many in a line as can be read there, and no more lines than that takes.
-  _Places _placeTiles(double width) {
-    final count = widget.actions.length;
-    final names = [for (final action in widget.actions) action._fewWords];
+  static _Places _placeTiles(List<RowAction> actions, {required double width, required BuildContext around}) {
+    final count = actions.length;
+    final names = [for (final action in actions) action._fewWords];
     final perLine = [
       count,
       (count / 2).ceil(),
-    ].where((perLine) => _canHoldTiles(names, perLine: perLine, width: width)).firstOrNull;
+    ].where((perLine) => _canHoldTiles(names, perLine: perLine, width: width, around: around)).firstOrNull;
     return _Places(_divide(count, perLine: perLine ?? 1), hasTiles: perLine != null);
   }
 
-  bool _canHoldTiles(List<String> names, {required int perLine, required double width}) =>
-      ButtonTile.canHold(names, wide: (width - ButtonTile.gap * (perLine - 1)) / max(1, perLine), around: context);
+  static bool _canHoldTiles(
+    List<String> names, {
+    required int perLine,
+    required double width,
+    required BuildContext around,
+  }) => ButtonTile.canHold(
+    names,
+    wide: _widthOfTile(width, perLine: perLine),
+    around: around,
+  );
+
+  static double _widthOfTile(double width, {required int perLine}) =>
+      (width - ButtonTile.gap * (perLine - 1)) / max(1, perLine);
 
   static List<List<int>> _divide(int count, {required int perLine}) => [
     for (var first = 0; first < count; first += perLine)

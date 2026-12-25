@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/button_row.dart';
 import '../../components/edges.dart';
 import '../../components/hand_button.dart';
 import '../../components/room.dart';
@@ -13,9 +14,11 @@ import '../../components/spoken_heading.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../scope.dart';
 import '../../theme.dart';
 import '../unnoted.dart';
 import 'cover.dart';
+import 'transport.dart';
 
 /// How the page of what plays lies.
 enum PlayingForm {
@@ -55,6 +58,7 @@ class ThumbPage extends StatelessWidget {
     required this.timeline,
     required this.buttons,
     required this.tiles,
+    required this.tilesNode,
     required this.tools,
     required this.onFavorite,
   });
@@ -62,9 +66,14 @@ class ThumbPage extends StatelessWidget {
   static const _side = 8.0;
   static const _widest = 560.0;
   static const _lineHeight = 48.0;
+  static const _controlsHeight = _lineHeight + TransportRow.spreadHeight;
+  static const _toolsHeight = 48.0;
 
-  /// Of the cover. Smaller ones say nothing.
+  /// Of the cover, and of the lyrics in its place. Less says nothing.
   static const _leastCover = 96.0;
+
+  /// A page with large texts that is not higher than this has room for the cover only without words on the tiles.
+  static const _leastForLarge = 560.0;
   static const _smallCover = 56.0;
   static const _heart = 50.0;
 
@@ -72,16 +81,12 @@ class ThumbPage extends StatelessWidget {
   static const _airy = 740.0;
   static const _dense = 540.0;
 
-  /// The least that tiles need beside everything else, with large texts and in one half.
-  static const _leastForLarge = 560.0;
-  static const _leastForHalf = 300.0;
-  static const _toolsHeight = 48.0;
-
   /// From this height on a page has room for a long name in large texts.
   static const _spacious = 660.0;
 
   /// Between two halves, and how wide words and buttons are there.
   static const _middle = 32.0;
+  static const _tilesGap = 12.0;
   static const _lyricsShare = 0.46;
   static const _leastButtons = 270.0;
 
@@ -100,7 +105,8 @@ class ThumbPage extends StatelessWidget {
   final Widget buttons;
 
   /// Everything else that can be done, as tiles or as one line of icons where there is no room for words.
-  final Widget Function({required bool hasWords}) tiles;
+  final List<RowAction> Function({required bool isIconOnly}) tiles;
+  final FocusNode tilesNode;
 
   /// At the upper right.
   final List<Widget> tools;
@@ -114,6 +120,8 @@ class ThumbPage extends StatelessWidget {
     final height = MediaQuery.sizeOf(context).height - edges.vertical;
     final air = ((height - _dense) / (_airy - _dense)).clamp(0.0, 1.0);
     double gap(double least, double most) => lerpDouble(least, most, air)!;
+    final (atTop, aboveWords, aboveLine) = (gap(4, 12), gap(12, 24), gap(2, 12));
+    final (aboveButtons, aboveTiles) = (gap(0, 6), gap(12, 26));
     return Padding(
       padding: EdgeInsets.only(top: edges.top + Room.lineTop, bottom: edges.bottom + gap(6, 20)),
       child: Column(
@@ -125,17 +133,28 @@ class ThumbPage extends StatelessWidget {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: _widest),
-                  child: Column(
-                    children: [
-                      SizedBox(height: gap(4, 12)),
-                      Expanded(child: _switch(_buildStage(context, gap: gap(12, 24)))),
-                      SizedBox(height: gap(2, 12)),
-                      SizedBox(height: _lineHeight, child: timeline),
-                      SizedBox(height: gap(0, 6)),
-                      buttons,
-                      SizedBox(height: gap(12, 26)),
-                      tiles(hasWords: !RoomText.isLarge(context) || height > _leastForLarge),
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, space) => Column(
+                      children: [
+                        SizedBox(height: atTop),
+                        Expanded(child: _switch(_buildStage(context, gap: aboveWords))),
+                        SizedBox(height: aboveLine),
+                        SizedBox(height: _lineHeight, child: timeline),
+                        SizedBox(height: aboveButtons),
+                        buttons,
+                        SizedBox(height: aboveTiles),
+                        _buildTiles(
+                          context,
+                          wide: space.maxWidth,
+                          room: RoomText.isLarge(context) && height <= _leastForLarge
+                              ? 0
+                              : space.maxHeight -
+                                    _controlsHeight -
+                                    (atTop + aboveWords + aboveLine + aboveButtons + aboveTiles) -
+                                    (lyrics == null ? 0 : _leastCover),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -143,6 +162,19 @@ class ThumbPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// With words where there is [room] for them below those of the song. That goes by the longest name a song can have, so
+  /// that they stay as they are with the next one.
+  Widget _buildTiles(BuildContext context, {required double wide, required double room}) {
+    final needed =
+        _measureWords(context) + ButtonRow.measureTiles(tiles(isIconOnly: false), wide: wide, around: context);
+    final hasWords = needed <= room;
+    return ButtonRow(
+      kind: hasWords ? RowKind.tiles : RowKind.tools,
+      focusNode: tilesNode,
+      actions: tiles(isIconOnly: !hasWords),
     );
   }
 
@@ -157,13 +189,15 @@ class ThumbPage extends StatelessWidget {
           final start = room.hasColumn ? Room.column - room.margin : 0.0;
           final above = room.hasColumn ? 0.0 : Room.lineTop + Sizes.corner;
           final cover = min(space.maxHeight - above, space.maxWidth * 0.4);
+          final stage = lyrics == null
+              ? cover
+              : min(space.maxWidth * _lyricsShare, space.maxWidth - start - _middle - _leastButtons);
+          final toolsHeight = tools.isEmpty ? 0.0 : _toolsHeight;
           return Row(
             children: [
               SizedBox(width: start),
               SizedBox(
-                width: lyrics == null
-                    ? cover
-                    : min(space.maxWidth * _lyricsShare, space.maxWidth - start - _middle - _leastButtons),
+                width: stage,
                 child: Padding(
                   padding: EdgeInsets.only(top: above),
                   child: _switch(
@@ -180,11 +214,15 @@ class ThumbPage extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (tools.isNotEmpty) Row(mainAxisAlignment: MainAxisAlignment.end, children: tools),
-                    _buildWords(context),
+                    Flexible(child: _buildWords(context)),
                     SizedBox(height: _lineHeight, child: timeline),
                     buttons,
-                    const SizedBox(height: 12),
-                    tiles(hasWords: space.maxHeight - (tools.isEmpty ? 0 : _toolsHeight) >= _leastWithWords(context)),
+                    const SizedBox(height: _tilesGap),
+                    _buildTiles(
+                      context,
+                      wide: space.maxWidth - start - stage - _middle,
+                      room: space.maxHeight - toolsHeight - _controlsHeight - _tilesGap,
+                    ),
                   ],
                 ),
               ),
@@ -194,8 +232,6 @@ class ThumbPage extends StatelessWidget {
       ),
     );
   }
-
-  static double _leastWithWords(BuildContext context) => _leastForHalf * RoomText.growthOf(context);
 
   /// The way back stands in it as well, see `WithWayBack`.
   Widget _buildHead(BuildContext context) => SizedBox(
@@ -243,39 +279,64 @@ class ThumbPage extends StatelessWidget {
     ),
   };
 
+  /// Whether there is only room for one line of the name, and for one more line below it.
+  static bool _isScarce(BuildContext context) =>
+      Room.of(context).isLow || RoomText.isLarge(context) && MediaQuery.sizeOf(context).height <= _spacious;
+
+  static TextStyle _styleOfName(BuildContext context, {required bool isSmall}) => switch (isSmall) {
+    true => TextStyles.label,
+    false when Room.of(context).isTight => TextStyles.title,
+    false => TextStyles.display,
+  };
+
+  /// How high [_buildWords] gets with a long name and all there is to say.
+  double _measureWords(BuildContext context) {
+    final isSmall = lyrics != null && form == PlayingForm.upright;
+    final isScarce = isSmall || _isScarce(context);
+    double lines(TextStyle style, [int count = 1]) =>
+        (count * measureText('', style, context, (text) => text.preferredLineHeight)).ceilToDouble();
+    final name = lines(_styleOfName(context, isSmall: isSmall), isScarce ? 1 : 2);
+    final played = lines(isSmall ? TextStyles.small : TextStyles.heading);
+    final rest = switch (problem) {
+      null => played + (isScarce ? 0 : lines(TextStyles.small)),
+      _ => lines(TextStyles.small, 2) + (isScarce ? 0 : played),
+    };
+    final sign = SessionScope.of(context).player.isUnnoted.value ? UnnotedSign.size : 0;
+    final spaces = (isScarce ? 2 : 3) * _spaceOfWords(isSmall);
+    return max(name + rest + sign + spaces, isSmall ? _smallCover : _heart);
+  }
+
+  static double _spaceOfWords(bool isSmall) => isSmall ? 1 : 4;
+
   Widget _buildWords(BuildContext context, {bool isSmall = false}) {
-    final room = Room.of(context);
-    final hasSpace = !RoomText.isLarge(context) || MediaQuery.sizeOf(context).height > _spacious;
-    final isScarce = isSmall || room.isLow || !hasSpace;
+    final isScarce = isSmall || _isScarce(context);
     return Row(
       spacing: 12,
       children: [
         if (isSmall) Cover(item: song, size: _smallCover),
         Expanded(
-          child: SpokenHeading(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: isSmall ? 1 : 4,
-              children: [
-                _text(song.name ?? '', switch (isSmall) {
-                  true => TextStyles.label,
-                  false when room.isTight => TextStyles.title,
-                  false => TextStyles.display,
-                }, lines: isScarce ? 1 : 2),
-                if (song.playedLine.isNotEmpty && !(isScarce && problem != null))
-                  _text(song.playedLine, isSmall ? TextStyles.small : TextStyles.heading),
-                if (problem case final String problem)
-                  Row(
-                    spacing: 8,
-                    children: [
-                      const Icon(AppIcons.error, size: 20, color: Palette.text),
-                      Expanded(child: _text(problem, TextStyles.small.copyWith(color: Palette.text), lines: 2)),
-                    ],
-                  )
-                else if (!isScarce && song.albumLine.isNotEmpty)
-                  _text(song.albumLine, TextStyles.small),
-                const UnnotedSign(),
-              ],
+          child: _Shrunk(
+            child: SpokenHeading(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: _spaceOfWords(isSmall),
+                children: [
+                  _text(song.name ?? '', _styleOfName(context, isSmall: isSmall), lines: isScarce ? 1 : 2),
+                  if (song.playedLine.isNotEmpty && !(isScarce && problem != null))
+                    _text(song.playedLine, isSmall ? TextStyles.small : TextStyles.heading),
+                  if (problem case final String problem)
+                    Row(
+                      spacing: 8,
+                      children: [
+                        const Icon(AppIcons.error, size: 20, color: Palette.text),
+                        Expanded(child: _text(problem, TextStyles.small.copyWith(color: Palette.text), lines: 2)),
+                      ],
+                    )
+                  else if (!isScarce && song.albumLine.isNotEmpty)
+                    _text(song.albumLine, TextStyles.small),
+                  const UnnotedSign(),
+                ],
+              ),
             ),
           ),
         ),
@@ -295,6 +356,23 @@ class ThumbPage extends StatelessWidget {
 
   Widget _text(String text, TextStyle style, {int lines = 1}) =>
       Text(text, style: style, maxLines: lines, overflow: TextOverflow.ellipsis);
+}
+
+/// Words that get smaller where they are higher than the room for them. In one half of a low page, the largest texts have
+/// none for why there is no sound.
+class _Shrunk extends StatelessWidget {
+  const _Shrunk({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, space) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: SizedBox(width: space.maxWidth, child: child),
+    ),
+  );
 }
 
 /// What a song is from, or where somebody is in a book, above it.

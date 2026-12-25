@@ -129,41 +129,59 @@ class _Line extends StatelessWidget {
   final bool isLit;
   final Widget track;
 
+  /// The least there is between the times, however large the texts are.
+  static const _leastTrack = 72.0;
+
   /// Of the longest time in it, after a [sign].
   double _widthOf(String sign, TextStyle style, BuildContext context) =>
       measureText('$sign${formatClock(duration)}', style, context, (text) => text.width.ceilToDouble());
 
   @override
   Widget build(BuildContext context) {
-    final left = duration - position;
     final style = TextStyles.label.copyWith(
       color: isLit ? Palette.text : Palette.textMuted,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    // Where a line is short, the times beside it take no more than they need.
-    final (gap, before, after) = switch (Room.of(context).isAmple) {
-      true => (18.0, 74.0, 82.0),
-      false => (12.0, _widthOf('', style, context), _widthOf('-', style, context)),
-    };
+    if (Room.of(context).isAmple) {
+      return _buildRow(style, gap: 18, before: 74, after: 82);
+    }
+
+    // Where a line is short, the times beside it take no more than they need, and leave some of it for a finger.
+    const gap = 12.0;
+    final (before, after) = (_widthOf('', style, context), _widthOf('-', style, context));
+    return LayoutBuilder(
+      builder: (context, space) {
+        final share = min(1.0, (space.maxWidth - 2 * gap - _leastTrack) / (before + after));
+        return _buildRow(style, gap: gap, before: before * share, after: after * share);
+      },
+    );
+  }
+
+  Widget _buildRow(TextStyle style, {required double gap, required double before, required double after}) {
+    final left = duration - position;
     return Row(
       spacing: gap,
       children: [
-        SizedBox(
-          width: before,
-          child: Text(formatClock(position), style: style),
-        ),
+        _buildTime(formatClock(position), style, width: before),
         Expanded(child: track),
-        SizedBox(
+        _buildTime(
+          duration == Duration.zero ? '' : '-${formatClock(left.isNegative ? Duration.zero : left)}',
+          style,
           width: after,
-          child: Text(
-            duration == Duration.zero ? '' : '-${formatClock(left.isNegative ? Duration.zero : left)}',
-            style: style,
-            textAlign: TextAlign.right,
-          ),
+          isAtEnd: true,
         ),
       ],
     );
   }
+
+  static Widget _buildTime(String time, TextStyle style, {required double width, bool isAtEnd = false}) => SizedBox(
+    width: width,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: isAtEnd ? Alignment.centerRight : Alignment.centerLeft,
+      child: Text(time, style: style),
+    ),
+  );
 }
 
 class _Track extends StatelessWidget {
@@ -234,6 +252,9 @@ class TransportButton {
 /// Round buttons side by side, as one stop for the remote.
 class TransportRow extends StatefulWidget {
   const TransportRow({super.key, required this.buttons, required this.focusNode, this.isSpread = false});
+
+  /// How high it is with [isSpread].
+  static const spreadHeight = _RoundButton.largestSize;
 
   final List<TransportButton> buttons;
   final FocusNode focusNode;
