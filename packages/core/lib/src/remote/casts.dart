@@ -261,7 +261,8 @@ class Casts {
       findRate: _findRate,
       onStep: (step) => _tell(link, cast, step: step),
       onTrouble: (trouble) => _tell(link, cast, trouble: trouble),
-      onSent: (items) => unawaited(_keep(cast, items)),
+      // One that took too long to leave has lost its place to another.
+      onSent: (items) => link == _link ? unawaited(_keep(cast, items)) : null,
       onLeft: ({required isDone}) => isDone && cast == _letIn ? _forget() : Future.value(),
       steady: _steady,
       logger: _logger,
@@ -271,7 +272,9 @@ class Casts {
   void _tell(CastLink link, _Cast cast, {CastStep? step, CastTrouble? trouble}) {
     final last = news.value;
     final isKnown = trouble == null && last?.device.id == cast.device.id && last?.step == step;
-    if (link == _link && cast.isShown && !isKnown) {
+    // Whoever has left wants to hear nothing more, except why it let go by itself.
+    final isWanted = link == _link && (!link.isLeft || trouble == CastTrouble.gone);
+    if (isWanted && cast.isShown && !isKnown) {
       news.value = CastNews(cast.device, step: step, trouble: trouble, server: cast.server);
     }
   }

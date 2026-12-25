@@ -138,6 +138,9 @@ class CastLink implements RemoteLink {
   /// Titles that the page has yet to begin, each as often as it was told to. It may not have heard all of that.
   final _due = <String>[];
 
+  /// Completes when the page was told to play [_film], or never will be.
+  Future<void> _beginning = Future.value();
+
   /// A title that nobody wants any more, but that the page may still begin.
   String? _unwanted;
 
@@ -402,6 +405,7 @@ class CastLink implements RemoteLink {
   // What the device does
 
   void _onChanged(CastChange change) {
+    _isLost |= change == CastChange.lost;
     if (_left != null) {
       return;
     }
@@ -419,7 +423,6 @@ class CastLink implements RemoteLink {
       case CastChange.cleared:
         _onCleared();
       case CastChange.lost:
-        _isLost = true;
         _lose();
     }
   }
@@ -494,12 +497,18 @@ class CastLink implements RemoteLink {
     Duration from = Duration.zero,
     TrackChoice tracks = const TrackChoice(),
     Duration? since,
-  }) async {
+  }) {
     final film = _film = _Film(index, from: from, tracks: tracks, since: since ?? askedAt ?? _steady());
     _items = items;
     _index = index;
     _unwanted = askedAt = null;
     since == null ? _onStep(CastStep.starting) : null;
+    final work = _send(film);
+    _beginning = work.onError((_, _) {});
+    return work;
+  }
+
+  Future<void> _send(_Film film) async {
     _tell();
     try {
       await launch();
@@ -507,7 +516,7 @@ class CastLink implements RemoteLink {
       await _makeRoom(film);
       // Something else may have been asked for meanwhile.
       if (_film == film) {
-        _onSent(items);
+        _onSent(_items);
         await _tellToPlay(film);
         _wait();
       }
@@ -820,10 +829,15 @@ class CastLink implements RemoteLink {
   bool get isLeft => _left != null;
 
   Future<void> _leave() async {
-    _beat?.cancel();
-    _later?.cancel();
+    final isFollowed = _onTold != null;
     _onTold = null;
     _onProblem = null;
+    if (isFollowed && _film?.isUnderway == false) {
+      // What was on before it has ended already.
+      await _beginning;
+    }
+    _beat?.cancel();
+    _later?.cancel();
     if (_isLost || (_film?.isUnderway ?? false)) {
       stage.leave();
       return _onLeft(isDone: false);
