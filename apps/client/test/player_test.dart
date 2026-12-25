@@ -464,10 +464,10 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('show what is played until back is pressed', (tester) async {
+    testWidgets('show what is played in every video, until someone turns that off', (tester) async {
       final ctx = await play(tester);
-      await open(ctx, 5);
-
+      const toMore = 5;
+      await open(ctx, toMore);
       await ctx.choose('Playback information');
       expect(find.byType(PlaybackInfo), findsOneWidget);
       expect(find.text('The original file'), findsOneWidget);
@@ -476,9 +476,18 @@ void main() {
       await ctx.back();
       expect(find.byType(PlaybackInfo), findsOneWidget);
       await ctx.back();
+      expect(find.byType(PlayerScreen), findsNothing);
 
+      await ctx.play(newEpisode(1));
+      expect(find.byType(PlaybackInfo), findsOneWidget);
+      await open(ctx, toMore);
+      await ctx.choose('Playback information');
       expect(find.byType(PlaybackInfo), findsNothing);
-      expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.back();
+      await ctx.back();
+
+      await ctx.play(newEpisode(1));
+      expect(find.byType(PlaybackInfo), findsNothing);
       await ctx.finish();
     });
   });

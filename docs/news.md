@@ -10,6 +10,7 @@ Allsorts is called Everyfin now and has a new icon, which you can change in the 
 - On phones and tablets: pages made for fingers, music with the screen off, controlling a TV, and Android Auto with music, books and the sound of films, series and channels.
 - The quality can follow your connection by itself, for films and for music, with a choice for home, away and mobile data.
 - On TVs: a sound or subtitles that you choose are remembered at once, and a channel number that does not exist says so.
+- Playback information, once turned on, stays on for everything you play until you turn it off.
 
 ## 0.1.1
 

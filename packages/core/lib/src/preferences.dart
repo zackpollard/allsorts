@@ -251,6 +251,7 @@ class PersonPreferences {
       isCinemaModeOn = Setting.flag(store, '$accountId/cinema_mode', initial: true),
       loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
       isShowingLyrics = Setting.flag(store, '$accountId/lyrics', initial: true),
+      isInfoShown = Setting.flag(store, '$accountId/playback_info', initial: false),
       zoom = Setting.zoom(store, '$accountId/display_size'),
       typeface = Setting.choice(store, '$accountId/typeface', Typeface.values, initial: Typeface.ordinary),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
@@ -374,6 +375,9 @@ class PersonPreferences {
 
   /// Whether songs that have lyrics show them.
   final Setting<bool> isShowingLyrics;
+
+  /// Whether the player shows how a video is played. It stays on for whoever looks into a trouble that comes and goes.
+  final Setting<bool> isInfoShown;
 
   /// How large everything is drawn where the screen is across the room, for people who sit far away or see less well.
   final Setting<int> zoom;

@@ -74,6 +74,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Session _session = SessionScope.of(context);
   late final QueuePlayer _player = _session.player;
   late final Playback _playback = _player.playback;
+  late final Setting<bool> _isInfoShown = _session.preferences.isInfoShown;
   late final Hands? _hands = _services.hands;
   late final bool _hasVolume = _services.platform.hasVolume;
   late final Scrubber _scrubber = Scrubber(player: _player, profile: _session.profile);
@@ -83,8 +84,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     open: (menu) => unawaited(_openMenu(menu)),
     onPanelGone: () => setState(() => _hasPanel = false),
     say: _say,
-    toggleInfo: () => setState(() => _hasInfo = !_hasInfo),
-    hasInfo: () => _hasInfo,
+    toggleInfo: () => setState(() => _isInfoShown.value = !_isInfoShown.value),
+    hasInfo: () => _isInfoShown.value,
   );
 
   late final LiveRemote _live = LiveRemote(
@@ -144,7 +145,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? _arrival;
   bool _hasControls = true;
   bool _isDim = false;
-  bool _hasInfo = false;
   bool _hasPanel = false;
 
   /// One menu can lead to another, which then takes its place.
@@ -260,7 +260,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
 
     final hasOverlay = _hasControls ? _phase == PlaybackPhase.playing : _isOfferShown;
-    return !hasOverlay && !_isScrubbing && !_hasInfo;
+    return !hasOverlay && !_isScrubbing;
   }
 
   @override
@@ -612,9 +612,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _hideControls();
     } else if (_isOfferShown && !_hasControls) {
       _player.offer.value == null ? _ageOffer() : _player.dismissOffer();
-    } else {
-      _hasInfo = false;
-      _refresh();
     }
   }
 
@@ -836,7 +833,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _onPicture([
         if (_hands != null) _buildHand(),
         if (_isWaiting(state)) const _Waiting(),
-        if (_hasInfo && _isReady && !_isCovered && !stage.isBelow)
+        if (_isInfoShown.value && _isReady && !_isCovered && !stage.isBelow)
           PlaybackInfo(playback: _playback, hasControls: _hasControls)
         else
           GroupBadge(
@@ -1067,7 +1064,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         line: line,
         before: before,
         after: after,
-        info: _hasInfo && _isReady ? PlaybackInfo.within(playback: _playback) : null,
+        info: _isInfoShown.value && _isReady ? PlaybackInfo.within(playback: _playback) : null,
         list: list,
       ),
     );
