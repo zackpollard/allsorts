@@ -105,6 +105,16 @@ enum DeviceUse {
 /// What somebody has to say before they see anything of whoever was there last.
 enum WatcherQuestion { who, pin }
 
+/// What shows that somebody who signs in is who they say.
+enum Proof {
+  /// They have no password, so it can be anyone.
+  none,
+
+  /// They were let in on another device. They did that themselves, or an administrator did it for them.
+  code,
+  password,
+}
+
 /// Why nobody may be there: the app is out of sight, or in view with nobody touching the remote.
 enum Absence { outOfSight, idle }
 
@@ -189,21 +199,25 @@ class AccountStore {
   /// Replaces an earlier sign-in of the same person, whose token the server has revoked. The server answered at
   /// [address], which from now on is one of its addresses for everyone here. A secure one stays, though.
   ///
-  /// [isProven] says a password or an approved code showed who this is, which lets them in without
-  /// their PIN. It also clears a PIN they forgot, unless they are here because the server signed them
-  /// out. Anyone can sign in without a password, so then the PIN is asked for.
+  /// Without a [proof] their PIN is asked for. A password also clears a PIN they forgot, unless they are here because
+  /// the server signed them out. A code does not, because somebody else may have let them in.
   ///
-  /// The [others] on that server came with them. They keep their PIN, because somebody else may have let them in.
-  Future<void> signIn(Account account, {required Uri address, bool isProven = false, List<Account> others = const []}) {
+  /// The [others] on that server came with them, and keep their PIN as well.
+  Future<void> signIn(
+    Account account, {
+    required Uri address,
+    Proof proof = Proof.none,
+    List<Account> others = const [],
+  }) {
     final known = find(account.id);
-    final hasForgotten = isProven && !(known?.isSignedOut ?? false);
+    final hasForgotten = proof == Proof.password && !(known?.isSignedOut ?? false);
     final kept = hasForgotten ? account : _keepPin(account);
     final addresses = _addresses[account.serverId] ?? _open(account.serverId, [address]);
     if (address.isScheme('https') || !(addresses.onHostOf(address)?.isScheme('https') ?? false)) {
       addresses.add(address);
     }
     all.value = List.unmodifiable(_with([kept, ...others.map(_keepPin)]));
-    final isIn = isProven || kept.pin == null;
+    final isIn = proof != Proof.none || kept.pin == null;
     _lastId = kept.id;
     active.value = isIn ? kept : null;
     question.value = null;

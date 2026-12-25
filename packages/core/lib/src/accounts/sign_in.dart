@@ -66,15 +66,15 @@ class SignIn {
     await _client.authentication.authenticateUserByName(
       body: AuthenticateUserByName.of(username: username.trim(), pw: password),
     ),
-    isProven: password.isNotEmpty,
+    proof: password.isEmpty ? Proof.none : Proof.password,
   );
 
   /// Lets in up to [places] people at once. [onLate] hears of those who come when the others are in already.
   QuickConnect quickConnect({int places = 1, void Function(Account account)? onLate}) =>
       QuickConnect._(this, places: places, onLate: onLate);
 
-  Future<Account?> _finish(AuthenticationResult result, {required bool isProven}) =>
-      _welcome([_read(result)], isProven: isProven);
+  Future<Account?> _finish(AuthenticationResult result, {required Proof proof}) =>
+      _welcome([_read(result)], proof: proof);
 
   Account _read(AuthenticationResult result) {
     final user = result.user;
@@ -87,7 +87,7 @@ class SignIn {
   }
 
   /// The first of [people] is the one who watches.
-  Future<Account?> _welcome(List<Account> people, {required bool isProven}) async {
+  Future<Account?> _welcome(List<Account> people, {required Proof proof}) async {
     if (_isCancelled) {
       await Future.wait(people.map(_sendAway));
       return null;
@@ -95,7 +95,7 @@ class SignIn {
 
     _isIn = true;
     final [first, ...others] = people;
-    await _accounts.signIn(first, address: server.baseUrl, isProven: isProven, others: others);
+    await _accounts.signIn(first, address: server.baseUrl, proof: proof, others: others);
     return first;
   }
 
@@ -153,7 +153,7 @@ class QuickConnect {
       await _askForCodes();
       await _receive();
       if (_guests.isNotEmpty) {
-        final account = await _signIn._welcome(arrived.value, isProven: true);
+        final account = await _signIn._welcome(arrived.value, proof: Proof.code);
         if (account != null) {
           _isIn = true;
           unawaited(_receiveLate());

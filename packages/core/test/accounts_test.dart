@@ -755,7 +755,11 @@ void main() {
       await sut.signIn(newAccount(userId: 'u2'), address: _home);
       await sut.update(sut.all.value.first, (account) => account.copyWith(pin: () => '1234'));
 
-      await sut.signIn(newAccount(token: 't2'), address: _home, isProven: true);
+      await sut.signIn(
+        newAccount(token: 't2'),
+        address: _home,
+        proof: Proof.password,
+      );
 
       expect(sut.all.value.map((account) => account.userId), ['u1', 'u2']);
       expect(sut.active.value?.pin, isNull);
@@ -794,7 +798,11 @@ void main() {
       test('gets in with a password and keeps their PIN', () async {
         final sut = await newSut();
 
-        await sut.signIn(newAccount(token: 't2'), address: _home, isProven: true);
+        await sut.signIn(
+          newAccount(token: 't2'),
+          address: _home,
+          proof: Proof.password,
+        );
 
         expect((sut.active.value?.token, sut.active.value?.pin), ('t2', '1234'));
       });

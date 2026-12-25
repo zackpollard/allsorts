@@ -384,7 +384,7 @@ void main() {
       final store = AccountStore(ctx.platform.store);
       final (amy, zed) = (_newAccount('u2', 'Amy', pin: '1234'), _newAccount('u1', 'Zed'));
       for (final account in [amy, zed]) {
-        await store.signIn(account, address: Uri.parse('http://server'), isProven: true);
+        await store.signIn(account, address: Uri.parse('http://server'), proof: Proof.password);
       }
       await store.remove(zed);
 

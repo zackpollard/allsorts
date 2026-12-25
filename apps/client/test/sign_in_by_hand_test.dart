@@ -1023,7 +1023,7 @@ void main() {
       final ctx = TestContext(tester, const {'GET /System/Info/Public': _info});
       final accounts = AccountStore(ctx.platform.store, use: DeviceUse.carried);
       for (final person in people) {
-        await accounts.signIn(person, address: Uri.parse('http://server'), isProven: true);
+        await accounts.signIn(person, address: Uri.parse('http://server'), proof: Proof.password);
         await accounts.update(person, (known) => known.copyWith(pin: () => person.pin));
       }
       DevicePreferences(ctx.platform.store, use: DeviceUse.carried).isAskingWho.value = true;

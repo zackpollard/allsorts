@@ -223,23 +223,26 @@ void main() {
     expect(ctx.pauses.where((pause) => pause == lateGuestInterval), hasLength(12));
   });
 
-  test('leaves the PIN of somebody who is here already, because anybody can have let them in', () async {
-    final ctx = _Context(
-      atPause: {
-        1: (ctx) => ctx
-          ..approve('ben', 1)
-          ..approve('amy', 0),
-      },
-    );
-    const ben = Account(serverId: 's1', serverName: 'Home', userId: 'ben', userName: 'Ben', token: 'old');
-    await ctx.accounts.signIn(ben, address: _home);
-    await ctx.accounts.update(ben, (known) => known.copyWith(pin: () => '1234'));
+  for (final (index, person) in ['amy', 'ben'].indexed) {
+    test('leaves the PIN that number $index had here, because an administrator can have let them in', () async {
+      final ctx = _Context(
+        atPause: {
+          1: (ctx) => ctx
+            ..approve('ben', 1)
+            ..approve('amy', 0),
+        },
+      );
+      final known = Account(serverId: 's1', serverName: 'Home', userId: person, userName: person, token: 'old');
+      await ctx.accounts.signIn(known, address: _home);
+      await ctx.accounts.update(known, (known) => known.copyWith(pin: () => '1234'));
 
-    await ctx.sut.run();
+      await ctx.sut.run();
 
-    final now = ctx.accounts.find(ben.id)!;
-    expect((now.pin, now.token), ('1234', 'new token of ben'));
-  });
+      final now = ctx.accounts.find(known.id)!;
+      expect((now.pin, now.token), ('1234', 'new token of $person'));
+      expect(ctx.accounts.active.value?.userId, 'amy', reason: 'they are in this once');
+    });
+  }
 
   group('somebody whom two phones let in', () {
     test('is there once, with the sign-in that the server has kept', () async {
