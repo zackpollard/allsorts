@@ -260,6 +260,9 @@ class _Relay implements PlaylistRelay {
   @override
   Future<String?> readFrom(Uri uri, int from) async => null;
 
+  @override
+  void hangUp() {}
+
   /// Whether it gets nothing beforehand.
   bool isBroken = false;
 

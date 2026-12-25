@@ -246,4 +246,8 @@ abstract interface class PlaylistRelay {
   /// The same for a finished video in several qualities, by how many bits a second they take, and with the one to begin
   /// with at the front. [read] gives the list of the pieces of one, as soon as the player wants it.
   Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read);
+
+  /// Ends what a player still reads here, and says no to all it asks for until the next offer. One that closes would
+  /// wait for that. What [fetch] has begun goes on, because it is for the next one.
+  void hangUp();
 }

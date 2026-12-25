@@ -36,6 +36,9 @@ class FakeRelay implements PlaylistRelay {
   Future<String> Function()? offered;
 
   @override
+  void hangUp() {}
+
+  @override
   Future<String> read(Uri uri, {Duration limit = playlistLimit}) async {
     reads.add(uri.pathSegments.last);
     limits[uri.pathSegments.last] = limit;
