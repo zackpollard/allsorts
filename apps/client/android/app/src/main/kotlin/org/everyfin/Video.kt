@@ -19,6 +19,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.FileDataSource
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
@@ -228,7 +229,9 @@ class Video(
                 .setTsExtractorFlags(flags)
                 .setTsExtractorTimestampSearchBytes(CLOCK_SEARCH_BYTES)
                 .setSubtitleParserFactory(SubtitleParser.Factory.UNSUPPORTED)
-            return ProgressiveMediaSource.Factory(http, files)
+            // What somebody has taken along is a file of this device.
+            val source = if (wish.uri.scheme == "file") FileDataSource.Factory().setListener(received) else http
+            return ProgressiveMediaSource.Factory(source, files)
                 .setLoadErrorHandlingPolicy(if (wish.isGrowing) OneWay() else DefaultLoadErrorHandlingPolicy())
                 .createMediaSource(MediaItem.fromUri(wish.uri))
         }

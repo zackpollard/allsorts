@@ -26,6 +26,7 @@ import 'android_hand.dart';
 import 'android_installer.dart';
 import 'android_player.dart';
 import 'android_small_window.dart';
+import 'android_titles.dart';
 
 class AndroidPlatform implements ClientPlatform {
   AndroidPlatform._(
@@ -212,6 +213,12 @@ class AndroidPlatform implements ClientPlatform {
 
   @override
   MediaTreeHost? get mediaTree => _hand?.mediaTree;
+
+  @override
+  late final TitleKeeping? titles = switch (_hand?.network) {
+    final Network network => AndroidTitles(_logger, isLineCostly: () => network.way.value.kind == NetworkKind.costly),
+    null => null,
+  };
 
   @override
   Observable<bool>? get hasSoundOutput => null;

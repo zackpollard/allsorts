@@ -45,6 +45,11 @@ const runReturn = Duration(milliseconds: 500);
 const repeatsPerStride = 6;
 const refreshDelay = Duration(seconds: 2);
 
+/// How long after the start what is on the device is read, so that nothing comes before the first page. And how often the
+/// system is told how far something is that is on its way.
+const downloadsDelay = Duration(seconds: 1);
+const downloadNewsInterval = Duration(seconds: 1);
+
 /// How often the first page looks whether this is a moment for something that nobody asked for.
 const calmTurn = Duration(seconds: 15);
 

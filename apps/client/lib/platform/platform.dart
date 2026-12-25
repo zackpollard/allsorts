@@ -274,6 +274,103 @@ abstract interface class MediaTreeHost {
   Future<void> renew(String? id);
 }
 
+/// Where titles can be kept that people take along.
+class TitlePlace {
+  const TitlePlace({
+    required this.id,
+    required this.path,
+    required this.free,
+    required this.total,
+    this.isCard = false,
+    this.name,
+  });
+
+  /// Empty for the device itself.
+  final String id;
+  final String path;
+
+  /// How many bytes nobody uses yet, and how many there are.
+  final int free;
+  final int total;
+  final bool isCard;
+
+  /// As the device calls a card.
+  final String? name;
+}
+
+/// What is on its way to this device, in words that the system can show.
+class DownloadNews {
+  const DownloadNews({
+    required this.title,
+    required this.kind,
+    required this.isRunning,
+    required this.mayCost,
+    required this.pause,
+    this.detail,
+    this.share,
+  });
+
+  final String title;
+  final String? detail;
+
+  /// What all of these are called in the settings of the system.
+  final String kind;
+
+  /// The word on the button that has all of it wait.
+  final String pause;
+
+  /// How much of it is here, from 0 to 1. Null when nobody knows.
+  final double? share;
+
+  /// Otherwise it waits for something, such as another network.
+  final bool isRunning;
+
+  /// Whether some of it may come where every byte costs something.
+  final bool mayCost;
+
+  (String, String?, String, double?, bool, bool) get _facts => (title, detail, kind, share, isRunning, mayCost);
+
+  @override
+  bool operator ==(Object other) => other is DownloadNews && other._facts == _facts;
+
+  @override
+  int get hashCode => _facts.hashCode;
+}
+
+/// Keeps titles on this device, and has them come also while nobody looks at the app. See [Downloads].
+abstract interface class TitleKeeping {
+  /// The device itself first, then what cards there are in it.
+  Future<List<TitlePlace>> findPlaces();
+
+  /// Somebody has put a card into the device, or taken one out.
+  Stream<void> get placeChanges;
+
+  /// Somebody has pressed "Pause" on what the system shows.
+  Stream<void> get pauses;
+
+  /// Whether somebody has pressed that itself, to see what is on this device. Whoever shows it to them sets this back.
+  Observable<bool> get isAskedFor;
+
+  /// [findChosen] is the ID of the place that someone wants titles in.
+  DownloadFolder openFolder({required String Function() findChosen});
+
+  Fetcher openFetcher(DownloadFolder folder, {required DateTime Function() now});
+
+  /// To be told of everything that changes. For as long as there is something the app may go on without a page, and the
+  /// device starts it again for the rest. Null once nothing is left to come.
+  Future<void> tell(DownloadNews? news);
+
+  /// Asks people whether the system may show them how far it is, where that is a question. It goes on without as well.
+  Future<void> askToShow();
+
+  /// Whether some server [isWaiting] to hear what somebody did here without it. The device starts the app for that as soon
+  /// as there is any network, and again later until nothing is left. To be said after each try.
+  Future<void> tellWaiting({required bool isWaiting});
+
+  /// The device has a network for that now.
+  Stream<void> get wakes;
+}
+
 /// What people can use the app with, besides a remote.
 typedef AtHand = ({bool touch, bool pointer, bool keyboard});
 
@@ -410,6 +507,9 @@ abstract interface class ClientPlatform {
 
   /// Null where nothing draws lists of ours, as on a TV and a computer.
   MediaTreeHost? get mediaTree;
+
+  /// Null where nobody takes titles along, as on a TV and a computer.
+  TitleKeeping? get titles;
 
   /// The moving picture, filling the space it is given.
   Widget buildVideo(BuildContext context);

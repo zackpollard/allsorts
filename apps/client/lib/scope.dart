@@ -8,6 +8,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'components/toasts.dart';
 import 'constants.dart';
+import 'here_pictures.dart';
 import 'i18n.dart';
 import 'icons.dart';
 import 'input/hands.dart';
@@ -80,10 +81,6 @@ class Services {
   final ApiSocketConnector socketConnector;
   final FileReader files;
 
-  /// Asks how someone wants to take titles along on this device, and sees to it. There are several where people chose them
-  /// in a list. Null where nothing does that yet, and then nobody is offered it.
-  void Function(BuildContext context, List<BaseItemDto> items)? takeAlong;
-
   /// Null in a copy for development, which nobody replaces with a release.
   final ReleasePage? releases;
 
@@ -104,10 +101,12 @@ class Services {
   };
   late final clock = AppClock(platform.clock);
   late final connector = ServerConnector(transport, logger);
-  late final PictureStore pictures = platform.openPictures(
-    now,
-    addressesOf: (serverId) => accounts.addressesOf(serverId),
-  );
+
+  /// Asks how someone wants to take titles along on this device, and sees to it. There are several where people chose them
+  /// in a list. Null where nothing does that yet, and then nobody is offered it.
+  void Function(BuildContext context, List<BaseItemDto> items)? takeAlong;
+
+  late final PictureStore pictures = _openPictures();
   final playerTurns = PlayerTurns();
   late final screen = ScreenKeeper(platform);
   late final Hands? hands = platform.isNear ? Hands(platform.atHand.value) : null;
@@ -185,6 +184,64 @@ class Services {
     // Until the next press nobody knows.
     accounts.leave(Absence.idle);
     return idle.touch() || isAsking;
+  }
+
+  PictureStore _openPictures() {
+    final pictures = platform.openPictures(now, addressesOf: (serverId) => accounts.addressesOf(serverId));
+    return downloads == null
+        ? pictures
+        : HerePictures(pictures, read: _readPicture, isAway: () => findSession()?.isWithoutServer.value ?? false);
+  }
+
+  Future<Uint8List?> _readPicture(Uri uri) async {
+    final name = findSession()?.here?.findCopy(uri);
+    return name == null ? null : (await downloads!.read(name, start: 0, end: wholeFileLimit)).bytes;
+  }
+
+  /// What is on this device for its people. Null where nobody takes anything along.
+  late final Downloads? downloads = switch (platform.titles) {
+    final TitleKeeping keeping => _openDownloads(keeping),
+    null => null,
+  };
+
+  Downloads _openDownloads(TitleKeeping keeping) {
+    final folder = keeping.openFolder(findChosen: () => preferences.downloadPlace.value);
+    return Downloads(
+      accounts: accounts,
+      newClient: createClient,
+      folder: folder,
+      fetcher: keeping.openFetcher(folder, now: now),
+      store: platform.store,
+      findCapabilities: () => platform.capabilities,
+      device: preferences,
+      logger: logger,
+      now: now,
+      findSound: (account, item, file) => switch (findSession()) {
+        Session(account: Account(:final id), :final player) when id == account.id =>
+          player.recallTracks(item, file).audioIndex ?? player.findSound(item, file),
+        _ => null,
+      },
+    );
+  }
+
+  /// Of whoever is watching. [Running] says who that is.
+  Session? Function() findSession = () => null;
+
+  /// Everything of [account], who is watching from now on.
+  Session openSession(Account account) => Session(account: account, client: _openClient(account), services: this);
+
+  JellyfinClient _openClient(Account account) {
+    final client = clientOf(account);
+    return switch (downloads) {
+      final Downloads downloads => HereClient(
+        client: client,
+        here: downloads.of(account),
+        downloads: downloads,
+        logger: logger,
+        now: now,
+      ),
+      null => client,
+    };
   }
 
   /// Asks the server of [account], wherever it is, in their name.
@@ -272,6 +329,18 @@ class Session {
   final JellyfinClient client;
   final Library library;
   final Services _services;
+
+  /// What this person has on this device. Null where nobody takes anything along.
+  late final PersonDownloads? here = _services.downloads?.of(account);
+
+  /// Whether they can only have that, because the server is out of reach. [DownloadKeeper] says so.
+  final isWithoutServer = Observable(false);
+
+  /// Files from here where there are any, and else from the server.
+  late final FileReader files = switch (here) {
+    final PersonDownloads here => HereFiles(files: _services.files, here: here, downloads: _services.downloads!),
+    null => _services.files,
+  };
 
   /// Whether someone else is watching by now, or nobody. The screens follow a moment later.
   bool get isOver => _services.accounts.active.value?.id != account.id;
@@ -387,6 +456,7 @@ class Session {
     logger: _services.logger,
     now: _services.now,
     library: library,
+    here: library?.id == hereLibraryId ? here : null,
     beyond: (term, above) => requests.newSearchShelf(term, above: above, library: library),
   );
 
@@ -418,6 +488,7 @@ class Session {
     say: nameMediaWord,
     logger: _services.logger,
     now: _services.now,
+    onDevice: here,
   );
 
   /// Plays on where they stopped, as whoever presses play means it who sees no page. Returns false when there is nothing,
@@ -504,7 +575,7 @@ class Session {
   late final books = Books(
     client: client,
     library: library,
-    files: _services.files,
+    files: files,
     logger: _services.logger,
     isPlayerBusy: () => !player.isIdle,
     isUnnoted: () => player.isUnnoted.value,
@@ -693,6 +764,7 @@ class Session {
           findCapabilities: () => _services.platform.capabilities,
           device: _services.preferences,
           findPolicy: () => profile.policy,
+          here: here,
           now: _services.clock.steadyNow,
         ),
         reporter: PlaybackReporter(
@@ -702,7 +774,7 @@ class Session {
           // Songs change nothing worth loading every list again for, and there are many of them.
           onStopped: (change) => music.song.value?.isSong ?? false ? null : changes.add(change),
         ),
-        files: _services.files,
+        files: files,
         logger: _services.logger,
         turns: _services.playerTurns,
         streams: _services.openStreams,

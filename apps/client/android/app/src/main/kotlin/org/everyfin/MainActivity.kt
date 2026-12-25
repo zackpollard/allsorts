@@ -47,7 +47,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         program.show(this)
         if (savedInstanceState == null) {
-            program.hand?.links?.open(intent)
+            program.open(intent)
         }
         setFrameworkHandlesBack(handlesBack)
         // Under a finger Android gives that to nothing by itself, and then keeps the keys at the side of a phone to itself.
@@ -60,7 +60,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        program.hand?.links?.open(intent)
+        program.open(intent)
     }
 
     override fun onPostResume() {

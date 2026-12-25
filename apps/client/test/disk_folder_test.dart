@@ -1,0 +1,112 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:client/platform/platform.dart';
+import 'package:client/platform/shared/disk_folder.dart';
+import 'package:core/core.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late Directory disk;
+  late List<TitlePlace> places;
+  late String chosen;
+  late DiskFolder sut;
+
+  TitlePlace placeAt(String name, {bool isCard = false}) =>
+      TitlePlace(id: isCard ? name : '', path: '${disk.path}/$name/titles', free: 1, total: 2, isCard: isCard);
+
+  setUp(() async {
+    disk = await Directory.systemTemp.createTemp('titles');
+    places = [placeAt('own')];
+    chosen = '';
+    sut = DiskFolder(
+      findPlaces: () async => places,
+      findChosen: () => chosen,
+      measure: (place) async => place.isCard ? 11 : 22,
+    );
+    await sut.list();
+  });
+  tearDown(() => disk.delete(recursive: true));
+
+  Uint8List bytes(String text) => Uint8List.fromList(text.codeUnits);
+
+  Future<void> putCardIn() async {
+    await Directory('${disk.path}/card').create();
+    places = [placeAt('own'), placeAt('card', isCard: true)];
+    await sut.list();
+  }
+
+  bool isAt(String path) => File('${disk.path}/$path').existsSync();
+
+  test('keeps what comes bit by bit, and gives it its name once it is whole', () async {
+    await sut.append('film.part', bytes('abc'));
+    await sut.append('film.part', bytes('def'));
+    expect(await sut.getSize('film'), isNull);
+    expect(await sut.getSize('film.part'), 6);
+
+    await sut.cut('film.part', 5);
+    await sut.rename('film.part', 'film');
+    expect(await sut.list(), {'film': 5});
+    expect(await sut.read('film', 1, 3), bytes('bc'));
+    expect(await sut.read('film', 3, 100), bytes('de'));
+    expect(File.fromUri(sut.locate('film')).readAsStringSync(), 'abcde');
+    expect(sut.locate('film').isAbsolute, isTrue);
+
+    await sut.delete('film');
+    await sut.delete('film');
+    expect(await sut.list(), isEmpty);
+  });
+
+  test('writes over a small file, and leaves nothing beside it', () async {
+    await sut.write('wish', bytes('old'));
+    await sut.write('wish', bytes('new one'));
+    expect(await sut.list(), {'wish': 7});
+  });
+
+  group('with a card', () {
+    setUp(() async {
+      await sut.append('before', bytes('own'));
+      await putCardIn();
+      chosen = 'card';
+    });
+
+    test('has new files go there, and what is to be remembered stay in the device', () async {
+      await sut.append('film.part', bytes('abc'));
+      await sut.append('before', bytes('ed'));
+      await sut.write('wish', bytes('{}'));
+      await sut.rename('film.part', 'film');
+      expect(await sut.list(), {'film': 3, 'before': 5, 'wish': 2});
+      expect((isAt('card/titles/film'), isAt('own/titles/wish'), isAt('own/titles/before')), (true, true, true));
+      expect(await sut.getRoom(), 11);
+
+      chosen = '';
+      expect(await sut.getRoom(), 22);
+      expect(await sut.read('film', 0, 3), bytes('abc'));
+      await sut.delete('film');
+      expect(isAt('card/titles/film'), isFalse);
+    });
+
+    test('that goes takes only what is on it', () async {
+      await sut.append('film', bytes('abc'));
+      await Directory('${disk.path}/card').rename('${disk.path}/pocket');
+      places = [placeAt('own')];
+      expect(await sut.list(), {'before': 3});
+      await expectLater(sut.getRoom(), throwsA(isA<PlaceGone>()));
+      await expectLater(sut.append('other', bytes('x')), throwsA(isA<PlaceGone>()));
+
+      await Directory('${disk.path}/pocket').rename('${disk.path}/card');
+      await putCardIn();
+      expect(await sut.list(), {'before': 3, 'film': 3});
+    });
+  });
+
+  test('says when the disk is full', () async {
+    final full = DiskFolder(
+      findPlaces: () async => const [TitlePlace(id: '', path: '/dev', free: 0, total: 0)],
+      findChosen: () => '',
+      measure: (_) async => 0,
+    );
+    await full.list();
+    await expectLater(full.append('full', bytes('x')), throwsA(isA<NoRoomLeft>()));
+  }, skip: !File('/dev/full').existsSync());
+}

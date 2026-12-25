@@ -30,6 +30,15 @@ private const val FRONT_LIMIT_MS = 500L
 
 private const val SECRET = "secret"
 
+private val PARTS_OF_A_PHONE = listOf(
+    PlayService::class.java,
+    PlayKeys::class.java,
+    Pictures::class.java,
+    TitlesJob::class.java,
+    TitlesService::class.java,
+    TitlesPause::class.java,
+)
+
 /**
  * What plays here, or on another device that was chosen here, for everything outside of the app: the lock screen, the notice,
  * headphones, a car. Dart says what that is, and [PlayService] shows it for as long as there is something. There is one per process
@@ -49,7 +58,9 @@ class Outside private constructor(private val app: Context) {
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private val locks = Locks(app)
+
+    /** Dart finds the next song. */
+    private val locks = Locks(app, "everyfin:music")
 
     /** What waits until Dart can be asked, and until the service stands in front. */
     private val forDart = mutableListOf<() -> Unit>()
@@ -103,7 +114,7 @@ class Outside private constructor(private val app: Context) {
                 result.success(null)
             }
         }
-        listOf(PlayService::class.java, PlayKeys::class.java, Pictures::class.java).forEach(::allow)
+        PARTS_OF_A_PHONE.forEach(::allow)
     }
 
     /** On a TV there is no service, so the manifest has it switched off. It cannot say there what for, and Android remembers this. */
@@ -289,6 +300,9 @@ class Outside private constructor(private val app: Context) {
         }
     }
 
+    /** No titles are on their way any more, or they wait for Android. */
+    fun onTitles() = endSoon()
+
     /** With neither a page nor something to show the program is over, once the server knows where somebody stopped. */
     private fun endSoon() {
         if (isEnding || !mayEnd) {
@@ -310,7 +324,7 @@ class Outside private constructor(private val app: Context) {
     }
 
     private val mayEnd
-        get() = program != null && isPutAway && service == null && player.playing == null && !player.isAsked
+        get() = program != null && isPutAway && service == null && player.playing == null && !player.isAsked && !Titles.of(app).isBusy
 
     /** The program is over. */
     fun leave() {

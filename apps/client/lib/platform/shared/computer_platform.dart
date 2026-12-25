@@ -148,6 +148,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   MediaTreeHost? get mediaTree => null;
 
   @override
+  TitleKeeping? get titles => null;
+
+  @override
   Car? get car => null;
 
   /// Music needs no screen, so that goes dark as at any other time.

@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import 'components/sight_listener.dart';
+import 'download_keeper.dart';
 import 'i18n.dart';
 import 'media_tree_link.dart';
 import 'platform/platform.dart';
@@ -17,6 +18,7 @@ import 'system_player_link.dart';
 /// outlive them.
 class Running with WidgetsBindingObserver {
   Running(this.services) {
+    services.findSession = () => session.value;
     _sight = SightListener(services.platform, onHide: _onHide, onShow: _onShow);
     _enter();
     _stops = [
@@ -28,6 +30,15 @@ class Running with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     if (services.platform.mediaTree case final MediaTreeHost host) {
       _treeLink = MediaTreeLink(host: host, session: session, logger: services.logger);
+    }
+    if ((services.downloads, services.platform.titles) case (final Downloads downloads, final TitleKeeping keeping)) {
+      _downloads = DownloadKeeper(
+        services,
+        downloads: downloads,
+        keeping: keeping,
+        session: session,
+        isSeen: () => _sight.isInSight,
+      );
     }
     // The last one, because with it the device takes everything here for ready.
     if (services.platform.systemPlayer case final SystemPlayer player) {
@@ -45,6 +56,7 @@ class Running with WidgetsBindingObserver {
   late final AppLifecycleListener _exit;
   late final List<void Function()> _stops;
   SystemPlayerLink? _link;
+  DownloadKeeper? _downloads;
   MediaTreeLink? _treeLink;
   void Function()? _stopReading;
 
@@ -58,6 +70,7 @@ class Running with WidgetsBindingObserver {
     _sight.dispose();
     _link?.close();
     _treeLink?.close();
+    _downloads?.close();
     for (final stop in _stops) {
       stop();
     }
@@ -97,9 +110,7 @@ class Running with WidgetsBindingObserver {
     _stopReading?.call();
     _keeper?.end();
     final account = services.accounts.present;
-    final next = account == null
-        ? null
-        : Session(account: account, client: services.clientOf(account), services: services);
+    final next = account == null ? null : services.openSession(account);
     final wishes = next?.preferences.reading;
     _stopReading = wishes?.listen(() => unawaited(loadStrings(wishes)));
     _keeper = next == null ? null : (SessionKeeper(next, services: services, isSeen: () => _isSeen)..start());
@@ -132,6 +143,7 @@ class Running with WidgetsBindingObserver {
     if (_isSeen) {
       _keeper?.show();
     }
+    _downloads?.show();
   }
 
   /// Lets go of the player and of the line to the server, as after a while of silence out of sight. What plays can go on

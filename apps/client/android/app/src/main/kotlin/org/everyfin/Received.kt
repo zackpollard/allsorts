@@ -37,16 +37,16 @@ class Received(private val now: () -> Long) : TransferListener {
         }
     }
 
-    // What this app hands out itself does not come over the line.
-    private val DataSpec.isOwn get() = uri.host == OWN_HOST
+    // What this app hands out itself, or has on the disk, does not come over the line.
+    private fun DataSpec.isOwn(isNetwork: Boolean) = !isNetwork || uri.host == OWN_HOST
 
     override fun onTransferInitializing(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
 
     /** Its first byte is there. Until then it was up to the server. */
-    override fun onTransferStart(source: DataSource, spec: DataSpec, isNetwork: Boolean) = if (spec.isOwn) Unit else begin()
+    override fun onTransferStart(source: DataSource, spec: DataSpec, isNetwork: Boolean) = if (spec.isOwn(isNetwork)) Unit else begin()
 
     override fun onBytesTransferred(source: DataSource, spec: DataSpec, isNetwork: Boolean, bytes: Int) =
-        if (spec.isOwn) Unit else add(bytes)
+        if (spec.isOwn(isNetwork)) Unit else add(bytes)
 
-    override fun onTransferEnd(source: DataSource, spec: DataSpec, isNetwork: Boolean) = if (spec.isOwn) Unit else end()
+    override fun onTransferEnd(source: DataSource, spec: DataSpec, isNetwork: Boolean) = if (spec.isOwn(isNetwork)) Unit else end()
 }

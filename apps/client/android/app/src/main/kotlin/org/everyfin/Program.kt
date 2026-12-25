@@ -2,6 +2,7 @@ package org.everyfin
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.view.WindowManager
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineGroup
@@ -28,6 +29,9 @@ class Program private constructor(private val app: Context, flags: List<String>,
 
     /** Null on a TV. */
     private val outside = if (isInHand) Outside.of(app) else null
+
+    /** Null on a TV. */
+    private val titles = if (isInHand) Titles.of(app) else null
     private val blind = BlindDecoders(app.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE))
     private val receiver = findReceiver(app)
     private val abilities = Abilities(app, front, messenger, blind, receiver, isInHand)
@@ -52,6 +56,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
             front.want("room") { it.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN) }
         }
         outside?.take(this, messenger)
+        titles?.take(this, messenger)
     }
 
     /** Whether the app itself wants the next Back. On a TV it always does: that may just put the screensaver away. */
@@ -66,6 +71,12 @@ class Program private constructor(private val app: Context, flags: List<String>,
         front.take(page)
         hand?.onPage()
         outside?.onPage()
+    }
+
+    /** What the page was opened with. */
+    fun open(intent: Intent) {
+        hand?.links?.open(intent)
+        titles?.open(intent)
     }
 
     /** Something is about to cover the page, or it already does. In a car, Dart has to know of that before it hears it from Flutter. */
@@ -121,6 +132,7 @@ class Program private constructor(private val app: Context, flags: List<String>,
         abilities.close()
         controls?.end()
         outside?.leave()
+        titles?.leave()
         sound.giveBack()
         installer.close()
         engine.destroy()

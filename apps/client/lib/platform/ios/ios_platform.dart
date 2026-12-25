@@ -198,6 +198,9 @@ class IosPlatform implements ClientPlatform {
   MediaTreeHost? get mediaTree => null;
 
   @override
+  TitleKeeping? get titles => null;
+
+  @override
   Car? get car => null;
 
   @override

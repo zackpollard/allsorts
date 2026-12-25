@@ -28,6 +28,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../../packages/core/test/fake_folder.dart';
 import '../../../packages/core/test/fake_releases.dart';
 import 'fingers.dart';
 
@@ -40,6 +41,12 @@ class FakeServer implements ApiTransport, FileReader {
   /// Files by their path. A file that is an [Exception] cannot be fetched.
   final files = <String, Object>{};
   final requests = <ApiRequest>[];
+
+  /// Whether nobody gets there.
+  bool isAway = false;
+
+  /// Takes requests and never answers.
+  bool isSilent = false;
 
   Iterable<ApiRequest> to(String path) => requests.where((request) => request.uri.path == path);
 
@@ -56,6 +63,14 @@ class FakeServer implements ApiTransport, FileReader {
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     requests.add(request);
+    if (isAway) {
+      throw const ServerUnreachable('away');
+    }
+
+    if (isSilent) {
+      await Completer<void>().future;
+    }
+
     return switch (answers['${request.method} ${request.uri.path}']) {
       final Exception error => throw error,
       final int status => ApiResponse(status),
@@ -347,6 +362,68 @@ class FakeTreeHost implements MediaTreeHost {
 
   @override
   Future<void> renew(String? id) async => renewed.add(id);
+}
+
+/// Keeps titles in memory, and has their files from [source].
+class FakeTitles implements TitleKeeping {
+  static const ownPlace = TitlePlace(id: '', path: '/kept', free: 61000000000, total: 128000000000);
+
+  final folder = MemoryFolder()..space = ownPlace.free;
+  final source = FakeSource({});
+  var places = const [ownPlace];
+  bool isLineCostly = false;
+
+  /// What the system was told.
+  final told = <DownloadNews?>[];
+
+  /// How often people were asked whether it may be shown.
+  int asks = 0;
+  final _placeChanges = StreamController<void>.broadcast(sync: true);
+  final _pauses = StreamController<void>.broadcast(sync: true);
+
+  void changePlaces(List<TitlePlace> places) {
+    this.places = places;
+    _placeChanges.add(null);
+  }
+
+  void pause() => _pauses.add(null);
+
+  @override
+  Stream<void> get placeChanges => _placeChanges.stream;
+
+  @override
+  Stream<void> get pauses => _pauses.stream;
+
+  @override
+  final isAskedFor = Observable(false);
+
+  @override
+  Future<List<TitlePlace>> findPlaces() async => places;
+
+  @override
+  DownloadFolder openFolder({required String Function() findChosen}) => folder;
+
+  @override
+  Fetcher openFetcher(DownloadFolder folder, {required DateTime Function() now}) =>
+      PlainFetcher(folder: folder, source: source, logger: MemoryLogger(), now: now, isLineCostly: () => isLineCostly);
+
+  @override
+  Future<void> tell(DownloadNews? news) async => told.add(news);
+
+  @override
+  Future<void> askToShow() async => asks++;
+
+  /// Whether the device starts the app for what some server has not heard, each time it was said.
+  final waiting = <bool>[];
+  final _wakes = StreamController<void>.broadcast(sync: true);
+
+  void wake() => _wakes.add(null);
+
+  @override
+  Stream<void> get wakes => _wakes.stream;
+
+  @override
+  Future<void> tellWaiting({required bool isWaiting}) async => waiting.add(isWaiting);
 }
 
 class FakeFullScreen implements FullScreen {
@@ -740,6 +817,10 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
 
   @override
   FakeTreeHost? mediaTree;
+
+  /// Set before the start, or else nobody takes anything along, also on a phone.
+  @override
+  FakeTitles? titles;
 
   @override
   FakeCar? car;
