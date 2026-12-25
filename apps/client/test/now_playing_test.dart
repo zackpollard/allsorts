@@ -11,6 +11,7 @@ import 'package:client/constants.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
+import 'package:client/platform/platform.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/music/cover.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
@@ -159,6 +160,26 @@ void main() {
 
     expect(find.byType(NowPlayingScreen), findsNothing);
     expect(find.byType(ScreenCorner), findsWidgets);
+    await ctx.finish();
+  });
+
+  testWidgets('does not mind that a film has come after the music before anybody saw it', (tester) async {
+    final ctx = TestContext(tester, MusicServer(songs: 1).all());
+    ctx.platform.whileHidden = WhileHidden.music;
+    await ctx.start();
+    hideApp(tester);
+    // Nothing is drawn meanwhile.
+    unawaited(ctx.session.player.play(BaseItemDto(newSong(1))));
+    await tester.idle();
+    expect(ctx.session.music.song.value, isNotNull);
+    unawaited(ctx.session.player.play(BaseItemDto(newFilm(1))));
+    await tester.idle();
+    expect(ctx.session.music.song.value, isNull);
+
+    showApp(tester);
+    await ctx.settle();
+
+    expect(find.byType(PlayerScreen), findsOneWidget);
     await ctx.finish();
   });
 

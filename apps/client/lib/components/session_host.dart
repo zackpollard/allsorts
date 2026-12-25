@@ -157,7 +157,11 @@ class _SessionHostState extends State<SessionHost> {
       return navigator.popUntil((route) => route == open);
     }
 
-    final route = _listening = screenRoute<void>(const NowPlayingScreen(), hasCorner: false, way: PageWay.below);
+    final route = _listening = screenRoute<void>(
+      NowPlayingScreen(song: _music.song.value!),
+      hasCorner: false,
+      way: PageWay.below,
+    );
     unawaited(navigator.push(route).then((_) => _listening = _listening == route ? null : _listening));
   }
 

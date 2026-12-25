@@ -44,7 +44,10 @@ enum _Side { none, lyrics, queue }
 
 /// What someone is listening to: its cover, its words or the queue, and everything that can be done about it.
 class NowPlayingScreen extends StatefulWidget {
-  const NowPlayingScreen({super.key});
+  const NowPlayingScreen({super.key, required this.song});
+
+  /// What plays as this comes up. It may be over before anybody sees the first of it, where the app is out of sight.
+  final BaseItemDto song;
 
   @override
   State<NowPlayingScreen> createState() => _NowPlayingScreenState();
@@ -75,7 +78,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   SleepOffer? _offer;
 
   /// Stays when the music is over, for as long as this screen takes to go away.
-  late BaseItemDto _song = _music.song.value!;
+  late BaseItemDto _song = _music.song.value ?? widget.song;
 
   bool get _hasLyrics => _song.hasLyrics ?? false;
 
