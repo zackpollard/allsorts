@@ -400,6 +400,7 @@ class Stage {
 
   /// What the app has for whoever is signed in there.
   Casts _newCasts(TestServer server) => Casts(
+    isOn: Observable(true),
     client: server.client,
     account: server.account,
     signIn: CastSignIn(

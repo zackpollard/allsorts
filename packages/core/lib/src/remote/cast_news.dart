@@ -51,14 +51,17 @@ enum CastTrouble {
   noPicture,
 
   /// Somebody uses it for something else, or it did not come back after the line was cut. Everything plays here again.
-  gone,
+  gone;
+
+  /// Whether what was sent there did not come, or broke off. Somebody may want to see it here then.
+  bool get isEnd => this == outOfReach || this == gaveUp || this == stopped;
 }
 
 extension CastLimits on CastNeighbour {
   /// Why [item] cannot go there at all. Null when it can.
   CastTrouble? findObstacle(BaseItemDto item) => switch (item) {
     _ when item.isTvChannel || item.isRecordingNow => CastTrouble.live,
-    _ when !hasPicture && !item.isHeard => CastTrouble.noPicture,
+    _ when !hasPicture && !item.isHeard && !item.isMusic => CastTrouble.noPicture,
     _ => null,
   };
 }

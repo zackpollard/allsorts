@@ -134,6 +134,7 @@ class DevicePreferences {
       musicQualityCostly = Setting.quality(store, 'max_music_bitrate_costly', initial: Quality.automatic),
       hasLevelPulls = Setting.flag(store, 'level_pulls', initial: true),
       isGoingSmall = Setting.flag(store, 'small_window', initial: true),
+      usesCasts = Setting.flag(store, 'chromecasts', initial: true),
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: use == DeviceUse.shared),
@@ -158,6 +159,9 @@ class DevicePreferences {
 
   /// Whether a video goes on in a small window when someone leaves the app for another one.
   final Setting<bool> isGoingSmall;
+
+  /// Whether Chromecasts may be looked for and used from here.
+  final Setting<bool> usesCasts;
 
   /// For music, wherever this device is.
   final Setting<Quality> musicQuality;

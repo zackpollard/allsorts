@@ -12,6 +12,9 @@ enum CastChange {
   /// The line is cut. It is tried again by itself, and until that ends everything asked of the device waits.
   away,
 
+  /// The same because we want it to be. It is made again when somebody does.
+  resting,
+
   /// The line is there again, and our page is where it was.
   back,
 
@@ -58,6 +61,9 @@ class CastStage {
   var _going = Completer<Never>()..future.ignore();
   Future<void>? _launching;
   bool _isLeft = false;
+
+  /// Completes when the line is wanted again. Null while it is.
+  Completer<void>? _rest;
 
   /// Our page goes because we want it to.
   bool _isEnding = false;
@@ -153,9 +159,21 @@ class CastStage {
     leave();
   }
 
+  /// Cuts the line until [wake]. What is asked of the device meanwhile waits for that.
+  void rest() {
+    _rest ??= Completer();
+    _device?.then((device) => _rest == null ? null : device.line.cut()).ignore();
+  }
+
+  void wake() {
+    _rest?.complete();
+    _rest = null;
+  }
+
   /// Lets go of it. What plays there plays on.
   void leave() {
     _isLeft = true;
+    wake();
     _device?.then((device) => device.line.cut()).ignore();
   }
 
@@ -171,13 +189,16 @@ class CastStage {
   void _onCut(LineEnd end) {
     _logger.debug('The line to the Chromecast is ${end.name}');
     // Whoever asks for something meanwhile hears of it when that fails.
-    _device = _comeBack()..ignore();
-    _onChanged(CastChange.away);
+    final isResting = _rest != null;
+    _device = _comeBack(isQuiet: isResting)..ignore();
+    _onChanged(isResting ? CastChange.resting : CastChange.away);
   }
 
-  Future<CastDevice> _comeBack() async {
+  /// Nobody has to hear of it when it [isQuiet], unless it does not come back at once.
+  Future<CastDevice> _comeBack({required bool isQuiet}) async {
     for (var tries = 1; ; tries++) {
       await _pause;
+      await _rest?.future;
       if (_isLeft) {
         throw const CastLineOver(LineEnd.left);
       }
@@ -194,6 +215,8 @@ class CastStage {
           _onChanged(CastChange.lost);
           rethrow;
         }
+
+        isQuiet && tries == 1 ? _onChanged(CastChange.away) : null;
       }
     }
   }

@@ -524,6 +524,7 @@ class Session {
   late final Casts? casts = switch (_services.castReach) {
     null => null,
     (:final ways, :final open) => Casts(
+      isOn: _services.preferences.usesCasts,
       client: client,
       account: account,
       signIn: CastSignIn(

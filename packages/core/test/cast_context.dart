@@ -258,6 +258,9 @@ class CastContext {
 
   ProofFinding finding = ProofFinding.genuine;
   int questions = 0;
+
+  /// Whether they want any of it.
+  final isOn = Observable(true);
   Object answer = true;
   int? bitrate;
 
@@ -345,6 +348,7 @@ class CastContext {
     final library = Library(client: client, logger: playing.logger);
     Duration steady() => time.now().difference(DateTime.utc(2026));
     casts = Casts(
+      isOn: isOn,
       client: client,
       account: account,
       signIn: CastSignIn(client: client, account: account, store: store, logger: playing.logger),

@@ -22,7 +22,14 @@ typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device)
 
 /// What was sent to a Chromecast, to go on with it from here after the app was gone.
 class _Kept {
-  const _Kept(this.device, {required this.items, required this.page, required this.bitrate, required this.isTrusted});
+  const _Kept(
+    this.device, {
+    required this.items,
+    required this.page,
+    required this.bitrate,
+    required this.isTrusted,
+    this.isLeft = false,
+  });
 
   final CastNeighbour device;
   final List<String> items;
@@ -31,6 +38,9 @@ class _Kept {
 
   /// Whether the person wants it there although the device could not show that it is real.
   final bool isTrusted;
+
+  /// Whether the person chose to play elsewhere, so that nothing goes there again before they choose it.
+  final bool isLeft;
 
   static _Kept? read(String? text) {
     if (text == null) {
@@ -51,8 +61,11 @@ class _Kept {
       page: json['page']! as String,
       bitrate: json['bitrate']! as int,
       isTrusted: json['isTrusted']! as bool,
+      isLeft: json['isLeft'] == true,
     );
   }
+
+  _Kept get asLeft => _Kept(device, items: items, page: page, bitrate: bitrate, isTrusted: isTrusted, isLeft: true);
 
   String write() => jsonEncode({
     'id': device.id,
@@ -65,6 +78,7 @@ class _Kept {
     'page': page,
     'bitrate': bitrate,
     'isTrusted': isTrusted,
+    if (isLeft) 'isLeft': true,
   });
 }
 
@@ -87,6 +101,9 @@ class _Cast {
   bool isTrusted = false;
   bool isDeclined = false;
 
+  /// See [_Kept.isLeft]. The page may still be told something after that.
+  bool isLeft = false;
+
   /// Whether anybody waits for it, and wants to know how it goes.
   bool isShown;
 
@@ -103,6 +120,7 @@ class Casts {
   /// has chosen that, and [findPage] which page the server wants to be there. [check] looks at what a device shows of
   /// itself.
   Casts({
+    required this.isOn,
     required JellyfinClient client,
     required Account account,
     required CastSignIn signIn,
@@ -127,6 +145,8 @@ class Casts {
        _steady = steady,
        _logger = logger;
 
+  /// Whether the person of this device wants any of it. Otherwise nothing here gets to a Chromecast, whatever is asked.
+  final Observable<bool> isOn;
   final JellyfinClient _client;
   final Account _account;
   final CastServer _server;
@@ -146,6 +166,7 @@ class Casts {
 
   /// The last one, which may still be on its way out.
   CastLink? _link;
+  _Cast? _cast;
   int _turns = 0;
 
   /// The one that the sign-in for devices belongs to, and that ends it.
@@ -158,6 +179,10 @@ class Casts {
   /// whether to play there although it cannot show that it is real. Null when nothing came of it, and then [news] says
   /// why.
   Future<CastLink?> open(CastNeighbour device, {required Future<bool> Function() mayTrust}) async {
+    if (!isOn.value) {
+      return null;
+    }
+
     final askedAt = _steady();
     final cast = _Cast(device, page: _findPage() ?? jellyfinCastPage, mayTrust: mayTrust);
     news.value = CastNews(device, step: CastStep.connecting);
@@ -192,7 +217,11 @@ class Casts {
   /// several titles may take to begin.
   Future<CastLink?> rejoin({Duration patience = remoteGapLimit}) async {
     final kept = _Kept.read(_store.read(_key));
-    if (kept == null || _signIn.token == null) {
+    return kept == null || kept.isLeft ? null : _rejoin(kept, patience: patience);
+  }
+
+  Future<CastLink?> _rejoin(_Kept kept, {required Duration patience}) async {
+    if (!isOn.value || _signIn.token == null) {
       return null;
     }
 
@@ -218,18 +247,33 @@ class Casts {
     return null;
   }
 
-  /// Lets go of the device. What plays there plays on.
-  void leave() {
+  /// Lets go of the device. What plays there plays on. When it [isChosen], [rejoin] does not go back there.
+  void leave({bool isChosen = false}) {
     _turns++;
     _link?.close();
     news.value = null;
+    if (isChosen) {
+      _cast?.isLeft = true;
+      final kept = _Kept.read(_store.read(_key));
+      kept == null || kept.isLeft ? null : unawaited(_store.write(_key, kept.asLeft.write()));
+    }
   }
+
+  /// Nobody sees or hears anything of it for a while, and the program may stand still. What is there stays, without a line.
+  Future<void> rest() async => await _link?.rest();
+
+  void wake() => _link?.wake();
 
   /// Ends what plays there for this person, and then the sign-in of the device. That has to come before their own ends:
   /// the page tells the server where the film stopped, and has no other where the server makes none.
   Future<void> signOut() async {
     final open = _link;
-    final link = open == null || open.isLeft ? await rejoin(patience: Duration.zero) : open;
+    final kept = _Kept.read(_store.read(_key));
+    final link = open != null && !open.isLeft
+        ? open
+        : kept == null
+        ? null
+        : await _rejoin(kept, patience: Duration.zero);
     try {
       await link?.control(PlaystateCommand.stop);
     } on RemoteLinkFailed catch (error) {
@@ -254,6 +298,7 @@ class Casts {
       // Its page may still be on its way. That is for the new one now, and not to be ended.
       last!.stage.leave();
     }
+    _cast = cast;
     return _link = _create(cast);
   }
 
@@ -397,6 +442,7 @@ class Casts {
       page: cast.page,
       bitrate: cast.bitrate!,
       isTrusted: cast.isTrusted,
+      isLeft: cast.isLeft,
     ).write(),
   );
 

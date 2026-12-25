@@ -47,6 +47,7 @@ void main() => withServer('cast-page', (find) {
     );
     final watch = Stopwatch()..start();
     return Casts(
+      isOn: Observable(true),
       client: client,
       account: account,
       signIn: CastSignIn(client: client, account: account, store: store, logger: logger),

@@ -166,6 +166,10 @@ class CastLink implements RemoteLink {
   /// The line is cut for now. What is said waits, so nothing is said twice meanwhile.
   bool _isAway = false;
 
+  /// Nobody is here to see what the device does. With [_isAsleep] it was so until just now.
+  bool _isResting = false;
+  bool _isAsleep = false;
+
   /// Whether the page is still to hear us on this line. It says how it is only to whoever spoke last.
   bool _isUnheard = false;
   bool _isLost = false;
@@ -493,12 +497,13 @@ class CastLink implements RemoteLink {
     switch (change) {
       case CastChange.volume:
         _tell();
-      case CastChange.away:
+      case CastChange.away || CastChange.resting:
         _isAway = true;
+        _isAsleep = change == CastChange.resting;
         _playing.isBehind = true;
-        _onStep(CastStep.connecting);
+        _isAsleep ? null : _onStep(CastStep.connecting);
       case CastChange.back:
-        _isAway = false;
+        _isAway = _isAsleep = false;
         _sayStep();
         greet().onError<CastException>((error, _) => _logger.debug('Could not look at the page: $error')).ignore();
       case CastChange.cleared:
@@ -513,7 +518,11 @@ class CastLink implements RemoteLink {
     _forgetPage();
     _film = null;
     // With nothing on, the page is only put there again for the next film.
-    hadFilm ? _lose() : null;
+    if (hadFilm) {
+      // What was over while nobody looked is no news.
+      _onProblem?.call(RemotePlayerProblem.gone);
+      _isAsleep ? null : _onTrouble(CastTrouble.gone);
+    }
   }
 
   void _forgetPage() {
@@ -525,6 +534,27 @@ class CastLink implements RemoteLink {
   void _lose() {
     _onProblem?.call(RemotePlayerProblem.gone);
     _onTrouble(CastTrouble.gone);
+  }
+
+  /// Nobody here sees or hears anything of the device from now on, and the program may stand still. A line would only seem
+  /// to be there then, so it is cut until [wake]. What was chosen or stopped before gets there first.
+  Future<void> rest() async {
+    if (_onTold == null) {
+      // Nobody has it yet, so it is still made ready.
+      return;
+    }
+
+    _isResting = true;
+    await _beginning;
+    await _stopped.onError((_, _) {}).timeout(castStopLimit, onTimeout: () {});
+    if (_isResting && !isLeft) {
+      stage.rest();
+    }
+  }
+
+  void wake() {
+    _isResting = false;
+    stage.wake();
   }
 
   /// Asks what is on. Changes nothing there.

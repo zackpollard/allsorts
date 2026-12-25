@@ -1091,4 +1091,293 @@ void main() {
       expect(ctx.deviceWords(), isEmpty);
     });
   });
+
+  group('choosing this device again', () {
+    check('leaves what plays there alone until that device is chosen', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release(isChosen: true);
+      await ctx.time.pass(second);
+      final lines = ctx.lines;
+
+      await ctx.sut.rejoinCast();
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.lines, lines);
+
+      ctx.restart();
+      await ctx.sut.rejoinCast();
+      expect(ctx.sut.current.value, isNull);
+
+      expect(await ctx.cast(), isTrue);
+      expect(ctx.remote.item!.id, 'a');
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    check('counts for a film that was still on its way as well', (ctx) async {
+      ctx.newPage = () => ctx.makePage(deaf: 2);
+      await ctx.cast();
+      await ctx.play(['a'], wait: const Duration(milliseconds: 100));
+      ctx.sut.release(isChosen: true);
+      await ctx.time.pass(second * 8);
+
+      await ctx.sut.rejoinCast();
+
+      expect(ctx.sut.current.value, isNull);
+    });
+
+    check('does not keep the film from ending when they sign out', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release(isChosen: true);
+      await ctx.time.pass(second);
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(second * 3);
+
+      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.device.page, isNull);
+    });
+  });
+
+  group('without a line for a while', () {
+    /// Until somebody is there again, and has all that happened meanwhile.
+    Future<void> rest(CastContext ctx, Duration time) async {
+      unawaited(ctx.sut.rest());
+      await ctx.time.pass(second * 3);
+      expect(ctx.device.lines, 0);
+      ctx.news.clear();
+      await ctx.time.pass(time);
+      ctx.sut.wake();
+      await ctx.time.pass(second);
+    }
+
+    check('is where the film is by then, and has said nothing', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      final remote = ctx.remote;
+
+      await rest(ctx, minute * 10);
+
+      expect(ctx.remote, remote);
+      expect(remote.item!.id, 'a');
+      expect(remote.position, greaterThan(minute * 10));
+      expect(ctx.device.lines, 1);
+      expect(ctx.news, everyElement('ready'));
+      expect(ctx.told, ['PlayNow', 'Identify']);
+    });
+
+    check('has the title that is on by then', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c']);
+
+      await rest(ctx, minute * 45);
+
+      expect(ctx.remote.item!.id, 'b');
+      expect(ctx.told, ['PlayNow', 'Identify']);
+    });
+
+    check('gets what was just chosen there first', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b']);
+      unawaited(ctx.remote.selectAudio(2));
+
+      await rest(ctx, minute);
+
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.remote.playState.audioStreamIndex, 2);
+      expect(ctx.remote.position, greaterThan(minute));
+    });
+
+    check('begins with one that was chosen while nobody sees the app', (ctx) async {
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second);
+      unawaited(ctx.sut.rest());
+      await ctx.time.pass(second * 5);
+
+      expect(await done, isTrue);
+      expect(ctx.device.lines, 0);
+      ctx.sut.wake();
+      await ctx.play(['a']);
+
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    check('keeps what is asked for meanwhile', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      unawaited(ctx.sut.rest());
+      await ctx.time.pass(second);
+
+      unawaited(ctx.remote.pause());
+      await ctx.time.pass(second);
+      expect(ctx.page.state, 'PLAYING');
+      ctx.sut.wake();
+      await ctx.time.pass(second * 3);
+
+      expect(ctx.page.state, 'PAUSED');
+      expect(ctx.remote.isPlaying, isFalse);
+    });
+
+    check('says nothing of a film that ended long ago', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      unawaited(ctx.sut.rest());
+      await ctx.time.pass(minute * 45);
+      ctx.device.leavePage();
+      ctx.news.clear();
+
+      ctx.sut.wake();
+      await ctx.time.pass(second);
+
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.news, ['-']);
+      expect(ctx.notices, isEmpty);
+    });
+
+    check('says so when the device does not come back', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      unawaited(ctx.sut.rest());
+      await ctx.time.pass(minute);
+      ctx.device.isAway = true;
+      ctx.news.clear();
+
+      ctx.sut.wake();
+      await ctx.time.pass(second * 20);
+
+      expect(ctx.news, ['connecting', '-', 'gone!']);
+      expect(ctx.sut.current.value, isNull);
+      ctx.device.isAway = false;
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    check('can be woken before it rests, and left while it does', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      unawaited(ctx.sut.rest());
+      ctx.sut.wake();
+      await ctx.time.pass(second);
+      expect(ctx.device.lines, 1);
+
+      unawaited(ctx.sut.rest());
+      await ctx.time.pass(second);
+      ctx.sut.release();
+      await ctx.time.pass(second * 3);
+
+      expect(ctx.device.lines, 0);
+      expect(ctx.page.itemId, 'a');
+    });
+  });
+
+  group('for somebody who does not want it', () {
+    check('no device hears anything, whatever is asked', (ctx) async {
+      ctx.isOn.value = false;
+
+      expect(await ctx.cast(), isFalse);
+      await ctx.sut.rejoinCast();
+      await ctx.casts.signOut();
+
+      expect(ctx.lines, 0);
+      expect(ctx.last, isNull);
+      expect(ctx.server.changes, isEmpty);
+    });
+
+    check('lets go of what plays there, and does not go back', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      ctx.isOn.value = false;
+      await ctx.time.pass(second);
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.device.lines, 0);
+      expect(ctx.page.itemId, 'a');
+
+      final lines = ctx.lines;
+      await ctx.sut.rejoinCast();
+      expect(ctx.lines, lines);
+      ctx.isOn.value = true;
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(second);
+      expect(ctx.remote.item!.id, 'a');
+    });
+
+    check('gives up one that is on its way', (ctx) async {
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask);
+      await ctx.time.pass(second);
+
+      ctx.isOn.value = false;
+      await ctx.time.pass(second * 5);
+
+      expect(await done, isFalse);
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.device.lines, 0);
+      expect(ctx.device.page, isNull);
+    });
+
+    check('ends the sign-in for the device without a word to it when they sign out', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.isOn.value = false;
+      await ctx.time.pass(second);
+      final lines = ctx.lines;
+
+      unawaited(ctx.casts.signOut());
+      await ctx.time.pass(second * 3);
+
+      expect(ctx.ended, ['cast-token-1']);
+      expect(ctx.lines, lines);
+    });
+  });
+
+  group('something else that is to begin there', () {
+    check('ends what plays here only once the device is ready', (ctx) async {
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+      final done = ctx.sut.cast(den, mayTrust: ctx.ask, instead: BaseItemDto(newFilm('b')));
+      await ctx.time.pass(second);
+      expect(ctx.player.isIdle, isFalse);
+      await ctx.time.pass(second * 4);
+
+      expect(await done, isTrue);
+      expect(ctx.player.isIdle, isTrue);
+      expect(ctx.told, isEmpty);
+      expect(ctx.starts, 0);
+    });
+
+    check('leaves what plays here alone when the device does not answer', (ctx) async {
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.settle();
+      ctx.device.isAway = true;
+
+      expect(await ctx.sut.cast(den, mayTrust: ctx.ask, instead: BaseItemDto(newFilm('b'))), isFalse);
+
+      expect(ctx.player.isIdle, isFalse);
+      expect(ctx.news.last, 'unanswered!');
+    });
+
+    check('changes nothing when it cannot go there', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.news.clear();
+
+      expect(await ctx.sut.cast(speaker, mayTrust: ctx.ask, instead: BaseItemDto(newFilm('b'))), isFalse);
+
+      expect(ctx.news, ['noPicture!', 'ready']);
+      expect(ctx.remote.item!.id, 'a');
+      expect(ctx.last!.device.id, 'den');
+    });
+
+    for (final (what, item) in [
+      ('an album', BaseItemDto.of(id: 'x', type: BaseItemKind.musicAlbum)),
+      ('a playlist of songs', BaseItemDto.of(id: 'x', type: BaseItemKind.playlist, mediaType: MediaType.audio)),
+    ]) {
+      test('can be $what on a speaker', () => expect(speaker.findObstacle(item), isNull));
+    }
+  });
 }
