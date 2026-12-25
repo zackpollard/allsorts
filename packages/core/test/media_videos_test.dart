@@ -154,6 +154,99 @@ void main() {
       expect((await ctx.tree.play(MediaTree.goOn)).from, const Duration(seconds: 40));
     });
 
+    group('goes on after what someone finished elsewhere', () {
+      /// An episode of the series, seen to its end on this day of January.
+      Map<String, Object?> seen(int number, int day) =>
+          anEpisode('Show', number, isPlayed: true, at: DateTime.utc(2026, 1, day));
+
+      for (final (name, episodes, index, minutes, expected, from) in [
+        ('with the next one', [seen(1, 9), anEpisode('Show', 2)], 0, 25, 'Show 1 2', 0),
+        ('with the one they are in by now', [seen(1, 8), anEpisode('Show', 2, heard: 10)], 0, 25, 'Show 1 2', 10),
+        ('past others they saw since', [seen(1, 7), seen(2, 8), anEpisode('Show', 3)], 0, 25, 'Show 1 3', 0),
+        ('with the next one, though they know it from before', [seen(1, 9), seen(2, 3)], 0, 25, 'Show 1 2', 0),
+        ('from the beginning, when that was the last one', [seen(1, 7), seen(2, 8)], 1, 25, 'Show 1 1', 0),
+        ('past the one that was only next', [seen(1, 7), seen(2, 8), anEpisode('Show', 3)], 1, 0, 'Show 1 3', 0),
+        ('with the one that is next, though they know it', [seen(1, 7), seen(2, 3), seen(3, 4)], 1, 0, 'Show 1 2', 0),
+        ('from the beginning, when all was heard here', [seen(1, 7), seen(2, 8)], 0, 0, 'Show 1 1', 0),
+      ]) {
+        test(name, () async {
+          final ctx = TreeContext(episodes)
+            ..left(
+              [for (final episode in episodes) episode['Id']! as String],
+              index: index,
+              type: 'Episode',
+              position: Duration(minutes: minutes),
+            );
+
+          final play = await ctx.tree.play(MediaTree.goOn);
+
+          expect((describePlay(play).first, play.from), (expected, Duration(minutes: from)));
+        });
+      }
+
+      test('and begins the only film anew', () async {
+        final ctx = TreeContext([aFilm('Over', isPlayed: true)])
+          ..left(['film Over'], type: 'Movie', position: const Duration(minutes: 40));
+
+        final play = await ctx.tree.play(MediaTree.goOn);
+
+        expect((describePlay(play).single, play.from), ('film Over', Duration.zero));
+      });
+
+      test('but not after a clip, which the server calls seen as soon as someone leaves it', () async {
+        final ctx = TreeContext([aFilm('Clip', type: 'MusicVideo', isPlayed: true, minutes: 4), aSong('One')])
+          ..left(['film Clip', 'song One'], type: 'MusicVideo', position: const Duration(minutes: 2));
+
+        final play = await ctx.tree.play(MediaTree.goOn);
+
+        expect((describePlay(play).first, play.from), ('film Clip', const Duration(minutes: 2)));
+      });
+    });
+
+    test('goes on with a song, and only with the sound of the videos beside it', () async {
+      final ctx = TreeContext([aSong('One'), aFilm('Clip', type: 'MusicVideo')])..left(['song One', 'film Clip']);
+
+      final play = await ctx.tree.play(MediaTree.goOn);
+
+      expect([for (final item in play.items) (item.id, item.isHeard)], [('song One', true), ('film Clip', true)]);
+    });
+
+    group('goes on with a film in several files', () {
+      TreeContext leave(String partId, {bool isPartOver = false, int heard = 0}) {
+        final at = DateTime.utc(2026);
+        // The server calls each file seen by itself.
+        final ctx = TreeContext([aFilm('Long', isPlayed: true, at: at), aFilm('Next')])
+          ..left(['film Long', 'film Next'], partId: partId, type: 'Video', position: const Duration(minutes: 10));
+        ctx.server.answers['GET /Videos/film%20Long/AdditionalParts'] = {
+          'Items': [
+            aFilm('Long 2', type: 'Video', heard: heard, isPlayed: isPartOver, at: at),
+            aFilm('Long 3', type: 'Video'),
+          ],
+        };
+        return ctx;
+      }
+
+      for (final (name, heard, isOver, partId, minutes) in [
+        ('in the file that was on', 0, false, 'film Long 2', 10),
+        ('where the server knows someone to be in it', 30, false, 'film Long 2', 30),
+        ('in the one after it, when that was finished elsewhere', 0, true, 'film Long 3', 0),
+      ]) {
+        test(name, () async {
+          final play = await leave('film Long 2', heard: heard, isPartOver: isOver).tree.play(MediaTree.goOn);
+
+          expect(describePlay(play), ['film Long', 'film Next']);
+          expect((play.parts?.files[play.parts!.start].id, play.from), (partId, Duration(minutes: minutes)));
+          expect([...play.items, ...play.parts!.files].map((item) => item.isSoundAlone), everyElement(isTrue));
+        });
+      }
+
+      test('from its beginning, when that file is gone', () async {
+        final play = await leave('film Long 9').tree.play(MediaTree.goOn);
+
+        expect((describePlay(play).first, play.parts, play.from), ('film Long', null, Duration.zero));
+      });
+    });
+
     test('of something that is gone says so', () async {
       for (final id in ['play/film/x', 'play/episode/x', 'play/channel/x', 'play/series/x']) {
         await expectLater(ctx.tree.play(id), failsWith(MediaProblem.nothingHere), reason: id);

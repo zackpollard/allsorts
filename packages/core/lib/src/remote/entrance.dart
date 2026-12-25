@@ -28,7 +28,7 @@ class Entrance {
   /// in it for whoever is signed in.
   Future<bool> play(Future<MediaPlay> Function() find, {TrackChoice tracks = const TrackChoice()}) async {
     final asked = _player.ask();
-    final MediaPlay(:items, :start, :from, :isShuffled) = await find();
+    final MediaPlay(:items, :start, :parts, :from, :isShuffled) = await find();
     if (asked != _player.asked.value) {
       return true;
     }
@@ -37,7 +37,7 @@ class Entrance {
       return false;
     }
 
-    await _player.playAll(items, start: start, from: from, tracks: tracks, isShuffled: isShuffled);
+    await _player.playAll(items, start: start, parts: parts, from: from, tracks: tracks, isShuffled: isShuffled);
     return true;
   }
 

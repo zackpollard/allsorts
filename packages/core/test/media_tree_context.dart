@@ -33,11 +33,16 @@ class TreeContext {
     onDevice: onDevice,
   );
 
-  void left(List<String> ids, {int index = 0, String type = 'Audio', Duration position = Duration.zero}) =>
-      memory.last.value = LastQueue(
-        title: MediaTitle.of(BaseItemDto({'Id': ids[index], 'Name': 'Left ${ids[index]}', 'Type': type})),
-        left: Halfway(itemIds: ids, index: index, position: position),
-      );
+  void left(
+    List<String> ids, {
+    int index = 0,
+    String? partId,
+    String type = 'Audio',
+    Duration position = Duration.zero,
+  }) => memory.last.value = LastQueue(
+    title: MediaTitle.of(BaseItemDto({'Id': partId ?? ids[index], 'Name': 'Left ${ids[index]}', 'Type': type})),
+    left: Halfway(itemIds: ids, index: index, partId: partId, position: position),
+  );
 
   Future<List<(String, String)>> list(String id) async => [
     for (final entry in await tree.open(id)) (entry.id, entry.title),

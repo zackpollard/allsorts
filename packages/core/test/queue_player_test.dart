@@ -469,6 +469,25 @@ void main() {
       expect(ctx.queued, 'e1 e2 e3');
     });
 
+    test('begins with the part asked for, and has each of them once also after going back', () async {
+      final ctx = newContext();
+      final [film, last] = [
+        for (final id in ['e1', 'e3']) BaseItemDto(newItem(id, type: 'Movie')),
+      ];
+
+      await ctx.sut.playAll(
+        [film, last],
+        from: const Duration(seconds: 40),
+        parts: (files: [BaseItemDto(newItem('e2', type: 'Video'))], start: 0),
+      );
+      await pumpEventQueue();
+      expect((ctx.playing, ctx.sut.playback.position.value), ('e2', const Duration(seconds: 40)));
+      await ctx.sut.goTo(ctx.sut.queue.state.value.before);
+      await pumpEventQueue();
+
+      expect((ctx.playing, ctx.queued), ('e1', 'e1 e2 e3'));
+    });
+
     test('is played to its end before the sleep timer stops it', () async {
       final ctx = newContext();
       await ctx.sut.playAll([

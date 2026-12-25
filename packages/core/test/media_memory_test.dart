@@ -138,6 +138,61 @@ void main() {
       expect(ctx.later.last.value!.title.id, 's1');
     });
 
+    test('is over when a film ends that lost its picture on the way', () async {
+      final ctx = _Context(songs: 0)..addSong(newSong(1, extra: {'Type': 'Movie', 'MediaType': 'Video'}));
+      await ctx.player.playAll(ctx.songs);
+      ctx.player.hidePicture();
+      await ctx.hearUntil(const Duration(seconds: 40));
+      expect(ctx.memory.last.value!.left.position, const Duration(seconds: 40));
+
+      await ctx.finishSong();
+
+      expect(ctx.later.last.value!.left.position, Duration.zero);
+    });
+
+    group('in a film of several files', () {
+      Future<_Context> listen() async {
+        final ctx = _Context(songs: 0)
+          ..addSong(newSong(1, extra: {'Type': 'Movie', 'PartCount': 2}))
+          ..addSong(newSong(2, extra: {'Type': 'Video'}))
+          ..addSong(newSong(3, extra: {'Type': 'Movie'}));
+        ctx.server.answers['GET /Videos/s1/AdditionalParts'] = {
+          'Items': [ctx.songs[1].json],
+        };
+        await ctx.player.playAll([ctx.songs.first, ctx.songs.last]);
+        await pumpEventQueue();
+        return ctx;
+      }
+
+      (String, int, String?, Duration) read(_Context ctx) {
+        final Halfway(:itemIds, :index, :partId, :position) = ctx.later.last.value!.left;
+        return (itemIds.join(' '), index, partId, position);
+      }
+
+      test('is the file that someone stopped in', () async {
+        final ctx = await listen();
+        await ctx.finishSong();
+        await ctx.hearUntil(const Duration(seconds: 12));
+
+        await ctx.player.stop();
+
+        expect(read(ctx), ('s1 s3', 0, 's2', const Duration(seconds: 12)));
+      });
+
+      test('is the next file after the end of one, and then the next film', () async {
+        final ctx = await listen();
+        await ctx.hearUntil(ctx.player.playback.state.value.duration * 0.99);
+        await ctx.player.stop();
+        expect(read(ctx), ('s1 s3', 0, 's2', Duration.zero));
+
+        final other = await listen();
+        await other.finishSong();
+        await other.hearUntil(other.player.playback.state.value.duration * 0.99);
+        await other.player.stop();
+        expect(read(other), ('s1 s3', 1, null, Duration.zero));
+      });
+    });
+
     test('is not what someone hears without a note', () async {
       final ctx = _Context();
       await ctx.player.playAll([ctx.songs.first]);

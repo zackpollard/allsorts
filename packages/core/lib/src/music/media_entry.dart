@@ -4,6 +4,7 @@ import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../library/artwork.dart';
 import '../library/item_facts.dart';
+import '../playback/play_queue.dart';
 import 'music_facts.dart';
 
 /// What the app itself says in a [MediaTree], apart from the names that come from the server. Whoever shows the tree
@@ -134,11 +135,14 @@ class MediaEntry {
 
 /// What to play when someone chose an entry or said something: these titles, from this one on, in this way.
 class MediaPlay {
-  const MediaPlay(this.items, {this.start = 0, this.from, this.isShuffled = false});
+  const MediaPlay(this.items, {this.start = 0, this.parts, this.from, this.isShuffled = false});
 
   /// No more than fit in the queue. Of a longer list that has an order, those around [start].
   final List<BaseItemDto> items;
   final int start;
+
+  /// For a film in several files that is not to begin with its first one.
+  final FilmParts? parts;
 
   /// Where in the first one to begin. Null leaves it to the player, which goes on in an audiobook where it was left.
   final Duration? from;

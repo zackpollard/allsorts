@@ -53,6 +53,15 @@ void main() {
     expect(ctx.place, _seconds * 70);
   });
 
+  test('begins with the file of a film that someone was in', () async {
+    final ctx = _Context();
+    final [film, part, _] = ctx.songs;
+
+    await ctx.sut.play(() async => MediaPlay([film], from: _seconds * 40, parts: (files: [part], start: 0)));
+
+    expect((ctx.queued.join(' '), ctx.playing, ctx.place), ('s1 s2', 's2', _seconds * 40));
+  });
+
   for (final (what, ask) in <(String, Future<bool> Function(Entrance sut))>[
     ('playing', (sut) => sut.playTitles(['x1', 'x2'], start: 1)),
     ('playing an empty list', (sut) => sut.playTitles(const [])),

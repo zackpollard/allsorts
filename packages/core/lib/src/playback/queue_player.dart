@@ -360,6 +360,7 @@ class QueuePlayer {
   Future<void> playAll(
     List<BaseItemDto> items, {
     int start = 0,
+    FilmParts? parts,
     Duration? from,
     TrackChoice tracks = const TrackChoice(),
     bool isShuffled = false,
@@ -376,6 +377,9 @@ class QueuePlayer {
     _stillWatching.touch();
     _chosen = _nothingChosen;
     queue.replace(items, start: start, isShuffled: isShuffled);
+    if (parts != null) {
+      _goToPart(parts);
+    }
     await _open(from: from, tracks: tracks, isFirst: true);
   }
 
@@ -433,8 +437,7 @@ class QueuePlayer {
     final start = itemIds.take(index).where(known.containsKey).length;
     queue.replace([for (final id in itemIds) ?known[id]], start: start);
     if (partId != null) {
-      final added = _lineUpParts(queue.state.value.current!, parts);
-      queue.goTo(added.firstWhere((part) => part.item.id == partId));
+      _goToPart((files: parts, start: parts.indexWhere((part) => part.id == partId)));
     }
     await openPaused(from: position, tracks: tracks);
   }
@@ -1320,6 +1323,11 @@ class QueuePlayer {
       for (final entry in [film, ...added]) entry.id: film,
     });
     return added;
+  }
+
+  void _goToPart(FilmParts parts) {
+    final film = queue.state.value.current!;
+    queue.goTo(_lineUpParts(film, _likewise(film.item, parts.files))[parts.start]);
   }
 
   Future<void> _loadExtras() async {

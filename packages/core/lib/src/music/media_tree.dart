@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -12,6 +13,7 @@ import '../library/name_groups.dart';
 import '../playback/chapters.dart';
 import '../playback/comeback.dart';
 import '../playback/play_queue.dart';
+import '../playback/video_extras.dart';
 import '../ports.dart';
 import '../same_json.dart';
 import 'media_entry.dart';
@@ -94,6 +96,7 @@ class MediaTree {
   final MediaOnDevice? _onDevice;
   late final _shelves = MediaShelves(client: _client, library: _library, videos: _videos, logger: _logger, now: _now);
   late final _search = MediaSearch(client: _client, shelves: _shelves);
+  late final _extras = VideoExtras(client: _client, logger: _logger);
   final _changes = StreamController<String>.broadcast(sync: true);
   LastQueue? _heard;
   DateTime? _refreshedAt;
@@ -676,8 +679,13 @@ class MediaTree {
   }
 
   Future<MediaPlay> _bringBack(LastQueue last) async {
-    final Halfway(:itemIds, :index, :position) = last.left;
-    final items = await _library.getItems(itemIds);
+    final Halfway(:itemIds, :index, :partId, :position) = last.left;
+    final [listed, files] = await Future.wait([
+      _library.getItems(itemIds),
+      if (partId == null) Future.value(const <BaseItemDto>[]) else _extras.getParts(itemIds[index]),
+    ]);
+    // Whoever is not in front of a page listens, also to a video that comes after a song.
+    final items = [for (final item in listed) item.asSound];
     final found = {for (final item in items) item.id};
     if (!found.contains(itemIds[index])) {
       return const MediaPlay([]);
@@ -689,14 +697,52 @@ class MediaTree {
       return MediaPlay(items, start: start, from: position);
     }
 
-    // Someone may have watched on elsewhere. Of a place close to the beginning the server says nothing.
-    final known = items[start].resumePosition;
+    // The other files of a film stand right after it, as they are played.
+    final parts = [for (final file in files) file.asSound];
+    final all = [
+      for (final (place, item) in items.indexed) ...[
+        (item: item, place: place, part: null),
+        if (place == start)
+          for (final (part, file) in parts.indexed) (item: file, place: place, part: part),
+      ],
+    ];
+    final left = all.indexWhere((file) => file.place == start && file.item.id == (partId ?? itemIds[index]));
+    if (left < 0) {
+      return MediaPlay(items, start: start, from: items[start].resumePosition);
+    }
+
+    final next = _findNext([for (final file in all) file.item], left, isBegun: position > Duration.zero);
+    final (:item, :place, :part) = all[next];
+    // Of a place close to the beginning the server says nothing.
+    final isSame = next == left && item.resumePosition == Duration.zero && !_isOver(item);
     return MediaPlay(
-      [for (final item in items) item.asSound],
-      start: start,
-      from: known == Duration.zero ? position : known,
+      items,
+      start: place,
+      parts: part == null ? null : (files: parts, start: part),
+      from: isSame ? position : item.resumePosition,
     );
   }
+
+  /// Where to go on in [items], of which the one at [left] was on last here. Someone may have finished that elsewhere, and
+  /// some of those after it. Once there is nothing left, all of them begin anew.
+  static int _findNext(List<BaseItemDto> items, int left, {required bool isBegun}) {
+    final last = isBegun ? left : left - 1;
+    if (last < 0 || (isBegun && !_isOver(items[last]))) {
+      return left;
+    }
+
+    final heardAt = items[last].userData?.lastPlayedDate;
+    bool isSince(DateTime? other) => heardAt != null && other != null && other.isAfter(heardAt);
+    // What they knew before that comes once more.
+    return max(0, items.indexWhere((item) => !_isOver(item) || !isSince(item.userData?.lastPlayedDate), last + 1));
+  }
+
+  /// Whether someone saw or heard this video to its end. While they are in it, the server has it as not played.
+  static bool _isOver(BaseItemDto item) =>
+      !item.isSong &&
+      item.isPlayed &&
+      item.resumePosition == Duration.zero &&
+      (item.runtime ?? Duration.zero) >= minimumResumeRuntime;
 
   /// The one with this file. The server knows best where someone is in it. One that is on this device does not wait long
   /// for that.

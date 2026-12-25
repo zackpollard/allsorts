@@ -7,6 +7,9 @@ import '../constants.dart';
 import '../observable.dart';
 import 'playback_director.dart';
 
+/// The files of a film after its first one, and with which of them to begin.
+typedef FilmParts = ({List<BaseItemDto> files, int start});
+
 /// As much of a long list as fits a queue, with the one to start at in the middle where that is possible.
 (List<T> part, int index) takeAround<T>(List<T> all, int index, {int limit = queueLimit}) {
   final first = min(max(0, index - limit ~/ 2), max(0, all.length - limit));

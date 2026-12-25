@@ -102,6 +102,9 @@ const idsPerRequest = 100;
 
 /// A resume point this close to the start is not worth asking about.
 const minimumResumePosition = Duration(seconds: 10);
+
+/// Of anything shorter the server keeps no place. It calls it seen as soon as someone leaves it.
+const minimumResumeRuntime = Duration(minutes: 5);
 const progressReportInterval = Duration(seconds: 10);
 
 /// How much louder or quieter one press makes it, in percent.

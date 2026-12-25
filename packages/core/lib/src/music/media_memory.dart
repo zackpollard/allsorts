@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -162,23 +163,30 @@ class MediaMemory {
   /// A queue that came to its end begins anew the next time. Nobody goes on with a book that is over.
   void _onStopped(LastPlayed? played) {
     final queue = last.value;
-    if (played == null || queue == null || _noted == null || !played.item.isHeard) {
+    if (played == null || queue == null || _noted == null) {
+      return;
+    }
+
+    final LastPlayed(:item, :upNext, :position) = played;
+    // The queue does not say that a video in it lost its picture on the way.
+    if (!item.isHeard && item.id != queue.title.id) {
       return;
     }
 
     _noted = null;
-    final LastPlayed(:item, :upNext, :position) = played;
     if (upNext == null && queue.isBook) {
       return _keep(null);
     }
 
     final Halfway(:itemIds, :index) = queue.left;
-    final next = upNext == null ? 0 : itemIds.indexOf(upNext.id!, index);
+    // The other files of a film are not in there.
+    final partId = itemIds.contains(upNext?.id) ? null : upNext?.id;
+    // With repeat, the first one follows the last.
+    final next = upNext == null ? 0 : max(0, itemIds.indexOf(upNext.id!, index));
     _keep(
       LastQueue(
         title: MediaTitle.of(upNext ?? item),
-        // With repeat, the first one follows the last.
-        left: Halfway(itemIds: itemIds, index: next < 0 ? 0 : next, position: position),
+        left: Halfway(itemIds: itemIds, index: partId == null ? next : index, partId: partId, position: position),
       ),
     );
   }

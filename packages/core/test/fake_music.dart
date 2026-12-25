@@ -237,18 +237,27 @@ Map<String, Object?> anArtist(String name, {bool isFavorite = false}) => {
 
 Map<String, Object?> aGenre(String name) => {'Id': 'genre $name', 'Name': name, 'Type': 'MusicGenre'};
 
-/// [heard] is how many of its 60 minutes someone has seen.
-Map<String, Object?> _watched({int heard = 0, bool isPlayed = false}) => {
-  'RunTimeTicks': const Duration(minutes: 60).inTicks,
+/// [heard] is how many of its [minutes] someone has seen, the last time [at] then.
+Map<String, Object?> _watched({int heard = 0, bool isPlayed = false, DateTime? at, int minutes = 60}) => {
+  'RunTimeTicks': Duration(minutes: minutes).inTicks,
   'UserData': {
     'Played': isPlayed,
     'PlaybackPositionTicks': Duration(minutes: heard).inTicks,
-    'PlayedPercentage': heard / 60 * 100,
+    'PlayedPercentage': heard / minutes * 100,
+    'LastPlayedDate': ?at?.toIso8601String(),
   },
 };
 
 /// A film, or another [type] of video that stands by itself.
-Map<String, Object?> aFilm(String name, {String type = 'Movie', int? year, int heard = 0}) => {
+Map<String, Object?> aFilm(
+  String name, {
+  String type = 'Movie',
+  int? year,
+  int heard = 0,
+  bool isPlayed = false,
+  DateTime? at,
+  int minutes = 60,
+}) => {
   'Id': 'film $name',
   'Name': name,
   'SortName': plainName(name),
@@ -256,7 +265,7 @@ Map<String, Object?> aFilm(String name, {String type = 'Movie', int? year, int h
   'MediaType': 'Video',
   'ProductionYear': year,
   'ImageTags': {'Primary': 'tag'},
-  ..._watched(heard: heard),
+  ..._watched(heard: heard, isPlayed: isPlayed, at: at, minutes: minutes),
 };
 
 Map<String, Object?> aSeries(String name) => {
@@ -266,7 +275,14 @@ Map<String, Object?> aSeries(String name) => {
   'Type': 'Series',
 };
 
-Map<String, Object?> anEpisode(String series, int number, {int season = 1, int heard = 0, bool isPlayed = false}) => {
+Map<String, Object?> anEpisode(
+  String series,
+  int number, {
+  int season = 1,
+  int heard = 0,
+  bool isPlayed = false,
+  DateTime? at,
+}) => {
   'Id': '$series $season $number',
   'Name': 'Part $number',
   'Type': 'Episode',
@@ -276,7 +292,7 @@ Map<String, Object?> anEpisode(String series, int number, {int season = 1, int h
   'SeasonName': season == 0 ? 'Specials' : 'Season $season',
   'ParentIndexNumber': season,
   'IndexNumber': number,
-  ..._watched(heard: heard, isPlayed: isPlayed),
+  ..._watched(heard: heard, isPlayed: isPlayed, at: at),
 };
 
 Map<String, Object?> aChannel(String number, String name, {bool isFavorite = false, String? isOn}) => {
