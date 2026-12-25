@@ -557,10 +557,11 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     }
 
     final now = _liveTv.now();
+    final start = programme.start.toLocal();
     return [
       programme.name,
       ?row.channel?.name,
-      if (daysBetween(now, programme.start) > 0) describeDay(programme.start.toLocal(), today: now),
+      if (daysBetween(now, start) > 0) describeDay(start, today: now),
       formatSpan(programme.start, programme.end),
       ?describePlan(programme, now: now),
     ].join(', ');
