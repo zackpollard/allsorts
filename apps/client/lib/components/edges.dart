@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../constants.dart';
 import '../theme.dart';
 import 'room.dart';
 
@@ -147,6 +148,34 @@ class MoreEdges extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// Goes into a [Stack] between a page and what stands in its place at the top while the page scrolls there. Up to the
+/// top of the screen there is nothing to be seen of the page then.
+class FadeUnderTop extends StatelessWidget {
+  const FadeUnderTop({super.key, required this.isShown, required this.height, required this.length});
+
+  /// Whether the page has scrolled there.
+  final bool isShown;
+
+  /// From the top of the page to where it is all there again.
+  final double height;
+
+  /// How much of that it takes to go out.
+  final double length;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: 0,
+    left: 0,
+    right: 0,
+    height: height,
+    child: AnimatedOpacity(
+      opacity: isShown ? 1 : 0,
+      duration: scrollDuration,
+      child: BehindEdges(child: EdgeFade.above(length: length)),
+    ),
+  );
 }
 
 /// Lets a page go out where it scrolls under something at an edge, instead of cutting it off there.

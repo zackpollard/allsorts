@@ -1512,6 +1512,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Pressing the place one is in leads to its top, which is now and the first channel in the guide. From there it loads what is new, and Search begins with an empty field.
 - With the keys, up from the top of a page leads to the places in every form. In a bar, down from its end does too.
 - The strip with what plays stands above the bar, or beside the places at the side.
+- On a tablet home goes out under the line at the top while it scrolls, so that the places can be read, and with the keys the row that is lit stands below it.
 - A small sign at the face says that nothing is noted (PPL-8), or that this person watches together with others (DEV-3).
 
 **Check:** on a phone, scroll home, go to Libraries, to Live TV and back: home is where it was. Press Home: it goes to its top. Press it again: the sign for loading comes. Do the same with the guide pulled to the evening and some channels down. Search for something, look at home, and come back: it is still there. Hold the third place and choose another library. Open Libraries, one of them, and go back. Turn the phone in each place, scrolled a little and scrolled far, and turn it back: what was in sight still is. Leave live TV open at each of its parts, go home for some minutes and look at what the server is asked for: nothing. Do it with music on. In a window of a computer, make it narrower and wider in one of the places: it stays open.

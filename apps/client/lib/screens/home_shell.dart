@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../components/avatar.dart';
 import '../components/button_row.dart';
 import '../components/clock.dart';
+import '../components/edges.dart';
 import '../components/highlight.dart';
 import '../components/item_card.dart';
 import '../components/kept_page.dart';
@@ -141,6 +142,9 @@ class _Page {
 
   /// Whether it has scrolled, which is only known where people are near.
   final isScrolled = ValueNotifier(false);
+
+  /// Whether it has done so under the line with the places.
+  final isUnderLine = ValueNotifier(false);
   _Tab? _tab;
   late Widget _child;
 
@@ -156,6 +160,7 @@ class _Page {
   void dispose() {
     node.dispose();
     isScrolled.dispose();
+    isUnderLine.dispose();
   }
 }
 
@@ -480,7 +485,16 @@ class _TabsState extends State<_Tabs> {
       _ => tab.hasName ? UnderTitle(tab.label, child: content) : content,
     };
     return _platform.isNear
-        ? UnderTop(key: page.scroll, onChange: (isScrolled) => page.isScrolled.value = isScrolled, child: named)
+        ? UnderTop(
+            key: page.scroll,
+            onChange: (isScrolled) => page.isScrolled.value = isScrolled,
+            child: UnderTop(
+              top: Room.of(context).barTop,
+              height: Sizes.corner,
+              onChange: (isUnder) => page.isUnderLine.value = isUnder,
+              child: named,
+            ),
+          )
         : named;
   }
 
@@ -552,6 +566,7 @@ class _TabsState extends State<_Tabs> {
               Positioned.fill(
                 child: RemoteArea(canFocus: false, onPress: _onContentPress, child: _buildPages()),
               ),
+              if (!_hasBar && _platform.isNear) _buildFade(context),
               if (!_hasBar)
                 PositionedDirectional(
                   top: Room.of(context).barTop,
@@ -565,6 +580,16 @@ class _TabsState extends State<_Tabs> {
       ),
     ),
   );
+
+  /// Without it the places could not be read over what has scrolled there.
+  Widget _buildFade(BuildContext context) {
+    final Room(:barTop, :headTop) = Room.of(context);
+    return ValueListenableBuilder(
+      valueListenable: _page.isUnderLine,
+      builder: (_, isUnder, _) =>
+          FadeUnderTop(isShown: isUnder, height: headTop, length: headTop - barTop - Sizes.corner),
+    );
+  }
 
   Widget _buildLine(BuildContext context) => Row(
     children: [

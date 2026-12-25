@@ -148,17 +148,7 @@ class _WithWayBackState extends State<WithWayBack> {
           children: [
             widget.isPassing ? widget.child : _buildPage(room),
             if (room.hasLine && !widget.isPassing)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: _lineHeight + _fade,
-                child: AnimatedOpacity(
-                  opacity: _isOver ? 1 : 0,
-                  duration: scrollDuration,
-                  child: const BehindEdges(child: EdgeFade.above(length: _fade)),
-                ),
-              ),
+              FadeUnderTop(isShown: _isOver, height: _lineHeight + _fade, length: _fade),
             PositionedDirectional(
               top: top + edges.top,
               start: start + edges.start,

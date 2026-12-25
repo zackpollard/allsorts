@@ -48,6 +48,7 @@ class ShelvesView extends StatefulWidget {
     this.above = const [],
     this.renewAbove,
     this.lead,
+    this.peek = 0,
   });
 
   final Shelves shelves;
@@ -73,6 +74,9 @@ class ShelvesView extends StatefulWidget {
 
   /// What is told of up there, so that its row begins with the second.
   final ShelfLead? lead;
+
+  /// See [SectionColumn.peek].
+  final double peek;
 
   @override
   State<ShelvesView> createState() => _ShelvesViewState();
@@ -152,6 +156,7 @@ class _ShelvesViewState extends State<ShelvesView> {
                   firstNode: widget.focusNode,
                   isAutofocused: widget.isAutofocused,
                   isLazy: widget.isLazy,
+                  peek: widget.peek,
                   sections: [...widget.above, for (final shelf in _shown(visible ?? const [])) _section(shelf)],
                 ),
               ),

@@ -84,6 +84,8 @@ class _HomeViewState extends State<HomeView> {
               wideArtwork: wideArtwork,
               isLazy: true,
               lead: shown,
+              // The rows stop below the places, which stand over the page where they are in no bar.
+              peek: Room.of(context).isTight ? 0 : Room.of(context).headTop,
               above: [
                 if (hasRows)
                   shown == null || shown.item != null
