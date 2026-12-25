@@ -1112,7 +1112,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - "Chromecasts and speakers" is a setting of the device under Playback, on at first. When it is off, the app looks for none, connects to none and takes no lock for it, also not for coming back to one and not for signing out. Switching it off lets go of the one in use at once, and what plays there plays on.
 - What a Chromecast tells Google by itself is not up to the app: it gets its player from there.
 
-**Check:** `tool/check.sh` looks for Google's packages in the file for Android. Switch it off while a film plays on a Chromecast: the film goes on, the strip here is gone. Open the list, leave the app and come back, and sign out, all while the network is watched: nobody asks for `_googlecast._tcp`, and nothing goes to port 8009.
+**Check:** `tool/check.sh` fails when one of Google's packages for it is among the parts of the app. Switch it off while a film plays on a Chromecast: the film goes on, the strip here is gone. Open the list, leave the app and come back, and sign out, all while the network is watched: nobody asks for `_googlecast._tcp`, and nothing goes to port 8009.
 
 ### CST-3: the same as on any other device
 
@@ -1820,7 +1820,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - **Continue on this phone** goes on with it here, from the same second and with the same tracks, and ends it there. The queue comes along where it is known: Jellyfin 10.11 says what a device has in its queue, 12.4 does not, and then only what this phone sent there is known. Else a series goes on with its next episodes, a song with the rest of its album, and anything else ends. A channel goes on as it is now. The other way round, "Play on another device" over a video sends it to the TV.
 - The keys at the side of the phone make the TV louder and quieter while this page is in front, and the phone on every other page. While something plays on a device that was chosen, they are for that device everywhere (PHN-36). Where a phone keeps its keys to itself, as an iPhone does, they are always for the phone.
 - When nothing plays there any more, the page stays for whoever is using the arrows. When the device goes away, the page closes and says so.
-- While nobody sees the app, it asks and hears nothing about other devices, also with the remote open. Whoever comes back finds the remote up to date after a moment.
+- While nobody sees the app, it asks and hears nothing about other devices, also with the remote open. Only a device that was chosen goes on being heard while a phone shows what it plays (PHN-36). Whoever comes back finds the remote up to date after a moment.
 
 **Check:** play a film on a TV and open the app of the same person on a phone: the TV is at the lower edge within a few seconds. Pause it from there. Open the remote and use every button, also a held arrow through a long list, and type into the search of the TV. Go to a channel by its number and open the guide. Turn the phone on its side with its texts at 130 %, and everything is still in sight. Press the keys for the loudness on that page and on another one. Continue on the phone, and send it back to the TV from the video. Stop the film with the remote of the TV: it goes from the phone. Do it with two TVs, with a channel, with a song of an album that was started on the TV (the next song follows on the phone), and pull the plug of the TV while the page is open.
 
