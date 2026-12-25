@@ -375,16 +375,19 @@ void main() {
       await ctx.finish();
     });
 
-    testWidgets('a finger that comes back to where it began changes nothing', (tester) async {
+    testWidgets('a finger that comes back to where it began changes nothing, and feels that', (tester) async {
+      final felt = feel(tester);
       final ctx = await watch(tester, phone: _lying);
       ctx.platform.player.sessions.last.position = const Duration(minutes: 15);
       await ctx.settle();
       final line = tester.getRect(find.byType(TimelineTrack));
       final finger = await tester.startGesture(line.center);
-      for (final by in const [100.0, 200.0, 100.0, 2.0]) {
+      expect(felt, isEmpty);
+      for (final by in const [100.0, 200.0, 100.0, 2.0, 1.0]) {
         await finger.moveTo(line.center + Offset(by, 0));
         await tester.pump(const Duration(milliseconds: 40));
       }
+      expect(felt, ['HapticFeedbackType.selectionClick']);
       await finger.up();
       await ctx.settle();
 

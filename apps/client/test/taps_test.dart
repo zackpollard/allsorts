@@ -4,10 +4,10 @@ import 'package:client/components/option_menu.dart';
 import 'package:client/constants.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'home_rows_test.dart' show newLibraries;
 import 'test_mouse.dart';
@@ -127,20 +127,6 @@ void main() {
   });
 
   group('a finger that stays', () {
-    /// What the device was asked to make felt.
-    List<Object?> feel(WidgetTester tester) {
-      final felt = <Object?>[];
-      final messenger = tester.binding.defaultBinaryMessenger
-        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'HapticFeedback.vibrate') {
-            felt.add(call.arguments);
-          }
-          return null;
-        });
-      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-      return felt;
-    }
-
     testWidgets('opens the menu with a buzz, and presses nothing when it is lifted', (tester) async {
       final felt = feel(tester);
       final ctx = await openHome(tester);

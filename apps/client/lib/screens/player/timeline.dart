@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/line_mouse.dart';
@@ -76,7 +77,12 @@ class _TimelineState extends State<Timeline> {
     }
   }
 
-  void _hold(Aim aim) {
+  void _hold(TimelineSpan span, LineSpot spot) {
+    final wasAway = _isHeld && !_isBack;
+    final aim = _aim(span, spot);
+    if (_isBack && wasAway) {
+      unawaited(HapticFeedback.selectionClick());
+    }
     _isHeld = true;
     _scrubber.hold(aim);
   }
@@ -127,7 +133,6 @@ class _TimelineState extends State<Timeline> {
             isForFingers: _isForFingers,
             bubble: target == null || !_hasBubble ? null : _buildBubble(target, isLive: _scrubber.isAtLive),
           );
-          Aim aim(LineSpot spot) => _aim(span, spot);
           final line = Row(
             spacing: _isForFingers ? 14 : 18,
             children: [
@@ -150,7 +155,7 @@ class _TimelineState extends State<Timeline> {
                         // What someone takes hold of in one video is no place in the next.
                         key: ValueKey(state.item?.id),
                         describe: (context, spot) {
-                          final (:place, :isLive) = aim(spot);
+                          final (:place, :isLive) = _aim(span, spot);
                           return (
                             share: span.shareOf(place),
                             // Words alone stay by the pointer at the ends of the line.
@@ -160,7 +165,7 @@ class _TimelineState extends State<Timeline> {
                             ),
                           );
                         },
-                        onHold: (spot) => _hold(aim(spot)),
+                        onHold: (spot) => _hold(span, spot),
                         onDrop: _drop,
                         onCancel: _cancel,
                         child: track,

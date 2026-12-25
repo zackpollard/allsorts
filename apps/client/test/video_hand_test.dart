@@ -12,6 +12,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'episodes.dart';
+import 'fingers.dart';
 import 'harness.dart';
 import 'live_tv_server.dart';
 
@@ -211,6 +212,22 @@ void main() {
 
       expect(did(ctx, 'seek'), isEmpty);
       expect(find.byType(SeekBubble), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('can be felt when it comes back to where it began, once for each time', (tester) async {
+      final felt = feel(tester);
+      final ctx = await watch(tester);
+      final from = at(ctx, 0.3);
+      final finger = await tester.startGesture(from);
+      await goOn(ctx, finger, from, const [40, 45, 200]);
+      expect(felt, isEmpty, reason: 'it has only just begun');
+
+      await goOn(ctx, finger, from, const [44, 42]);
+      expect(felt, ['HapticFeedbackType.selectionClick']);
+      await goOn(ctx, finger, from, const [200, 42]);
+      expect(felt, hasLength(2));
+      await finger.up();
       await ctx.finish();
     });
 

@@ -1,5 +1,6 @@
 import 'package:client/components/pressable.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -71,6 +72,20 @@ class Fingers {
       await finger.up(timeStamp: time);
     }
   }
+}
+
+/// What the device is asked to make felt from now on.
+List<Object?> feel(WidgetTester tester) {
+  final felt = <Object?>[];
+  final messenger = tester.binding.defaultBinaryMessenger
+    ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') {
+        felt.add(call.arguments);
+      }
+      return null;
+    });
+  addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+  return felt;
 }
 
 /// How large anything has to be for a finger, each way.

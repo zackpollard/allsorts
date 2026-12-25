@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/item_card.dart';
@@ -314,6 +315,7 @@ class _VideoHandState extends State<VideoHand> {
             ? (place: _playback.position.value, isLive: _playback.isAtLive)
             : (place: skipped, isLive: widget.scrubber.isAtLive);
         _pull = _Pull.place;
+        _isBack = true;
         _lookAt(0);
       }
     } else {
@@ -342,7 +344,11 @@ class _VideoHandState extends State<VideoHand> {
   }
 
   void _lookAt(double by) {
-    _isBack = by.abs() < _backReach;
+    final isBack = by.abs() < _backReach;
+    if (isBack && !_isBack) {
+      unawaited(HapticFeedback.selectionClick());
+    }
+    _isBack = isBack;
     final aim = widget.scrubber.aim(_from.place + _reach * (by / _size.width), reach: Duration.zero);
     widget.scrubber.hold(_isBack ? _from : aim);
     if (widget.bubble case final bubble?) {
