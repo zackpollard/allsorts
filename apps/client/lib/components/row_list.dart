@@ -3,19 +3,17 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
-import '../i18n.dart';
-import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'edges.dart';
-import 'hand_button.dart';
 import 'highlight_scroll.dart';
 import 'play_picture.dart';
 import 'pressable.dart';
 import 'room.dart';
 import 'room_text.dart';
 import 'row_pull.dart';
+import 'row_tools.dart';
 
 /// Has the [RowList] in it begin with a [head] that scrolls away with the rows. The remote goes there by itself, and the
 /// list stays at its top until someone is on its rows.
@@ -332,33 +330,19 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
       return EmptyRow(isFocused: isFocused);
     }
 
-    final ends = [
-      if (_isTouched) ...[
-        if (widget.onMore case final onMore?)
-          HandButton(
-            label: t('more'),
-            size: fingerRoom,
-            // A screen reader presses it without going to the row before.
-            onPress: () {
-              _highlight(index, isPointed: true);
-              onMore(index);
-            },
-            child: const Icon(AppIcons.more, size: 22, color: Palette.textMuted),
-          ),
-        if (widget.pull != null) RowGrip(row: _pulled, index: index),
-      ],
-    ];
-    return ends.isEmpty
+    return !_isTouched || (widget.onMore == null && widget.pull == null)
         ? row
-        : Row(
-            children: [
-              Expanded(child: row),
-              // Words need the room beside them, where the row is high enough for both.
-              if (_room.isNarrow && _extent >= ends.length * fingerRoom)
-                Column(children: [for (final end in ends) Expanded(child: end)])
-              else
-                ...ends,
-            ],
+        : RowTools(
+            extent: _extent,
+            onMore: widget.onMore == null
+                ? null
+                // A screen reader presses it without going to the row before.
+                : () {
+                    _highlight(index, isPointed: true);
+                    widget.onMore!(index);
+                  },
+            grip: widget.pull == null ? null : RowGrip(row: _pulled, index: index),
+            child: row,
           );
   }
 }
