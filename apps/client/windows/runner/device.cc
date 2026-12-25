@@ -60,7 +60,7 @@ void Device::Answer(const flutter::MethodCall<flutter::EncodableValue>& call, st
   }
 
   if (call.method_name() == "isComingBack") {
-    return result->Success(is_next_copy());
+    return result->Success(brings_back());
   }
 
   if (call.method_name() == "keepScreenOn") {
