@@ -18,7 +18,7 @@ packages:
     source: hosted
     version: "2.1.2"
   cast:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: "../../packages/cast"
       relative: true

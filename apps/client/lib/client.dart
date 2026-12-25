@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:cast/io.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -19,6 +20,7 @@ import 'logger.dart';
 import 'platform/platform.dart';
 import 'platform/shared/github_releases.dart';
 import 'platform/shared/http_file_reader.dart';
+import 'platform/shared/system_ways.dart';
 import 'scope.dart';
 import 'start.dart';
 import 'transport.dart';
@@ -76,6 +78,12 @@ Services _newServices(ClientPlatform platform, ClientLogger logger, HttpClient h
     socketConnector: const IoSocketConnector(),
     files: HttpFileReader(),
     releases: kReleaseMode && devBridgeUrl.isEmpty ? GithubReleases() : null,
+    castReach: platform.castSearch == null
+        ? null
+        : (
+            ways: const SystemWays(),
+            open: (device) => openCastLine(InternetAddress(device.address), port: device.port),
+          ),
     createClient: (route, {token}) => JellyfinClient(
       route: route,
       identity: identity,

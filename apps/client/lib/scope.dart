@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:cast/cast.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -25,6 +26,7 @@ class Services {
     required this.socketConnector,
     required this.files,
     this.releases,
+    this.castReach,
     ApiTransport? requestsTransport,
   }) : requestsTransport = requestsTransport ?? transport {
     _lastPress = clock.steady;
@@ -80,6 +82,9 @@ class Services {
 
   /// Null in a copy for development, which nobody replaces with a release.
   final ReleasePage? releases;
+
+  /// Null where nothing plays on Chromecasts from here, as on a TV.
+  final CastReach? castReach;
 
   /// Null where nothing is ever asked about new versions.
   late final NewVersions? versions = switch (releases) {
@@ -202,10 +207,14 @@ class Services {
   }
 
   /// Ends a sign-in on the server too, but signs out here even when that fails. The server hears of it once it has
-  /// back what it opened, which can take minutes for a channel that nobody waited for.
-  Future<void> signOut(Account account) async {
+  /// back what it opened, which can take minutes for a channel that nobody waited for. [casts] are those of [account],
+  /// when they are there already.
+  Future<void> signOut(Account account, {Casts? casts}) async {
+    final client = clientOf(account);
+    final theirs = casts ?? Session(account: account, client: client, services: this).casts;
+    // A page that nobody ends plays on and on.
+    await theirs?.signOut().timeout(lastReportLimit, onTimeout: () {});
     if (!account.isSignedOut) {
-      final client = clientOf(account);
       unawaited(
         openStreams
             .whenReturned(account.token)
@@ -269,7 +278,7 @@ class Session {
   /// The server has to hear where they stopped while it still knows them.
   Future<void> signOut() async {
     await untilReported(player.close());
-    await _services.signOut(account);
+    await _services.signOut(account, casts: casts);
   }
 
   /// Stops what plays before the app ends, and the line to the server with it. A book that is open ends there, too.
@@ -488,6 +497,41 @@ class Session {
     logger: _services.logger,
   );
 
+  /// Playing on Chromecasts from here. Null where nobody does.
+  late final Casts? casts = switch (_services.castReach) {
+    null => null,
+    (:final ways, :final open) => Casts(
+      client: client,
+      account: account,
+      signIn: CastSignIn(
+        client: client,
+        account: account,
+        store: _services.platform.store,
+        logger: _services.logger,
+        onToken: _services._tokens.add,
+      ),
+      address: CastAddress(
+        ways: ways,
+        check: (address, {required id}) {
+          _services._hosts.add(address.host);
+          return _services.connector.check(address, id: id);
+        },
+      ),
+      store: _services.platform.store,
+      open: (device) {
+        _services._hosts.add(device.address);
+        return open(device);
+      },
+      findBitrate: () async => switch (await connection.getLimit()) {
+        (:final chosen, :final measured) => chosen ?? measured,
+      },
+      findPage: () => profile.user.value?.configuration?.castReceiverId,
+      check: (proof) => checkProof(proof, now: _services.now()),
+      steady: () => _services.clock.steady,
+      logger: _services.logger,
+    ),
+  };
+
   /// Playing on other devices from here.
   late final devices = RemoteDevices(
     client: client,
@@ -498,6 +542,7 @@ class Session {
     userId: account.userId,
     steady: () => _services.clock.steady,
     logger: _services.logger,
+    casts: casts,
   );
 
   late final notices = ServerNotices(

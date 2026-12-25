@@ -760,6 +760,9 @@ class TestContext {
 
   /// Set before the start, or else nobody hears of new versions.
   FakeReleases? releases;
+
+  /// Set before the start, or else nothing plays on Chromecasts from here.
+  CastReach? castReach;
   late final services = Services(
     platform: platform,
     logger: logger,
@@ -768,6 +771,7 @@ class TestContext {
     socketConnector: socket,
     files: server,
     releases: releases,
+    castReach: castReach,
     createClient: (route, {token}) => JellyfinClient(
       route: route,
       identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
