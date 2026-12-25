@@ -40,10 +40,12 @@ Future<void> chooseOwnPicture(BuildContext context, PictureChooser chooser) asyn
 
 /// Null when there is none, after saying why unless that is what they wanted.
 Future<Uint8List?> _choose(BuildContext context, PictureChooser chooser) async {
-  final logger = ServicesScope.of(context).logger;
+  // Whoever looks through their photos for a while is still the same person.
+  final Services(:accounts, :logger) = ServicesScope.of(context)..accounts.sendAway();
   try {
     return await chooser.choose();
   } on PictureFailure catch (failure, stack) {
+    accounts.keepHere();
     logger.error('No picture was chosen', failure, stack);
     if (context.mounted) {
       await tell(context, title: t('picture_none'));

@@ -65,6 +65,8 @@ class PictureChooser(private val app: Context, private val front: Front, messeng
         true
     } catch (_: ActivityNotFoundException) {
         false
+    } catch (_: SecurityException) {
+        false
     }
 
     /** Whoever leaves without a picture has none to hand over. */

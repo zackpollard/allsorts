@@ -7,6 +7,7 @@ import 'package:client/components/spinner.dart';
 import 'package:client/constants.dart';
 import 'package:client/screens/settings/own_picture_screen.dart';
 import 'package:client/screens/settings/profile_page.dart';
+import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -183,6 +184,26 @@ void main() {
 
     expect(find.byType(InteractiveViewer), findsOneWidget);
     expect(find.text('Use this picture'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('nobody is asked who they are after looking through their photos', (tester) async {
+    final chosen = Completer<Uint8List?>();
+    chooser.later = chosen.future;
+    final ctx = await open(tester);
+    await ctx.services.accounts.update(
+      ctx.session.account,
+      (known) => known.copyWith(pin: () => '1234', isPinAlwaysAsked: true),
+    );
+
+    await ctx.tapRow('Add a picture of yourself');
+    hideApp(tester);
+    await tester.pump(lockedReturnLimit * 2);
+    showApp(tester);
+    chosen.complete(_photo);
+    await wait(ctx);
+
+    expect(find.byType(OwnPictureScreen), findsOneWidget);
     await ctx.finish();
   });
 

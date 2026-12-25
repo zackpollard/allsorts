@@ -464,6 +464,9 @@ class FakeCodeReader implements CodeReader {
 class FakePictureChooser implements PictureChooser {
   /// Null for someone who leaves without one.
   Uint8List? file;
+
+  /// The same, once they have found it.
+  Future<Uint8List?>? later;
   bool isBroken = false;
 
   /// How often somebody was asked, and what was made into files.
@@ -473,7 +476,7 @@ class FakePictureChooser implements PictureChooser {
   @override
   Future<Uint8List?> choose() async {
     questions++;
-    return isBroken ? throw const PictureFailure('Nothing shows pictures') : file;
+    return isBroken ? throw const PictureFailure('Nothing shows pictures') : later ?? file;
   }
 
   @override
