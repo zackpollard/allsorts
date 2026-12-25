@@ -219,8 +219,10 @@ class _SearchViewState extends State<SearchView> {
   bool _onPressAtDesk(RemotePress press) {
     final hasPlaces = _libraries.isNotEmpty;
     final arePlacesBelow = Room.of(context).isNarrow;
+    // On the words, or on the button that empties them.
+    final isAtField = !_results.hasFocus && !_places.hasFocus;
     switch (press.key) {
-      case RemoteKey.down when widget.focusNode.hasFocus && hasPlaces && arePlacesBelow:
+      case RemoteKey.down when isAtField && hasPlaces && arePlacesBelow:
         _places.requestFocus();
       case RemoteKey.down when !_results.hasFocus:
         _goToResults();
@@ -228,7 +230,7 @@ class _SearchViewState extends State<SearchView> {
         _places.requestFocus();
       case RemoteKey.up when _results.hasFocus || _places.hasFocus && arePlacesBelow:
         widget.focusNode.requestFocus();
-      case RemoteKey.right when widget.focusNode.hasFocus && hasPlaces && !arePlacesBelow:
+      case RemoteKey.right when isAtField && hasPlaces && !arePlacesBelow:
         _places.requestFocus();
       case RemoteKey.left when _places.hasFocus && !arePlacesBelow:
         widget.focusNode.requestFocus();

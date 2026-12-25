@@ -304,6 +304,45 @@ void main() {
     });
   });
 
+  group('with keys, past the button that empties the field,', () {
+    Future<TestContext> openFilms(WidgetTester tester, Size size) async {
+      final ctx = await open(
+        tester,
+        phone: size,
+        before: (ctx) async {
+          await tap(ctx, find.text('Libraries').last);
+          await tap(ctx, find.text('Films').first);
+          await ctx.back();
+        },
+      );
+      ctx.services.hands!.useKeys();
+      await ctx.type('ab');
+      await ctx.press([right]);
+      return ctx;
+    }
+
+    testWidgets('the choice of library is beside it on a phone on its side', (tester) async {
+      final ctx = await openFilms(tester, _phone.flipped);
+
+      await ctx.press([right, right, select]);
+      expect(searches(ctx).last.queryParameters['parentId'], 'films');
+      await ctx.press([left, left]);
+
+      expect(DeskText.inUse, isNotNull);
+      expect(typed(tester), 'ab');
+      await ctx.finish();
+    });
+
+    testWidgets('it is below on a phone held upright', (tester) async {
+      final ctx = await openFilms(tester, _phone);
+
+      await ctx.press([down, right, select]);
+
+      expect(searches(ctx).last.queryParameters['parentId'], 'films');
+      await ctx.finish();
+    });
+  });
+
   for (final (size, edges, textScale) in [
     (const Size(360, 640), const EdgeInsets.symmetric(vertical: 24), 1.0),
     (_phone.flipped, const EdgeInsets.only(left: 59, right: 59, bottom: 21), 1.0),
