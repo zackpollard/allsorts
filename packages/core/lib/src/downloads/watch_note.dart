@@ -189,6 +189,8 @@ class WatchNotes {
       ..sort((a, b) => (a.value.at ?? _never).compareTo(b.value.at ?? _never)),
   );
 
+  bool get hasUntold => _notes.values.any((note) => !note.isTold);
+
   static final _never = DateTime.utc(0);
 
   /// [isTold] says whether the server has heard of this change. What it had not heard before it still has to be told.

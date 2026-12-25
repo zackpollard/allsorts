@@ -82,6 +82,9 @@ class Downloads {
   /// Changes whenever there is more of a file, or something is in its way.
   final progress = Observable(0);
 
+  /// Whether somebody here did something that their server has not heard of yet, see [PersonDownloads.note].
+  final hasUntold = Observable(false);
+
   /// The servers whose address is watched.
   final _servers = <String>{};
 
@@ -122,6 +125,10 @@ class Downloads {
     logger: _logger,
     now: _now,
   );
+
+  /// Looks again at what people did without their server. Those whom it has signed out it would not listen to.
+  void recountUntold() =>
+      hasUntold.value = _accounts.all.value.any((account) => account.token != null && of(account).hasUntold);
 
   /// How much may still be put here. Throws [PlaceGone].
   Future<int> getRoom() async => await _folder.getRoom() - roomToKeep;
@@ -204,6 +211,7 @@ class Downloads {
   Future<void> _settle() async {
     _wishes.removeWhere((accountId, _) => _accounts.find(accountId) == null);
     _people.removeWhere((accountId, _) => _accounts.find(accountId) == null);
+    recountUntold();
     final orders = _listOrders();
     final named = {
       for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)

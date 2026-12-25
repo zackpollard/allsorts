@@ -407,6 +407,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     await _forgetOthers();
   }
 
+  /// Whether the server still has to hear of something that this person did.
+  bool get hasUntold => _notes.hasUntold;
+
+  /// Whether that is about the title with this [id].
+  bool isUntold(String id) => !(_notes[id]?.isTold ?? true);
+
   /// What was noted of titles that are not here any more, as far as the server knows it.
   Future<void> _forgetOthers() => _notes.keep({..._known.titles.keys});
 
@@ -456,6 +462,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     bool isMoving = false,
   }) async {
     await _notes.change(id, change, isTold: isTold, isMoving: isMoving);
+    _downloads.recountUntold();
     final isNext = wishes.any((wish) => wish.kind == DownloadKind.next && wish.titles.any((title) => title.id == id));
     if (isTold && isNext && (_notes[id]?.isPlayed ?? false)) {
       unawaited(refresh());
@@ -501,6 +508,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
     await _setMarks({for (final MapEntry(key: id, value: marks) in told.entries) id: ?marks});
     await _notes.forget({for (final id in told.keys) id: untold[id]!});
+    _downloads.recountUntold();
     _changes.add(LibraryChange.marked({...told.keys}));
   }
 

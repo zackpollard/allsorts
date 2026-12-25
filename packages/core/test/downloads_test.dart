@@ -631,8 +631,10 @@ void main() {
     });
 
     test('is told although it was taken away before', () async {
+      expect((ctx.downloads.hasUntold.value, ctx.of().isUntold('film')), (true, true));
       await ctx.run(ctx.of().refresh);
       expect(home.marks['ann/film'], containsPair('Played', true));
+      expect((ctx.downloads.hasUntold.value, ctx.of().isUntold('film')), (false, false));
       expect(ctx.store.values.keys.where((key) => key.contains('watched')), isEmpty);
 
       home.requests.clear();
@@ -642,8 +644,14 @@ void main() {
 
     test('is told after a restart as well', () async {
       await ctx.restart();
+      expect(ctx.downloads.hasUntold.value, isTrue);
       await ctx.run(ctx.downloads.refresh);
       expect(home.marks['ann/film'], containsPair('Played', true));
+    });
+
+    test('waits for nobody whom the server has signed out', () async {
+      await ctx.run(() => ctx.accounts.expire('ann'));
+      expect(ctx.downloads.hasUntold.value, isFalse);
     });
   });
 
