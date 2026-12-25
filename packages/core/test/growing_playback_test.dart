@@ -266,6 +266,23 @@ void main() {
     });
   });
 
+  group('once a recording has ended', () {
+    for (final from in const [100, 110]) {
+      test('gets to its end by skipping past it from $from s', () async {
+        final ctx = newContext(capabilities: _seekingCapabilities);
+        (ctx.relay! as FakeRelay).isComplete = true;
+        await ctx.sut.start(_recording);
+        await ctx.advance(at(1));
+        await ctx.sut.seekTo(at(from));
+
+        await ctx.sut.seekBy(at(30));
+
+        expect(ctx.player.current.log.last, 'seek 120');
+        expect(ctx.sut.position.value, at(120));
+      });
+    }
+  });
+
   test('says so when a recording starts elsewhere than it should', () async {
     final timers = HeldTimers();
     await timers.run(() async {

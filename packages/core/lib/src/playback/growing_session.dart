@@ -113,6 +113,10 @@ class GrowingSession implements PlayerSession {
     return _reach = _longest(_reach, list.length + grown);
   }
 
+  /// Whether [seek] gets as close to live as there is by the time that it goes there, however far on it is sent. Once
+  /// the end is known there is nothing to find out.
+  bool get findsLive => canPlayerSeek && !isComplete;
+
   /// How far ahead a jump gets, going by the pieces that must have come since the last look at the list. Never further
   /// than it then does, as long as they do come. Null until the server has said what there is.
   Duration? get farthest {
