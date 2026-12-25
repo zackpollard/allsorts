@@ -21,6 +21,9 @@ class LoopbackRelay implements PlaylistRelay {
   Future<HttpServer>? _server;
   Map<String, _Answer> _offered = const {};
 
+  /// By their names. A list goes on naming those that were dropped until there is another one.
+  final _pieces = <String, _Piece>{};
+
   @override
   Future<String> read(Uri uri, {Duration limit = playlistLimit}) => _ask(() => _get(uri), limit: limit);
 
@@ -77,6 +80,14 @@ class LoopbackRelay implements PlaylistRelay {
   }
 
   @override
+  Future<PieceAhead> fetch(Uri uri) async {
+    final server = await _start();
+    // Some players look at the end of the name.
+    final name = '/${_newName()}.${uri.pathSegments.last.split('.').last}';
+    return _pieces[name] = _Piece(address: _addressOf(server, name), fetch: () => _Fetch(_client.getUrl(uri)));
+  }
+
+  @override
   Future<Uri> offer(Future<String> Function() list) =>
       _offer((_) => {'.m3u8': (response) => _writeList(response, list)});
 
@@ -95,17 +106,22 @@ class LoopbackRelay implements PlaylistRelay {
   });
 
   Future<Uri> _offer(Map<String, _Answer> Function(String name) make) async {
-    final HttpServer server;
+    final server = await _start();
+    final name = '/${_newName()}';
+    _offered = {for (final MapEntry(:key, :value) in make(name).entries) '$name$key': value};
+    _pieces.removeWhere((_, piece) => piece.isDropped);
+    return _addressOf(server, '$name.m3u8');
+  }
+
+  static Uri _addressOf(HttpServer server, String path) => Uri.http('${server.address.address}:${server.port}', path);
+
+  Future<HttpServer> _start() async {
     try {
-      server = await (_server ??= _serve());
+      return await (_server ??= _serve());
     } on IOException {
       _server = null;
       throw const PlayerException('This device offers no address of its own');
     }
-
-    final name = '/${_newName()}';
-    _offered = {for (final MapEntry(:key, :value) in make(name).entries) '$name$key': value};
-    return Uri.http('${server.address.address}:${server.port}', '$name.m3u8');
   }
 
   /// The lists hold the token of whoever is signed in, and every app on this device may ask here, so nobody can guess it. It
@@ -121,7 +137,7 @@ class LoopbackRelay implements PlaylistRelay {
 
   Future<void> _answer(HttpRequest request) async {
     final response = request.response;
-    await (_offered[request.uri.path] ?? _refuse)(response);
+    await (_offered[request.uri.path] ?? _pieces[request.uri.path]?.write ?? _refuse)(response);
     await response.close();
   }
 
@@ -136,5 +152,131 @@ class LoopbackRelay implements PlaylistRelay {
     response.headers.contentType = _type;
     response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
     response.write(text);
+  }
+}
+
+class _Piece implements PieceAhead {
+  _Piece({required this.address, required _Fetch Function() fetch}) : _fetch = fetch, _kept = fetch();
+
+  @override
+  final Uri address;
+  final _Fetch Function() _fetch;
+  _Fetch? _kept;
+
+  bool get isDropped => _kept == null;
+
+  @override
+  int get received => _kept?.received ?? 0;
+
+  @override
+  late final Future<void> whole = _kept!.whole;
+
+  @override
+  void drop() {
+    _kept?.release();
+    _kept = null;
+  }
+
+  /// One that broke off is fetched once more.
+  Future<void> write(HttpResponse response) async {
+    final kept = _kept;
+    final piece = kept == null || kept.isBroken ? _fetch() : (kept..hold());
+    try {
+      final head = await piece.head;
+      response.headers.contentType = head.type;
+      response.contentLength = head.length;
+      // What has come goes on at once, however little it is.
+      response.bufferOutput = false;
+      await response.addStream(piece.read());
+    } on PlayerException {
+      // Where the head has gone out already, whoever reads it sees that something is missing.
+      if (piece.received == 0) {
+        response.statusCode = HttpStatus.badGateway;
+      }
+    } finally {
+      piece.release();
+    }
+  }
+}
+
+/// What the server hands out at an address, for more than one to read from its first byte on while it still comes.
+class _Fetch {
+  _Fetch(Future<HttpClientRequest> request) {
+    head = _open(request)..ignore();
+    whole = _read()..ignore();
+  }
+
+  late final Future<({ContentType? type, int length})> head;
+  late final Future<void> whole;
+  late final HttpClientResponse _response;
+  final _parts = <List<int>>[];
+  int received = 0;
+  bool _isOver = false;
+  Completer<void> _news = Completer();
+
+  bool get isBroken => _isBroken;
+  bool _isBroken = false;
+
+  /// Whoever began it is one. It goes on for as long as there is any.
+  int _holders = 1;
+
+  void hold() => _holders++;
+
+  void release() => _holders--;
+
+  Future<({ContentType? type, int length})> _open(Future<HttpClientRequest> request) => _translate(() async {
+    _response = await (await request.timeout(playlistLimit)).close().timeout(pieceLimit);
+    if (_response.statusCode != HttpStatus.ok) {
+      await _response.listen(null).cancel();
+      throw PlayerException('The server answered ${_response.statusCode}');
+    }
+    return (type: _response.headers.contentType, length: _response.contentLength);
+  });
+
+  Future<void> _read() => _translate(() async {
+    try {
+      await head;
+      await for (final part in _response.timeout(playlistLimit)) {
+        if (_holders == 0) {
+          break;
+        }
+
+        _parts.add(part);
+        received += part.length;
+        _tell();
+      }
+    } on Exception {
+      _isBroken = true;
+      rethrow;
+    } finally {
+      _isOver = true;
+      _tell();
+    }
+  });
+
+  static Future<T> _translate<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } on IOException {
+      throw const PlayerException('The server broke off');
+    } on TimeoutException {
+      throw const PlayerException('The server takes too long to answer');
+    }
+  }
+
+  void _tell() {
+    _news.complete();
+    _news = Completer();
+  }
+
+  Stream<List<int>> read() async* {
+    for (var next = 0; next < _parts.length || !_isOver;) {
+      if (next < _parts.length) {
+        yield _parts[next++];
+      } else {
+        await _news.future;
+      }
+    }
+    await whole;
   }
 }

@@ -571,6 +571,9 @@ const pieceLength = Duration(seconds: 3);
 const dryLimit = Duration(seconds: 25);
 const seenDryLimit = Duration(seconds: 10);
 
+/// How long the server may take to begin to hand out a piece that it still has to make.
+const pieceLimit = Duration(seconds: 30);
+
 /// How much has to wait to be shown, and for how long, before a video may take more of the line. What the line has shown
 /// to carry is taken over [shownSpan].
 const roomLimit = Duration(seconds: 15);

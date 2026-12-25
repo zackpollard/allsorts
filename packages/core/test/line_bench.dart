@@ -247,6 +247,9 @@ class _Relay implements PlaylistRelay {
   @override
   Future<String?> readFrom(Uri uri, int from) async => null;
 
+  @override
+  Future<PieceAhead> fetch(Uri uri) => throw const PlayerException('Nobody asks for one');
+
   static Uri nameOf(int bitrate) => Uri.parse('http://here/$bitrate.m3u8');
 
   @override

@@ -81,6 +81,9 @@ class FakeRelay implements PlaylistRelay {
   }
 
   @override
+  Future<PieceAhead> fetch(Uri uri) => throw const PlayerException('Nobody asks for one');
+
+  @override
   Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read) async =>
       throw UnsupportedError('Not for a video that is still being made');
 

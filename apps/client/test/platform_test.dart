@@ -222,6 +222,119 @@ void main() {
       await expectLater(sut.getSize(base.resolve('/part.ts')), throwsA(isA<PlayerException>()));
     });
 
+    group('a piece that is fetched beforehand', () {
+      late HttpServer pieces;
+      late Uri piece;
+      late Future<void> Function(HttpResponse response) answer;
+      var asked = 0;
+      setUp(() async {
+        asked = 0;
+        pieces = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        piece = Uri.http('${pieces.address.address}:${pieces.port}', '/hls1/main/21.ts');
+        pieces.listen((request) async {
+          asked++;
+          request.response.headers.contentType = ContentType('video', 'mp2t');
+          await answer(request.response).onError<IOException>((_, _) {});
+        });
+      });
+      tearDown(() => pieces.close(force: true));
+
+      Future<void> send(HttpResponse response) async {
+        response
+          ..contentLength = 6
+          ..write('123456');
+        await response.close();
+      }
+
+      test('is handed out as often as somebody asks, and fetched once', () async {
+        answer = send;
+        final sut = await LoopbackRelay().fetch(piece);
+        await sut.whole;
+
+        final response = await get(sut.address);
+        expect((response.headers.contentType?.subType, response.contentLength), ('mp2t', 6));
+        expect(await utf8.decodeStream(response), '123456');
+        expect(await utf8.decodeStream(await get(sut.address)), '123456');
+        expect((sut.address.host, sut.address.path.split('.').last, sut.received, asked), ('127.0.0.1', 'ts', 6, 1));
+      });
+
+      test('comes on while the rest of it is still on its way', () async {
+        final rest = Completer<void>();
+        answer = (response) async {
+          response
+            ..bufferOutput = false
+            ..contentLength = 6
+            ..write('123');
+          await response.flush();
+          await rest.future;
+          response.write('456');
+          await response.close();
+        };
+        final sut = await LoopbackRelay().fetch(piece);
+        final read = <String>[];
+        final done = Completer<void>();
+        (await get(sut.address)).transform(utf8.decoder).listen((text) {
+          read.add(text);
+          rest.isCompleted ? null : rest.complete();
+        }, onDone: done.complete);
+        await done.future;
+
+        expect(read, ['123', '456']);
+      });
+
+      test('comes from the server again once it was dropped, also for somebody who reads it by then', () async {
+        final rest = Completer<void>();
+        answer = (response) async {
+          response
+            ..bufferOutput = false
+            ..contentLength = 6
+            ..write('123');
+          await response.flush();
+          await rest.future;
+          response.write('456');
+          await response.close();
+        };
+        final relay = LoopbackRelay();
+        final sut = await relay.fetch(piece);
+        final reading = (await get(sut.address)).transform(utf8.decoder).join();
+
+        sut.drop();
+        rest.complete();
+
+        expect(await reading, '123456');
+        expect(await utf8.decodeStream(await get(sut.address)), '123456');
+        expect(asked, 2);
+        await relay.offer(() async => 'a list without it');
+        expect((await get(sut.address)).statusCode, HttpStatus.notFound);
+      });
+
+      test('that broke off is fetched once more, and never taken for a whole one', () async {
+        answer = (response) async {
+          final socket = await response.detachSocket(writeHeaders: false);
+          socket.write('HTTP/1.1 200 OK\r\ncontent-length: 6\r\n\r\n123');
+          await socket.flush();
+          socket.destroy();
+        };
+        final sut = await LoopbackRelay().fetch(piece);
+        await expectLater(sut.whole, throwsA(isA<PlayerException>()));
+
+        await expectLater(get(sut.address).then(utf8.decodeStream), throwsA(isA<HttpException>()));
+        answer = send;
+        expect(await utf8.decodeStream(await get(sut.address)), '123456');
+      });
+
+      test('that the server does not have is not there', () async {
+        answer = (response) async {
+          response.statusCode = HttpStatus.notFound;
+          await response.close();
+        };
+        final sut = await LoopbackRelay().fetch(piece);
+
+        await expectLater(sut.whole, throwsA(isA<PlayerException>()));
+        expect((await get(sut.address)).statusCode, HttpStatus.badGateway);
+      });
+    });
+
     test('answers with the newest list only, written anew each time', () async {
       final sut = LoopbackRelay();
       final old = await sut.offer(() async => 'old');

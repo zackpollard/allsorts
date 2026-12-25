@@ -208,6 +208,21 @@ class PlayerTurns {
   }
 }
 
+/// A piece of a video that this device fetches before the player asks for it.
+abstract interface class PieceAhead {
+  /// Where the player finds it on this device: what has come of it at once, and the rest as it comes.
+  Uri get address;
+
+  /// How many bytes have come.
+  int get received;
+
+  /// Completes once all of it has come. Throws [PlayerException].
+  Future<void> get whole;
+
+  /// Gives back the room that it takes. Whoever asks for it after that gets it from the server.
+  void drop();
+}
+
 /// Reads the server's lists of video pieces, and offers the player a list of our own.
 abstract interface class PlaylistRelay {
   /// Throws [PlayerException], also when it takes longer than [limit]: a server that still makes the first pieces only
@@ -221,6 +236,9 @@ abstract interface class PlaylistRelay {
   /// How many bytes there are at an address, without fetching them. Null when the server does not say.
   /// Throws [PlayerException].
   Future<int?> getSize(Uri uri);
+
+  /// Begins to fetch a piece that the player will want soon. Throws [PlayerException].
+  Future<PieceAhead> fetch(Uri uri);
 
   /// An address on this device that answers with [list], until the next offer.
   Future<Uri> offer(Future<String> Function() list);

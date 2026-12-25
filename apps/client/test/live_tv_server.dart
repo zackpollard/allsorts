@@ -98,6 +98,9 @@ class FakeRelay implements PlaylistRelay {
   Future<Uri> offer(Future<String> Function() list) async => Uri.parse('http://127.0.0.1/list.m3u8');
 
   @override
+  Future<PieceAhead> fetch(Uri uri) => throw const PlayerException('Nobody asks for one');
+
+  @override
   Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read) =>
       offer(() async => (await read(bitrates.first))!);
 }
