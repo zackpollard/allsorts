@@ -130,7 +130,7 @@ class PretendedJellyfinPage extends PretendedPlayer {
     super.now,
     Duration? wakes = const Duration(milliseconds: 15),
     this.deaf = 0,
-    this.isSlow = false,
+    this.takes = _takesUsual,
     this.stopsAtOnce = false,
   }) : _open = open,
        super('Jellyfin') {
@@ -144,7 +144,6 @@ class PretendedJellyfinPage extends PretendedPlayer {
   }
 
   static const _loadTime = Duration(milliseconds: 600);
-  static const _bufferTime = Duration(milliseconds: 900);
   static const _pause = Duration(milliseconds: 50);
   static const _turn = Duration(milliseconds: 350);
   static const _beat = Duration(milliseconds: 250);
@@ -161,8 +160,10 @@ class PretendedJellyfinPage extends PretendedPlayer {
   /// Before that it hears nothing at all.
   bool _isAwake = false;
 
-  /// Nothing comes of any film, because the server is too slow for that.
-  bool isSlow;
+  /// How long the server takes until the first of a film comes, for the most that the page may get in bits per second.
+  Duration Function(int? bitrate) takes;
+
+  static Duration _takesUsual(int? _) => const Duration(milliseconds: 900);
 
   /// Films end right after they began.
   bool stopsAtOnce;
@@ -186,6 +187,9 @@ class PretendedJellyfinPage extends PretendedPlayer {
   bool _isOver = false;
 
   bool get isOn => state != 'IDLE' || isLoading;
+
+  /// "Ready to cast" lies over the film, for as long as it plays.
+  bool isCovered = false;
 
   /// Of the title that is on.
   String? get itemId => isOn ? _item!['Id'] as String? : null;
@@ -294,9 +298,11 @@ class PretendedJellyfinPage extends PretendedPlayer {
         break;
       case 'Stop':
         await _stop('CANCELLED');
-      case 'Identify':
+      case 'Identify' when state == 'PLAYING' || state == 'PAUSED':
         // These are the words for the end, and yet it plays on.
         _tell('playbackstop');
+      case 'Identify':
+        isCovered = isLoading;
       case 'SetAudioStreamIndex' || 'SetSubtitleStreamIndex':
         // The server says no to the broken numbers that it sends, and it goes on as before.
         break;
@@ -353,19 +359,16 @@ class PretendedJellyfinPage extends PretendedPlayer {
     };
     set('IDLE', place: 0);
     isLoading = true;
+    isCovered = false;
     say(mediaNamespace, describe(1798147172869));
     _tell('playbackprogress');
-    if (isSlow) {
-      await _wait(_patience);
-      if (run == session && isLoading) {
-        await _stop('ERROR');
-      }
-      return;
-    }
-
-    await _wait(_bufferTime);
+    final time = takes(_bitrate);
+    await _wait(time < _patience ? time : _patience);
     if (run != session || !isLoading) {
       return;
+    }
+    if (time >= _patience) {
+      return _stop('ERROR');
     }
 
     change('BUFFERING', place: 0);

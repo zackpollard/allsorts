@@ -133,6 +133,9 @@ class CastLink implements RemoteLink {
 
   /// The line is cut for now. What is said waits, so nothing is said twice meanwhile.
   bool _isAway = false;
+
+  /// Whether the page is still to hear us on this line. It says how it is only to whoever spoke last.
+  bool _isUnheard = false;
   bool _isLost = false;
   Future<void>? _left;
 
@@ -286,6 +289,7 @@ class CastLink implements RemoteLink {
     }
 
     if (_isMoving) {
+      _isUnheard ? _ask(CastCommand.identify).ignore() : null;
       film
         ..since = null
         ..hasMoved = film.hasMoved || ((_playing.place ?? film.from) - film.from).abs() >= castMoved;
@@ -377,7 +381,7 @@ class CastLink implements RemoteLink {
       case CastChange.back:
         _isAway = false;
         _onStep(_film?.since == null ? CastStep.ready : CastStep.starting);
-        unawaited(look().onError<CastException>((error, _) => _logger.debug('Could not look at the page: $error')));
+        greet().onError<CastException>((error, _) => _logger.debug('Could not look at the page: $error')).ignore();
       case CastChange.cleared:
         _onCleared();
       case CastChange.lost:
@@ -400,16 +404,13 @@ class CastLink implements RemoteLink {
   }
 
   /// Asks what is on. Changes nothing there.
-  Future<void> look() async {
-    if (!stage.hasPage) {
-      return;
-    }
+  Future<void> look() async => stage.hasPage ? await stage.askPlayer({'type': 'GET_STATUS'}) : null;
 
-    await stage.askPlayer({'type': 'GET_STATUS'});
-    if (_film != null) {
-      // From now on the page tells us, and not whoever asked last.
-      await _ask(CastCommand.identify);
-    }
+  /// From now on the page tells us, and not whoever spoke with it before. It hears that from us once its film moves:
+  /// over one that does not, it would lay what it shows with nothing on.
+  Future<void> greet() {
+    _isUnheard = true;
+    return look();
   }
 
   /// Puts the page there if it is not. Nothing is told by one that was, so it is asked.
@@ -699,8 +700,10 @@ class CastLink implements RemoteLink {
     );
   }
 
-  Future<void> _ask(CastCommand command, [Json options = const {}]) =>
-      stage.tell(jellyfinNamespace, sender.write(command, options));
+  Future<void> _ask(CastCommand command, [Json options = const {}]) {
+    _isUnheard = false;
+    return stage.tell(jellyfinNamespace, sender.write(command, options));
+  }
 
   Future<void> _refuse(CastTrouble trouble, String reason) {
     _onTrouble(trouble);

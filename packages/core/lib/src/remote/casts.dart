@@ -322,7 +322,7 @@ class Casts {
     _letIn = cast;
     // It may have another address by now.
     await _keep(cast, items);
-    await link.look();
+    await link.greet();
     return true;
   }
 

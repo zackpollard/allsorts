@@ -98,7 +98,7 @@ void main() {
     });
 
     check('that the server converts too slowly is said to be late, and then given up', (ctx) async {
-      ctx.newPage = () => ctx.makePage(isSlow: true);
+      ctx.newPage = () => ctx.makePage(takes: (_) => minute);
       await ctx.cast();
       await ctx.play(['e1'], from: minute * 5, wait: second * 24);
       expect(ctx.last!.step, CastStep.starting);
@@ -449,6 +449,22 @@ void main() {
       expect(ctx.device.lines, 1);
       await ctx.time.pass(minute);
       expect(ctx.remote.item!.id, 'b');
+    });
+
+    check('while a film is on its way leaves that in sight', (ctx) async {
+      ctx.newPage = () => ctx.makePage(takes: (_) => second * 8);
+      await ctx.cast();
+      await ctx.play(['a'], wait: second * 2);
+      ctx.device.cutLines();
+      await ctx.time.pass(second * 5);
+      expect(ctx.last!.step, CastStep.starting);
+      expect(ctx.told, ['PlayNow']);
+
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.told, ['PlayNow', 'Identify']);
+      expect(ctx.page.isCovered, isFalse);
+      expect(ctx.remote.isPlaying, isTrue);
     });
 
     check('keeps what is asked for meanwhile', (ctx) async {

@@ -100,7 +100,7 @@ void main() {
         PageServer(address: address, token: token, name: name, transport: transport),
     speed: _speed,
     wakes: wakes,
-    isSlow: isSlow,
+    takes: (_) => Duration(milliseconds: isSlow ? 60000 : 900),
   );
 
   Future<void> startServer(List<Json> titles, {String address = '127.0.0.1'}) async {

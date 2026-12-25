@@ -218,16 +218,18 @@ class CastContext {
   PretendedJellyfinPage makePage({
     Duration? wakes = const Duration(milliseconds: 15),
     int deaf = 0,
-    bool isSlow = false,
+    Duration Function(int? bitrate)? takes,
     bool stopsAtOnce = false,
-  }) => PretendedJellyfinPage(
-    open: ({required address, required token, required name}) => _Shelf(this, address: address, token: token),
-    now: time.now,
-    wakes: wakes,
-    deaf: deaf,
-    isSlow: isSlow,
-    stopsAtOnce: stopsAtOnce,
-  );
+  }) {
+    final page = PretendedJellyfinPage(
+      open: ({required address, required token, required name}) => _Shelf(this, address: address, token: token),
+      now: time.now,
+      wakes: wakes,
+      deaf: deaf,
+      stopsAtOnce: stopsAtOnce,
+    );
+    return page..takes = takes ?? page.takes;
+  }
 
   /// The app begins anew, with what it has kept. Nothing on the devices changes.
   void restart({String address = 'http://server', String? token = 't1'}) {
