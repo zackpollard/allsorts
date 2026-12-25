@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'outside.dart';
 
@@ -28,9 +29,13 @@ class _Window {
     bool canAsk4k = false,
     int zoom = DisplayZoom.usual,
     Size? screen,
+    Size? phone,
   }) async {
     final ctx = TestContext(tester, const {});
-    await ctx.start(window: screen);
+    await ctx.start(window: screen, phone: phone);
+    if (phone != null) {
+      ctx.services.hands!.useFinger();
+    }
     ctx.services.zoomOf(ctx.session).value = zoom;
     final answer = chooseSeasons(
       tester.element(find.byType(HomeShell)),
@@ -319,6 +324,78 @@ void main() {
       expect(await window.finish(), isNull);
     });
   }
+
+  group('on a phone', () {
+    const phone = Size(390, 844);
+
+    Future<void> tap(_Window window, String text) async {
+      await window.ctx.fingers.tap(window.ctx.tester.getCenter(find.text(text)));
+      await window.ctx.settle();
+    }
+
+    testWidgets('is a sheet with its button in sight, that asks for what is ticked', (tester) async {
+      final window = await _Window.open(tester, count: 14, phone: phone, allowance: const Allowance(limit: 9));
+      expect(find.text('Choose at least one season').hitTestable(), findsOneWidget);
+      expectTargets(tester);
+
+      await tap(window, 'Choose at least one season');
+      await tap(window, 'Season 2');
+      await tap(window, 'Season 1');
+      await tap(window, 'Season 2');
+      expect(window.isTicked('Season 1'), isTrue);
+      expect(window.isTicked('Season 2'), isFalse);
+      await tap(window, 'Request');
+
+      expect(await window.finish(), '1');
+    });
+
+    testWidgets('says why a season cannot be had', (tester) async {
+      final window = await _Window.open(tester, phone: phone, standings: const {2: Standing.partlyThere});
+
+      await tap(window, 'Season 2');
+
+      expect(find.text("Season 2 is partly there. Single episodes can't be requested."), findsOneWidget);
+      expect(window.isTicked('Season 2'), isNull);
+      await window.ctx.back();
+      expect(await window.finish(), isNull);
+    });
+
+    testWidgets('has no button where nothing is left to ask for', (tester) async {
+      final window = await _Window.open(tester, count: 1, phone: phone, standings: const {1: Standing.there});
+
+      expect(find.text('Those seasons are already there or requested'), findsOneWidget);
+      expect(find.text('Choose at least one season'), findsNothing);
+      expect(find.text('All that are missing'), findsNothing);
+      await window.ctx.back();
+      expect(await window.finish(), isNull);
+    });
+
+    testWidgets('goes with the keys from the seasons to 4K and to the button', (tester) async {
+      final window = await _Window.open(tester, count: 2, phone: phone, canAsk4k: true, ticked: const [1]);
+
+      await window.ctx.press([select]);
+      expect(window.isTicked('In 4K'), isTrue);
+      // Up to the list, all the way down in it, and on past 4K.
+      await window.ctx.press([up, down, select, down, down, down]);
+      expect(window.isTicked('Season 1'), isFalse);
+      await window.ctx.press([up, up, up, select, down, down, down]);
+      expect(window.ctx.isHighlighted('Request'), isTrue);
+      await window.ctx.press([select]);
+
+      expect(await window.finish(), '1 in 4K');
+    });
+
+    testWidgets('fits with the largest texts', (tester) async {
+      final window = await _Window.open(tester, count: 12, phone: const Size(360, 640), canAsk4k: true, ticked: [1]);
+      setDevice(tester, textScale: 2);
+      await window.ctx.settle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Request').hitTestable(), findsOneWidget);
+      await window.ctx.back();
+      expect(await window.finish(), isNull);
+    });
+  });
 
   testWidgets('fits on the screen at the largest level', (tester) async {
     final window = await _Window.open(

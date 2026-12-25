@@ -4,16 +4,20 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../components/button_tiles.dart';
 import '../../components/option_menu.dart';
+import '../../components/panel.dart';
 import '../../components/pressable.dart';
+import '../../components/question.dart';
 import '../../components/request_mark.dart';
 import '../../components/room.dart';
+import '../../components/room_text.dart';
 import '../../components/row_list.dart';
 import '../../components/way_back.dart';
-import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
@@ -33,20 +37,9 @@ Future<SeasonAnswer?> chooseSeasons(
   required Allowance allowance,
   required List<int> ticked,
   required bool canAsk4k,
-}) => Navigator.of(context).push<SeasonAnswer>(
-  PageRouteBuilder(
-    opaque: false,
-    transitionDuration: routeDuration,
-    transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
-    pageBuilder: (_, _, _) => ColoredBox(
-      color: Palette.scrim,
-      child: Beside(
-        child: Center(
-          child: _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, canAsk4k: canAsk4k),
-        ),
-      ),
-    ),
-  ),
+}) => showOver(
+  context,
+  (_) => _SeasonChoice(title: title, me: me, allowance: allowance, ticked: ticked, canAsk4k: canAsk4k),
 );
 
 enum _Answer { request, in4k, cancel }
@@ -121,11 +114,15 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
 
   bool get _isFull => !widget.allowance.allows(_ticked.length + 1);
 
+  /// On a sheet the button is there for as long as there is something to ask for, and there are other ways out of it.
   List<_Answer> get _answers => [
-    if (_ticked.isNotEmpty) _Answer.request,
+    if (_ticked.isNotEmpty && !_isSheet) _Answer.request,
     if (widget.canAsk4k) _Answer.in4k,
-    _Answer.cancel,
+    if (!_isSheet) _Answer.cancel else if (_open.isNotEmpty) _Answer.request,
   ];
+
+  /// One that is low as well has no room for all of that below each other.
+  bool get _isSheet => Room.of(context).isNarrow && !_isLow;
 
   @override
   void initState() {
@@ -191,6 +188,8 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
 
   void _choose(_Answer answer) {
     switch (answer) {
+      case _Answer.request when _ticked.isEmpty:
+        break;
       case _Answer.request:
         Navigator.of(context).pop((seasons: [..._ticked]..sort(), is4k: _is4k));
       case _Answer.cancel:
@@ -207,11 +206,12 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
 
   /// Between the list and the answers.
   bool _onPress(RemotePress press) {
+    final (toAnswers, toList) = _isSheet ? (RemoteKey.down, RemoteKey.up) : (RemoteKey.right, RemoteKey.left);
     switch (press.key) {
-      case RemoteKey.right when _list.hasFocus:
+      case final key when key == toAnswers && _list.hasFocus && _answers.isNotEmpty:
         setState(() => _answer = 0);
         _side.requestFocus();
-      case RemoteKey.left when _side.hasFocus:
+      case final key when key == toList && _side.hasFocus:
         _list.requestFocus();
       case _:
         return false;
@@ -252,48 +252,147 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
   Widget build(BuildContext context) => RemoteArea(
     canFocus: false,
     onPress: _onPress,
-    child: Container(
-      margin: EdgeInsets.symmetric(horizontal: _margin),
-      width: _width,
-      height: _heightWithin(MediaQuery.sizeOf(context).height - 2 * _margin),
-      padding: EdgeInsets.fromLTRB(_margin, _margin, _margin, 0),
-      decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 18,
-        children: [
-          if (!_isLow)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: _inset),
-              child: Text(t('request_which_seasons'), style: TextStyles.title),
-            ),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: _margin,
-              children: [
-                Expanded(
-                  child: RowList(
-                    count: _seasons.length + 1,
-                    index: _line,
-                    extent: _rowHeight,
-                    top: 0,
-                    focusNode: _list,
-                    isAutofocused: !_isAnswering,
-                    onMove: (line) => setState(() {
-                      _line = line;
-                      _reason = null;
-                    }),
-                    onSelect: _toggle,
-                    builder: _row,
-                  ),
-                ),
-                SizedBox(width: _sideWidth, child: _buildSide()),
-              ],
+    child: _isSheet
+        ? Panel(title: t('request_which_seasons'), foot: _buildFoot(), child: _buildOptions())
+        : FadeTransition(
+            opacity: ModalRoute.of(context)!.animation!,
+            child: ColoredBox(
+              color: Palette.scrim,
+              child: Beside(child: Center(child: _buildWindow())),
             ),
           ),
-        ],
+  );
+
+  Widget _buildOptions() => OptionList(
+    focusNode: _list,
+    isAutofocused: !_isAnswering,
+    options: [
+      if (_missing.isNotEmpty)
+        Option(
+          value: 0,
+          label: t('all_missing'),
+          detail: formatNumber(_missing.length),
+          icon: _tickIcon(isTicked: _isAllTicked),
+        ),
+      for (final (index, season) in _seasons.indexed)
+        if (_open.contains(season.indexNumber))
+          Option(
+            value: index + 1,
+            label: season.name ?? '',
+            detail: _describe(season),
+            icon: _tickIcon(isTicked: _ticked.contains(season.indexNumber)),
+          )
+        else
+          _barredOption(index + 1, season),
+    ],
+    onSelect: (option) => _toggle(option.value),
+  );
+
+  Option<int> _barredOption(int line, BaseItemDto season) {
+    final standing = _standingOf(season);
+    return Option(
+      value: line,
+      label: season.name ?? '',
+      detail: describeSeason(standing),
+      picture: switch (signOf(standing)) {
+        (:final icon, :final color) => Icon(icon, size: OptionRow.iconSize, color: color),
+        null => null,
+      },
+    );
+  }
+
+  /// What is chosen, and the one thing to do with it.
+  Widget _buildFoot() => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final text in [
+        [
+          if (_ticked.isNotEmpty) ...[plural('season_count', _ticked.length), plural('episode_count', _episodes)],
+          if (_ticked.isEmpty && _open.isEmpty) t('request_error_no_seasons'),
+          ?_left,
+        ].join(' · '),
+        if (_ticked.isNotEmpty || _reason != null) ?_note,
+      ])
+        if (text.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Text(text, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+          ),
+      RemoteArea(
+        focusNode: _side,
+        isAutofocused: _isAnswering,
+        onPress: _onSidePress,
+        onFocusChange: (hasFocus) => setState(() => _isOnSide = hasFocus),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (index, answer) in _answers.indexed)
+              Pressable(
+                onPress: () => _choose(answer),
+                child: answer == _Answer.request
+                    ? BroadButton(
+                        label: t(_ticked.isEmpty ? 'request_choose_one' : 'request'),
+                        isFocused: _isOnSide && index == _answer || _ticked.isNotEmpty && Hands.areFingers(context),
+                      )
+                    : _buildAnswer(index, answer),
+              ),
+          ],
+        ),
       ),
+    ],
+  );
+
+  Widget _buildAnswer(int index, _Answer answer) => SizedBox(
+    height: _answerHeight * RoomText.growthOf(context),
+    child: OptionRow(
+      option: Option(value: answer, label: _describeAnswer(answer), icon: _iconOf(answer)),
+      isFocused: _isOnSide && index == _answer,
+      isSelected: false,
+    ),
+  );
+
+  Widget _buildWindow() => Container(
+    margin: EdgeInsets.symmetric(horizontal: _margin),
+    width: _width,
+    height: _heightWithin(MediaQuery.sizeOf(context).height - 2 * _margin),
+    padding: EdgeInsets.fromLTRB(_margin, _margin, _margin, 0),
+    decoration: BoxDecoration(color: Palette.surface, borderRadius: BorderRadius.circular(16)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 18,
+      children: [
+        if (!_isLow)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _inset),
+            child: Text(t('request_which_seasons'), style: TextStyles.title),
+          ),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _margin,
+            children: [
+              Expanded(
+                child: RowList(
+                  count: _seasons.length + 1,
+                  index: _line,
+                  extent: _rowHeight,
+                  top: 0,
+                  focusNode: _list,
+                  isAutofocused: !_isAnswering,
+                  onMove: (line) => setState(() {
+                    _line = line;
+                    _reason = null;
+                  }),
+                  onSelect: _toggle,
+                  builder: _row,
+                ),
+              ),
+              SizedBox(width: _sideWidth, child: _buildSide()),
+            ],
+          ),
+        ),
+      ],
     ),
   );
 
@@ -330,80 +429,81 @@ class _SeasonChoiceState extends State<_SeasonChoice> {
     _ => plural('episode_count', season.childCount ?? 0),
   };
 
+  /// In all that are ticked.
+  int get _episodes => _seasons
+      .where((season) => _ticked.contains(season.indexNumber))
+      .fold(0, (sum, season) => sum + (season.childCount ?? 0));
+
+  String? get _left => describeAllowance(widget.allowance, isSeries: true);
+
+  /// Why something cannot be ticked, or what will happen.
+  String? get _note {
+    if (_reason ?? (_isFull && _ticked.length < _open.length ? t('request_season_limit') : null)
+        case final String reason) {
+      return reason;
+    }
+
+    return widget.me.isApprovedAtOnce(OutsideKind.series, is4k: _is4k) ? t('request_right_away') : null;
+  }
+
   /// What will happen, and the answers below it.
-  Widget _buildSide() {
-    final chosen = _seasons.where((season) => _ticked.contains(season.indexNumber));
-    final episodes = chosen.fold(0, (sum, season) => sum + (season.childCount ?? 0));
-    final isAtOnce = widget.me.isApprovedAtOnce(OutsideKind.series, is4k: _is4k);
-    final note =
-        _reason ??
-        (_isFull && _ticked.length < _open.length ? t('request_season_limit') : null) ??
-        (isAtOnce ? t('request_right_away') : null);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: _inset, vertical: _isLow ? 6 : 12),
-            child: FittedBox(
-              alignment: AlignmentDirectional.topStart,
-              fit: BoxFit.scaleDown,
-              child: SizedBox(
-                width: _sideWidth - 2 * _inset,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
-                  children: [
-                    if (_ticked.isEmpty)
-                      Text(
-                        t(_open.isEmpty ? 'request_error_no_seasons' : 'request_choose_one'),
-                        style: TextStyles.heading,
-                      )
-                    else ...[
-                      Text(plural('season_count', _ticked.length), style: TextStyles.heading),
-                      Text(plural('episode_count', episodes), style: TextStyles.body),
-                    ],
-                    if (describeAllowance(widget.allowance, isSeries: true) case final String left)
-                      Text(left, style: TextStyles.body.copyWith(color: Palette.textMuted)),
-                    if (note != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(note, style: TextStyles.body, maxLines: 4, overflow: TextOverflow.ellipsis),
-                      ),
+  Widget _buildSide() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: _inset, vertical: _isLow ? 6 : 12),
+          child: FittedBox(
+            alignment: AlignmentDirectional.topStart,
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: _sideWidth - 2 * _inset,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  if (_ticked.isEmpty)
+                    Text(
+                      t(_open.isEmpty ? 'request_error_no_seasons' : 'request_choose_one'),
+                      style: TextStyles.heading,
+                    )
+                  else ...[
+                    Text(plural('season_count', _ticked.length), style: TextStyles.heading),
+                    Text(plural('episode_count', _episodes), style: TextStyles.body),
                   ],
-                ),
+                  if (_left case final String left)
+                    Text(left, style: TextStyles.body.copyWith(color: Palette.textMuted)),
+                  if (_note case final String note)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(note, style: TextStyles.body, maxLines: 4, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
               ),
             ),
           ),
         ),
-        RemoteArea(
-          focusNode: _side,
-          isAutofocused: _isAnswering,
-          onPress: _onSidePress,
-          onFocusChange: (hasFocus) => setState(() => _isOnSide = hasFocus),
-          child: Column(
-            children: [
-              for (final (index, answer) in _answers.indexed)
-                Pressable(
-                  onHighlight: ({required isPointed}) =>
-                      isPointed && index != _answer ? setState(() => _answer = index) : null,
-                  onPress: () => _choose(answer),
-                  child: SizedBox(
-                    height: _answerHeight,
-                    child: OptionRow(
-                      option: Option(value: answer, label: _describeAnswer(answer), icon: _iconOf(answer)),
-                      isFocused: _isOnSide && index == _answer,
-                      isSelected: false,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+      ),
+      RemoteArea(
+        focusNode: _side,
+        isAutofocused: _isAnswering,
+        onPress: _onSidePress,
+        onFocusChange: (hasFocus) => setState(() => _isOnSide = hasFocus),
+        child: Column(
+          children: [
+            for (final (index, answer) in _answers.indexed)
+              Pressable(
+                onHighlight: ({required isPointed}) =>
+                    isPointed && index != _answer ? setState(() => _answer = index) : null,
+                onPress: () => _choose(answer),
+                child: _buildAnswer(index, answer),
+              ),
+          ],
         ),
-        SizedBox(height: _margin),
-      ],
-    );
-  }
+      ),
+      SizedBox(height: _margin),
+    ],
+  );
 
   IconData _iconOf(_Answer answer) => switch (answer) {
     _Answer.request => AppIcons.add,
