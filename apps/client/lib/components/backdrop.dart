@@ -25,21 +25,26 @@ const _pictureWidth = 1000.0;
 
 /// The picture behind a screen, for those who want one. Waits until the highlight rests before changing.
 class Backdrop extends StatelessWidget {
-  const Backdrop({super.key, required this.artwork});
+  const Backdrop({super.key, required this.artwork, this.isAtOnce = false});
 
   final Artwork? artwork;
+
+  /// Whether it is about no highlight that could move on, so that there is nothing to wait for.
+  final bool isAtOnce;
 
   @override
   Widget build(BuildContext context) => Observe(
     SessionScope.of(context).preferences.hasBackdrops,
-    builder: (context, isShown) => isShown ? _Picture(artwork: artwork) : const ColoredBox(color: Palette.background),
+    builder: (context, isShown) =>
+        isShown ? _Picture(artwork: artwork, isAtOnce: isAtOnce) : const ColoredBox(color: Palette.background),
   );
 }
 
 class _Picture extends StatefulWidget {
-  const _Picture({required this.artwork});
+  const _Picture({required this.artwork, required this.isAtOnce});
 
   final Artwork? artwork;
+  final bool isAtOnce;
 
   @override
   State<_Picture> createState() => _PictureState();
@@ -57,7 +62,7 @@ class _PictureState extends State<_Picture> {
     }
 
     _change?.cancel();
-    _change = Timer(backdropDelay, () => unawaited(_show(widget.artwork)));
+    _change = Timer(widget.isAtOnce ? Duration.zero : backdropDelay, () => unawaited(_show(widget.artwork)));
   }
 
   double get _width => switch (_narrowHeight) {

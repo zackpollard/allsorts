@@ -193,6 +193,34 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('asks for its large picture as soon as it is known, and a TV once its highlight rests', (tester) async {
+      Map<String, Object?> film(int number) => {
+        ...newFilm(number),
+        'BackdropImageTags': ['large'],
+        'ImageTags': {'Thumb': 'small'},
+      };
+      for (final (phone, number) in [(_phone, 1), (null, 2)]) {
+        final begun = Completer<Object?>();
+        final ctx = TestContext(tester, {'GET /UserItems/Resume': (ApiRequest _) => begun.future});
+        final pictures = ctx.servePictures();
+        await ctx.start(phone: phone);
+        bool isAsked() => pictures.requests.any((uri) => uri.path == '/Items/m$number/Images/Backdrop');
+
+        begun.complete(newPage([film(1), film(2)]));
+        if (phone == null) {
+          await ctx.settle();
+          await sendKey(tester, right);
+        }
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 20));
+
+        expect(isAsked(), phone != null);
+        await ctx.settle();
+        expect(isAsked(), isTrue);
+        await ctx.finish();
+      }
+    });
+
     testWidgets('is part of the list: a finger scrolls it away and pulls it down', (tester) async {
       final ctx = await open(
         tester,

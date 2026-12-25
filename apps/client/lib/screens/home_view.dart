@@ -76,7 +76,7 @@ class _HomeViewState extends State<HomeView> {
         final page = Stack(
           fit: StackFit.expand,
           children: [
-            if (hasHead) Backdrop(artwork: shown?.item?.backdrop ?? shown?.item?.wide),
+            if (hasHead) Backdrop(artwork: shown?.item?.backdrop ?? shown?.item?.wide, isAtOnce: true),
             ShelvesView(
               shelves: _home.shelves,
               focusNode: widget.focusNode,
