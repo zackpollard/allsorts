@@ -6,6 +6,7 @@ import '../input/remote.dart';
 import '../theme.dart';
 import 'desk_text.dart';
 import 'pressable.dart';
+import 'room_text.dart';
 
 /// A box to type a line of text in at a desk, in place of the [TextInput] of a TV.
 class DeskField extends StatefulWidget {
@@ -19,8 +20,14 @@ class DeskField extends StatefulWidget {
     this.onDone,
     this.isAutofocused = true,
     this.isSecret = false,
+    this.keyboard = TextInputType.text,
+    this.isFollowed = false,
+    this.roomBelow = DeskText.roomAround,
     this.autofillHints = const [],
   });
+
+  /// See [heightIn].
+  static const _height = 58.0;
 
   /// Holds the text.
   final TextEditingController controller;
@@ -40,16 +47,25 @@ class DeskField extends StatefulWidget {
   /// Shows only how long the text is, until someone wants to see it.
   final bool isSecret;
 
+  /// See [DeskText.keyboard].
+  final TextInputType keyboard;
+
+  /// See [DeskText.isFollowed].
+  final bool isFollowed;
+
+  /// See [DeskText.roomBelow].
+  final double roomBelow;
+
   /// See [DeskText.autofillHints].
   final List<String> autofillHints;
+
+  static double heightIn(BuildContext context) => _height * RoomText.growthOf(context);
 
   @override
   State<DeskField> createState() => _DeskFieldState();
 }
 
 class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDetectorBuilderDelegate {
-  static const _height = 58.0;
-
   final _ownNode = FocusNode();
   final _eye = FocusNode();
   late final _mouse = TextSelectionGestureDetectorBuilder(delegate: this);
@@ -95,7 +111,7 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
     child: ListenableBuilder(
       listenable: _node,
       builder: (context, child) => Container(
-        height: _height,
+        height: DeskField.heightIn(context),
         decoration: BoxDecoration(
           color: Palette.surface,
           borderRadius: BorderRadius.circular(Sizes.radius),
@@ -127,8 +143,14 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
   Widget _hint() => ExcludeSemantics(
     child: ValueListenableBuilder(
       valueListenable: widget.controller,
-      builder: (context, value, _) =>
-          Text(value.text.isEmpty ? widget.hint : '', style: TextStyles.heading.copyWith(color: Palette.textMuted)),
+      builder: (context, value, _) => value.text.isEmpty && widget.hint.isNotEmpty
+          // Large texts do not go into the box otherwise.
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(widget.hint, style: TextStyles.heading.copyWith(color: Palette.textMuted)),
+            )
+          : const SizedBox.shrink(),
     ),
   );
 
@@ -142,6 +164,9 @@ class _DeskFieldState extends State<DeskField> implements TextSelectionGestureDe
     isAutofocused: widget.isAutofocused,
     isHidden: widget.isSecret && !_isRevealed,
     isPrivate: widget.isSecret,
+    keyboard: widget.keyboard,
+    isFollowed: widget.isFollowed,
+    roomBelow: widget.roomBelow,
     autofillHints: widget.autofillHints,
   );
 }

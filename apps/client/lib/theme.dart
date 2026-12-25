@@ -20,6 +20,9 @@ abstract final class Palette {
   /// The same for words, which are thin.
   static const recordingText = Color(0xFFFF7A7E);
 
+  /// What went wrong, in words.
+  static const problem = recordingText;
+
   /// Dark pixels rest on many TVs.
   static const black = Color(0xFF000000);
 

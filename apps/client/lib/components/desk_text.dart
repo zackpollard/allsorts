@@ -25,9 +25,15 @@ class DeskText extends StatefulWidget {
     this.isHidden = false,
     this.isPrivate = false,
     this.isUnseen = false,
+    this.keyboard = TextInputType.text,
+    this.isFollowed = false,
+    this.roomBelow = roomAround,
     this.formatters = const [],
     this.autofillHints = const [],
   });
+
+  /// How much of what is around it scrolls into sight along with it.
+  static const roomAround = 20.0;
 
   /// The one that someone types into now.
   static EditableTextState? get inUse =>
@@ -75,6 +81,15 @@ class DeskText extends StatefulWidget {
 
   /// Something else shows what is typed. The arrows then go straight past it.
   final bool isUnseen;
+
+  /// The keys that a device without a keyboard of its own shows, for what [isPrivate] is not.
+  final TextInputType keyboard;
+
+  /// Whether the next line to type in follows. Such a keyboard says so.
+  final bool isFollowed;
+
+  /// The same for what is below it, such as the button that leads on.
+  final double roomBelow;
   final List<TextInputFormatter> formatters;
 
   /// What a password manager can fill in, see [AutofillHints].
@@ -241,7 +256,7 @@ class _DeskTextState extends State<DeskText> {
     }
 
     // As for mail, a keyboard corrects nothing in the name of an account, and puts no space after what it suggests.
-    return widget.autofillHints.contains(AutofillHints.username) ? TextInputType.emailAddress : TextInputType.text;
+    return widget.autofillHints.contains(AutofillHints.username) ? TextInputType.emailAddress : widget.keyboard;
   }
 
   Widget _text(BuildContext context) => EditableText(
@@ -262,6 +277,8 @@ class _DeskTextState extends State<DeskText> {
     obscureText: widget.isHidden,
     // Otherwise the window of an input method shows in clear what is hidden here, and makes other letters of it.
     keyboardType: _keyboard,
+    textInputAction: widget.isFollowed ? TextInputAction.next : TextInputAction.done,
+    scrollPadding: EdgeInsets.all(DeskText.roomAround).copyWith(bottom: widget.roomBelow),
     autocorrect: false,
     // iOS would put other signs in their place, and then no name or address is right.
     smartQuotesType: SmartQuotesType.disabled,

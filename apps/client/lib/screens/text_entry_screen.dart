@@ -9,7 +9,7 @@ import '../theme.dart';
 import 'form_screen.dart';
 
 /// Asks for one line of text. Returns null when left with Back. The [shortcuts] are for the keyboard on the screen of a
-/// TV, see [TvKeyboard.shortcuts].
+/// TV, see [TvKeyboard.shortcuts], and [keyboard] says which one a phone shows.
 Future<String?> enterText(
   BuildContext context, {
   required String title,
@@ -17,12 +17,14 @@ Future<String?> enterText(
   String initial = '',
   bool isSecret = false,
   List<String> shortcuts = const [],
+  TextInputType keyboard = TextInputType.text,
 }) async {
   if (ServicesScope.of(context).platform.hasTextInput) {
     final line = FormLine(
       label: title,
       initial: initial,
       isSecret: isSecret,
+      keyboard: keyboard,
       autofillHints: [if (isSecret) AutofillHints.password],
     );
     return (await fillIn(context, title: title, detail: detail, lines: [line]))?.single;
