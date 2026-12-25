@@ -174,6 +174,29 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('says that the line may stay empty, because servers no longer tell who has no password', (
+      tester,
+    ) async {
+      final ctx = await _start(
+        tester,
+        answers: {
+          'GET /Users/Public': [
+            {..._amy, 'HasPassword': true},
+          ],
+        },
+      );
+      await ctx.tap('Home');
+      await ctx.tap('Amy');
+      expect(find.text('If you have one'), findsOneWidget);
+      await ctx.shoot('may_stay_empty');
+
+      await ctx.tap('Sign in');
+
+      expect(ctx.server.to('/Users/AuthenticateByName').single.body, {'Username': 'Amy', 'Pw': ''});
+      expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
     testWidgets('says so when nothing was typed', (tester) async {
       final ctx = await _start(tester);
       await ctx.tap('Home');

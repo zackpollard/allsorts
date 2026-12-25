@@ -362,7 +362,8 @@ class _SignInFormState extends State<_SignInForm> {
     if (widget.person == null) FormLine(label: t('username'), autofillHints: const [AutofillHints.username]),
     FormLine(
       label: t('password_label'),
-      hint: widget.person?.hasPassword ?? false ? '' : t('password_if_any'),
+      // Newer servers say of everybody that they have one.
+      hint: t('password_if_any'),
       isSecret: true,
       autofillHints: const [AutofillHints.password],
     ),
