@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -7,6 +6,7 @@ import '../constants.dart';
 import '../input/remote.dart';
 import '../input/tab_stops.dart';
 import 'face.dart';
+import 'lower_edge.dart';
 import 'pressable.dart';
 import 'room.dart';
 
@@ -23,7 +23,7 @@ class FaceGrid extends StatefulWidget {
     required this.onSelect,
     this.onHold,
     this.form,
-    this.initialIndex = 0,
+    this.initialIndex,
     this.isAutofocused = false,
   });
 
@@ -43,8 +43,8 @@ class FaceGrid extends StatefulWidget {
   /// Null where their number decides.
   final FaceForm? form;
 
-  /// Where the highlight starts.
-  final int initialIndex;
+  /// Where the highlight starts, in sight from the beginning. Without it that is the first one, and the page stays as it is.
+  final int? initialIndex;
   final bool isAutofocused;
 
   @override
@@ -58,10 +58,18 @@ class _FaceGridState extends State<FaceGrid> {
   /// So many can be larger than others.
   static const _few = 4;
 
-  late int _index = widget.initialIndex;
+  late int _index = widget.initialIndex ?? 0;
   late List<GlobalKey> _faces = _newFaces();
   int _perLine = 1;
   bool _hasFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialIndex != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _reveal(duration: Duration.zero) : null);
+    }
+  }
 
   @override
   void didUpdateWidget(FaceGrid old) {
@@ -108,19 +116,16 @@ class _FaceGridState extends State<FaceGrid> {
 
   void _highlight(int index) => setState(() => _index = index);
 
-  /// A small page may have some of them out of sight.
   void _goTo(int index) {
     _highlight(index);
-    final face = _faces[index].currentContext!;
-    if (Scrollable.maybeOf(face) == null) {
-      return;
-    }
+    _reveal();
+  }
 
-    for (final edge in [
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    ]) {
-      unawaited(Scrollable.ensureVisible(face, duration: scrollDuration, alignmentPolicy: edge));
+  /// A small page may have some of them out of sight, or below what stands at its foot.
+  void _reveal({Duration duration = scrollDuration}) {
+    if (_faces.elementAtOrNull(_index)?.currentContext?.findRenderObject() case final RenderBox face) {
+      final foot = EdgeInsets.only(bottom: LowerEdge.heightIn(context));
+      face.showOnScreen(rect: foot.inflateRect(Offset.zero & face.size), duration: duration);
     }
   }
 

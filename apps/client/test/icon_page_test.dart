@@ -1,6 +1,7 @@
 import 'package:client/app_icon.dart';
 import 'package:client/components/app_sign.dart';
 import 'package:client/components/focus_frame.dart';
+import 'package:client/components/lower_edge.dart';
 import 'package:client/icons.dart';
 import 'package:client/screens/settings/icon_page.dart';
 import 'package:flutter/rendering.dart';
@@ -151,15 +152,49 @@ void main() {
     });
   }
 
-  testWidgets('the keys reach every one in a window that is too low for all', (tester) async {
+  for (final (place, window, phone, textScale) in [
+    ('a low window', const Size(569, 320), null, 1.0),
+    ('the smallest window', const Size(320, 320), null, 1.0),
+    ('a small phone with texts twice as large', null, const Size(320, 640), 2.0),
+  ]) {
+    const edges = EdgeInsets.only(top: 24, bottom: 48);
+    Future<TestContext> open(WidgetTester tester, AppIcon icon) =>
+        _open(tester, icon: icon, window: window, phone: phone, edges: edges, textScale: textScale);
+
+    void expectInSight(WidgetTester tester, List<Finder> parts) {
+      final foot = phone == null ? 0.0 : edges.bottom + LowerEdge.fade;
+      final page = EdgeInsets.only(bottom: foot).deflateRect(tester.getRect(find.byType(IconPage)));
+      for (final part in parts) {
+        final rect = tester.getRect(part);
+        expect(page.expandToInclude(rect), page, reason: '$rect');
+      }
+    }
+
+    testWidgets('the page opens with the present one in sight in $place', (tester) async {
+      final ctx = await open(tester, AppIcon.bright);
+
+      expectInSight(tester, [find.byWidget(_findHighlighted()), find.byIcon(AppIcons.check), find.text('Bright')]);
+      await ctx.shoot('bright in $place');
+      await ctx.finish();
+    });
+
+    testWidgets('the keys bring the last one into sight in $place', (tester) async {
+      final ctx = await open(tester, AppIcon.sunset);
+
+      await ctx.press([down, down, down, right, right]);
+
+      expect(_findHighlighted().icon, AppIcon.bright);
+      expectInSight(tester, [find.byWidget(_findHighlighted()), find.text('Bright')]);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('the page opens at its start where the first one is the present one', (tester) async {
     final ctx = await _open(tester, window: const Size(320, 320));
+    final title = tester.getRect(find.text('App icon').last);
 
-    await ctx.press([down, down, down, right, right]);
-    await ctx.shoot('icons in the smallest window');
-
-    final page = tester.getRect(find.byType(IconPage));
-    final rect = tester.getRect(find.byWidget(_findHighlighted()));
-    expect(page.contains(rect.topLeft) && page.contains(rect.bottomRight), isTrue, reason: '$rect in $page');
+    expect(tester.getRect(find.byType(IconPage)).expandToInclude(title).top, 0);
+    expect(title.top, greaterThan(0));
     await ctx.finish();
   });
 }

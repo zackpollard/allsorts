@@ -92,6 +92,16 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('the last one of many people is in sight in a low window', (tester) async {
+    const window = Size(640, 360);
+    const names = ['Zed', 'Ann', 'Bea', 'Cal', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jan', 'Kim'];
+    final ctx = await _start(tester, [for (final name in names) _newAccount(name, name)], window: window);
+
+    expect(tester.getRect(find.text('Kim')).bottom, lessThanOrEqualTo(window.height));
+    await ctx.shoot('many people');
+    await ctx.finish();
+  });
+
   group('coming back to the TV', () {
     /// The app was out of sight for [away].
     Future<void> returnAfter(WidgetTester tester, TestContext ctx, Duration away) async {

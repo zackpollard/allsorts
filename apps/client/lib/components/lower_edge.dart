@@ -22,6 +22,12 @@ class LowerEdge extends StatefulWidget {
   /// How high above the places, or the buttons of the system, the page begins to go out.
   static const fade = 46.0;
 
+  /// How much of the foot of a page is not free for words.
+  static double heightIn(BuildContext context) => switch (WithinEdges.lowerOf(context)) {
+    0 => 0,
+    final lower => lower + fade,
+  };
+
   /// Such as a [PlayingStrip].
   final Widget? strip;
   final Widget child;

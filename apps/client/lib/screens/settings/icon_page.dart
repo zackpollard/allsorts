@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../../app.dart';
 import '../../app_icon.dart';
 import '../../components/app_sign.dart';
-import '../../components/edges.dart';
 import '../../components/face_grid.dart';
 import '../../components/focus_frame.dart';
 import '../../components/lower_edge.dart';
@@ -71,11 +70,7 @@ class IconPage extends StatelessWidget {
     return (size: max(size, _smallest), width: width, perLine: perLine);
   }
 
-  /// The last names stay clear of where the page goes out.
-  static double _lowerOf(BuildContext context) {
-    final lower = WithinEdges.lowerOf(context);
-    return lower == 0 ? 12 : lower + LowerEdge.fade;
-  }
+  static double _lowerOf(BuildContext context) => max(12, LowerEdge.heightIn(context));
 
   Future<void> _choose(BuildContext context, AppIcon icon) async {
     if (icon == choice.icon.value) {
@@ -110,7 +105,7 @@ class IconPage extends StatelessWidget {
                     ),
                     name: _IconFace.nameSizeIn(context),
                   ),
-                  initialIndex: present?.index ?? 0,
+                  initialIndex: present?.index,
                   isAutofocused: true,
                   onSelect: (index) => unawaited(_choose(context, AppIcon.values[index])),
                   builder: (index, {required size, required isFocused}) => _IconFace(
