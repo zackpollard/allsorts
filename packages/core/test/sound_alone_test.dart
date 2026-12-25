@@ -357,4 +357,16 @@ void main() {
       expect((ctx.playing, ctx.sut.hasFailed), ('e1', true));
     });
   });
+
+  test('a channel after the sound of a film comes as channels do', () async {
+    final ctx = _newContext();
+    ctx.server.answers['GET /Items/e2'] = _newTitle('e2', type: 'TvChannel', isGrowing: true);
+    await ctx.listen();
+
+    await ctx.sut.play(BaseItemDto(_newTitle('e2', type: 'TvChannel', isGrowing: true)));
+    await pumpEventQueue();
+
+    final body = ctx.server.to('/Items/e2/PlaybackInfo').single.body! as Map<String, Object?>;
+    expect(body['EnableDirectPlay'], isFalse);
+  });
 }

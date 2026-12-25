@@ -579,7 +579,7 @@ class Playback {
   bool _isBroadcast(BaseItemDto item) => item.type == BaseItemKind.tvChannel || item.type == BaseItemKind.recording;
 
   Delivery _firstDelivery(BaseItemDto? item, MediaSourceInfo? source) {
-    if (_isSoundAlone) {
+    if (item?.isSoundAlone ?? false) {
       // How the picture looks best is nobody's question then.
       return Delivery.original;
     }
