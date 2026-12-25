@@ -13,65 +13,85 @@ import '../scope.dart';
 import 'attempt.dart';
 import 'text_entry_screen.dart';
 
+/// Where someone wants to put something: a list that is there, or a new one with a name.
+typedef ChosenList = ({String? id, String name});
+
 /// Lets someone choose one of their playlists, or make a new one, and puts the item in it.
-Future<void> addToPlaylist(BuildContext context, BaseItemDto item) {
+Future<void> addToPlaylist(BuildContext context, BaseItemDto item) async {
   final playlists = SessionScope.of(context).playlists;
-  return _addTo(
-    context,
-    item,
-    title: t('add_to_playlist'),
-    newLabel: t('new_playlist'),
-    nameTitle: t('playlist_name'),
-    getAll: playlists.getEditable,
-    add: (id) => playlists.add(id, [item.id!]),
-    create: (name) => playlists.create(name, itemIds: [item.id!]),
-  );
+  final chosen = await choosePlaylist(context, without: {item.id});
+  if (chosen != null && context.mounted) {
+    await _addTo(context, item, chosen, add: playlists.add, create: playlists.create);
+  }
 }
 
-Future<void> addToCollection(BuildContext context, BaseItemDto item) {
+Future<void> addToCollection(BuildContext context, BaseItemDto item) async {
   final collections = SessionScope.of(context).collections;
-  return _addTo(
-    context,
-    item,
-    title: t('add_to_collection'),
-    newLabel: t('new_collection'),
-    nameTitle: t('collection_name'),
-    getAll: collections.getAll,
-    add: (id) => collections.add(id, [item.id!]),
-    create: (name) => collections.create(name, itemIds: [item.id!]),
-  );
+  final chosen = await chooseCollection(context, without: {item.id});
+  if (chosen != null && context.mounted) {
+    await _addTo(context, item, chosen, add: collections.add, create: collections.create);
+  }
 }
 
 Future<void> _addTo(
   BuildContext context,
-  BaseItemDto item, {
+  BaseItemDto item,
+  ChosenList list, {
+  required Future<void> Function(String id, List<String> itemIds) add,
+  required Future<void> Function(String name, {List<String> itemIds}) create,
+}) => attempt(
+  context,
+  () => switch (list.id) {
+    final String id => add(id, [item.id!]),
+    null => create(list.name, itemIds: [item.id!]),
+  },
+  done: t('added_to', {'name': list.name}),
+);
+
+/// One of the playlists that this person may add to, leaving out those that cannot go into themselves.
+Future<ChosenList?> choosePlaylist(BuildContext context, {required Set<String?> without}) => _chooseList(
+  context,
+  title: t('add_to_playlist'),
+  newLabel: t('new_playlist'),
+  nameTitle: t('playlist_name'),
+  without: without,
+  getAll: SessionScope.of(context).playlists.getEditable,
+);
+
+Future<ChosenList?> chooseCollection(BuildContext context, {required Set<String?> without}) => _chooseList(
+  context,
+  title: t('add_to_collection'),
+  newLabel: t('new_collection'),
+  nameTitle: t('collection_name'),
+  without: without,
+  getAll: SessionScope.of(context).collections.getAll,
+);
+
+Future<ChosenList?> _chooseList(
+  BuildContext context, {
   required String title,
   required String newLabel,
   required String nameTitle,
+  required Set<String?> without,
   required Future<List<BaseItemDto>> Function() getAll,
-  required Future<void> Function(String id) add,
-  required Future<void> Function(String name) create,
 }) async {
   final isNew = Option<BaseItemDto?>(value: null, label: newLabel, icon: AppIcons.add);
   final choice = await showOptions(
     context,
     title: title,
     options: [isNew],
-    update: _listAll(context, isNew, () async => (await getAll()).where((other) => other.id != item.id)),
+    update: _listAll(context, isNew, () async => (await getAll()).where((list) => !without.contains(list.id))),
   );
   if (choice == null || !context.mounted) {
-    return;
+    return null;
   }
 
   if (choice.value case final BaseItemDto chosen) {
-    await attempt(context, () => add(chosen.id!), done: t('added_to', {'name': chosen.name ?? ''}));
-    return;
+    return (id: chosen.id, name: chosen.name ?? '');
   }
 
   final name = (await enterText(context, title: nameTitle))?.trim();
-  if (name != null && name.isNotEmpty && context.mounted) {
-    await attempt(context, () => create(name), done: t('added_to', {'name': name}));
-  }
+  return name == null || name.isEmpty ? null : (id: null, name: name);
 }
 
 Future<List<Option<BaseItemDto?>>> _listAll(
