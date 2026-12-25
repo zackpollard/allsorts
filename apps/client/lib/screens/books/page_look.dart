@@ -3,6 +3,9 @@ import 'dart:math';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../components/edges.dart';
+import '../../components/room_text.dart';
+import '../../input/hands.dart';
 import '../../theme.dart';
 
 /// The page itself, the text on it, and what matters less.
@@ -17,10 +20,54 @@ PagePaints paintsOf(PageColours colours) => switch (colours) {
 
 /// How pages of text look: what someone likes, on a screen of this size.
 class PageLook {
+  /// Across the room, and in a window.
   PageLook(BookPreferences preferences, {required this.screen, required this.around})
     : fontSize = _fontSizes[preferences.textSize.value]!,
       columns = preferences.columns,
-      paints = paintsOf(preferences.colours.value);
+      paints = paintsOf(preferences.colours.value),
+      footer = _footer,
+      _margins = const EdgeInsets.fromLTRB(_side, _top, _side, _bottom);
+
+  /// In a hand. The usual size is as large as the device wants its texts, and [growth] is what of that no zoom can do. Nothing lies below
+  /// what the system has at the [edges].
+  PageLook.inHand(
+    BookPreferences preferences, {
+    required this.screen,
+    required this.around,
+    required EdgeInsets edges,
+    required double growth,
+  }) : fontSize = _handFontSizes[preferences.textSize.value]! * (_isSmall(screen) ? 1 : _largerPage) * growth,
+       columns = canHaveColumnsOn(screen) ? preferences.columns : 1,
+       paints = paintsOf(preferences.colours.value),
+       footer = max(_least, edges.bottom),
+       _margins = EdgeInsets.fromLTRB(
+         edges.left + (_isSmall(screen) ? _smallSide : _largeSide),
+         max(_least, edges.top) + _handGap,
+         edges.right + (_isSmall(screen) ? _smallSide : _largeSide),
+         max(_least, edges.bottom) + _handFooter,
+       );
+
+  /// For whatever shows a page.
+  factory PageLook.of(BuildContext context, BookPreferences preferences) {
+    final screen = MediaQuery.sizeOf(context);
+    final around = DefaultTextStyle.of(context).style;
+    if (!Hands.canTouch(context)) {
+      return PageLook(preferences, screen: screen, around: around);
+    }
+
+    return PageLook.inHand(
+      preferences,
+      screen: screen,
+      around: around,
+      edges: WithinEdges.of(context).resolve(Directionality.of(context)),
+      growth: RoomText.growthOf(context),
+    );
+  }
+
+  /// Whether two pages of text have room beside each other on something held in a hand.
+  static bool canHaveColumnsOn(Size screen) => screen.width >= _leastForColumns && screen.width > screen.height;
+
+  static bool _isSmall(Size screen) => screen.shortestSide < _smallBelow;
 
   static const _fontSizes = {
     TextSize.small: 20.0,
@@ -29,6 +76,28 @@ class PageLook {
     TextSize.larger: 33.0,
     TextSize.largest: 40.0,
   };
+
+  /// An arm away.
+  static const _handFontSizes = {
+    TextSize.small: 16.0,
+    TextSize.medium: 18.5,
+    TextSize.large: 21.5,
+    TextSize.larger: 25.0,
+    TextSize.largest: 30.0,
+  };
+  static const _largerPage = 1.1;
+  static const _smallBelow = 600.0;
+  static const _leastForColumns = 900.0;
+  static const _smallSide = 26.0;
+  static const _largeSide = 56.0;
+
+  /// At the top and the bottom, where the system has nothing.
+  static const _least = 14.0;
+  static const _handGap = 8.0;
+
+  /// Of the line below the text.
+  static const _handFooter = 34.0;
+  static const _footer = 20.0;
   static const _top = 50.0;
   static const _bottom = 62.0;
   static const _side = 84.0;
@@ -54,6 +123,10 @@ class PageLook {
   final int columns;
   final PagePaints paints;
 
+  /// How far above the lower edge the line stands that says where the page is.
+  final double footer;
+  final EdgeInsets _margins;
+
   double get lineHeight => fontSize * _lineHeight;
 
   double get paragraphGap => lineHeight * 0.45;
@@ -64,7 +137,7 @@ class PageLook {
   double get pictureScale => fontSize / _pictureFontSize;
 
   /// Everything between the edges of the page.
-  Rect get pageArea => Rect.fromLTRB(_side, _top, screen.width - _side, screen.height - _bottom);
+  Rect get pageArea => _margins.deflateRect(Offset.zero & screen);
 
   Size get columnSize {
     final room = (pageArea.width - _middle * (columns - 1)) / columns;
@@ -76,7 +149,7 @@ class PageLook {
     final taken = size.width * columns + _middle * (columns - 1);
     final place = isRightToLeft ? columns - 1 - index : index;
     final left = pageArea.center.dx - taken / 2 + place * (size.width + _middle);
-    return Offset(left, _top) & size;
+    return Offset(left, pageArea.top) & size;
   }
 
   TextStyle styleOf(TextBlock block) => around

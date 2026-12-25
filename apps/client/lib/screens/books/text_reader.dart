@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -7,12 +8,14 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/button_row.dart';
 import '../../components/observe.dart';
 import '../../components/option_menu.dart';
+import '../../components/page_hand.dart';
 import '../../components/page_turner.dart';
 import '../../components/setting_list.dart';
 import '../../components/toasts.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../scope.dart';
 import 'book_picture.dart';
 import 'page_layout.dart';
@@ -41,8 +44,10 @@ class _TextReaderState extends State<TextReader> {
   late final ReadingReport _report = _books.report(widget.item, isFinished: () => _isReadUpTo && _reading.isAtEnd);
   late final List<void Function()> _stops;
 
-  /// What the pages are laid out for. The screen may have changed since then, while the book was loading.
+  /// What the pages are laid out for. The screen may have changed since then, while the book was loading. What the system
+  /// has along its edges comes and goes with the buttons, and moves no text.
   late Size _screen = _reading.page.value!.look.screen;
+  TextScaler? _scaler;
   int _direction = 1;
   bool _isAnimated = false;
 
@@ -72,10 +77,12 @@ class _TextReaderState extends State<TextReader> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final screen = MediaQuery.sizeOf(context);
-    if (screen != _screen) {
+    final scaler = MediaQuery.textScalerOf(context);
+    if (screen != _screen || _scaler != null && scaler != _scaler) {
       _screen = screen;
       _changeLook();
     }
+    _scaler = scaler;
   }
 
   @override
@@ -95,7 +102,7 @@ class _TextReaderState extends State<TextReader> {
   void _saveProgress() => _report.moveTo(textTicks(_reading.progress));
 
   void _changeLook() {
-    final look = PageLook(_preferences, screen: _screen, around: DefaultTextStyle.of(context).style);
+    final look = PageLook.of(context, _preferences);
     unawaited(_jump(() => _reading.remake(pageMaker(_reading.book, look))));
   }
 
@@ -150,19 +157,64 @@ class _TextReaderState extends State<TextReader> {
             _preferences.textSize,
             label: t('text_size'),
             choices: TextSize.values,
-            describe: (size) => t('text_size_${keyOf(size)}'),
+            describe: _describeSize,
           ),
           SettingRow.choice(
             _preferences.colours,
             label: t('page_colours'),
             choices: PageColours.values,
-            describe: (colours) => t('page_colours_${keyOf(colours)}'),
+            describe: _describeColours,
           ),
           if (_preferences.canHaveColumns) SettingRow.flag(_preferences.hasTwoColumns, label: t('two_columns')),
         ],
       ),
     ),
   );
+
+  /// Each with a button of its own, as there is room for them.
+  List<RowAction> _handActions(VoidCallback hide) => [
+    if (_reading.book.contents.isNotEmpty) _contentsAction(hide),
+    RowAction(
+      label: t('text_size'),
+      icon: AppIcons.textSize,
+      onSelect: () => unawaited(
+        SettingRow.choose(
+          context,
+          _preferences.textSize,
+          label: t('text_size'),
+          choices: TextSize.values,
+          describe: _describeSize,
+        ),
+      ),
+    ),
+    RowAction(
+      label: t('page_colours'),
+      icon: AppIcons.brightness,
+      onSelect: () => unawaited(
+        SettingRow.choose(
+          context,
+          _preferences.colours,
+          label: t('page_colours'),
+          choices: PageColours.values,
+          describe: _describeColours,
+        ),
+      ),
+    ),
+    if (PageLook.canHaveColumnsOn(_screen) && _preferences.canHaveColumns)
+      RowAction(
+        label: t('two_columns'),
+        icon: AppIcons.book,
+        isOn: _preferences.hasTwoColumns.value,
+        onSelect: () => _preferences.hasTwoColumns.value = !_preferences.hasTwoColumns.value,
+      ),
+  ];
+
+  RowAction _contentsAction(VoidCallback hide) =>
+      RowAction(label: t('contents'), icon: AppIcons.contents, onSelect: () => unawaited(_showContents(hide)));
+
+  static String _describeSize(TextSize size) => t('text_size_${keyOf(size)}');
+
+  static String _describeColours(PageColours colours) => t('page_colours_${keyOf(colours)}');
 
   /// A page counts from its start, but someone who sees the last one has it all.
   double get _shown => _reading.isAtEnd ? 1 : _reading.progress;
@@ -177,6 +229,7 @@ class _TextReaderState extends State<TextReader> {
     final book = _reading.book;
     final heading = _reading.heading;
     final direction = book.isRightToLeft ? TextDirection.rtl : TextDirection.ltr;
+    final isInHand = Hands.canTouch(context);
     return ReaderFrame(
       item: widget.item,
       detail: _describe(_shown, heading),
@@ -188,24 +241,58 @@ class _TextReaderState extends State<TextReader> {
         describe: (step) => _describe(step / _steps, _reading.headingAt(book.placeAt(step / _steps))),
         onChoose: (step) => unawaited(_goTo(() => _reading.open(book.placeAt(step / _steps)))),
       ),
-      actions: (hide) => [
-        if (book.contents.isNotEmpty)
-          RowAction(label: t('contents'), icon: AppIcons.contents, onSelect: () => unawaited(_showContents(hide))),
-        RowAction(label: t('text_and_colours'), icon: AppIcons.textSize, onSelect: () => unawaited(_showLook())),
-      ],
-      child: PageTurner(
-        direction: _direction,
-        textDirection: direction,
-        isAnimated: _isAnimated,
-        child: TextPageView(
-          key: ObjectKey(page),
-          page: page,
-          heading: heading?.label ?? book.title ?? widget.item.name ?? '',
-          progress: _formatShare(_shown),
-          getPicture: (picture) =>
-              BookPicture(book: book, name: picture.path, read: () => book.getPicture(picture.path), box: _pictureBox),
-        ),
-      ),
+      ends: (_formatShare(_shown), _describeChapter(heading)),
+      actions: (hide) => isInHand
+          ? _handActions(hide)
+          : [
+              if (book.contents.isNotEmpty) _contentsAction(hide),
+              RowAction(label: t('text_and_colours'), icon: AppIcons.textSize, onSelect: () => unawaited(_showLook())),
+            ],
+      builder: (turn) => isInHand
+          ? PageHand(
+              id: page,
+              direction: _direction,
+              textDirection: direction,
+              isAnimated: _isAnimated,
+              onTurn: turn,
+              pageAt: (step) => step == 0 ? _buildPage(page, heading, _shown) : _buildBeside(step),
+            )
+          : PageTurner(
+              direction: _direction,
+              textDirection: direction,
+              isAnimated: _isAnimated,
+              child: _buildPage(page, heading, _shown),
+            ),
     );
   }
+
+  /// `7 of 19`. Nothing in a book that does not say what is in it.
+  String _describeChapter(ContentsEntry? heading) {
+    final contents = _reading.book.contents;
+    return heading == null ? '' : t('number_of', {'number': contents.indexOf(heading) + 1, 'total': contents.length});
+  }
+
+  Widget _buildPage(BookPage page, ContentsEntry? heading, double progress) => TextPageView(
+    key: ObjectKey(page),
+    page: page,
+    heading: heading?.label ?? _reading.book.title ?? widget.item.name ?? '',
+    progress: _formatShare(progress),
+    getPicture: (picture) => BookPicture(
+      book: _reading.book,
+      name: picture.path,
+      read: () => _reading.book.getPicture(picture.path),
+      box: _pictureBox,
+    ),
+  );
+
+  /// The page that a finger pulls in. While its text is still being laid out it is empty.
+  Widget? _buildBeside(int step) => switch (_reading.peek(step)) {
+    (:final page, :final place) => _buildPage(
+      page,
+      _reading.headingAt((chapter: place.chapter, offset: max(page.start, page.end - 1))),
+      _reading.book.progressAt(place),
+    ),
+    null when _reading.hasMore(step) => ColoredBox(key: ValueKey(step), color: _reading.page.value!.look.paints.paper),
+    null => null,
+  };
 }

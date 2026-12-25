@@ -7,20 +7,24 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
 import '../../components/option_menu.dart';
+import '../../components/page_hand.dart';
 import '../../components/page_turner.dart';
 import '../../components/picture_keeper.dart';
 import '../../components/setting_list.dart';
 import '../../components/sight_listener.dart';
+import '../../components/spinner.dart';
 import '../../components/zoom_hint.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import 'book_picture.dart';
 import 'comic_page.dart';
+import 'page_look.dart';
 import 'place_bar.dart';
 import 'reader_frame.dart';
 
@@ -36,9 +40,8 @@ class ComicReader extends StatefulWidget {
 }
 
 class _ComicReaderState extends State<ComicReader> {
-  static const PictureBox _wholeBox = (width: 1920, height: 1080);
-  static const PictureBox _closeBox = (width: 3840, height: 2160);
-  static const PictureBox _widthBox = (width: 1920, height: null);
+  /// How much larger a page is unpacked to look at it closely.
+  static const _closer = 2;
 
   /// Pages one press passes, by how long the key has been held.
   static const _strides = [1, 2, 5];
@@ -62,6 +65,12 @@ class _ComicReaderState extends State<ComicReader> {
   /// Whether the page was read up to, and not just looked at from further away.
   bool _isReadUpTo = false;
   PictureZoom? _zoom;
+
+  /// Whether a finger moves the page, or a part of it.
+  bool _isHeld = false;
+
+  /// What a page has to fit into, in pixels.
+  ({int width, int height}) _box = (width: 1920, height: 1080);
 
   /// The page someone has got to while the key is held. Nothing loads until it is let go.
   int? _rushTo;
@@ -88,13 +97,33 @@ class _ComicReaderState extends State<ComicReader> {
     super.initState();
     _stops = [
       _reading.place.listen((_) => _onPlace()),
-      _books.preferences.comicView.listen((view) => unawaited(_reading.setView(view))),
+      _books.preferences.comicView.listen((_) => _fit()),
       _readingDirection.listen((_) => setState(() {})),
     ];
     _sight = SightListener(ServicesScope.of(context).platform, onShow: () => _keeper.renew(context));
     _report.moveTo(pageTicks(_place.page));
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? unawaited(_load()) : null);
   }
+
+  bool get _isInHand => Hands.canTouch(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_isInHand) {
+      final Size(:width, :height) = View.of(context).physicalSize;
+      _box = (width: width.round(), height: height.round());
+    }
+    final screen = MediaQuery.sizeOf(context);
+    _zoom = _zoom?.turned(screenWidth: screen.width, screenHeight: screen.height);
+    _fit();
+  }
+
+  ComicView get _view =>
+      _books.preferences.comicViewOn(hasTwoPages: _isInHand && PageLook.canHaveColumnsOn(MediaQuery.sizeOf(context)));
+
+  /// Shows as much together as the screen has room for.
+  void _fit() => unawaited(_reading.fit(screenRatio: MediaQuery.sizeOf(context).aspectRatio, view: _view));
 
   @override
   void dispose() {
@@ -124,7 +153,10 @@ class _ComicReaderState extends State<ComicReader> {
   BookPicture _pictureOf(int page, PictureBox box) =>
       BookPicture(book: _reading.comic, name: page, read: () => _reading.comic.getPage(page), box: box);
 
-  BookPicture _pageOf(int page) => _pictureOf(page, _isLong ? _widthBox : _wholeBox);
+  BookPicture _pageOf(int page, {bool? isLong}) =>
+      _pictureOf(page, (width: _box.width, height: isLong ?? _isLong ? null : _box.height));
+
+  BookPicture _closePageOf(int page) => _pictureOf(page, (width: _box.width * _closer, height: _box.height * _closer));
 
   List<BookPicture> get _pagesOnScreen => [for (final page in _place.pages) _pageOf(page)];
 
@@ -174,6 +206,7 @@ class _ComicReaderState extends State<ComicReader> {
     _direction = direction;
     _isAnimated = !isRepeat;
     _isReadUpTo = true;
+    _isHeld = false;
     return _reading.turn(direction);
   }
 
@@ -225,16 +258,15 @@ class _ComicReaderState extends State<ComicReader> {
     return true;
   }
 
-  /// Starts where reading the page starts.
-  void _zoomCloser() {
+  /// Null for a page that is gone along, and while it is not there.
+  PictureZoom? get _nextZoom {
     final sizes = [for (final page in _place.pages) ?_keeper.getSize(_pageOf(page))];
     if (_isLong || _rushTo != null || sizes.length != _place.pages.length) {
-      return;
+      return null;
     }
 
     final screen = MediaQuery.sizeOf(context);
-    final zoom =
-        _zoom ??
+    return _zoom ??
         PictureZoom(
           // Pages of different sizes are shown equally high.
           pictureWidth: sizes.fold(0, (sum, size) => sum + size.width / size.height),
@@ -242,6 +274,31 @@ class _ComicReaderState extends State<ComicReader> {
           screenWidth: screen.width,
           screenHeight: screen.height,
         );
+  }
+
+  void _onZoom(PictureZoom zoom, {required bool isHeld}) {
+    setState(() {
+      _zoom = zoom;
+      _isHeld = isHeld;
+    });
+    if (!zoom.isClose && !isHeld) {
+      _zoomOut();
+    }
+  }
+
+  double _slide(double by, {required bool isHeld}) {
+    _isHeld = isHeld;
+    return _reading.slide(by);
+  }
+
+  /// Starts where reading the page starts.
+  void _zoomCloser() {
+    final zoom = _nextZoom;
+    if (zoom == null) {
+      return;
+    }
+
+    _isHeld = false;
     setState(() => _zoom = zoom.closer(x: _textDirection == TextDirection.rtl ? 1 : -1, y: -1));
     if (!_zoom!.isClose) {
       _zoomOut();
@@ -251,7 +308,7 @@ class _ComicReaderState extends State<ComicReader> {
   void _zoomOut() {
     setState(() => _zoom = _zoom?.reset());
     for (final page in _place.pages) {
-      _keeper.drop(_pictureOf(page, _closeBox));
+      _keeper.drop(_closePageOf(page));
     }
   }
 
@@ -260,11 +317,11 @@ class _ComicReaderState extends State<ComicReader> {
     title: t('comic_view'),
     builder: (context) => SettingList(
       rows: [
-        SettingRow.choice(
-          _books.preferences.comicView,
+        SettingRow(
           label: t('comic_pages'),
-          choices: ComicView.values,
-          describe: (view) => t('comic_pages_${keyOf(view)}'),
+          setting: _books.preferences.comicView,
+          detail: () => _describeView(_view),
+          onSelect: (context) => unawaited(_chooseView(context)),
         ),
         SettingRow.choice(
           _readingDirection,
@@ -276,13 +333,27 @@ class _ComicReaderState extends State<ComicReader> {
     ),
   );
 
+  static String _describeView(ComicView view) => t('comic_pages_${keyOf(view)}');
+
+  /// Marks how they are shown now, also for someone who has never chosen.
+  Future<void> _chooseView(BuildContext context) async {
+    final chosen = await showOptions(
+      context,
+      title: t('comic_pages'),
+      selected: _view,
+      options: [for (final view in ComicView.values) Option(value: view, label: _describeView(view))],
+    );
+    if (chosen != null) {
+      _books.preferences.comicView.value = chosen.value;
+    }
+  }
+
   String _describe(int page) =>
       t('page_of', {'number': formatNumber(page + 1), 'total': formatNumber(_reading.pageCount)});
 
-  ComicPicture _show(int page) {
-    final picture = _pageOf(page);
-    final closer = _pictureOf(page, _closeBox);
-    final isClose = _zoom?.isClose ?? false;
+  ComicPicture _show(int page, {required bool isLong, required bool isClose}) {
+    final picture = _pageOf(page, isLong: isLong);
+    final closer = _closePageOf(page);
     if (isClose) {
       _keeper.keep(closer);
     }
@@ -309,12 +380,14 @@ class _ComicReaderState extends State<ComicReader> {
       onTurn: _turn,
       isVertical: _isLong,
       onPress: _onPress,
-      onHold: _zoomCloser,
+      // Two fingers do that.
+      onHold: _isInHand ? null : _zoomCloser,
+      ends: (formatNumber(place.pages.last + 1), formatNumber(_reading.pageCount)),
       onBack: isClose ? _zoomOut : null,
       places: BookPlaces(count: _reading.pageCount, current: place.pages.last, describe: _describe, onChoose: _jump),
       actions: (hide) => [
         RowAction(label: t('comic_view'), icon: AppIcons.book, onSelect: () => unawaited(_showView())),
-        if (!_isLong)
+        if (!_isLong && !_isInHand)
           RowAction(
             label: t('zoom'),
             icon: AppIcons.zoomIn,
@@ -324,35 +397,68 @@ class _ComicReaderState extends State<ComicReader> {
             },
           ),
       ],
-      child: Stack(
+      builder: (turn) => Stack(
         fit: StackFit.expand,
         children: [
           if (_rushTo case final int page)
             Center(child: Text(_describe(page), style: TextStyles.display))
+          else if (_isInHand)
+            PageHand(
+              id: place.page,
+              direction: _direction,
+              textDirection: _textDirection,
+              axis: _isLong ? Axis.vertical : Axis.horizontal,
+              isAnimated: _isAnimated,
+              zoom: _nextZoom,
+              onZoom: _onZoom,
+              onSlide: _isLong ? _slide : null,
+              onTurn: turn,
+              pageAt: _buildBeside,
+            )
           else
             PageTurner(
               direction: _direction,
               textDirection: _textDirection,
               axis: _isLong ? Axis.vertical : Axis.horizontal,
               isAnimated: _isAnimated,
-              child: switch (place.width) {
-                null => ComicSpread(
-                  key: ValueKey(place.page),
-                  pages: [for (final page in place.pages) _show(page)],
-                  direction: _textDirection,
-                  zoom: _zoom,
-                ),
-                final width => ComicStrip(
-                  key: ValueKey(place.page),
-                  page: _show(place.page),
-                  width: width,
-                  top: place.top,
-                ),
-              },
+              child: _buildPlace(place, isShown: true),
             ),
-          if (isClose) const ZoomHint(),
+          if (isClose && !_isInHand) const ZoomHint(),
         ],
       ),
     );
+  }
+
+  Widget? _buildBeside(int step) {
+    if (step == 0) {
+      return _buildPlace(_place, isShown: true);
+    }
+
+    return switch (_reading.peek(step)) {
+      final ComicPlace place => _buildPlace(place, isShown: false),
+      null when _reading.hasMore(step) => Center(key: ValueKey('beside $step'), child: const Spinner(size: 64)),
+      null => null,
+    };
+  }
+
+  Widget _buildPlace(ComicPlace place, {required bool isShown}) {
+    final isClose = isShown && (_zoom?.isClose ?? false);
+    final isLong = place.width != null;
+    return switch (place.width) {
+      null => ComicSpread(
+        key: ValueKey(place.page),
+        pages: [for (final page in place.pages) _show(page, isLong: isLong, isClose: isClose)],
+        direction: _textDirection,
+        zoom: isShown ? _zoom : null,
+        isHeld: isShown && _isHeld,
+      ),
+      final width => ComicStrip(
+        key: ValueKey(place.page),
+        page: _show(place.page, isLong: isLong, isClose: false),
+        width: width,
+        top: place.top,
+        isHeld: isShown && _isHeld,
+      ),
+    };
   }
 }

@@ -82,10 +82,12 @@ Future<TestContext> openBookOf(
   Map<String, Object?> extra = const {},
   Size? window,
   Size? phone,
+  EdgeInsets edges = EdgeInsets.zero,
+  double textScale = 1,
 }) async {
   final ctx = TestContext(tester, {'GET /Items/${item['Id']}': item, ...extra});
   ctx.server.files['/Items/${item['Id']}/File'] = file is Map<String, Object> ? newZip(file) : file;
-  await ctx.start(window: window, phone: phone);
+  await ctx.start(window: window, phone: phone, edges: edges, textScale: textScale);
   openBook(tester.element(find.byType(HomeShell)), BaseItemDto(item));
   await ctx.settle();
   return ctx;
@@ -100,6 +102,40 @@ String firstLine(WidgetTester tester) => RegExp(r'Line (\S+)').firstMatch(pageTe
 List<int> savedPlaces(TestContext ctx, String path) => [
   for (final request in ctx.server.to(path)) (request.body! as Map<String, Object?>)['PositionTicks']! as int,
 ];
+
+Future<Uint8List> _draw(int width, int height) async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawPaint(Paint()..color = const Color(0xFF336699));
+  final image = await recorder.endRecording().toImage(width, height);
+  return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+}
+
+/// Opens a comic of upright pages, or of strips that are four times as high as wide.
+Future<TestContext> openComicBook(
+  WidgetTester tester, {
+  int count = 8,
+  int page = 0,
+  bool isStrip = false,
+  int? broken,
+  Size? phone,
+}) async {
+  final picture = (await tester.runAsync(() => isStrip ? _draw(30, 120) : _draw(60, 90)))!;
+  final ctx = await openBookOf(
+    tester,
+    item: newBook('c1', extension: 'cbz', ticks: pageTicks(page), extra: {'SeriesName': 'Cranes'}),
+    // Not in one piece, so that each page has to be fetched.
+    file: {
+      for (var i = 0; i < count; i++) '${i + 1}.png': i == broken ? const [1, 2, 3] : [...picture, ...filler],
+    },
+    phone: phone,
+  );
+  await ctx.settlePictures();
+  await ctx.settle();
+  return ctx;
+}
+
+List<int> shownPages(WidgetTester tester) =>
+    tester.widget<ComicReader>(find.byType(ComicReader)).reading.place.value!.pages;
 
 void main() {
   for (final (name, extension, file) in [
@@ -500,43 +536,9 @@ void main() {
   });
 
   group('comic', () {
-    late Uint8List upright;
-    late Uint8List strip;
+    const openPages = openComicBook;
 
-    Future<Uint8List> draw(int width, int height) async {
-      final recorder = ui.PictureRecorder();
-      Canvas(recorder).drawPaint(Paint()..color = const Color(0xFF336699));
-      final image = await recorder.endRecording().toImage(width, height);
-      return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
-    }
-
-    Future<TestContext> openPages(
-      WidgetTester tester, {
-      int count = 8,
-      int page = 0,
-      bool isStrip = false,
-      int? broken,
-    }) async {
-      await tester.runAsync(() async {
-        upright = await draw(60, 90);
-        strip = await draw(30, 120);
-      });
-      final ctx = await openBookOf(
-        tester,
-        item: newBook('c1', extension: 'cbz', ticks: pageTicks(page), extra: {'SeriesName': 'Cranes'}),
-        // Not in one piece, so that each page has to be fetched.
-        file: {
-          for (var i = 0; i < count; i++)
-            '${i + 1}.png': i == broken ? const [1, 2, 3] : [...isStrip ? strip : upright, ...filler],
-        },
-      );
-      await ctx.settlePictures();
-      await ctx.settle();
-      return ctx;
-    }
-
-    List<int> shown(WidgetTester tester) =>
-        tester.widget<ComicReader>(find.byType(ComicReader)).reading.place.value!.pages;
+    const shown = shownPages;
 
     testWidgets('opens at its page, and tells the server about every other', (tester) async {
       final ctx = await openPages(tester, page: 3);

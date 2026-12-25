@@ -21,20 +21,32 @@ class ComicPlace {
   int get page => pages.first;
 }
 
+/// A place, and how much of its page is below the screen at its top, in heights of the screen.
+typedef _Laid = ({ComicPlace place, double spare});
+
 /// Goes through the pages of a comic, the way each view asks for.
 class ComicReading {
-  ComicReading(this.comic, {required this.screenRatio, ComicView view = ComicView.page}) : _view = view;
+  ComicReading(
+    this.comic, {
+    required double screenRatio,
+    this.stripWidth = usualStripWidth,
+    ComicView view = ComicView.page,
+  }) : _screenRatio = screenRatio,
+       _view = view;
 
   /// How much of the screen one press goes down a page. The rest stays in view to hold on to.
   static const _step = 0.8;
 
   /// Strips are drawn for something as narrow as a phone. As wide as a TV, not even one panel would fit.
-  static const _stripWidth = 0.5;
+  static const usualStripWidth = 0.5;
 
   final Comic comic;
 
+  /// How much of the screen they take, up to 1.
+  final double stripWidth;
+
   /// The width of the screen for a height of 1.
-  final double screenRatio;
+  double _screenRatio;
 
   /// Null until it is known which pages to show together.
   final place = Observable<ComicPlace?>(null);
@@ -45,6 +57,9 @@ class ComicReading {
 
   /// How much of the page is below the screen at its top, in heights of the screen.
   double _spare = 0;
+
+  /// What follows and what came before, once that is known.
+  final _beside = <int, _Laid>{};
 
   ComicView get view => _view;
 
@@ -97,34 +112,91 @@ class ComicReading {
     return true;
   }
 
+  /// The place after this one with 1 and before it with -1, for a finger that pulls it in. Null at either end, and for as
+  /// long as it is not known what is on it.
+  ComicPlace? peek(int direction) => _beside[direction]?.place;
+
+  /// Whether there is a page there.
+  bool hasMore(int direction) {
+    final place = this.place.value;
+    return place != null && (direction > 0 ? place.pages.last < pageCount - 1 : place.page > 0);
+  }
+
+  /// Goes along a page that is longer than the screen, by some heights of it. Returns how much is left past its end.
+  double slide(double by) {
+    final place = this.place.value;
+    if (place == null || _spare == 0) {
+      return by;
+    }
+
+    final wanted = place.top * _spare + by;
+    final top = wanted.clamp(0.0, _spare);
+    this.place.value = ComicPlace(place.pages, top: top / _spare, width: place.width);
+    return wanted - top;
+  }
+
   Future<void> setView(ComicView view) {
     _view = view;
     return open(place.value?.page ?? 0, isPaired: true);
   }
 
+  /// For a screen that was turned. The place on a long page stays.
+  Future<void> fit({required double screenRatio, required ComicView view}) async {
+    if (screenRatio == _screenRatio && view == _view) {
+      return;
+    }
+
+    _screenRatio = screenRatio;
+    final top = place.value?.top ?? 0;
+    final page = place.value?.page;
+    await setView(view);
+    if (place.value case final ComicPlace place when place.page == page && _spare > 0) {
+      this.place.value = ComicPlace(place.pages, top: top, width: place.width);
+    }
+  }
+
   Future<void> _show(int page, {required int attempt, bool isFromBelow = false}) async {
-    final size = await comic.getSize(page);
-    final width = switch (size) {
-      // Nobody could tell how far down it goes.
-      null => null,
-      final size when Comic.isStrip(size) => _stripWidth,
-      _ => _view == ComicView.width ? 1.0 : null,
-    };
-    final pages = _view == ComicView.spread ? await comic.getSpread(page) : [page];
+    final laid = await _lay(page, isFromBelow: isFromBelow);
     if (attempt != _attempt) {
       return;
     }
 
-    _spare = width == null || size == null || size.width <= 0
-        ? 0
-        : max(0, size.height / size.width * screenRatio * width - 1);
-    place.value = ComicPlace(pages, top: isFromBelow && _spare > 0 ? 1 : 0, width: width);
+    _spare = laid.spare;
+    _beside.clear();
+    place.value = laid.place;
     // The next turn then does not have to wait to know how to show them.
-    for (final next in [pages.last + 1, page - 1]) {
-      if (next >= 0 && next < pageCount) {
-        unawaited(comic.getSize(next));
-      }
+    for (final direction in [1, -1]) {
+      unawaited(_prepare(laid.place, direction, attempt: attempt));
     }
+  }
+
+  Future<void> _prepare(ComicPlace shown, int direction, {required int attempt}) async {
+    if (!hasMore(direction)) {
+      return;
+    }
+
+    final next = direction > 0
+        ? shown.pages.last + 1
+        : (_view == ComicView.spread ? await comic.getSpreadBefore(shown.page) : shown.page - 1);
+    final laid = await _lay(next, isFromBelow: direction < 0);
+    if (attempt == _attempt) {
+      _beside[direction] = laid;
+    }
+  }
+
+  Future<_Laid> _lay(int page, {required bool isFromBelow}) async {
+    final size = await comic.getSize(page);
+    final width = switch (size) {
+      // Nobody could tell how far down it goes.
+      null => null,
+      final size when Comic.isStrip(size) => stripWidth,
+      _ => _view == ComicView.width ? 1.0 : null,
+    };
+    final pages = _view == ComicView.spread ? await comic.getSpread(page) : [page];
+    final spare = width == null || size == null || size.width <= 0
+        ? 0.0
+        : max(0.0, size.height / size.width * _screenRatio * width - 1);
+    return (place: ComicPlace(pages, top: isFromBelow && spare > 0 ? 1 : 0, width: width), spare: spare);
   }
 
   /// Pages come in pairs after the cover, as in a printed book.

@@ -25,16 +25,20 @@ class ComicPicture {
 
 /// All of one page, or of two beside each other.
 class ComicSpread extends StatelessWidget {
-  const ComicSpread({super.key, required this.pages, required this.direction, this.zoom});
+  const ComicSpread({super.key, required this.pages, required this.direction, this.zoom, this.isHeld = false});
 
   /// In the order they are read.
   final List<ComicPicture> pages;
   final TextDirection direction;
   final PictureZoom? zoom;
 
+  /// See [ZoomBox.isHeld].
+  final bool isHeld;
+
   @override
   Widget build(BuildContext context) => ZoomBox(
     zoom: zoom,
+    isHeld: isHeld,
     child: Row(
       textDirection: direction,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -68,7 +72,7 @@ class ComicSpread extends StatelessWidget {
 
 /// One page that is higher than the screen, of which a part is seen.
 class ComicStrip extends StatelessWidget {
-  const ComicStrip({super.key, required this.page, required this.width, required this.top});
+  const ComicStrip({super.key, required this.page, required this.width, required this.top, this.isHeld = false});
 
   final ComicPicture page;
 
@@ -77,6 +81,9 @@ class ComicStrip extends StatelessWidget {
 
   /// How far down the page, from 0 to 1.
   final double top;
+
+  /// Whether a finger moves it, and it does not glide.
+  final bool isHeld;
 
   @override
   Widget build(BuildContext context) => _Loaded(
@@ -88,7 +95,7 @@ class ComicStrip extends StatelessWidget {
         final isLong = height > constraints.maxHeight;
         return TweenAnimationBuilder(
           tween: Tween(end: isLong ? top * 2 - 1 : 0.0),
-          duration: scrollDuration,
+          duration: isHeld ? Duration.zero : scrollDuration,
           curve: Curves.easeOutCubic,
           builder: (context, alignment, picture) => OverflowBox(
             alignment: Alignment(0, alignment),

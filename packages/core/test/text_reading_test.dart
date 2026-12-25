@@ -52,6 +52,30 @@ void main() {
     expect(seen.skip(4), [(0, 200), (0, 100), (0, 0)]);
   });
 
+  test('knows the pages beside the one shown, across chapters as well', () async {
+    final sut = await newSut([250, 0, 100]);
+    (int, int)? beside(int direction) => switch (sut.peek(direction)) {
+      null => null,
+      (:final page, :final place) => (place.chapter, page.start),
+    };
+    await sut.open((chapter: 0, offset: 0));
+    await pumpEventQueue();
+
+    expect((beside(-1), beside(1)), (null, (0, 100)));
+    expect((sut.hasMore(-1), sut.hasMore(1)), (false, true));
+
+    await sut.turn(1);
+    await sut.turn(1);
+    await pumpEventQueue();
+    expect((beside(-1), beside(1)), ((0, 100), (2, 0)));
+    expect(at(sut), (0, 200), reason: 'nothing turns by looking');
+
+    await sut.turn(1);
+    await pumpEventQueue();
+    expect((beside(-1), beside(1)), ((0, 200), null));
+    expect((sut.hasMore(-1), sut.hasMore(1)), (true, false));
+  });
+
   test('opens the page a place is on, and keeps that place itself', () async {
     final sut = await newSut([1000, 1000]);
 

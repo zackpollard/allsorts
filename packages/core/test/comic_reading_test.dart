@@ -137,4 +137,72 @@ void main() {
 
     expect(sut.place.value!.pages, [7, 8]);
   });
+
+  group('under a finger', () {
+    String? beside(ComicReading sut, int direction) => switch (sut.peek(direction)) {
+      null => null,
+      final place => '${place.pages.join('+')} at ${place.top.toStringAsFixed(1)}',
+    };
+
+    test('knows what is beside a page before anybody turns to it', () async {
+      final sut = await newSut([tall, tall, tall, tall, tall], view: ComicView.spread);
+      await sut.open(1);
+      await pumpEventQueue();
+
+      expect((beside(sut, -1), beside(sut, 1)), ('0 at 0.0', '3+4 at 0.0'));
+      await sut.turn(1);
+      await pumpEventQueue();
+      expect((beside(sut, -1), beside(sut, 1)), ('1+2 at 0.0', null));
+      expect((sut.hasMore(-1), sut.hasMore(1)), (true, false));
+    });
+
+    test('begins at the end of a long page that comes back', () async {
+      final sut = await newSut([high, high, tall], view: ComicView.width);
+      await sut.open(1);
+      await pumpEventQueue();
+
+      expect((beside(sut, -1), beside(sut, 1)), ('0 at 1.0', '2 at 0.0'));
+    });
+
+    test('goes along a long page, and says what is left past its end', () async {
+      final sut = await newSut([high, tall], view: ComicView.width);
+      await sut.open(0);
+
+      // Three screens high, so there are two below the first.
+      expect(sut.slide(0.5), 0);
+      expect(at(sut), '0 at 0.3');
+      expect(sut.slide(2), closeTo(0.5, 1e-9));
+      expect(at(sut), '0 at 1.0');
+      expect(sut.slide(-3), closeTo(-1, 1e-9));
+      expect(sut.isAtEnd, isFalse);
+    });
+
+    test('leaves a page alone of which all is in sight', () async {
+      final sut = await newSut([tall]);
+      await sut.open(0);
+
+      expect(sut.slide(0.2), 0.2);
+      expect(at(sut), '0 at 0.0');
+    });
+
+    test('keeps its place when the screen is turned, and shows what fits that', () async {
+      final sut = await newSut([tall, tall, high], view: ComicView.width);
+      await sut.open(2);
+      sut.slide(1);
+
+      await sut.fit(screenRatio: 4 / 3, view: ComicView.width);
+      expect(at(sut), '2 at 0.5');
+
+      await sut.fit(screenRatio: 4 / 3, view: ComicView.spread);
+      expect(at(sut), '1+2 at 0.0');
+    });
+
+    test('lets a strip fill a narrow screen', () async {
+      final sut = ComicReading(await openComic({'1.png': strip}), screenRatio: 0.5, stripWidth: 1);
+      await sut.open(0);
+
+      expect(sut.place.value!.width, 1);
+      expect(sut.slide(10), closeTo(10 - (2700 / 800 * 0.5 - 1), 1e-9));
+    });
+  });
 }

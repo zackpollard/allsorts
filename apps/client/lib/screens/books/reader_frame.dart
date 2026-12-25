@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
-import '../../app.dart';
 import '../../components/button_row.dart';
 import '../../components/dialog.dart';
 import '../../components/page_clicks.dart';
@@ -15,26 +14,29 @@ import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../input/tab_stops.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../player/screen_hold.dart';
 import '../unnoted.dart';
 import 'book_screen.dart';
 import 'place_bar.dart';
 
-/// What reading a text and reading a comic have in common: turning pages with the remote, the buttons that
+/// What reading a text and reading a comic have in common: turning pages with the remote or a finger, the buttons that
 /// come up over the page, and what follows the last page.
 class ReaderFrame extends StatefulWidget {
   const ReaderFrame({
     super.key,
     required this.item,
     required this.detail,
+    required this.ends,
     required this.direction,
     required this.places,
     required this.actions,
     required this.onTurn,
-    required this.child,
+    required this.builder,
     this.isVertical = false,
     this.onPress,
     this.onHold,
@@ -46,6 +48,9 @@ class ReaderFrame extends StatefulWidget {
   /// Where in the book the page is.
   final String detail;
 
+  /// The same for a small page, beside the start and the end of its line.
+  final (String, String) ends;
+
   /// Which way the book is read.
   final TextDirection direction;
   final BookPlaces places;
@@ -55,7 +60,9 @@ class ReaderFrame extends StatefulWidget {
 
   /// Goes on with 1 and back with -1. Returns false where the book ends.
   final Future<bool> Function(int direction, {required bool isRepeat}) onTurn;
-  final Widget child;
+
+  /// The page. It turns with what it is given, which does all that comes with it, also at the end of the book.
+  final Widget Function(Future<void> Function(int direction) turn) builder;
 
   /// Whether up and down go through the book as well.
   final bool isVertical;
@@ -77,11 +84,20 @@ class _ReaderFrameState extends State<ReaderFrame> {
   final _page = FocusNode();
   final _bar = FocusNode();
   final _buttons = FocusNode();
+  late final _hold = ScreenHold(ServicesScope.of(context).platform.screenCare);
   bool _hasControls = false;
   bool _isAsking = false;
 
+  /// What the system has along its edges is not for reading, and comes with the buttons.
+  @override
+  void initState() {
+    super.initState();
+    _hold.showBars(isOn: false);
+  }
+
   @override
   void dispose() {
+    _hold.giveBack();
     _page.dispose();
     _bar.dispose();
     _buttons.dispose();
@@ -89,11 +105,13 @@ class _ReaderFrameState extends State<ReaderFrame> {
   }
 
   void _show() {
+    _hold.showBars(isOn: true);
     setState(() => _hasControls = true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _buttons.requestFocus());
   }
 
   void _hide() {
+    _hold.showBars(isOn: false);
     setState(() => _hasControls = false);
     _page.requestFocus();
   }
@@ -204,7 +222,7 @@ class _ReaderFrameState extends State<ReaderFrame> {
 
       final navigator = Navigator.of(context);
       if (answer.$1 case final BaseItemDto next) {
-        unawaited(navigator.pushReplacement(screenRoute<void>(BookScreen(itemId: next.id!), hasCorner: false)));
+        unawaited(navigator.pushReplacement(bookRoute(BookScreen(itemId: next.id!))));
       } else {
         navigator.pop();
       }
@@ -232,7 +250,10 @@ class _ReaderFrameState extends State<ReaderFrame> {
             onTurn: (direction) => unawaited(_turn(direction, isRepeat: false)),
             onHold: widget.onHold,
             isBusy: _hasControls,
-            child: StayAwake(limit: readingLimit, child: widget.child),
+            child: StayAwake(
+              limit: readingLimit,
+              child: widget.builder((direction) => _turn(direction, isRepeat: false)),
+            ),
           ),
         ),
         if (_hasControls)
@@ -243,12 +264,83 @@ class _ReaderFrameState extends State<ReaderFrame> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [_buildTitle(), _buildControls()],
+              children: [
+                _isInHand ? _buildHandTitle() : _buildTitle(),
+                _isInHand ? _buildHandControls() : _buildControls(),
+              ],
             ),
           ),
+        PassingArrow(isNeeded: _hasControls),
       ],
     ),
   );
+
+  bool get _isInHand => Hands.canTouch(context);
+
+  /// Beside the way back.
+  Widget _buildHandTitle() => Container(
+    padding: Room.marginsOf(context, top: 0).copyWith(bottom: 40),
+    decoration: const BoxDecoration(gradient: _fromTop),
+    child: Padding(
+      padding: const EdgeInsets.only(top: Room.lineTop),
+      child: SizedBox(
+        height: Sizes.corner,
+        child: Row(
+          children: [
+            const SizedBox(width: fingerRoom),
+            Expanded(
+              child: Text(
+                widget.item.name ?? '',
+                style: TextStyles.label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(
+              width: fingerRoom,
+              child: Center(child: UnnotedSign(padding: EdgeInsetsDirectional.zero)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _buildHandControls() {
+    final style = TextStyles.small.copyWith(color: Palette.text, fontFeatures: const [FontFeature.tabularFigures()]);
+    final (start, end) = widget.ends;
+    return Container(
+      padding: Room.marginsOf(context, bottom: 12).copyWith(top: 48),
+      decoration: const BoxDecoration(gradient: _belowText),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _widest),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Directionality(
+                textDirection: widget.direction,
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    Text(start, style: style),
+                    Expanded(
+                      child: PlaceBar(places: _places, focusNode: _bar),
+                    ),
+                    Text(end, style: style.copyWith(color: Palette.textMuted)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              ButtonRow(kind: RowKind.tiles, focusNode: _buttons, actions: widget.actions(_hide)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _buildTitle() => Container(
     padding: Room.marginsOf(context, top: 28).copyWith(bottom: 60),
@@ -269,6 +361,9 @@ class _ReaderFrameState extends State<ReaderFrame> {
     ),
   );
 
+  /// Of the line and the buttons in a hand.
+  static const _widest = 560.0;
+
   static const _fromTop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -280,6 +375,14 @@ class _ReaderFrameState extends State<ReaderFrame> {
     end: Alignment.topCenter,
     colors: [Palette.background, Palette.clear],
     stops: [0.6, 1],
+  );
+
+  /// Nothing of the page shows through the line.
+  static const _belowText = LinearGradient(
+    begin: Alignment.bottomCenter,
+    end: Alignment.topCenter,
+    colors: [Palette.background, Palette.clear],
+    stops: [0.78, 1],
   );
 
   Widget _buildControls() => Container(

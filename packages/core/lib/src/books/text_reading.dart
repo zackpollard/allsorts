@@ -52,6 +52,9 @@ class TextReading<P extends TextPage> {
   bool _isTurning = false;
   int _attempt = 0;
 
+  /// What comes after the part shown and what came before it, once it is laid out.
+  final _ready = <int, _Part<P>>{};
+
   /// The part that turned out to have nothing to see after it, such as only a picture that is missing.
   _PartKey? _end;
 
@@ -157,14 +160,43 @@ class TextReading<P extends TextPage> {
     }
   }
 
+  /// The page after this one with 1 and before it with -1, and where that is, for a finger that pulls it in. Null at either
+  /// end, and for as long as it is not laid out.
+  ({P page, BookPlace place})? peek(int direction) {
+    final part = _part;
+    if (part == null) {
+      return null;
+    }
+
+    final index = _index + direction;
+    final isInside = index >= 0 && index < part.pages.length;
+    final there = isInside ? part : _ready[direction];
+    if (there == null) {
+      return null;
+    }
+
+    final page = isInside ? part.pages[index] : (direction > 0 ? there.pages.first : there.pages.last);
+    return (page: page, place: (chapter: there.key.chapter, offset: page.start));
+  }
+
+  /// Whether there may be a page there.
+  bool hasMore(int direction) {
+    final part = _part;
+    return part != null && (direction > 0 ? !isAtEnd : _index > 0 || _beside(part, direction) != null);
+  }
+
   /// Lays everything out anew, at the same place in the text.
   Future<void> remake(PageMaker<P> make) {
     _make = make;
     _parts.clear();
+    _ready.clear();
     return open(_place);
   }
 
   void _show(_Part<P> part, int index, {BookPlace? place}) {
+    if (part != _part) {
+      _ready.clear();
+    }
     _part = part;
     _index = index;
     final shown = part.pages[index];
@@ -178,8 +210,16 @@ class TextReading<P extends TextPage> {
     for (final (isNear, direction) in [(index >= part.pages.length - 2, 1), (index <= 1, -1)]) {
       if (isNear) {
         // Turning to it tries again, and says what went wrong.
-        unawaited(_findBeside(part, direction).then<void>((_) {}, onError: (_, _) {}));
+        unawaited(
+          _findBeside(part, direction).then<void>((found) => _keepReady(part, direction, found), onError: (_, _) {}),
+        );
       }
+    }
+  }
+
+  void _keepReady(_Part<P> part, int direction, _Part<P>? found) {
+    if (part == _part && found != null) {
+      _ready[direction] = found;
     }
   }
 

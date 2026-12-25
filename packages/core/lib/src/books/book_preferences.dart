@@ -18,7 +18,7 @@ class BookPreferences {
     : textSize = Setting.choice(_store, '$_accountId/text_size', TextSize.values, initial: TextSize.medium),
       colours = Setting.choice(_store, '$_accountId/page_colours', PageColours.values, initial: PageColours.dark),
       hasTwoColumns = Setting.flag(_store, '$_accountId/two_columns', initial: true),
-      comicView = Setting.choice(_store, '$_accountId/comic_view', ComicView.values, initial: ComicView.page);
+      comicView = Setting.wish(_store, '$_accountId/comic_view', ComicView.values);
 
   final KeyValueStore _store;
   final String _accountId;
@@ -27,7 +27,14 @@ class BookPreferences {
 
   /// Two pages of text side by side, as in an open book.
   final Setting<bool> hasTwoColumns;
-  final Setting<ComicView> comicView;
+
+  /// Null until somebody chooses, see [comicViewOn].
+  final Setting<ComicView?> comicView;
+
+  /// How comics are shown: as someone wants it, or else as an open book where the device [hasTwoPages], such as a tablet on
+  /// its side.
+  ComicView comicViewOn({required bool hasTwoPages}) =>
+      comicView.value ?? (hasTwoPages ? ComicView.spread : ComicView.page);
 
   /// Large text needs the whole width of the screen.
   static const _largestInColumns = TextSize.large;

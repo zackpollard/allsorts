@@ -68,6 +68,10 @@ class Setting<T> extends Observable<T> {
   static Setting<E> choice<E extends Enum>(KeyValueStore store, String key, List<E> values, {required E initial}) =>
       Setting._(store, key, initial, (stored) => values.asNameMap()[stored] ?? initial, (value) => value.name);
 
+  /// The same, with null for as long as nobody has chosen.
+  static Setting<E?> wish<E extends Enum>(KeyValueStore store, String key, List<E> values) =>
+      Setting._(store, key, null, (stored) => values.asNameMap()[stored], (value) => value!.name);
+
   /// A level of [DisplayZoom].
   static Setting<int> zoom(KeyValueStore store, String key, {int initial = DisplayZoom.usual}) =>
       Setting._(store, key, initial, (stored) => DisplayZoom.read(stored) ?? initial, DisplayZoom.nameOf);

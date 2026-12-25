@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/line_mouse.dart';
 import '../../constants.dart';
+import '../../input/hands.dart';
 import '../../input/remote.dart';
 import '../../theme.dart';
 
@@ -112,7 +113,7 @@ class _PlaceBarState extends State<PlaceBar> {
                   ),
                 ),
               ),
-              if (_hasFocus || _target != null)
+              if (_hasFocus || _target != null || Hands.areFingers(context))
                 Align(
                   alignment: mark,
                   child: Container(
