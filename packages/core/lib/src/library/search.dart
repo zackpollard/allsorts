@@ -99,7 +99,8 @@ class Search {
   Shelf _row(String term, ItemQuery query) {
     final isProgramme = query.kinds.contains(BaseItemKind.liveTvProgram);
     return Shelf(
-      id: '${query.kinds.first.value} $term',
+      // Rows with the same ID keep what they show.
+      id: [query.kinds.first.value, term, ?library?.id].join(' '),
       kind: ShelfKind.itemKind,
       logger: _logger,
       all: query,

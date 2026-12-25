@@ -70,6 +70,27 @@ void main() {
       expect((query['parentId'], query['includeItemTypes'], query['searchTerm']), ('films', 'Movie', 'ha'));
     });
 
+    test('finds something else for the same words in one library than everywhere', () async {
+      final server = FakeServer({
+        'GET /UserViews': _newPage([_newView('films', CollectionType.movies)]),
+        'GET /Items': (ApiRequest request) => _newPage([
+          {'Id': request.uri.queryParameters['parentId'] ?? 'anywhere', 'Type': 'Movie'},
+        ]),
+        'GET /Persons': _newPage(const []),
+        'GET /Studios': _newPage(const []),
+      });
+      Future<List<Shelf>> find(BaseItemDto? library) =>
+          Search(client: server.client(), logger: MemoryLogger(), now: () => _now, library: library).find('ha');
+      final shown = Shelves()..show(await find(const BaseItemDto({'Id': 'films', 'CollectionType': 'movies'})));
+      await shown.answer;
+      expect(shown.visible.value!.single.items.value!.single.id, 'films');
+
+      shown.show(await find(null));
+      await shown.answer;
+
+      expect(shown.visible.value!.first.items.value!.single.id, 'anywhere');
+    });
+
     test('looks for everything when nobody knows which libraries there are, and asks again', () async {
       final ctx = _newContext({'GET /UserViews': const ServerUnreachable('')});
 

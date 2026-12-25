@@ -98,7 +98,7 @@ class Requests {
     final isShown = SeerrState.connected.contains(_connection.state.value);
     return isShown && kinds.isNotEmpty
         ? _newRow(
-            id: 'outside $term',
+            id: ['outside', term, ?library?.id].join(' '),
             kind: ShelfKind.notInLibrary,
             open: () async => _openSearch(term, rows: rows, kinds: {...kinds}),
           )
