@@ -411,6 +411,7 @@ class Downloads {
 
   void _note(FetchReport report) {
     _reports[report.name] = report;
+    _notePace(report);
     if (report.phase == FetchPhase.done) {
       _present[report.name] = report.received;
     }

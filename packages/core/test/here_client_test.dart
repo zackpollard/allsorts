@@ -189,7 +189,11 @@ void main() {
     test('anything else fails at once, until it is back', () async {
       await expectLater(ctx.run(() => library().getItem('s1e3')), throwsA(isA<ServerUnreachable>()));
       await expectLater(ctx.run(() => library().getViews()), throwsA(isA<ServerUnreachable>()));
-      expect(home.requests, ['GET /Items/s1e3', 'GET /UserViews']);
+      expect(home.requests, isEmpty);
+
+      home.isAway = false;
+      expect(await ctx.run(sut.look), isTrue);
+      expect((await ctx.run(() => library().getItem('s1e3'))).id, 's1e3');
     });
 
     test('a series has the seasons and episodes that are here', () async {
@@ -467,10 +471,6 @@ void main() {
     });
   });
 
-  test('someone who has nothing here is never kept from the server', () async {
-    await ctx.run(ctx.of().removeAll);
-    home.isAway = true;
-    await expectLater(ctx.run(() => library().getItem('s1e1')), throwsA(isA<ServerUnreachable>()));
   test('one question that failed keeps nobody from the next one, and has it looked for', () async {
     home.hold = (request) => request.uri.path == '/UserViews' ? throw const ServerUnreachable('took too long') : null;
     await expectLater(ctx.run(() => library().getViews()), throwsA(isA<ServerUnreachable>()));
@@ -480,6 +480,10 @@ void main() {
     expect((await ctx.run(() => library().getItem('s1e3'))).id, 's1e3');
   });
 
+  test('someone who has nothing here is never kept from the server', () async {
+    await ctx.run(ctx.of().removeAll);
+    home.isAway = true;
+    await expectLater(ctx.run(() => library().getItem('s1e1')), throwsA(isA<ServerUnreachable>()));
     home.isAway = false;
     expect((await ctx.run(() => library().getItem('s1e1'))).id, 's1e1');
   });

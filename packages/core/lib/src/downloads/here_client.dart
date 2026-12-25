@@ -80,7 +80,7 @@ class HereClient extends JellyfinClient {
     if (own == null) {
       if (isAway.value && (_isSure || _isAboutPlaying(path))) {
         _lookAgain();
-        throw const ServerUnreachable('Away, and the file is here');
+        throw const ServerUnreachable('Away');
       }
 
       return _ask(method, path, query: query, body: body);

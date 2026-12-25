@@ -135,6 +135,9 @@ class DevicePreferences {
       hasLevelPulls = Setting.flag(store, 'level_pulls', initial: true),
       isGoingSmall = Setting.flag(store, 'small_window', initial: true),
       usesCasts = Setting.flag(store, 'chromecasts', initial: true),
+      downloadsMayCost = Setting.flag(store, 'downloads_may_cost', initial: false),
+      removesWatched = Setting.flag(store, 'downloads_remove_watched', initial: false),
+      downloadPlace = Setting.text(store, 'download_place'),
       zoom = Setting.zoom(store, 'zoom', initial: DisplayZoom.automatic),
       volume = Setting.number(store, 'volume', initial: PlaybackVolume.highest),
       isAskingWho = Setting.flag(store, 'ask_who', initial: use == DeviceUse.shared),
@@ -162,6 +165,15 @@ class DevicePreferences {
 
   /// Whether Chromecasts may be looked for and used from here.
   final Setting<bool> usesCasts;
+
+  /// Whether what someone takes along may come where every byte costs something, unless they say otherwise for one.
+  final Setting<bool> downloadsMayCost;
+
+  /// Whether what was watched here goes by itself.
+  final Setting<bool> removesWatched;
+
+  /// The ID of the card that new ones go to. Empty for the device itself.
+  final Setting<String> downloadPlace;
 
   /// For music, wherever this device is.
   final Setting<Quality> musicQuality;
