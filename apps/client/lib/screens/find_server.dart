@@ -67,24 +67,31 @@ Future<void> enterServer(
 }
 
 /// Finds the server of [account] where it answers now. Servers move, because routers hand out new
-/// addresses, so everyone on it moves along once someone here agrees. Returns null when they give up. A quiet look leaves
-/// the page to them until there is something to say.
-Future<ServerInfo?> findServer(BuildContext context, Account account, {bool isQuiet = false}) async {
+/// addresses, so everyone on it moves along once someone here agrees. Returns null when they give up. With [isInFront] it
+/// leaves the page to them until there is something to say, and says nothing when they are elsewhere by then.
+Future<ServerInfo?> findServer(BuildContext context, Account account, {bool Function()? isInFront}) async {
   final addresses = addressesOf(context, account);
-  var isSeen = !isQuiet;
+  var isSeen = isInFront == null;
   final names = {'server': account.serverName, 'address': '${addresses.address}'};
   while (context.mounted) {
     final looking = _look(context, account);
     final look = isSeen
         ? await holdWhile<_Look?>(context, looking, text: t('server_looking', names), onBack: () => null)
         : await looking;
-    isSeen = true;
     if (look == null || !context.mounted) {
       return null;
     }
 
     final (:server, :refusal) = look;
+    if (server != null && server.id == account.serverId && addresses.all.value.contains(server.baseUrl)) {
+      return server;
+    }
 
+    if (!isSeen && !isInFront!()) {
+      return null;
+    }
+
+    isSeen = true;
     if (server != null && server.id != account.serverId) {
       final isWanted = await confirm(
         context,
@@ -93,10 +100,6 @@ Future<ServerInfo?> findServer(BuildContext context, Account account, {bool isQu
         yes: t('server_replaced_use'),
       );
       return isWanted ? server : null;
-    }
-
-    if (server != null && addresses.all.value.contains(server.baseUrl)) {
-      return server;
     }
 
     if (server != null) {

@@ -623,6 +623,112 @@ void main() {
     });
   });
 
+  group('a server that is looked for behind the page', () {
+    /// Nothing answers where the server was. It is at its other address, and says so once that is completed.
+    Future<(TestContext, Completer<void>)> startOutside(
+      WidgetTester tester, {
+      Map<String, Object?> answers = const {},
+    }) async {
+      final found = Completer<void>();
+      final ctx = await _start(tester, isSignedIn: true, nearby: const [], answers: answers);
+      ctx.server.answers['GET /System/Info/Public'] = (ApiRequest request) async {
+        await found.future;
+        return request.uri.host == 'films.example.org' ? _info : throw const ServerUnreachable('');
+      };
+      ctx.services.accounts.addressesOf('s1')!.add(Uri.parse('https://films.example.org'));
+      addPerson(tester.element(find.byType(HomeShell)));
+      await ctx.settle();
+      return (ctx, found);
+    }
+
+    Iterable<String> hostsOf(TestContext ctx, String path) => ctx.server.to(path).map((request) => request.uri.host);
+
+    testWidgets('leaves what was typed when it is at its other address', (tester) async {
+      final (ctx, found) = await startOutside(tester);
+      await ctx.fill('Name', 'Tom');
+      await ctx.fill('Password', 'pw');
+
+      found.complete();
+      await ctx.settle();
+
+      expect(find.text('films.example.org'), findsOneWidget);
+      expect((_textIn(tester, 'Name'), _textIn(tester, 'Password')), ('Tom', 'pw'));
+      await ctx.tap('Sign in');
+      expect(hostsOf(ctx, '/Users/AuthenticateByName'), ['films.example.org']);
+      expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says why it refused somebody there', (tester) async {
+      final (ctx, found) = await startOutside(tester);
+      await ctx.fill('Name', 'Tom');
+      await ctx.fill('Password', 'wrong');
+      await ctx.tap('Sign in');
+
+      found.complete();
+      await ctx.settle();
+
+      expect(hostsOf(ctx, '/Users/AuthenticateByName'), ['films.example.org']);
+      expect(find.textContaining('Home refused “Tom” with this password.'), findsOneWidget);
+      expect((_textIn(tester, 'Name'), _textIn(tester, 'Password')), ('Tom', 'wrong'));
+      await ctx.finish();
+    });
+
+    testWidgets('gives the code for another device where it is', (tester) async {
+      final (ctx, found) = await startOutside(tester);
+      await ctx.tap('Use a device that is signed in');
+      expect(ctx.server.to('/QuickConnect/Initiate'), isEmpty);
+
+      found.complete();
+      await ctx.settle();
+
+      expect(find.text('482 913'), findsOneWidget);
+      expect(hostsOf(ctx, '/QuickConnect/Initiate'), ['films.example.org']);
+      await ctx.finish();
+    });
+
+    testWidgets('is looked for again by whoever wants the code once more', (tester) async {
+      final (ctx, found) = await startOutside(tester);
+      ctx.server.answers['GET /System/Info/Public'] = const ServerUnreachable('');
+      found.completeError(const ServerUnreachable(''));
+      await ctx.settle();
+      await ctx.tap('Cancel');
+      await ctx.tap('Use a device that is signed in');
+      expect(find.text("Home doesn't answer"), findsOneWidget, reason: 'someone waits for it on this page');
+      await ctx.tap('Cancel');
+      expect(find.text("Can't reach your server"), findsOneWidget);
+      expect(ctx.server.to('/QuickConnect/Initiate'), isEmpty);
+      await ctx.shoot('no_code');
+
+      ctx.server.answers['GET /System/Info/Public'] = (ApiRequest request) =>
+          request.uri.host == 'films.example.org' ? _info : throw const ServerUnreachable('');
+      await ctx.tap('Try again');
+
+      expect(find.text('482 913'), findsOneWidget);
+      expect(hostsOf(ctx, '/QuickConnect/Initiate'), ['films.example.org']);
+      await ctx.finish();
+    });
+
+    testWidgets('asks nothing over a page about another one', (tester) async {
+      final (ctx, found) = await startOutside(tester);
+      await ctx.tap('Another server');
+      await ctx.tap('Enter an address');
+      await ctx.fill('Server address', 'fil');
+
+      found.completeError(const ServerUnreachable(''));
+      await ctx.settle();
+      expect(find.text("Home doesn't answer"), findsNothing);
+      expect(_textIn(tester, 'Server address'), 'fil');
+
+      await ctx.back();
+      await ctx.back();
+      await ctx.fill('Name', 'Tom');
+      await ctx.tap('Sign in');
+      expect(find.text("Home doesn't answer"), findsOneWidget);
+      await ctx.finish();
+    });
+  });
+
   group('someone the server has signed out', () {
     Future<TestContext> startOut(
       WidgetTester tester, {
@@ -717,6 +823,23 @@ void main() {
 
       expect(ctx.server.to('/Users/AuthenticateByName').single.uri.host, '10.0.0.2');
       expect(find.byType(HomeShell), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('sends no password to a server that took over the address', (tester) async {
+      final answer = Completer<Object?>();
+      final ctx = await startOut(tester);
+      ctx.server.answers['GET /System/Info/Public'] = answer;
+      await ctx.tap('Zed');
+      await ctx.fill('Password', 'pw');
+      await ctx.tap('Sign in');
+
+      answer.complete({..._info, 'Id': 's2', 'ServerName': 'Cabin'});
+      await ctx.settle();
+      await ctx.tap('Sign in to it');
+
+      expect(find.text('Sign in to Cabin'), findsOneWidget);
+      expect(ctx.server.to('/Users/AuthenticateByName'), isEmpty);
       await ctx.finish();
     });
 

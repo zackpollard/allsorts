@@ -73,6 +73,7 @@ class _SignInByHandState extends State<SignInByHand> {
 
   /// Why that did not work.
   String? _problem;
+  Route<void>? _codePage;
 
   @override
   void initState() {
@@ -92,7 +93,6 @@ class _SignInByHandState extends State<SignInByHand> {
     // Whoever was on the server before is nobody on the one that took its place.
     final person = server.id == widget.server.id ? widget.person : null;
     _door = ServerDoor(_services, server, person: person);
-    _people = null;
     _hasForm = _services.accounts.addressesOf(server.id) != null;
     unawaited(_load());
   }
@@ -115,8 +115,8 @@ class _SignInByHandState extends State<SignInByHand> {
     }
   }
 
-  /// Whether this page is what someone looks at.
-  bool _isInFront() => mounted && (ModalRoute.isCurrentOf(context) ?? false);
+  /// Whether this page, or that with its code, is what someone looks at.
+  bool _isInFront() => mounted && ((ModalRoute.isCurrentOf(context) ?? false) || (_codePage?.isCurrent ?? false));
 
   /// Whether the server is where this page asks it. The page is there meanwhile, because it almost always is.
   Future<bool> _isFound() async {
@@ -127,13 +127,19 @@ class _SignInByHandState extends State<SignInByHand> {
     return isFound;
   }
 
+  /// Whether that is still the server that something was typed for. What took its place must not hear of it.
+  Future<bool> _isFoundAgain() async {
+    final id = _door.server.id;
+    return await _isFound() && _door.server.id == id;
+  }
+
   Future<bool> _find() async {
     final known = widget.known;
     if (known == null) {
       return true;
     }
 
-    final server = await findServer(context, known, isQuiet: true);
+    final server = await findServer(context, known, isInFront: _isInFront);
     if (server == null || !mounted) {
       return false;
     }
@@ -141,7 +147,11 @@ class _SignInByHandState extends State<SignInByHand> {
     final last = _door.server;
     if (server.id != last.id || server.baseUrl != last.baseUrl) {
       _door.close();
-      setState(() => _open(server));
+      setState(() {
+        // Another server knows other people.
+        _people = server.id == last.id ? _people : null;
+        _open(server);
+      });
     } else if (_isUnheard) {
       unawaited(_load());
     }
@@ -150,7 +160,7 @@ class _SignInByHandState extends State<SignInByHand> {
 
   /// Lets someone in, as long as that [isWanted]. Returns whether they are, and throws what the server has against it.
   Future<bool> _enter(String name, String password, {required bool Function() isWanted}) async {
-    if (!await _isFound() || !isWanted()) {
+    if (!await _isFoundAgain() || !isWanted()) {
       return false;
     }
 
@@ -166,10 +176,17 @@ class _SignInByHandState extends State<SignInByHand> {
   }
 
   Future<String?> _reset(BuildContext context, String name) async =>
-      await _isFound() && context.mounted ? resetPassword(context, _door.newSignIn(), name) : null;
+      await _isFoundAgain() && context.mounted ? resetPassword(context, _door.newSignIn(), name) : null;
 
-  void _openCode() =>
-      unawaited(Navigator.of(context).push(screenRoute<void>(_CodeScreen(door: _door), hasPerson: false)));
+  void _openCode() {
+    final page = _codePage = screenRoute<void>(
+      _CodeScreen(
+        findServer: () async => await _isFound() ? _door.newSignIn() : throw const ServerUnreachable('Not found'),
+      ),
+      hasPerson: false,
+    );
+    unawaited(Navigator.of(context).push(page));
+  }
 
   /// With a [refusal] they have been refused already, without a password.
   Future<void> _openForm({UserDto? person, String? refusal}) async {
@@ -315,8 +332,8 @@ class _SignInByHandState extends State<SignInByHand> {
   );
 
   Widget _buildForm({UserDto? person, String? refusal, List<UserDto> others = const []}) => _SignInForm(
-    // Another server knows other people.
-    key: ObjectKey(_door),
+    // What was typed stays when the server is at another address. Another server is none of its business.
+    key: ValueKey(_door.server.id),
     person: person,
     refusal: refusal,
     others: others,
@@ -638,16 +655,17 @@ class _KnownNameState extends State<_KnownName> implements AutofillClient {
 
 /// Shows the six digits that let someone in once they are entered on a device where they are signed in.
 class _CodeScreen extends StatefulWidget {
-  const _CodeScreen({required this.door});
+  const _CodeScreen({required this.findServer});
 
-  final ServerDoor door;
+  /// Asked again for each try, because it may only be known by then where the server is. Throws when it is nowhere.
+  final Future<SignIn> Function() findServer;
 
   @override
   State<_CodeScreen> createState() => _CodeScreenState();
 }
 
 class _CodeScreenState extends State<_CodeScreen> {
-  late SignIn _signIn;
+  SignIn? _signIn;
   String? _code;
   Exception? _problem;
 
@@ -659,14 +677,19 @@ class _CodeScreenState extends State<_CodeScreen> {
 
   @override
   void dispose() {
-    _signIn.cancel();
+    _signIn?.cancel();
     super.dispose();
   }
 
   Future<void> _run() async {
-    _signIn = widget.door.newSignIn();
     try {
-      final account = await _signIn.quickConnect(onCode: (code) => setState(() => _code = code)).run();
+      final signIn = await widget.findServer();
+      if (!mounted) {
+        return;
+      }
+
+      _signIn = signIn;
+      final account = await signIn.quickConnect(onCode: (code) => setState(() => _code = code)).run();
       if (account != null && mounted) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
