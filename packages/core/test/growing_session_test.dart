@@ -523,6 +523,64 @@ void main() {
         expect(ctx.player.current.log, ['prepare', 'play', 'seek 30', 'close']);
       });
 
+      for (final (name, isKnown) in [('knows for long', true), ('does not know yet', false)]) {
+        test('leaves it where someone went meanwhile, with a start that it $name', () async {
+          final ctx = _Context();
+          final timers = HeldTimers();
+          await timers.run(() async {
+            final sut = ctx.session(canPlayerSeek: true);
+            await sut.prepare(start: at(90));
+            if (isKnown) {
+              await age(ctx, sut);
+            }
+            ctx.player.current.canSeek = false;
+            final playing = sut.play();
+            await pumpEventQueue();
+            ctx.player.current.canSeek = true;
+
+            await sut.seek(at(20));
+            await timers.elapse(growingSecondTryDelay);
+            await timers.elapse(growingSecondTryDelay);
+            await playing;
+
+            expect(ctx.player.current.log, ['prepare', 'play', 'seek 90', 'seek 20']);
+            expect((sut.position, sut.hasMissedStart), (at(20), false));
+          });
+        });
+      }
+
+      test('leaves it where someone went before it was sent to the start', () async {
+        final ctx = _Context()..relay.canReadRest = false;
+        final sut = ctx.session(canPlayerSeek: true);
+        await sut.prepare(start: at(90));
+        final list = ctx.relay.holdReads = Completer();
+        final playing = sut.play();
+        await pumpEventQueue();
+
+        final jump = sut.seek(at(20));
+        list.complete();
+        await jump;
+        await playing;
+
+        expect(ctx.player.current.log, ['prepare', 'play', 'seek 20']);
+      });
+
+      test('counts from where someone went, also when the player gets to the start after that', () async {
+        final ctx = _Context();
+        final sut = ctx.session(canPlayerSeek: true);
+        await sut.prepare(start: at(90));
+        final start = ctx.player.current.holdSeek = Completer();
+        final playing = sut.play();
+        await pumpEventQueue();
+        ctx.player.current.holdSeek = null;
+
+        await sut.seek(at(20));
+        start.complete();
+        await playing;
+
+        expect(sut.position, at(20));
+      });
+
       test('does not wait twice for one that never answers', () async {
         final ctx = _Context();
         final sut = ctx.session(canPlayerSeek: true);
@@ -631,7 +689,7 @@ void main() {
           await pass(ctx, timers);
           await failing;
 
-          expect(ctx.player.current.log, ['seek 108']);
+          expect(ctx.player.current.log, isEmpty);
         });
       });
 

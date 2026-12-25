@@ -266,6 +266,32 @@ void main() {
     });
   });
 
+  test('stays where someone went while the player did not know the start yet', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = newContext(capabilities: _seekingCapabilities);
+      ctx.player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(_recording, from: at(90)));
+      await ctx.settle();
+      await ctx.sut.pause();
+      ctx.player.holdPrepare!.complete();
+      await ctx.settle();
+      expect(ctx.phase, PlaybackPhase.paused);
+      ctx.player.current.canSeek = false;
+      unawaited(ctx.sut.play());
+      await ctx.settle();
+
+      ctx.player.current.canSeek = true;
+      await ctx.sut.seekTo(at(20));
+      await timers.elapse(growingSecondTryDelay);
+      await timers.elapse(growingSecondTryDelay);
+      await ctx.advance(Duration.zero);
+
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 90', 'seek 20']);
+      expect(ctx.sut.position.value, at(20));
+    });
+  });
+
   group('once a recording has ended', () {
     for (final from in const [100, 110]) {
       test('gets to its end by skipping past it from $from s', () async {

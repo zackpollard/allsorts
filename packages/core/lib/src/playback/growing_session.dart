@@ -63,7 +63,7 @@ class GrowingSession implements PlayerSession {
   /// Where the last jump led, or where the player has been seen since.
   Duration get position => _position;
   Duration _position = Duration.zero;
-  bool _isJumpGivenUp = false;
+  var _jump = _Jump();
 
   /// Where to go once playing, also when that is the beginning. Left alone, such players start near the end of
   /// what there is. And only told to play first and to jump then, they show a picture at once.
@@ -234,23 +234,24 @@ class GrowingSession implements PlayerSession {
     await _inner?.play();
     if (_start case final Duration start) {
       _start = null;
+      final jump = _beginJump();
       final askedAt = _now();
-      var isThere = await _goToStart(start);
+      var isThere = await _goToStart(start, jump);
       // One that thought about it for so long had its chance.
       if (!isThere && _now().difference(askedAt) < seekLimit) {
         await Future<void>.delayed(growingSecondTryDelay);
-        isThere = await _goToStart(start);
+        isThere = await _goToStart(start, jump);
       }
       // Of a channel that was just opened, any place near live will do.
-      _hasMissedStart = !isThere && (_isPlaceWanted || start > Duration.zero);
+      _hasMissedStart = !isThere && !jump.isGivenUp && (_isPlaceWanted || start > Duration.zero);
     }
   }
 
   /// Where this fails, the player still shows something, and says itself what.
-  Future<bool> _goToStart(Duration start) async {
+  Future<bool> _goToStart(Duration start, _Jump jump) async {
     try {
       _requireOpen();
-      await _seekInPlayer(start).timeout(growingStartLimit);
+      await _seekInPlayer(start, jump).timeout(growingStartLimit);
       return true;
     } on PlayerException {
       return false;
@@ -273,7 +274,7 @@ class GrowingSession implements PlayerSession {
     }
 
     if (canPlayerSeek) {
-      return _seekInPlayer(position);
+      return _seekInPlayer(position, _beginJump());
     }
 
     try {
@@ -291,8 +292,7 @@ class GrowingSession implements PlayerSession {
     }
   }
 
-  Future<void> _seekInPlayer(Duration position) async {
-    _isJumpGivenUp = false;
+  Future<void> _seekInPlayer(Duration position, _Jump jump) async {
     final isAhead = position > _position;
     if (isAhead) {
       await _readQuietly();
@@ -303,14 +303,21 @@ class GrowingSession implements PlayerSession {
       return;
     }
 
-    await _askUntilKnown(target);
+    await _askUntilKnown(target, jump);
     // Nobody asks the player where it is while it is paused.
-    _position = target;
+    if (jump == _jump) {
+      _position = target;
+    }
   }
 
   /// A player refuses to go to what it has not seen yet, and sees it a moment later.
-  Future<void> _askUntilKnown(Duration target) async {
+  Future<void> _askUntilKnown(Duration target, _Jump jump) async {
     while (true) {
+      _requireOpen();
+      if (jump.isGivenUp) {
+        throw const PlayerException('Someone wants to go elsewhere');
+      }
+
       try {
         return await _requireInner().seek(target);
       } on PlayerException {
@@ -319,15 +326,17 @@ class GrowingSession implements PlayerSession {
         }
       }
       await Future<void>.delayed(growingSecondTryDelay);
-      _requireOpen();
-      if (_isJumpGivenUp) {
-        throw const PlayerException('Someone wants to go elsewhere');
-      }
     }
   }
 
   /// Someone wants to go elsewhere, and a jump may still be waiting for the player to know the place.
-  void giveUpJump() => _isJumpGivenUp = true;
+  void giveUpJump() => _jump.isGivenUp = true;
+
+  /// The one before may still be waiting, which is what the start does without anyone else knowing.
+  _Jump _beginJump() {
+    giveUpJump();
+    return _jump = _Jump();
+  }
 
   /// Whether [place] came in so lately that a player may not know of it.
   bool _isNews(Duration place) {
@@ -563,4 +572,9 @@ class GrowingSession implements PlayerSession {
   void _requireOpen() => _isClosed ? throw const PlayerException('Closed') : null;
 
   static Duration _longest(Duration a, Duration b) => a > b ? a : b;
+}
+
+/// One jump of a player that jumps by itself.
+class _Jump {
+  bool isGivenUp = false;
 }
