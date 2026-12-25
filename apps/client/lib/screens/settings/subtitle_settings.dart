@@ -5,11 +5,13 @@ import '../../components/room.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../input/hands.dart';
 import '../../platform/platform.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../player/subtitle_view.dart';
 import 'language_row.dart';
+import 'settings_page.dart';
 
 /// Which subtitles come on by themselves, and what they look like, with an example beside it.
 class SubtitleSettings extends StatelessWidget {
@@ -19,82 +21,81 @@ class SubtitleSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final services = ServicesScope.of(context);
-    final device = services.preferences;
     final Session(:profile, preferences: person) = SessionScope.of(context);
-    return ColoredBox(
-      color: Palette.background,
-      child: Padding(
-        padding: Room.marginsOf(context).copyWith(top: 60),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 40,
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 62),
-                child: _Example(preferences: person),
-              ),
-            ),
-            SizedBox(
-              width: _listWidth,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Text(t('subtitles'), style: TextStyles.title),
-                  ),
-                  const SizedBox(height: 24),
-                  Expanded(
-                    child: LanguageNames(
-                      settings: [profile.subtitleLanguage, ...person.otherSubtitleLanguages],
-                      builder: (context, names) => SettingList(
-                        rows: [
-                          if (profile.canChange) ...[
-                            SettingRow.choice(
-                              profile.subtitleMode,
-                              label: t('subtitle_mode'),
-                              icon: AppIcons.subtitles,
-                              choices: [for (final mode in SubtitleChoice.values) mode.value],
-                              describe: (mode) => _describeMode(SubtitleChoice.of(mode)),
-                            ),
-                            languageRow(profile.subtitleLanguage, names, label: t('subtitle_language')),
-                          ],
-                          ?otherLanguagesRow(
-                            profile.subtitleLanguage.value,
-                            person.otherSubtitleLanguages,
-                            names,
-                            label: t('other_subtitle_languages'),
-                            explain: (language) => t('other_subtitle_languages_text', {'language': language}),
-                          ),
-                          if (profile.canChange)
-                            SettingRow.flag(
-                              profile.areSubtitlesRemembered,
-                              label: t('remember_subtitles'),
-                              icon: AppIcons.replay,
-                            ),
-                          styledLookRow(person),
-                          ...subtitleLookRows(person, services.platform),
-                          if (profile.policy?.enableVideoPlaybackTranscoding != false)
-                            SettingRow.choice(
-                              device.drawnInSubtitles,
-                              label: t('drawn_in_subtitles'),
-                              icon: AppIcons.server,
-                              choices: DrawnInSubtitles.values,
-                              describe: _describeDrawnIn,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    final sample = _Example(preferences: person);
+    final list = LanguageNames(
+      settings: [profile.subtitleLanguage, ...person.otherSubtitleLanguages],
+      builder: (context, names) => SettingList(rows: rowsIn(context, names)),
     );
+    return Room.of(context).isAmple
+        ? _buildBeside(context, sample: sample, list: list)
+        : SettingsPage.of(title: t('subtitles'), sample: sample, child: list);
+  }
+
+  static Widget _buildBeside(BuildContext context, {required Widget sample, required Widget list}) => ColoredBox(
+    color: Palette.background,
+    child: Padding(
+      padding: Room.marginsOf(context).copyWith(top: 60),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 40,
+        children: [
+          Expanded(
+            child: Padding(padding: const EdgeInsets.only(top: 62), child: sample),
+          ),
+          SizedBox(
+            width: _listWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 16),
+                  child: Text(t('subtitles'), style: TextStyles.title),
+                ),
+                const SizedBox(height: 24),
+                Expanded(child: list),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  static List<SettingRow> rowsIn(BuildContext context, Map<String, String> names) {
+    final Services(:platform, preferences: device) = ServicesScope.of(context);
+    final Session(:profile, preferences: person) = SessionScope.of(context);
+    return [
+      if (profile.canChange) ...[
+        SettingRow.choice(
+          profile.subtitleMode,
+          label: t('subtitle_mode'),
+          icon: AppIcons.subtitles,
+          choices: [for (final mode in SubtitleChoice.values) mode.value],
+          describe: (mode) => _describeMode(SubtitleChoice.of(mode)),
+        ),
+        languageRow(profile.subtitleLanguage, names, label: t('subtitle_language')),
+      ],
+      ?otherLanguagesRow(
+        profile.subtitleLanguage.value,
+        person.otherSubtitleLanguages,
+        names,
+        label: t('other_subtitle_languages'),
+        explain: (language) => t('other_subtitle_languages_text', {'language': language}),
+      ),
+      if (profile.canChange)
+        SettingRow.flag(profile.areSubtitlesRemembered, label: t('remember_subtitles'), icon: AppIcons.replay),
+      styledLookRow(person),
+      ...subtitleLookRows(person, platform),
+      if (profile.policy?.enableVideoPlaybackTranscoding != false)
+        SettingRow.choice(
+          device.drawnInSubtitles,
+          label: t('drawn_in_subtitles'),
+          icon: AppIcons.server,
+          choices: DrawnInSubtitles.values,
+          describe: _describeDrawnIn,
+        ),
+    ];
   }
 
   static String _describeMode(SubtitleChoice mode) => switch (mode) {
@@ -200,36 +201,45 @@ List<SettingRow> _ownLookRows(PersonPreferences person) => [
   ),
 ];
 
-/// A small TV with a line of subtitles, just as they will be on the large one.
+/// A small screen with a line of subtitles, just as they will be on the large one. A phone lies on its side for a video.
 class _Example extends StatelessWidget {
   const _Example({required this.preferences});
 
   final PersonPreferences preferences;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(Sizes.radius),
-    child: AspectRatio(
-      aspectRatio: MediaQuery.sizeOf(context).aspectRatio,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF6D8FA8), Color(0xFFC9A27A), Color(0xFF4A3B34)],
-            stops: [0, 0.6, 1],
+  Widget build(BuildContext context) {
+    final isInHand = Hands.canTouch(context);
+    final page = MediaQuery.sizeOf(context);
+    final screen = isInHand && page.width < page.height ? page.flipped : page;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Sizes.radius),
+      child: AspectRatio(
+        aspectRatio: screen.aspectRatio,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF6D8FA8), Color(0xFFC9A27A), Color(0xFF4A3B34)],
+              stops: [0, 0.6, 1],
+            ),
           ),
-        ),
-        child: FittedBox(
-          child: SizedBox.fromSize(
-            size: MediaQuery.sizeOf(context),
-            child: SubtitleView(
-              text: SubtitleText(main: SubtitleWords.read(t('subtitle_example'))),
-              preferences: preferences,
+          child: FittedBox(
+            child: SizedBox.fromSize(
+              size: screen,
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(size: screen),
+                child: SubtitleView(
+                  text: SubtitleText(main: SubtitleWords.read(t('subtitle_example'))),
+                  preferences: preferences,
+                  isSmallerWithPicture: isInHand,
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

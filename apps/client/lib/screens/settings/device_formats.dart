@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/reading_page.dart';
+import '../../components/room.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -17,15 +18,7 @@ void openDeviceFormats(BuildContext context) {
     children: [
       Text(t(capabilities.isReported ? 'device_formats_reported' : 'device_formats_published', {'app': appName})),
       Text(t('video'), style: TextStyles.heading),
-      for (final video in capabilities.video)
-        Row(
-          children: [
-            SizedBox(width: 200, child: Text(formatCodec(video.codec))),
-            Expanded(
-              child: Text(describeVideoSupport(video), style: TextStyles.body.copyWith(color: Palette.textMuted)),
-            ),
-          ],
-        ),
+      for (final video in capabilities.video) _Format(video),
       Text(t('audio'), style: TextStyles.heading),
       Text(
         capabilities.soundCodecs.map(formatCodec).join('  ·  '),
@@ -33,6 +26,26 @@ void openDeviceFormats(BuildContext context) {
       ),
     ],
   );
+}
+
+class _Format extends StatelessWidget {
+  const _Format(this.video);
+
+  final VideoSupport video;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = Text(formatCodec(video.codec));
+    final words = Text(describeVideoSupport(video), style: TextStyles.body.copyWith(color: Palette.textMuted));
+    return Room.of(context).isNarrow
+        ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [name, words])
+        : Row(
+            children: [
+              SizedBox(width: 200, child: name),
+              Expanded(child: words),
+            ],
+          );
+  }
 }
 
 String describeVideoSupport(VideoSupport video) => [

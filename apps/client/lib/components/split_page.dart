@@ -193,20 +193,15 @@ class _SplitPageState extends State<SplitPage> {
     final head = KeyedSubtree(key: _head, child: _buildHead());
     return Padding(
       padding: Room.marginsOf(context, inset: _rowInset),
-      child: switch (widget.instead) {
-        null => ListHead(
-          head: head,
-          // Keys that are on the actions have them in sight.
-          start: widget.actionsNode.hasFocus && !Hands.areFingers(context) ? 0 : _offset,
-          child: _buildRows(onScroll: (offset) => _offset = offset),
-        ),
-        final instead => CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(child: head),
-            SliverFillRemaining(hasScrollBody: false, child: instead),
-          ],
-        ),
-      },
+      child: ListHead(
+        head: head,
+        // Keys that are on the actions have them in sight.
+        start: widget.actionsNode.hasFocus && !Hands.areFingers(context) ? 0 : _offset,
+        child: switch (widget.instead) {
+          null => _buildRows(onScroll: (offset) => _offset = offset),
+          final instead => UnderListHead(child: instead),
+        },
+      ),
     );
   }
 

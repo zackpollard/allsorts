@@ -8,6 +8,8 @@ import '../../app.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/option_menu.dart';
+import '../../components/quiet_panel.dart';
+import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -194,8 +196,10 @@ class _CombinePage extends StatelessWidget {
       text: t('libraries_combine_text'),
       child: LoadView(
         load: arrangement.getFolders,
+        placeholder: const UnderListHead(child: LoadingPanel()),
+        onFailure: SettingsPage.showFailure,
         builder: (context, folders) => folders.isEmpty
-            ? Text(t('libraries_combine_none'), style: TextStyles.heading)
+            ? UnderListHead(child: Text(t('libraries_combine_none'), style: TextStyles.heading))
             : SettingList(
                 rows: [
                   for (final folder in folders) SettingRow.flag(arrangement.isGrouped(folder), label: folder.name),

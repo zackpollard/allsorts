@@ -10,6 +10,7 @@ import '../../components/observe.dart';
 import '../../components/qr_view.dart';
 import '../../components/reading_page.dart';
 import '../../components/setting_list.dart';
+import '../../components/step_page.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -18,6 +19,7 @@ import '../../licences.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../new_version/new_version_panel.dart';
+import '../open_page.dart';
 import '../send_report.dart';
 import 'settings_page.dart';
 
@@ -46,11 +48,14 @@ class _AboutPageState extends State<AboutPage> {
     null => _buildPage(const []),
   };
 
+  /// Nobody can point the camera of a phone at its own screen.
+  bool get _opensCode => StepPage.suits(context) && _services.platform.otherApps != null;
+
   Widget _buildPage(List<SettingRow> newVersionRows) => SettingsPage(
     title: appName,
     detail: _describeDevice(_services),
     text: t('about_text', {'app': appName, 'address': sourceAddress}),
-    aside: const QrView('https://$sourceAddress', size: 180),
+    aside: _opensCode ? null : const QrView('https://$sourceAddress', size: 180),
     rows: [
       ...newVersionRows,
       SettingRow(
@@ -65,6 +70,13 @@ class _AboutPageState extends State<AboutPage> {
         icon: AppIcons.book,
         onSelect: (context) => Navigator.of(context).push(screenRoute<void>(const _LicencesPage())),
       ),
+      if (_opensCode)
+        SettingRow(
+          label: t('source_code'),
+          detail: () => sourceAddress,
+          icon: AppIcons.world,
+          onSelect: (context) => openPage(context, Uri.parse('https://$sourceAddress')),
+        ),
     ],
   );
 

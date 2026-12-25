@@ -1138,6 +1138,7 @@
   "small_window": "Small window",
   "small_window_auto": "Go on in a small window when you leave the app",
   "small_window_refused": "This {device} does not let {app} have a small window",
+  "source_code": "Source code",
   "song_count_one": "{count} song",
   "song_count_other": "{count} songs",
   "songs": "Songs",

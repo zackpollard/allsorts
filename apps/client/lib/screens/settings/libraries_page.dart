@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../../components/artwork_image.dart';
 import '../../components/item_card.dart';
 import '../../components/load_view.dart';
+import '../../components/quiet_panel.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
@@ -26,8 +27,11 @@ class LibrariesPage extends StatelessWidget {
     title: t('libraries'),
     child: LoadView(
       load: SessionScope.of(context).arrangement.getLibraries,
-      builder: (context, libraries) =>
-          libraries.isEmpty ? Text(t('library_empty'), style: TextStyles.heading) : _LibraryRows(libraries: libraries),
+      placeholder: const UnderListHead(child: LoadingPanel()),
+      onFailure: SettingsPage.showFailure,
+      builder: (context, libraries) => libraries.isEmpty
+          ? UnderListHead(child: Text(t('library_empty'), style: TextStyles.heading))
+          : _LibraryRows(libraries: libraries),
     ),
   );
 }

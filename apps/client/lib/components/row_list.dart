@@ -16,20 +16,77 @@ import 'room_text.dart';
 import 'row_pull.dart';
 import 'row_tools.dart';
 
-/// Has the [RowList] in it begin with a [head] that scrolls away with the rows. The remote goes there by itself, and the
-/// list stays at its top until someone is on its rows.
+/// Has the list in it, a [RowList] or an `OptionList`, begin with a [head] that scrolls away with the rows. The remote goes
+/// there by itself, and the list stays at its top until someone is on its rows.
 class ListHead extends InheritedWidget {
-  const ListHead({super.key, required this.head, this.start = 0, required super.child});
+  const ListHead({super.key, required Widget this.head, this.start = 0, this.hasStop = true, required super.child});
 
-  final Widget head;
+  /// For what is in the head of a list, which can have a list of its own.
+  const ListHead._none({required super.child}) : head = null, start = 0, hasStop = false;
+
+  final Widget? head;
 
   /// Where the list begins. Null for the row that is highlighted, or would be.
   final double? start;
 
+  /// Whether something in it is for the remote. Otherwise that begins on the rows, as in a list without a head.
+  final bool hasStop;
+
   static Widget? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ListHead>()?.head;
+
+  static bool hasStopIn(BuildContext context) => context.getInheritedWidgetOfExactType<ListHead>()?.hasStop ?? false;
 
   @override
   bool updateShouldNotify(ListHead old) => head != old.head;
+}
+
+/// The head of a list as a part of that. It has the remote for itself: then the rows do not have it.
+class ListHeadSliver extends StatelessWidget {
+  const ListHeadSliver({
+    super.key,
+    required this.node,
+    required this.around,
+    required this.onHeight,
+    required this.child,
+  });
+
+  /// Has the focus while something in the head has it.
+  final FocusNode node;
+
+  /// What the list itself is in.
+  final FocusNode? around;
+  final ValueChanged<double> onHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+    child: Focus(
+      focusNode: node,
+      parentNode: around,
+      child: Measured(
+        onHeight: onHeight,
+        child: ListHead._none(child: child),
+      ),
+    ),
+  );
+}
+
+/// What takes the place of a list, such as that it is on its way or empty, below the [ListHead] that it has.
+class UnderListHead extends StatelessWidget {
+  const UnderListHead({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (ListHead.of(context)) {
+    null => child,
+    final head => CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(child: ListHead._none(child: head)),
+        SliverFillRemaining(hasScrollBody: false, child: child),
+      ],
+    ),
+  };
 }
 
 /// Wide rows under each other, as one stop for the remote. They are built as they come into view, so there
@@ -252,7 +309,7 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
     final bottom = Sizes.titleTop + _scroll.lower;
     return RemoteArea(
       focusNode: widget.focusNode,
-      isAutofocused: widget.isAutofocused && _head == null,
+      isAutofocused: widget.isAutofocused && !ListHead.hasStopIn(context),
       onPress: _onPress,
       onHold: widget.onHold == null || widget.count == 0 ? null : () => widget.onHold!(widget.index),
       onFocusChange: _onFocusChange,
@@ -268,13 +325,11 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
           final head => CustomScrollView(
             controller: _scroll,
             slivers: [
-              SliverToBoxAdapter(
-                // What has the remote there does not have it on the rows.
-                child: Focus(
-                  focusNode: _headNode,
-                  parentNode: Focus.maybeOf(context, createDependency: false),
-                  child: Measured(onHeight: _onHeadHeight, child: head),
-                ),
+              ListHeadSliver(
+                node: _headNode,
+                around: Focus.maybeOf(context, createDependency: false),
+                onHeight: _onHeadHeight,
+                child: head,
               ),
               SliverPadding(
                 padding: EdgeInsets.only(bottom: bottom),

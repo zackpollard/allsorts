@@ -15,6 +15,7 @@ import 'panel.dart';
 import 'pressable.dart';
 import 'room.dart';
 import 'room_text.dart';
+import 'row_list.dart';
 import 'running_text.dart';
 import 'section_column.dart';
 import 'sheet.dart';
@@ -117,6 +118,11 @@ class _OptionListState<T> extends State<OptionList<T>> {
   bool _hasFocus = false;
   bool _hasMoved = false;
   late double _rowHeight;
+  Widget? _head;
+  final _headNode = FocusNode(canRequestFocus: false, skipTraversal: true);
+
+  /// Of what the list begins with, once that was laid out.
+  double _headHeight = 0;
 
   /// Whether names go on in another line where they do not fit. Under a finger none runs past, because nothing is
   /// highlighted then, and in a small window or a large size they seldom fit.
@@ -136,6 +142,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _head = ListHead.of(context);
     _measure();
   }
 
@@ -169,6 +176,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
 
   @override
   void dispose() {
+    _headNode.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -179,6 +187,9 @@ class _OptionListState<T> extends State<OptionList<T>> {
     switch (press.key) {
       case RemoteKey.up when _index > 0:
         _highlight(_index - 1);
+      case RemoteKey.up when _head != null:
+        _scroll.moveBy(-_scroll.destination);
+        return false;
       case RemoteKey.down when _index < widget.options.length - 1:
         _highlight(_index + 1);
       case RemoteKey.select when widget.options.isNotEmpty:
@@ -211,9 +222,24 @@ class _OptionListState<T> extends State<OptionList<T>> {
     }
   }
 
+  void _onFocusChange(bool hasFocus) {
+    setState(() => _hasFocus = hasFocus);
+    if (_head != null && hasFocus) {
+      _scroll.reveal();
+    }
+  }
+
+  void _onHeadHeight(double height) {
+    final isOther = height != _headHeight;
+    _headHeight = height;
+    if (isOther && _hasFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
+    }
+  }
+
   void _stayInSight() => _highlight(
     min(
-      _edges == null ? _scroll.lineInSight(_index, extent: _rowHeight) : _rowInSight(_edges!),
+      _edges == null ? _scroll.lineInSight(_index, extent: _rowHeight, before: _headHeight) : _rowInSight(_edges!),
       max(0, widget.options.length - 1),
     ),
     isPointed: true,
@@ -221,7 +247,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
 
   /// See [ListScroll.lineInSight].
   int _rowInSight(List<double> edges) {
-    final top = min(_scroll.offset, edges.last);
+    final top = min(_scroll.offset - _headHeight, edges.last);
     final bottom = top + _scroll.position.viewportDimension - _scroll.lower;
     final middle = _middleOf(_index);
     if (middle > top && middle < bottom) {
@@ -233,8 +259,12 @@ class _OptionListState<T> extends State<OptionList<T>> {
         : max(0, edges.lastIndexWhere((edge) => edge <= bottom) - 1);
   }
 
-  /// Keeps the highlighted row near the middle.
-  double _offsetIn(double viewport) => _middleOf(_index) - viewport / 2;
+  /// Keeps the highlighted row near the middle. On the first one, all of what is above it is in sight if it can be.
+  double _offsetIn(double viewport) => switch (_head) {
+    null => _middleOf(_index) - viewport / 2,
+    _ when _index == 0 => _hasFocus ? _headHeight + 2 * _middleOf(0) - viewport : 0,
+    _ => _headHeight + _middleOf(_index) - viewport / 2,
+  };
 
   double _middleOf(int index) => switch (_edges) {
     null => (index + 0.5) * _rowHeight,
@@ -268,7 +298,7 @@ class _OptionListState<T> extends State<OptionList<T>> {
       isAutofocused: widget.isAutofocused,
       onPress: _onPress,
       onTab: _onTab,
-      onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+      onFocusChange: _onFocusChange,
       child: _isWrapping
           ? LayoutBuilder(
               builder: (_, room) {
@@ -283,26 +313,54 @@ class _OptionListState<T> extends State<OptionList<T>> {
     );
   }
 
-  Widget _buildList(double iconWidth) => ListView.builder(
-    controller: _scroll,
-    shrinkWrap: true,
-    padding: EdgeInsets.only(bottom: _scroll.lower),
-    itemExtent: _edges == null ? _rowHeight : null,
-    itemExtentBuilder: switch (_edges) {
+  Widget _buildList(double iconWidth) {
+    final padding = EdgeInsets.only(bottom: _scroll.lower);
+    final extentOf = switch (_edges) {
       null => null,
-      final edges => (index, _) => index < edges.length - 1 ? edges[index + 1] - edges[index] : null,
-    },
-    itemCount: widget.options.length,
-    itemBuilder: (context, index) => Pressable(
-      onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
-      onPress: () => widget.onSelect(widget.options[index]),
-      child: OptionRow(
-        option: widget.options[index],
-        isFocused: _hasFocus && index == _index,
-        isSelected: _isSelected(widget.options[index].value),
-        iconWidth: iconWidth,
-        isWrapping: _isWrapping,
+      final edges => (int index, _) => index < edges.length - 1 ? edges[index + 1] - edges[index] : null,
+    };
+    Widget buildRow(BuildContext _, int index) => _buildRow(index, iconWidth);
+    return switch (_head) {
+      null => ListView.builder(
+        controller: _scroll,
+        shrinkWrap: true,
+        padding: padding,
+        itemExtent: _edges == null ? _rowHeight : null,
+        itemExtentBuilder: extentOf,
+        itemCount: widget.options.length,
+        itemBuilder: buildRow,
       ),
+      final head => CustomScrollView(
+        controller: _scroll,
+        slivers: [
+          ListHeadSliver(
+            node: _headNode,
+            around: Focus.maybeOf(context, createDependency: false),
+            onHeight: _onHeadHeight,
+            child: head,
+          ),
+          SliverPadding(
+            padding: padding,
+            sliver: SliverVariedExtentList.builder(
+              itemExtentBuilder: extentOf ?? (_, _) => _rowHeight,
+              itemCount: widget.options.length,
+              itemBuilder: buildRow,
+            ),
+          ),
+        ],
+      ),
+    };
+  }
+
+  Widget _buildRow(int index, double iconWidth) => Pressable(
+    onHighlight: ({required isPointed}) => _highlight(index, isPointed: isPointed),
+    onPress: () => widget.onSelect(widget.options[index]),
+    child: OptionRow(
+      option: widget.options[index],
+      isFocused: _hasFocus && index == _index,
+      isSelected: _isSelected(widget.options[index].value),
+      iconWidth: iconWidth,
+      isWrapping: _isWrapping,
     ),
   );
 }
