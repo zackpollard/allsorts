@@ -77,6 +77,11 @@ void main() {
         door.approve(codes[0], person: 'amy', by: 'amy');
         await ctx.settle(quickConnectPollInterval);
         expect(find.text('Amy'), findsOneWidget);
+        // A screen reader says that again whenever it changes.
+        expect(
+          tester.getSemantics(find.text('Signed in')),
+          isSemantics(isLiveRegion: true, label: 'Signed in: Amy, Ben'),
+        );
         await ctx.shoot('arrivals-${phone == null ? 'tv' : 'phone'}');
         await ctx.settle(const Duration(seconds: 3));
 

@@ -421,6 +421,7 @@
   "groups_none_yet": "Nobody is watching together right now.",
   "guest_stars": "Guest stars",
   "guests_arrived": "Signed in",
+  "guests_arrived_people": "Signed in: {names}",
   "guests_choose": "Choose who",
   "guests_code_gone": "The code no longer works for {names}. The other device shows a new one after a while.",
   "guests_device": "the other device",

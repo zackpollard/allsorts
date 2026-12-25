@@ -87,7 +87,11 @@ class _ArrivalsState extends State<Arrivals> {
     spacing: 26,
     children: [
       Semantics(
+        container: true,
         liveRegion: true,
+        // It is only said when it changes, so it has everybody who came.
+        label: t('guests_arrived_people', {'names': widget.people.map((account) => account.userName).join(', ')}),
+        excludeSemantics: true,
         child: Text(
           t('guests_arrived'),
           style: TextStyles.heading,
