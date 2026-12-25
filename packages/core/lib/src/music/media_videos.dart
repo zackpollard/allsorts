@@ -37,18 +37,13 @@ class MediaVideos {
 
   /// The type of a library does not say enough: some hold anything, and home videos may be nothing but photos.
   Future<MediaVideoPlaces> findPlaces() async {
-    final (views, hasFilms, hasSeries, hasVideos) = await (
-      _library.getViews(),
+    final [hasFilms, hasSeries, hasVideos, hasLiveTv] = await Future.wait([
       _hasAny(const [BaseItemKind.movie]),
       _hasAny(const [BaseItemKind.series]),
       _hasAny(looseVideos),
-    ).wait;
-    return (
-      hasFilms: hasFilms,
-      hasSeries: hasSeries,
-      hasVideos: hasVideos,
-      hasLiveTv: views.any((view) => view.collectionType == CollectionType.livetv),
-    );
+      _library.getViews().then((views) => views.any((view) => view.collectionType == CollectionType.livetv)),
+    ]);
+    return (hasFilms: hasFilms, hasSeries: hasSeries, hasVideos: hasVideos, hasLiveTv: hasLiveTv);
   }
 
   Future<bool> _hasAny(List<BaseItemKind> kinds) async => (await _client.library.getItems(
@@ -74,38 +69,42 @@ class MediaVideos {
 
   /// Those that are being made come first, and by themselves.
   Future<({List<MediaTitle> running, List<MediaTitle> finished})> getRecordings() async {
-    final (running, finished) = await (
+    final [running, finished] = await Future.wait([
       _liveTv.getRunningRecordings(),
-      _client.liveTv.getRecordings(
-        isInProgress: false,
-        enableImageTypes: const [ImageType.primary],
-        imageTypeLimit: 1,
-        enableTotalRecordCount: false,
-        limit: mediaListLimit,
-      ),
-    ).wait;
+      _client.liveTv
+          .getRecordings(
+            isInProgress: false,
+            enableImageTypes: const [ImageType.primary],
+            imageTypeLimit: 1,
+            enableTotalRecordCount: false,
+            limit: mediaListLimit,
+          )
+          .then((answer) => answer.items),
+    ]);
     final ids = {for (final recording in running) recording.id};
-    return (running: _name(running), finished: _name(finished.items.where((recording) => !ids.contains(recording.id))));
+    return (running: _name(running), finished: _name(finished.where((recording) => !ids.contains(recording.id))));
   }
 
   static List<MediaTitle> _name(Iterable<BaseItemDto> items) => [for (final item in items) MediaTitle.of(item)];
 
   /// The one to go on with, and the episodes around it. Specials come last, which the server puts first.
   Future<({BaseItemDto? next, List<BaseItemDto> episodes})> openSeries(String id, {required int limit}) async {
-    final (next, all) = await (
-      _library.getSeriesNextUp(id),
-      _client.show.getEpisodes(
-        seriesId: id,
-        isMissing: false,
-        enableImageTypes: const [ImageType.primary],
-        imageTypeLimit: 1,
-        limit: longListLimit,
-      ),
-    ).wait;
+    final [next, all] = await Future.wait([
+      _library.getSeriesNextUp(id).then((next) => [?next]),
+      _client.show
+          .getEpisodes(
+            seriesId: id,
+            isMissing: false,
+            enableImageTypes: const [ImageType.primary],
+            imageTypeLimit: 1,
+            limit: longListLimit,
+          )
+          .then((answer) => answer.items),
+    ]);
     bool isSpecial(BaseItemDto episode) => episode.parentIndexNumber == specialsSeason;
-    final episodes = [...all.items.where((episode) => !isSpecial(episode)), ...all.items.where(isSpecial)];
-    final place = episodes.indexWhere((episode) => episode.id == next?.id);
-    return (next: next, episodes: takeAround(episodes, place < 0 ? 0 : place, limit: limit).$1);
+    final episodes = [...all.where((episode) => !isSpecial(episode)), ...all.where(isSpecial)];
+    final place = episodes.indexWhere((episode) => episode.id == next.firstOrNull?.id);
+    return (next: next.firstOrNull, episodes: takeAround(episodes, place < 0 ? 0 : place, limit: limit).$1);
   }
 
   /// A film or a recording from where it was left, or a channel.

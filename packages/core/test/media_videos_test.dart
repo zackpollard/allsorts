@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fake_music.dart';
@@ -167,6 +168,17 @@ void main() {
       ('recordings', 'Old', '', 'play/recording/film Old'),
     ]);
   });
+
+  for (final id in ['watch', 'recordings', 'series/x']) {
+    test('$id says that the server is away', () async {
+      final ctx = TreeContext();
+      for (final path in ['/Items', '/UserViews', '/LiveTv/Recordings', '/Shows/NextUp', '/Shows/x/Episodes']) {
+        ctx.server.answers['GET $path'] = const ServerUnreachable('gone');
+      }
+
+      await expectLater(ctx.tree.open(id), failsWith(MediaProblem.serverAway));
+    });
+  }
 
   group('channels', () {
     test('come by number, the favourites first, with what is on', () async {
