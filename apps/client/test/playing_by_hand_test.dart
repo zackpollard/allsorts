@@ -200,7 +200,7 @@ void main() {
   });
 
   testWidgets('a small window has how loud it is beside the way to other devices', (tester) async {
-    for (final window in const [Size(480, 700), Size(640, 360)]) {
+    for (final window in const [Size(480, 700), Size(640, 360), Size(582, 327), Size(569, 320)]) {
       final ctx = TestContext(tester, MusicServer().all());
       await ctx.start(window: window);
       await ctx.playSongs(1);

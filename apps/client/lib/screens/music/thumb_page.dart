@@ -75,6 +75,7 @@ class ThumbPage extends StatelessWidget {
   /// The least that tiles need beside everything else, with large texts and in one half.
   static const _leastForLarge = 560.0;
   static const _leastForHalf = 300.0;
+  static const _toolsHeight = 48.0;
 
   /// From this height on a page has room for a long name in large texts.
   static const _spacious = 660.0;
@@ -183,7 +184,7 @@ class ThumbPage extends StatelessWidget {
                     SizedBox(height: _lineHeight, child: timeline),
                     buttons,
                     const SizedBox(height: 12),
-                    tiles(hasWords: space.maxHeight >= _leastForHalf * RoomText.growthOf(context)),
+                    tiles(hasWords: space.maxHeight - (tools.isEmpty ? 0 : _toolsHeight) >= _leastWithWords(context)),
                   ],
                 ),
               ),
@@ -193,6 +194,8 @@ class ThumbPage extends StatelessWidget {
       ),
     );
   }
+
+  static double _leastWithWords(BuildContext context) => _leastForHalf * RoomText.growthOf(context);
 
   /// The way back stands in it as well, see `WithWayBack`.
   Widget _buildHead(BuildContext context) => SizedBox(
