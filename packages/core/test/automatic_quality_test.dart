@@ -252,6 +252,17 @@ void main() {
     }
   });
 
+  test('a file below what mobile data may take comes as it is after a while, which is seen once', () async {
+    final sut = LineBench(lines['fast']!, bitrate: 9 * _mbit ~/ 2);
+
+    final report = await sut.watch(minutes: 6);
+
+    expect(sut.asked, [3, 4.5]);
+    expect(sut.playback.state.value.method, PlayMethod.directPlay);
+    expect((report.stops, report.changes), (0, 1));
+    expect(report.changing, lessThan(3.5));
+  });
+
   test('a number that somebody chose stays, whatever the line carries', () async {
     final sut = LineBench(lines['fast']!, bitrate: 20 * _mbit, chosen: const {'max_bitrate_costly': '1500000'});
 

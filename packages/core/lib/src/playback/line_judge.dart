@@ -38,7 +38,7 @@ class LineJudge {
   /// The one of [steps], which are limits with the best first, that is better by now than [current]. Null to leave it.
   /// [isMade] by the server, a video never needs more than [current], and a file does now and then. [left] is how much of
   /// it is still to come, watched at this [speed]. Where the change [isSeen], because the picture is gone for a moment, it
-  /// has to be worth that.
+  /// has to be worth that. So has the one to [whole], which is what the file itself takes where only that is seen.
   int? choose(
     List<LiveSample> looks, {
     required Iterable<int> steps,
@@ -47,6 +47,7 @@ class LineJudge {
     required Duration left,
     required double speed,
     required bool isSeen,
+    int? whole,
   }) {
     final cut = looks.lastIndexWhere((look) => look.incoming == null || look.loaded == null);
     if (cut >= 0 && looks[cut].at.isAfter(_changedAt)) {
@@ -92,11 +93,14 @@ class LineJudge {
       return null;
     }
 
-    final better = steps.where((step) => step > current && step <= most && _isAllowed(step));
+    bool isBetter(int step) => step > current && step <= most && _isAllowed(step);
+    final better = steps.where(isBetter);
+    final isWorthIt = whole != null && isBetter(whole) && current <= whole * qualityDrop && waited >= seenClimbRest;
     // After a while with room, the next one is worth a try with less to spare, as long as nobody sees that.
     final next =
         better.where((step) => step <= shown * (isSeen ? seenSpeed : usableSpeed)).firstOrNull ??
-        better.where((step) => step <= shown * tightSpeed && !isSeen && waited >= tryRest).lastOrNull;
+        better.where((step) => step <= shown * tightSpeed && !isSeen && waited >= tryRest).lastOrNull ??
+        (isWorthIt && whole <= shown * seenSpeed ? whole : null);
     if (next != null) {
       _changedAt = _now();
       _oldUpTo = isSeen ? null : known.last.loaded! + pieceLength;

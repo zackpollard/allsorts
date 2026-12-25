@@ -1587,6 +1587,7 @@ class Playback {
             left: duration - position.value,
             speed: speed,
             isSeen: _qualities == null,
+            whole: _qualities == null || isWhole ? null : source?.bitrate,
           );
     lineSpeed.value = judge.speed;
     // Whoever listens hears the gap, so only the next song gets better.
@@ -1621,7 +1622,7 @@ class Playback {
       return;
     }
 
-    final isInPlace = qualities != null && plan.method == PlayMethod.transcode;
+    final isInPlace = qualities != null && qualities.containsKey(bitrate) && plan.method == PlayMethod.transcode;
     if (session == _session && !isInPlace) {
       await _warmUp(plan, from: position.value);
     }

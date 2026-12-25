@@ -14,6 +14,7 @@ class TestContext {
 
   /// In Mbit/s, as everything here.
   double current;
+  Iterable<int> steps = qualitySteps;
   var now = DateTime(2026);
   var looks = <LiveSample>[];
   var left = const Duration(hours: 1);
@@ -22,6 +23,9 @@ class TestContext {
   /// In seconds. It goes on for as long as something waits to be shown.
   double position = 0;
   var isSeen = false;
+
+  /// What the file itself takes, where only going over to that is seen.
+  double? whole;
   var isMade = true;
   var isStandingStill = false;
 
@@ -43,12 +47,13 @@ class TestContext {
     ];
     final next = sut.choose(
       looks,
-      steps: qualitySteps,
+      steps: steps,
       current: (current * _mbit).round(),
       left: left,
       isMade: isMade,
       speed: speed,
       isSeen: isSeen,
+      whole: whole == null ? null : (whole! * _mbit).round(),
     );
     return next == null ? null : next / _mbit;
   }
@@ -301,6 +306,53 @@ void main() {
 
       expect((wait(isSeen: false), wait(isSeen: true)), (6, null));
       expect((TestContext(current: 4)..isSeen = true).wait(400, incoming: [10.1]).next, 6);
+    });
+  });
+
+  group('a file that the player has to be opened again for', () {
+    TestContext newContext({double file = 4.5, double current = 3}) => TestContext(current: current)
+      ..steps = [
+        for (final step in automaticQualitySteps)
+          if (step < file * _mbit) step,
+      ]
+      ..whole = file;
+
+    test('comes after five minutes with room', () {
+      final ctx = newContext();
+
+      expect(ctx.wait(600, incoming: [20]), (next: 4.5, after: seenClimbRest.inSeconds));
+    });
+
+    test('comes only after the best of those that nobody sees', () {
+      final ctx = newContext(file: 8)..rest();
+      expect(ctx.wait(60, incoming: [20]).next, 6);
+
+      ctx.current = 6;
+
+      expect(ctx.wait(600, incoming: [20]), (next: 8, after: seenClimbRest.inSeconds));
+    });
+
+    for (final (why, file, current, line) in [
+      ('hardly better than what the server makes of it', 7.5, 6.0, 20.0),
+      ('more than anyone wants to pay for', 9.0, 6.0, 20.0),
+      ('too much for a line without plenty of room', 4.5, 3.0, 6.0),
+    ]) {
+      test('does not come when it is $why', () {
+        final ctx = newContext(file: file, current: current)
+          ..steps = const []
+          ..rest();
+
+        expect(ctx.wait(120, incoming: [line]).next, isNull);
+      });
+    }
+
+    test('rests when it was too much', () {
+      final ctx = newContext()
+        ..rest()
+        ..sut.noteFall(from: 9 * _mbit ~/ 2)
+        ..sut.noteFall(from: 9 * _mbit ~/ 2);
+
+      expect(ctx.wait(1200, incoming: [10]), (next: 4.5, after: tooMuchRest.inSeconds * 2));
     });
   });
 
