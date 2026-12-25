@@ -9,10 +9,12 @@ import '../../components/hand_button.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
+import 'volume_line.dart';
 
-/// The arrows, OK, Back and Home of another device, where a thumb finds them. An arrow that is held goes on.
+/// The arrows, OK, Back and Home of another device, where a thumb finds them. An arrow that is held goes on. Its upper
+/// corners have room for the loudness, on a page that has none for the line.
 class HandPad extends StatefulWidget {
-  const HandPad({super.key, required this.remote, required this.height});
+  const HandPad({super.key, required this.remote, required this.height, this.hasVolume = false});
 
   /// The least that five keys need, and the most that they are given.
   static const least = 3 * _smallest + 2 * _closest + 2 * _inset;
@@ -27,6 +29,7 @@ class HandPad extends StatefulWidget {
 
   /// Between [least] and [most].
   final double height;
+  final bool hasVolume;
 
   static bool isFor(RemotePlayer remote) =>
       remote.can(GeneralCommandType.moveUp) && remote.can(GeneralCommandType.select);
@@ -67,6 +70,8 @@ class _HandPadState extends State<HandPad> {
     final size = min(HandPad._largest, (widget.height - 2 * HandPad._inset - 2 * HandPad._closest) / 3);
     final gap = (widget.height - 2 * HandPad._inset - 3 * size) / 2;
     final side = min(size, 52.0);
+    // With one in each corner they need more of the height.
+    final corner = widget.hasVolume ? HandPad._inset : _corner;
     Widget key(RemoteButton button, IconData icon, String label, {Color ground = Palette.surfaceRaised}) =>
         _key(label, icon, size: size, ground: ground, button: button);
     return Container(
@@ -95,25 +100,35 @@ class _HandPadState extends State<HandPad> {
                 key(RemoteButton.down, AppIcons.arrowDown, t('down')),
               ],
             ),
+            if (widget.hasVolume) ...[
+              Positioned(
+                left: corner,
+                top: corner,
+                child: _tool(quieterTool(widget.remote), size: side),
+              ),
+              Positioned(
+                right: corner,
+                top: corner,
+                child: _tool(louderTool(widget.remote), size: side),
+              ),
+            ],
             if (widget.remote.can(GeneralCommandType.back))
               Positioned(
-                left: _corner,
-                bottom: _corner,
+                left: corner,
+                bottom: corner,
                 child: _key(t('back'), AppIcons.back, size: side, button: RemoteButton.back),
               ),
             if (widget.remote.can(GeneralCommandType.goHome))
               Positioned(
-                right: _corner,
-                bottom: _corner,
-                child: HandButton.tool(
+                right: corner,
+                bottom: corner,
+                child: _tool(
                   HandTool(
                     icon: AppIcons.home,
                     label: t('remote_home'),
                     onPress: () => unawaited(widget.remote.open(Place.home)),
                   ),
                   size: side,
-                  ground: Palette.surfaceRaised,
-                  iconSize: side * _iconShare,
                 ),
               ),
           ],
@@ -125,6 +140,9 @@ class _HandPadState extends State<HandPad> {
   static const _ground = Color(0xCC171C26);
   static const _middle = Color(0xFF39445A);
   static const _iconShare = 0.44;
+
+  Widget _tool(HandTool tool, {required double size}) =>
+      HandButton.tool(tool, size: size, ground: Palette.surfaceRaised, iconSize: size * _iconShare);
 
   Widget _key(
     String label,

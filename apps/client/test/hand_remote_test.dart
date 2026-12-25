@@ -4,11 +4,13 @@ import 'package:client/components/hand_button.dart';
 import 'package:client/components/line_mouse.dart';
 import 'package:client/components/playing_strip.dart';
 import 'package:client/i18n.dart';
+import 'package:client/icons.dart';
 import 'package:client/screens/player_screen.dart';
 import 'package:client/screens/remote/control_screen.dart';
 import 'package:client/screens/remote/control_timeline.dart';
 import 'package:client/screens/remote/device_strip.dart';
 import 'package:client/screens/remote/hand_pad.dart';
+import 'package:client/screens/remote/hand_remote.dart';
 import 'package:client/screens/remote/volume_line.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
@@ -186,21 +188,23 @@ void main() {
       ('a tablet', const Size(820, 1180), const EdgeInsets.symmetric(vertical: 24)),
       ('a tablet on its side', const Size(1180, 820), const EdgeInsets.symmetric(vertical: 24)),
     ]) {
-      for (final textScale in [1.0, 2.0]) {
+      for (final textScale in [1.0, 1.3, 2.0]) {
         testWidgets('has room for everything on $name with texts at $textScale', (tester) async {
           await TestContext.loadRealText();
           final ctx = await control(tester, phone: phone, edges: edges, textScale: textScale);
 
           expectTargets(tester);
-          if (textScale == 1) {
-            expect(
-              find.text('Continue on this ${phone.shortestSide < 600 ? 'phone' : 'tablet'}').hitTestable(),
-              findsOne,
+          if (textScale < 2) {
+            final device = phone.shortestSide < 600 ? 'phone' : 'tablet';
+            expect(find.bySemanticsLabel('Continue on this $device').hitTestable(), findsOne);
+            expect(find.textContaining('Continue').hitTestable(), findsOne);
+            expect(button(t('volume_up')), findsOne);
+            expect(find.byIcon(AppIcons.more).hitTestable(), findsOne);
+            final page = find.descendant(
+              of: find.descendant(of: find.byType(HandRemote), matching: find.byType(SingleChildScrollView)).first,
+              matching: find.byType(Scrollable),
             );
-            final page = tester.widget<Scrollable>(
-              find.descendant(of: find.byType(ControlScreen), matching: find.byType(Scrollable)).first,
-            );
-            expect(page.controller?.position.maxScrollExtent ?? 0, 0);
+            expect(tester.state<ScrollableState>(page.first).position.maxScrollExtent, 0);
           }
           await ctx.finish();
         });
@@ -500,6 +504,27 @@ void main() {
 
       expect(await tester.sendKeyEvent(LogicalKeyboardKey.audioVolumeUp), isFalse);
       expect(commandsTo(ctx), isEmpty);
+      await ctx.finish();
+    });
+
+    testWidgets('goes by steps on the pad where a page has no room for its line', (tester) async {
+      await TestContext.loadRealText();
+      final ctx = await control(
+        tester,
+        tv: newDevice(item: newPlayingFilm(3), play: {'IsMuted': true}, commands: _ours),
+        phone: const Size(844, 390),
+        edges: const EdgeInsets.fromLTRB(59, 0, 59, 21),
+        textScale: 1.3,
+      );
+      Finder onPad(String label) => find.descendant(of: find.byType(HandPad), matching: find.bySemanticsLabel(label));
+      expect(find.byType(VolumeLine), findsNothing);
+
+      await tap(ctx, onPad(t('unmute')));
+      await tap(ctx, onPad(t('volume_up')));
+      await tap(ctx, onPad(t('volume_down')));
+
+      expect(namesTo(ctx), ['Unmute', 'SetVolume', 'SetVolume']);
+      expect(levels(ctx), ['55', '50']);
       await ctx.finish();
     });
 

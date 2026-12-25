@@ -11,8 +11,20 @@ import '../../i18n.dart';
 import '../../icons.dart';
 import '../../theme.dart';
 
-/// How loud another device is, to be pulled along. The signs at its ends are steps. Where it is muted, the first one ends
-/// that.
+/// One step quieter there. Where it is muted, this ends that instead.
+HandTool quieterTool(RemotePlayer remote) => (remote.playState.isMuted ?? false)
+    ? HandTool(icon: AppIcons.muted, label: t('unmute'), onPress: () => unawaited(remote.toggleMute()))
+    : HandTool(
+        icon: AppIcons.quieter,
+        label: t('volume_down'),
+        onPress: () => unawaited(remote.changeVolume(-volumeStep)),
+      );
+
+/// One step louder there.
+HandTool louderTool(RemotePlayer remote) =>
+    HandTool(icon: AppIcons.volume, label: t('volume_up'), onPress: () => unawaited(remote.changeVolume(volumeStep)));
+
+/// How loud another device is, to be pulled along. The signs at its ends are steps.
 class VolumeLine extends StatefulWidget {
   const VolumeLine({super.key, required this.remote});
 
@@ -84,9 +96,7 @@ class _VolumeLineState extends State<VolumeLine> {
       textDirection: TextDirection.ltr,
       child: Row(
         children: [
-          isMuted
-              ? _button(AppIcons.muted, t('unmute'), () => unawaited(_remote.toggleMute()))
-              : _button(AppIcons.quieter, t('volume_down'), () => _step(-volumeStep)),
+          _button(quieterTool(_remote)),
           Expanded(
             child: Semantics(
               container: true,
@@ -105,17 +115,17 @@ class _VolumeLineState extends State<VolumeLine> {
               ),
             ),
           ),
-          _button(AppIcons.volume, t('volume_up'), () => _step(volumeStep)),
+          _button(louderTool(_remote)),
         ],
       ),
     );
   }
 
-  Widget _button(IconData icon, String label, VoidCallback onPress) => HandButton(
-    label: label,
+  Widget _button(HandTool tool) => HandButton(
+    label: tool.label,
     size: fingerRoom,
-    onPress: onPress,
-    child: Icon(icon, size: 24, color: Palette.textMuted),
+    onPress: tool.onPress,
+    child: Icon(tool.icon, size: 24, color: Palette.textMuted),
   );
 
   Widget _line(double share) => SizedBox(

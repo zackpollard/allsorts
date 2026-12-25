@@ -28,8 +28,9 @@ import 'remote_clock.dart';
 import 'volume_line.dart';
 
 /// Another device under a thumb, as a remote is: what it has on, the buttons for that, its arrows, and at the foot the way
-/// to go on here. Whatever the device cannot do is left out, and what it plays has the room then. The arrows give way
-/// where there is little, so that all of it is in sight. Only the largest texts make the page scroll.
+/// to go on here. Whatever the device cannot do is left out, and what it plays has the room then. Where there is little, the
+/// arrows give way, then the words below signs, and then the line for the loudness, so that all of it is in sight. Only the
+/// largest texts make the page scroll.
 class HandRemote extends StatelessWidget {
   const HandRemote({
     super.key,
@@ -49,10 +50,16 @@ class HandRemote extends StatelessWidget {
 
   /// Between two halves, and what five buttons need in one of them.
   static const _middle = 32.0;
-  static const _leastHalf = 4 * fingerRoom + HandTransport.height;
+  static const _usualHalf = 4 * fingerRoom + HandTransport.height;
 
-  /// With less, the halves have to share out what is in them more closely.
+  /// With less, the half with the arrows gives way to the one with the buttons, down to what the tiles in it need.
+  static const _leastMiddle = 16.0;
+  static const _leastButtons = 264.0;
+  static const _leastPad = 234.0;
+
+  /// With less, the halves have to share out what is in them more closely, and then everything in them has to be small.
   static const _shortHalf = 300.0;
+  static const _closeHalf = 268.0;
 
   /// With so much height nothing has to be close together, and with so little everything.
   static const _airy = 700.0;
@@ -101,7 +108,9 @@ class HandRemote extends StatelessWidget {
     final edges = WithinEdges.of(context);
     final head = room.hasColumn ? 0.0 : Room.lineTop + Sizes.corner;
     // With the way back beside the page, that is what these sides begin after.
-    final sides = Room.sidesOf(context);
+    final usual = Room.sidesOf(context);
+    final hasHalves = _divide(MediaQuery.sizeOf(context).width - usual.horizontal) != null;
+    final sides = room.isLow && !hasHalves ? Room.sidesOf(context, inset: room.margin) : usual;
     return Stack(
       children: [
         Positioned.fill(
@@ -110,9 +119,10 @@ class HandRemote extends StatelessWidget {
           left: sides.left,
           right: sides.right,
           child: LayoutBuilder(
-            builder: (context, space) => _hasPad && (room.isLow || room.isWide) && _halfOf(space) >= _leastHalf
-                ? _buildHalves(context, space)
-                : _buildUpright(context, space),
+            builder: (context, space) => switch (_divide(space.maxWidth)) {
+              final halves? when _hasPad && (room.isLow || room.isWide) => _buildHalves(context, space, halves),
+              _ => _buildUpright(context, space),
+            },
           ),
         ),
         Positioned(
@@ -154,22 +164,38 @@ class HandRemote extends StatelessWidget {
     ),
   );
 
-  static double _halfOf(BoxConstraints space) => min((space.maxWidth - _middle) / 2, _widest);
+  /// How wide two halves are, and what is between them. Null where there is no room for two.
+  static ({double buttons, double middle, double pad})? _divide(double width) {
+    final half = min((width - _middle) / 2, _widest);
+    if (half >= _usualHalf) {
+      return (buttons: half, middle: _middle, pad: half);
+    }
+
+    final buttons = max(_leastButtons, (width - _leastMiddle) / 2);
+    final pad = width - _leastMiddle - buttons;
+    return pad < _leastPad ? null : (buttons: buttons, middle: _leastMiddle, pad: pad);
+  }
 
   Widget _buildUpright(BuildContext context, BoxConstraints space) {
     final growth = RoomText.growthOf(context);
     final air = ((space.maxHeight - _dense) / (_airy - _dense)).clamp(0.0, 1.0);
     double gap(double least, double most) => least + (most - least) * air;
     final gaps = (above: gap(0, 14), line: gap(0, 10), pad: gap(5, 16), tiles: gap(7, 14), foot: gap(7, 16));
-    final hasWords = !RoomText.isLarge(context);
-    final rest =
-        (gaps.above + _wordsHeight(gap(0, 1), growth)) +
-        _controlsHeight +
-        (tiles.isEmpty ? 0 : gaps.tiles + (hasWords ? _tileHeight : _lineHeight)) +
-        (_hasLine ? gaps.line : 0) +
-        gaps.foot * 2 +
-        _wayHeight * growth;
-    final left = space.maxHeight - rest - (_hasPad ? gaps.pad : 0);
+    double leftWith({required bool hasWords, required bool hasVolume}) =>
+        space.maxHeight -
+        (gaps.above + _wordsHeight(gap(0, 1), growth)) -
+        _controlsHeight -
+        (hasVolume ? _lineHeight : 0) -
+        (tiles.isEmpty ? 0 : gaps.tiles + (hasWords ? _tileHeight : _lineHeight)) -
+        (_hasLine ? gaps.line : 0) -
+        gaps.foot * 2 -
+        _wayHeight * growth -
+        (_hasPad ? gaps.pad : 0);
+    final least = _hasPad ? HandPad.least : 0;
+    final hasWords = !RoomText.isLarge(context) && leftWith(hasWords: true, hasVolume: _hasVolume) >= least;
+    final isLoudOnPad = _hasPad && _hasVolume && leftWith(hasWords: hasWords, hasVolume: true) < least;
+    final hasVolume = _hasVolume && !isLoudOnPad;
+    final left = leftWith(hasWords: hasWords, hasVolume: hasVolume);
     final pad = _hasPad ? left.clamp(HandPad.least, HandPad.most) : 0.0;
     final width = min(space.maxWidth, _widest);
     // What the arrows do not take is for the picture.
@@ -187,8 +213,8 @@ class HandRemote extends StatelessWidget {
           ),
         ],
         _buildWords(context, picture: large > 0 ? null : Size.lerp(_smallPicture, _picture, air)),
-        ..._buildControls(gaps.line, hasVolume: _hasVolume),
-        if (_hasPad) ...[SizedBox(height: gaps.pad), HandPad(remote: remote, height: pad)],
+        ..._buildControls(gaps.line, hasVolume: hasVolume),
+        if (_hasPad) ...[SizedBox(height: gaps.pad), HandPad(remote: remote, height: pad, hasVolume: isLoudOnPad)],
         if (tiles.isNotEmpty) ...[SizedBox(height: gaps.tiles), _buildTiles(hasWords: hasWords)],
         SizedBox(height: gaps.foot),
         _buildWays(),
@@ -203,51 +229,62 @@ class HandRemote extends StatelessWidget {
     );
   }
 
-  Widget _buildHalves(BuildContext context, BoxConstraints space) {
+  Widget _buildHalves(
+    BuildContext context,
+    BoxConstraints space,
+    ({double buttons, double middle, double pad}) halves,
+  ) {
     final name = Room.of(context).hasColumn ? Sizes.corner + 4.0 : 0.0;
-    final height = space.maxHeight - name - 12;
+    final isClose = space.maxHeight - name - 12 < _closeHalf;
+    final gaps = isClose ? (tiles: 8.0, ways: 6.0, foot: 6.0) : (tiles: 12.0, ways: 10.0, foot: 12.0);
+    final height = space.maxHeight - name - gaps.foot;
     final isShort = height < _shortHalf;
     final hasWords = !isShort && !RoomText.isLarge(context);
-    final width = _halfOf(space);
-    final large = item == null ? 0.0 : height - _controlsHeight - _wayHeight - 140;
-    final picture = min(large, width / _ratio);
+    final large = item == null ? 0.0 : height - _controlsHeight - (_hasVolume ? _lineHeight : 0) - _wayHeight - 140;
+    final picture = min(large, halves.buttons / _ratio);
+    final hasVolumeAbovePad = _hasVolume && isShort && !isClose;
     final below =
-        (tiles.isEmpty ? 0.0 : 12 + (hasWords ? _tileHeight : _lineHeight)) + (isShort && _hasVolume ? _lineHeight : 0);
+        (tiles.isEmpty ? 0.0 : gaps.tiles + (hasWords ? _tileHeight : _lineHeight)) +
+        (hasVolumeAbovePad ? _lineHeight : 0);
     return _Scrolling(
       height: space.maxHeight,
       child: Padding(
-        padding: EdgeInsets.only(top: name, bottom: 12),
+        padding: EdgeInsets.only(top: name, bottom: gaps.foot),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          spacing: _middle,
+          spacing: halves.middle,
           children: [
             SizedBox(
-              width: width,
+              width: halves.buttons,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (picture >= _leastPicture) ...[
                     SizedBox(
                       height: picture,
-                      child: Center(child: _buildLargePicture(Size(width, picture))),
+                      child: Center(child: _buildLargePicture(Size(halves.buttons, picture))),
                     ),
                     const SizedBox(height: 14),
                   ],
                   _buildWords(context, picture: picture >= _leastPicture ? null : _smallPicture),
-                  ..._buildControls(2, hasVolume: _hasVolume && !isShort),
-                  const SizedBox(height: 10),
+                  ..._buildControls(2, hasVolume: _hasVolume && !isShort, isClose: isClose),
+                  SizedBox(height: gaps.ways),
                   _buildWays(),
                 ],
               ),
             ),
             SizedBox(
-              width: width,
+              width: halves.pad,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (isShort && _hasVolume) _buildVolume(),
-                  HandPad(remote: remote, height: (height - below).clamp(HandPad.least, HandPad.most)),
-                  if (tiles.isNotEmpty) ...[const SizedBox(height: 12), _buildTiles(hasWords: hasWords)],
+                  if (hasVolumeAbovePad) _buildVolume(),
+                  HandPad(
+                    remote: remote,
+                    height: (height - below).clamp(HandPad.least, HandPad.most),
+                    hasVolume: isClose && _hasVolume,
+                  ),
+                  if (tiles.isNotEmpty) ...[SizedBox(height: gaps.tiles), _buildTiles(hasWords: hasWords)],
                 ],
               ),
             ),
@@ -260,8 +297,8 @@ class HandRemote extends StatelessWidget {
   double _wordsHeight(double air, double growth) =>
       max((_smallPicture.height + (_picture.height - _smallPicture.height) * air), 58 * growth);
 
-  double get _controlsHeight =>
-      (item == null ? 0 : HandTransport.height) + (_hasLine ? _lineHeight : 0) + (_hasVolume ? _lineHeight : 0);
+  /// Without the line for the loudness.
+  double get _controlsHeight => (item == null ? 0 : HandTransport.height) + (_hasLine ? _lineHeight : 0);
 
   Widget _buildLargePicture(Size room) {
     final item = this.item!;
@@ -343,7 +380,7 @@ class HandRemote extends StatelessWidget {
         : t('ends_at', {'time': formatTime(ServicesScope.of(context).now().toLocal().add(left))});
   }
 
-  List<Widget> _buildControls(double gap, {required bool hasVolume}) => [
+  List<Widget> _buildControls(double gap, {required bool hasVolume, bool isClose = false}) => [
     if (_hasLine) ...[
       SizedBox(height: gap),
       SizedBox(
@@ -353,7 +390,12 @@ class HandRemote extends StatelessWidget {
     ],
     if (item != null) ...[
       SizedBox(height: _hasLine ? 0 : gap),
-      HandTransport(remote: remote, onSubtitles: onSubtitles, onAudio: onAudio),
+      HandTransport(
+        remote: remote,
+        onSubtitles: onSubtitles,
+        onAudio: onAudio,
+        most: isClose ? fingerRoom : HandTransport.height,
+      ),
     ],
     if (hasVolume) _buildVolume(),
   ];
@@ -388,22 +430,32 @@ class _Scrolling extends StatelessWidget {
 /// The buttons for what a device plays, with pause in the middle: seconds back and on, or the songs and channels before and
 /// after it.
 class HandTransport extends StatelessWidget {
-  const HandTransport({super.key, required this.remote, this.onSubtitles, this.onAudio});
+  const HandTransport({super.key, required this.remote, this.onSubtitles, this.onAudio, this.most = height});
 
+  /// Of the button for pause, which gives way first where there is little room.
   static const height = 68.0;
   static const _most = 56.0;
+  static const _signShare = 36 / height;
 
   final RemotePlayer remote;
   final VoidCallback? onSubtitles;
   final VoidCallback? onAudio;
 
+  /// How high it may be.
+  final double most;
+
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: height,
-    child: LayoutBuilder(builder: (context, space) => _build(context, size: min(_most, (space.maxWidth - height) / 4))),
+    height: most,
+    child: LayoutBuilder(
+      builder: (context, space) {
+        final pause = min(most, space.maxWidth - 4 * fingerRoom);
+        return _build(context, size: min(_most, (space.maxWidth - pause) / 4), pause: pause);
+      },
+    ),
   );
 
-  Widget _build(BuildContext context, {required double size}) {
+  Widget _build(BuildContext context, {required double size, required double pause}) {
     final profile = SessionScope.of(context).profile;
     final canSeek = remote.playState.canSeek ?? false;
     final isSong = remote.item?.isSong ?? false;
@@ -427,10 +479,14 @@ class HandTransport extends StatelessWidget {
           ...left,
           HandButton(
             label: t(remote.isPlaying ? 'pause' : 'play'),
-            size: height,
+            size: pause,
             ground: Palette.surfaceRaised,
             onPress: () => unawaited(remote.togglePause()),
-            child: Icon(remote.isPlaying ? AppIcons.pause : AppIcons.play, size: 36, color: Palette.text),
+            child: Icon(
+              remote.isPlaying ? AppIcons.pause : AppIcons.play,
+              size: pause * _signShare,
+              color: Palette.text,
+            ),
           ),
           ...right,
         ],

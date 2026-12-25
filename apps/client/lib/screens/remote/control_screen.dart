@@ -341,6 +341,8 @@ class _ControlsState extends State<_Controls> {
     if (_remote.item != null)
       RowAction(
         label: t('watch_here'),
+        // A narrow page gives it the whole line, and more than one of them.
+        word: Room.of(context).isNarrow ? null : t('continue'),
         icon: thisDeviceIcon(context),
         isMain: true,
         onSelect: () => unawaited(_session.devices.takeBack()),

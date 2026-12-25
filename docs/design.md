@@ -697,7 +697,7 @@ Films, channels and music play through AVPlayer, Apple's own player (`Video.swif
 - **The server tells, nobody asks.** It sends a list of sessions when something changes in one of them. One question comes first, because it does not send the list to begin with, and one after each new line. A line takes one such wish, so `SessionNews` shares it between the strip and whoever controls a device.
 - **Only where somebody would see it:** a page with a strip at its lower edge, and an app in sight (`RemoteHost`). A TV asks for nothing. Out of sight a device that is controlled stays the same `RemotePlayer`, and only its line to the server rests (`RemoteDevices.hide`), whatever page is open.
 - **It is one device for as long as that plays.** With two TVs on, a strip that changes with every message of the server could not be pressed.
-- **The page never measures itself.** The arrows give way first, then words below signs. What is left over goes to the picture, and all of it scrolls when even that is too little (`HandRemote`).
+- **The page never measures itself.** The arrows give way first, then words below signs, and then the line for the loudness, whose two steps fit into the corners of the arrows. What is left over goes to the picture, and all of it scrolls when even that is too little (`HandRemote`).
 - **The keys at the side** come to the page before the system uses them, on devices that say so (`DeviceVolume.lendsKeys`), and it keeps them only while it is in front.
 - **One text at a time is on its way** while someone types. Each says all that is in the field, so whatever comes in between can be left out, and none can overtake another.
 
