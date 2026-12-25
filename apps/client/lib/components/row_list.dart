@@ -3,10 +3,13 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import '../i18n.dart';
+import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import '../theme.dart';
 import 'edges.dart';
+import 'hand_button.dart';
 import 'highlight_scroll.dart';
 import 'play_picture.dart';
 import 'pressable.dart';
@@ -40,6 +43,7 @@ class RowList extends StatefulWidget {
     required this.onSelect,
     required this.focusNode,
     this.onHold,
+    this.onMore,
     this.onPlay,
     this.isAutofocused = false,
     this.top,
@@ -57,6 +61,9 @@ class RowList extends StatefulWidget {
   final ValueChanged<int> onMove;
   final ValueChanged<int> onSelect;
   final ValueChanged<int>? onHold;
+
+  /// Where there are fingers, rows have a button for it. Nobody sees what holding a row does.
+  final ValueChanged<int>? onMore;
 
   /// For the play key. Returns whether it was used.
   final bool Function(int index)? onPlay;
@@ -81,8 +88,8 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
   late double _growth;
   Widget? _head;
 
-  /// Whether rows can be pulled by hand.
-  bool _hasGrips = false;
+  /// Whether there are fingers, which have a button and a grip on each row.
+  bool _isTouched = false;
   final _headNode = FocusNode(canRequestFocus: false, skipTraversal: true);
 
   /// Of what the list begins with, once that was laid out.
@@ -115,7 +122,7 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
     _growth = RoomText.growthOf(context);
     _head = ListHead.of(context);
     _scroll.lower = WithinEdges.lowerOf(context);
-    _hasGrips = Hands.canTouch(context);
+    _isTouched = Hands.canTouch(context);
   }
 
   @override
@@ -309,14 +316,34 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
       return EmptyRow(isFocused: isFocused);
     }
 
-    return widget.pull != null && _hasGrips
-        ? Row(
+    final ends = [
+      if (_isTouched) ...[
+        if (widget.onMore case final onMore?)
+          HandButton(
+            label: t('more'),
+            size: fingerRoom,
+            // A screen reader presses it without going to the row before.
+            onPress: () {
+              _highlight(index, isPointed: true);
+              onMore(index);
+            },
+            child: const Icon(AppIcons.more, size: 22, color: Palette.textMuted),
+          ),
+        if (widget.pull != null) RowGrip(row: _pulled, index: index),
+      ],
+    ];
+    return ends.isEmpty
+        ? row
+        : Row(
             children: [
               Expanded(child: row),
-              RowGrip(row: _pulled, index: index),
+              // Words need the room beside them, where the row is high enough for both.
+              if (_room.isNarrow && _extent >= ends.length * fingerRoom)
+                Column(children: [for (final end in ends) Expanded(child: end)])
+              else
+                ...ends,
             ],
-          )
-        : row;
+          );
   }
 }
 
@@ -375,6 +402,9 @@ class PictureRow extends StatelessWidget {
   static const _leastHeight = 58.0;
   static const _padding = 9.0;
   static const _border = 3.0;
+
+  /// Between lines on a narrow page.
+  static const _tightGap = 1.0;
 
   final Widget picture;
   final Size pictureSize;
@@ -442,7 +472,7 @@ class PictureRow extends StatelessWidget {
             Expanded(
               flex: 5,
               child: isNarrow
-                  ? LayoutBuilder(builder: (context, room) => _buildTightWords(context, width: room.maxWidth))
+                  ? LayoutBuilder(builder: (context, constraints) => _buildTightWords(context, constraints.biggest))
                   : _buildWords(),
             ),
             if (trailing case final String trailing) Text(trailing, style: TextStyles.small),
@@ -456,7 +486,7 @@ class PictureRow extends StatelessWidget {
   Widget _buildWords({int titleLines = 1, int detailLines = 1, int textLines = 2, bool isTight = false}) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: isTight ? 1 : 3,
+    spacing: isTight ? _tightGap : 3,
     children: [
       if (isLoading)
         const _TextBar()
@@ -476,15 +506,23 @@ class PictureRow extends StatelessWidget {
     ],
   );
 
-  /// The name comes first: it may go on in another line, and takes that from the [text]. Large ones leave that no room.
-  Widget _buildTightWords(BuildContext context, {required double width}) {
-    if (RoomText.isLarge(context)) {
-      return _buildWords(titleLines: 2, detailLines: 2, textLines: 0, isTight: true);
+  /// The name comes first: it may go on in another line, and takes that from what is below it. Large words leave the
+  /// [text] no room.
+  Widget _buildTightWords(BuildContext context, Size room) {
+    final (:width, :height) = measureText(
+      title,
+      TextStyles.label,
+      context,
+      (name) => (width: name.width, height: name.height),
+    );
+    final isLong = width > room.width;
+    if (!RoomText.isLarge(context) && (text?.isNotEmpty ?? false)) {
+      return _buildWords(titleLines: 2, textLines: isLong ? 1 : 2, isTight: true);
     }
 
-    final isLong = measureText(title, TextStyles.label, context, (text) => text.width) > width;
-    final hasText = text?.isNotEmpty ?? false;
-    return _buildWords(titleLines: 2, detailLines: hasText ? 1 : 2, textLines: isLong ? 1 : 2, isTight: true);
+    final line = measureText('', TextStyles.small, context, (text) => text.height);
+    final left = room.height - height * (isLong ? 2 : 1) - _tightGap;
+    return _buildWords(titleLines: 2, detailLines: left < line * 2 ? 1 : 2, textLines: 0, isTight: true);
   }
 }
 

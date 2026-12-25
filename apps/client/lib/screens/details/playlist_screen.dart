@@ -401,6 +401,7 @@ class _PlaylistViewState extends State<_PlaylistView> {
       onMove: _highlight,
       onSelect: _onSelect,
       onHold: _isMoving ? null : _onHold,
+      onMore: _isMoving ? _onSelect : _onHold,
       onPlay: _onPlayKey,
       pull: widget.access.canEdit && _total > 1
           ? RowPull(
@@ -431,8 +432,8 @@ class _PlaylistViewState extends State<_PlaylistView> {
       null => null,
       final Duration runtime => _isMusic ? formatClock(runtime) : formatRuntime(runtime),
     };
-    // Beside a wide picture there is no room for both ends of a line.
-    final isTight = Room.of(context).isNarrow && !_isMusic;
+    // Beside a wide picture there is no room for both ends of a line, nor beside what fingers have there.
+    final isTight = Room.of(context).isNarrow && (!_isMusic || Hands.canTouch(context));
     final (:title, :detail) = entry.type == BaseItemKind.audio
         ? (title: entry.name ?? '', detail: [...entry.artists.take(2), ?entry.album].join(' · '))
         : captionAnywhere(entry);

@@ -2,6 +2,7 @@ import 'package:client/components/button_row.dart';
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/row_list.dart';
 import 'package:client/components/spinner.dart';
+import 'package:client/constants.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:flutter/rendering.dart';
@@ -85,8 +86,8 @@ void main() {
       expect(_rowOf(tester, 1).top, greaterThan(play.bottom + 68));
       expect(
         (_rowOf(tester, 1).left, _rowOf(tester, 1).right),
-        (4, 386),
-        reason: 'its picture stands under the others',
+        (4, 386 - fingerRoom),
+        reason: 'its picture stands under the others, and the button for its menu under the last one',
       );
       expectTargets(tester);
 

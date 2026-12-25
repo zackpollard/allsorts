@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:client/components/hand_button.dart';
 import 'package:client/components/row_list.dart';
 import 'package:client/components/row_pull.dart';
 import 'package:client/screens/details/playlist_screen.dart';
@@ -14,6 +15,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import 'fingers.dart';
 import 'harness.dart';
 import 'music_server.dart';
 import 'test_mouse.dart';
@@ -371,6 +373,7 @@ void main() {
       int films = 5,
       bool canEdit = true,
       Size size = const Size(390, 844),
+      double textScale = 1,
       Completer<void>? isDone,
       Map<String, Object?> answers = const {},
     }) async {
@@ -400,11 +403,12 @@ void main() {
         },
         ...answers,
       });
-      await ctx.start(phone: size, edges: const EdgeInsets.only(top: 47, bottom: 34));
+      await ctx.start(phone: size, edges: const EdgeInsets.only(top: 47, bottom: 34), textScale: textScale);
       ctx.services.hands!.useFinger();
       openItem(tester.element(find.byType(HomeShell)), const BaseItemDto(_playlist));
       await ctx.settle();
-      await ctx.fingers.pull(Offset(size.width - 200, 700), Offset(size.width - 200, 400));
+      final from = Offset(size.width - 200, size.height - 144);
+      await ctx.fingers.pull(from, from - const Offset(0, 300));
       await ctx.settle();
       return ctx;
     }
@@ -423,6 +427,7 @@ void main() {
       final from = gripOf(tester, 'Film 2');
       final to = gripOf(tester, 'Film 4');
       final offset = tester.getTopLeft(find.text('Film 1')).dy;
+      final title = tester.getCenter(find.text('Film 2'));
 
       await ctx.fingers.pull(
         from,
@@ -430,7 +435,7 @@ void main() {
         meanwhile: () async {
           final lifted = tester.widgetList<PictureRow>(find.byType(PictureRow)).singleWhere((row) => row.isLifted);
           expect(lifted.title, 'Film 2');
-          expect(tester.getCenter(find.text('Film 2')).dy, moreOrLessEquals(to.dy, epsilon: 30));
+          expect(tester.getCenter(find.text('Film 2')).dy - title.dy, moreOrLessEquals(to.dy - from.dy));
           expect(find.text('Up and down to move it, then choose it again to put it there'), findsNothing);
           expect(moves(ctx), isEmpty);
         },
@@ -650,6 +655,84 @@ void main() {
       expect(find.byType(PlayerScreen), findsNothing);
       await ctx.finish();
     });
+
+    Future<void> chooseIn(TestContext ctx, String entry) async {
+      await ctx.tester.ensureVisible(find.text(entry));
+      await ctx.settle();
+      await ctx.fingers.tap(ctx.tester.getCenter(find.text(entry)));
+      await ctx.settle();
+    }
+
+    Finder moreOf(String title) => find.descendant(of: _lineOf(title), matching: find.byType(HandButton));
+
+    for (final (form, size, textScale) in [
+      ('a phone', const Size(390, 844), 1.0),
+      ('a small phone', const Size(360, 640), 1.0),
+      ('a phone with the largest texts', const Size(390, 844), 2.0),
+      ('a tablet on its side', const Size(1180, 820), 1.0),
+    ]) {
+      testWidgets('each line has a button for its menu on $form', (tester) async {
+        final ctx = await onPhone(
+          tester,
+          films: 12,
+          size: size,
+          textScale: textScale,
+          answers: {'DELETE /Playlists/list/Items': 204},
+        );
+        expectTargets(tester);
+
+        await ctx.fingers.tap(tester.getCenter(moreOf('Film 4')));
+        await ctx.settle();
+        expect(find.byType(PlayerScreen), findsNothing);
+        await chooseIn(ctx, 'Remove from this playlist');
+
+        expect(ctx.server.changes, ['DELETE /Playlists/list/Items?entryIds=m4']);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('a screen reader moves a line with the button for its menu', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final ctx = await onPhone(tester);
+
+      tester.semantics.tap(find.semantics.byLabel('More').at(3));
+      await ctx.settle();
+      await chooseIn(ctx, 'Move');
+
+      expect(_rows(tester).singleWhere((row) => row.isLifted).title, 'Film 3');
+      semantics.dispose();
+      await ctx.finish();
+    });
+
+    for (final (kind, type) in [('films', 'Movie'), ('songs', 'Audio')]) {
+      for (final textScale in [1.0, 1.3, 1.6, 2.0]) {
+        testWidgets('long names of $kind have room beside the buttons with texts at $textScale', (tester) async {
+          const name = 'The long way round the mountain, and all the way back again';
+          final ctx = await onPhone(
+            tester,
+            size: const Size(360, 640),
+            textScale: textScale,
+            answers: {
+              'GET /Items/list': {..._playlist, 'MediaType': type == 'Audio' ? 'Audio' : 'Video'},
+              'GET /Playlists/list/Items': newPage([
+                for (var film = 1; film <= 5; film++)
+                  {
+                    ...newFilm(film),
+                    'Type': type,
+                    'Name': '$name $film',
+                    'Artists': ['The Somewhat Longer Orchestra of the Northern Mountains'],
+                    'Album': 'Everything that was ever played there',
+                  },
+              ]),
+            },
+          );
+
+          expect(find.text('$name 1'), findsOneWidget);
+          await ctx.shoot('long-$kind-$textScale');
+          await ctx.finish();
+        });
+      }
+    }
 
     testWidgets('there are no grips for someone who may only see it', (tester) async {
       final ctx = await onPhone(tester, canEdit: false);
