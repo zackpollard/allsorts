@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/item_card.dart';
 import 'package:client/components/line_mouse.dart';
+import 'package:client/components/shelf_row.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/live_tv/channel_screen.dart';
 import 'package:client/screens/live_tv/programme_screen.dart';
@@ -184,6 +185,47 @@ void main() {
       expect(find.text(t('recording_now')), findsOneWidget);
       await server.pass(const Duration(minutes: 3));
       expect(find.text(t('recording_now')), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('can be stopped with the keys too, in a window with little room', (tester) async {
+      final ctx = await newServer(tester).open(tab: LiveTvTab.recordings, window: const Size(900, 700));
+
+      await ctx.hold(select);
+      await ctx.settle();
+      expect(ctx.choices, contains(t('recording_stop')));
+      expect(opened(ctx), isEmpty);
+      await ctx.back();
+
+      await ctx.press([down, select]);
+      expect(opened(ctx), ['r1']);
+      await ctx.finish();
+    });
+
+    testWidgets('opens its page with the keys', (tester) async {
+      final ctx = await newServer(tester).open(tab: LiveTvTab.recordings, window: const Size(900, 700));
+      await ctx.shoot('recordings window');
+
+      await ctx.press([select]);
+      expect(find.byType(ProgrammeScreen), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('has its menu for who may record and not watch', (tester) async {
+      final server = newServer(tester);
+      server.context.server.answers['GET /Users/Me'] = {
+        'Id': 'u1',
+        'Policy': {'EnableLiveTvAccess': true, 'EnableLiveTvManagement': true, 'EnableMediaPlayback': false},
+      };
+      final ctx = await server.open(tab: LiveTvTab.recordings, window: const Size(900, 700));
+      expect(find.text(t('watch_from_start')), findsNothing);
+
+      await ctx.hold(select);
+      await ctx.settle();
+      expect(ctx.choices, contains(t('recording_stop')));
+      await ctx.back();
+      await ctx.press([down]);
+      expect(tester.widget<ShelfTitle>(find.widgetWithText(ShelfTitle, t('recorded'))).isActive, isTrue);
       await ctx.finish();
     });
 

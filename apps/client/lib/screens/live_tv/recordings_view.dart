@@ -8,10 +8,10 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/clock.dart';
 import '../../components/item_card.dart';
-import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/shelf_row.dart';
+import '../../components/single_stop.dart';
 import '../../components/while_in_front.dart';
 import '../../constants.dart';
 import '../../format.dart';
@@ -124,27 +124,52 @@ class _RowsAboveState extends State<_RowsAbove> {
         ],
         emptyMessage: t('recordings_empty'),
         focusNode: widget.focusNode,
-        above: [
-          for (final (index, timer) in _running.indexed)
-            Section.flowing(
-              id: timer.id,
-              builder: (node, {required isAutofocused}) => _RunningRecording(
-                timer: timer,
-                title: index == 0 ? t('recording_now') : null,
-                focusNode: node,
-                isAutofocused: isAutofocused,
-              ),
-            ),
-        ],
+        above: _buildAbove(),
         renewAbove: _load,
       ),
     ),
   );
+
+  List<Section> _buildAbove() {
+    final sections = <Section>[];
+    for (final timer in _running) {
+      final programme = Programme.ofTimer(timer);
+      if (programme == null) {
+        continue;
+      }
+
+      final title = sections.isEmpty ? t('recording_now') : null;
+      sections.add(
+        Section.flowing(
+          id: timer.id,
+          builder: (node, {required isAutofocused}) => _RunningRecording(
+            programme: programme,
+            picture: timer.programInfo?.wide ?? programme.channelLogo,
+            title: title,
+            focusNode: node,
+            isAutofocused: isAutofocused,
+          ),
+        ),
+      );
+      if (runningActions(context, programme).isNotEmpty) {
+        sections.add(
+          Section.flowing(
+            id: '${timer.id} watch',
+            isAttached: true,
+            builder: (node, {required isAutofocused}) => _WaysToWatch(programme: programme, focusNode: node),
+          ),
+        );
+      }
+    }
+    return sections;
+  }
 }
 
+/// What it is, and how far. Everything that can be done about it is one press from there.
 class _RunningRecording extends StatelessWidget {
   const _RunningRecording({
-    required this.timer,
+    required this.programme,
+    required this.picture,
     required this.title,
     required this.focusNode,
     required this.isAutofocused,
@@ -152,7 +177,11 @@ class _RunningRecording extends StatelessWidget {
 
   static const _picture = Size(128, 72);
 
-  final TimerInfoDto timer;
+  /// How much larger than what is in it the highlight is.
+  static const _air = 8.0;
+
+  final Programme programme;
+  final Artwork? picture;
 
   /// What the first one says about all of them.
   final String? title;
@@ -160,52 +189,50 @@ class _RunningRecording extends StatelessWidget {
   final bool isAutofocused;
 
   @override
-  Widget build(BuildContext context) => EveryMinute(
-    builder: (context, _) {
-      final programme = Programme.ofTimer(timer);
-      final now = SessionScope.of(context).liveTv.now();
-      return programme == null
-          ? const SizedBox()
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (title case final String title) ShelfTitle(title, isActive: false),
-                Padding(
-                  padding: Room.marginsOf(context).copyWith(bottom: 22),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 10,
-                    children: [
-                      Pressable(
-                        onPress: () => openPlanned(context, programme),
-                        onHold: () => showPlannedMenu(context, programme),
-                        child: _buildWords(programme, now),
-                      ),
-                      ButtonRow(
-                        focusNode: focusNode,
-                        isAutofocused: isAutofocused,
-                        actions: [for (final action in runningActions(context, programme)) action.toButton()],
-                      ),
-                    ],
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (title case final String title) ShelfTitle(title, isActive: false),
+      Padding(
+        padding: Room.marginsOf(context).copyWith(bottom: 10),
+        child: SingleStop(
+          focusNode: focusNode,
+          isAutofocused: isAutofocused,
+          onSelect: () => openPlanned(context, programme),
+          onHold: () => showPlannedMenu(context, programme),
+          builder: (context, {required isFocused}) => Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (isFocused)
+                Positioned.fill(
+                  left: -_air,
+                  top: -_air,
+                  right: -_air,
+                  bottom: -_air,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Palette.surfaceRaised,
+                      borderRadius: BorderRadius.circular(Sizes.radius),
+                      border: Border.all(color: Palette.focus, width: 3),
+                    ),
                   ),
                 ),
-              ],
-            );
-    },
+              EveryMinute(builder: (context, _) => _buildWords(SessionScope.of(context).liveTv.now())),
+            ],
+          ),
+        ),
+      ),
+    ],
   );
 
-  Widget _buildWords(Programme programme, DateTime now) => Row(
+  Widget _buildWords(DateTime now) => Row(
     spacing: 14,
     children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(Sizes.radius),
         child: SizedBox.fromSize(
           size: _picture,
-          child: ArtworkImage(
-            artwork: timer.programInfo?.wide ?? programme.channelLogo,
-            width: _picture.width,
-            icon: AppIcons.record,
-          ),
+          child: ArtworkImage(artwork: picture, width: _picture.width, icon: AppIcons.record),
         ),
       ),
       Expanded(
@@ -228,5 +255,24 @@ class _RunningRecording extends StatelessWidget {
         ),
       ),
     ],
+  );
+}
+
+/// From its beginning, or live for as long as it is on.
+class _WaysToWatch extends StatelessWidget {
+  const _WaysToWatch({required this.programme, required this.focusNode});
+
+  final Programme programme;
+  final FocusNode focusNode;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: Room.marginsOf(context).copyWith(bottom: 22),
+    child: EveryMinute(
+      builder: (context, _) => ButtonRow(
+        focusNode: focusNode,
+        actions: [for (final action in runningActions(context, programme)) action.toButton()],
+      ),
+    ),
   );
 }
