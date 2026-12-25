@@ -272,6 +272,15 @@ void main() {
       expect((report.stops, report.changes), (0, 0));
     });
 
+    test('nothing changes for as long as the server does not hand out the other quality', () async {
+      final sut = newSut((second) => second >= 40 && second < 64 ? 4 : 90, bitrate: 10)..relay.isBroken = true;
+
+      final report = await sut.watch(minutes: 3);
+
+      expect(sut.asked, hasLength(2));
+      expect((report.stops, report.changes), (0, 0));
+    });
+
     test('a jump plays on from there, in the quality it has by then', () async {
       final sut = newSut(slowTo(3.5), bitrate: 6.5);
       final places = <Duration>[];
