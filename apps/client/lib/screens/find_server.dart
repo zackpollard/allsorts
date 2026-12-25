@@ -38,9 +38,10 @@ Future<void> enterServer(
   BuildContext context, {
   String initial = '',
   required Future<FormProblem?> Function(ServerInfo server) onFound,
-}) {
+}) async {
   final connector = ServicesScope.of(context).connector;
-  return fillIn(
+  var isOpen = true;
+  await fillIn(
     context,
     title: t('server_address'),
     done: t('connect'),
@@ -54,12 +55,15 @@ Future<void> enterServer(
     ],
     check: (typed) async {
       try {
-        return await onFound(await connector.connect(typed.single));
+        final server = await connector.connect(typed.single);
+        // Whoever has gone back does not want to get there any more.
+        return isOpen ? await onFound(server) : null;
       } on ConnectException catch (error) {
         return FormProblem(describeConnectFailure(error.failure));
       }
     },
   );
+  isOpen = false;
 }
 
 /// Finds the server of [account] where it answers now. Servers move, because routers hand out new

@@ -141,8 +141,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
     });
     try {
       final server = await _services.connector.connect(address);
-      if (mounted) {
-        setState(() => _isConnecting = false);
+      if (!mounted) {
+        return;
+      }
+
+      setState(() => _isConnecting = false);
+      // Someone may be typing an address by now.
+      if (ModalRoute.isCurrentOf(context) ?? false) {
         await openSignIn(context, server, onOtherServer: _comeBack);
       }
     } on ConnectException catch (error) {

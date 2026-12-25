@@ -163,7 +163,8 @@ class _FormScreenState extends State<_FormScreen> {
 
     setState(() => _isBusy = true);
     final problem = await check(texts);
-    if (!mounted) {
+    // On its way out it is still there, but no longer the page that goes.
+    if (!mounted || !(ModalRoute.isActiveOf(context) ?? false)) {
       return;
     }
 

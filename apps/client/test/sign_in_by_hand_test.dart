@@ -336,6 +336,44 @@ void main() {
       expect(find.byType(SignInByHand), findsOneWidget);
       await ctx.finish();
     });
+
+    for (final (name, wait) in [
+      ('gone', const Duration(seconds: 1)),
+      ('on its way out', const Duration(milliseconds: 20)),
+    ]) {
+      testWidgets('leads nowhere once its page is $name', (tester) async {
+        final answer = Completer<Object?>();
+        final ctx = await _start(tester, nearby: const [], answers: {'GET /System/Info/Public': answer});
+        await ctx.tap('Enter an address');
+        await ctx.fill('Server address', 'http://films');
+        await ctx.tap('Connect');
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(wait);
+        answer.complete(_info);
+        await ctx.settle();
+
+        expect(find.byType(SignInByHand), findsNothing);
+        expect(find.text('Choose your server'), findsOneWidget);
+        await ctx.finish();
+      });
+    }
+
+    testWidgets('can be typed in peace when a server that was chosen before answers', (tester) async {
+      final answer = Completer<Object?>();
+      final ctx = await _start(tester, answers: {'GET /System/Info/Public': answer});
+      await ctx.tap('Home');
+      await ctx.tap('Enter an address');
+      await ctx.fill('Server address', 'fil');
+
+      answer.complete(_info);
+      await ctx.settle();
+
+      expect(find.byType(SignInByHand), findsNothing);
+      expect(_textIn(tester, 'Server address'), 'fil');
+      await ctx.finish();
+    });
   });
 
   group('the code of another device', () {
