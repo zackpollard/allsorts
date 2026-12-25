@@ -74,6 +74,78 @@ void main() {
     await ctx.finish();
   });
 
+  group('a tablet that is turned under a finger', () {
+    const upright = Size(820, 1180);
+
+    Future<void> scroll(TestContext ctx, {int times = 1}) async {
+      final Size(:width, :height) = ctx.tester.view.physicalSize;
+      final from = Offset(width - 200, height * 0.8);
+      for (var i = 0; i < times; i++) {
+        await ctx.fingers.pull(from, from - const Offset(0, 300));
+      }
+      await ctx.settle();
+    }
+
+    Future<void> turn(TestContext ctx, Size size) async {
+      ctx.tester.view.physicalSize = size;
+      await ctx.settle();
+    }
+
+    /// The films that are whole on the screen.
+    Iterable<int> seen(WidgetTester tester) {
+      final screen = Offset.zero & tester.view.physicalSize;
+      return [
+        for (var film = 1; film <= 40; film++)
+          if (find.widgetWithText(PictureRow, 'Film $film').evaluate().isNotEmpty)
+            if (_rowOf(tester, film) case final row when screen.expandToInclude(row) == screen) film,
+      ];
+    }
+
+    testWidgets('goes on from the lines that were in sight, and back to where it was', (tester) async {
+      final ctx = await _open(tester, phone: upright);
+      await scroll(ctx, times: 5);
+      final before = seen(tester);
+      expect(before.first, greaterThan(5));
+
+      await turn(ctx, upright.flipped);
+      expect(seen(tester), contains(before.first));
+      await turn(ctx, upright);
+
+      expect(seen(tester), before);
+      await ctx.finish();
+    });
+
+    testWidgets('goes on from lines that someone went to beside the picture', (tester) async {
+      final ctx = await _open(tester, phone: upright.flipped);
+      await scroll(ctx, times: 8);
+      final before = seen(tester);
+      expect(before.first, greaterThan(12));
+
+      await turn(ctx, upright);
+      expect(seen(tester), containsAll(before.take(3)));
+
+      await scroll(ctx, times: 2);
+      final further = seen(tester);
+      await turn(ctx, upright.flipped);
+      await turn(ctx, upright);
+      expect(seen(tester), further);
+      await ctx.finish();
+    });
+
+    testWidgets('stays at its top while nobody has scrolled', (tester) async {
+      final ctx = await _open(tester, phone: upright.flipped);
+
+      await turn(ctx, upright);
+      final title = tester.getRect(find.text('Sunday'));
+      expect(title.top, lessThan(300));
+      await turn(ctx, upright.flipped);
+      await turn(ctx, upright);
+
+      expect(tester.getRect(find.text('Sunday')), title);
+      await ctx.finish();
+    });
+  });
+
   group('above the list', () {
     testWidgets('the picture is left of the words, and all of it scrolls away as one', (tester) async {
       final ctx = await _open(tester, phone: _phone);

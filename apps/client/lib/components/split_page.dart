@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../input/hands.dart';
 import '../input/remote.dart';
 import '../screens/screen_corner.dart';
 import '../theme.dart';
@@ -85,6 +86,9 @@ class _SplitPageState extends State<SplitPage> {
   static const _rowInset = 12.0;
 
   final _head = GlobalKey();
+
+  /// Where the page was while the rest was above the list. Null once someone has gone on in the list beside it.
+  double? _offset = 0;
 
   double get _side => Room.marginsOf(context).start + min(_sideWidth, MediaQuery.sizeOf(context).width * _sideShare);
 
@@ -177,7 +181,7 @@ class _SplitPageState extends State<SplitPage> {
           child: Column(
             children: [
               const CornerSpace.above(),
-              Expanded(child: widget.instead ?? Builder(builder: widget.rows)),
+              Expanded(child: widget.instead ?? _buildRows(onScroll: (_) => _offset = null)),
             ],
           ),
         ),
@@ -192,7 +196,9 @@ class _SplitPageState extends State<SplitPage> {
       child: switch (widget.instead) {
         null => ListHead(
           head: head,
-          child: Builder(builder: widget.rows),
+          // Keys that are on the actions have them in sight.
+          start: widget.actionsNode.hasFocus && !Hands.areFingers(context) ? 0 : _offset,
+          child: _buildRows(onScroll: (offset) => _offset = offset),
         ),
         final instead => CustomScrollView(
           slivers: [
@@ -203,6 +209,17 @@ class _SplitPageState extends State<SplitPage> {
       },
     );
   }
+
+  /// [onScroll] is told where the list is each time that someone moves it.
+  Widget _buildRows({required ValueChanged<double> onScroll}) => NotificationListener<ScrollUpdateNotification>(
+    onNotification: (scroll) {
+      if (scroll.depth == 0) {
+        onScroll(scroll.metrics.pixels);
+      }
+      return false;
+    },
+    child: Builder(builder: widget.rows),
+  );
 
   Widget _buildHead() {
     final room = Room.of(context);

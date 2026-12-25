@@ -20,9 +20,12 @@ import 'row_pull.dart';
 /// Has the [RowList] in it begin with a [head] that scrolls away with the rows. The remote goes there by itself, and the
 /// list stays at its top until someone is on its rows.
 class ListHead extends InheritedWidget {
-  const ListHead({super.key, required this.head, required super.child});
+  const ListHead({super.key, required this.head, this.start = 0, required super.child});
 
   final Widget head;
+
+  /// Where the list begins. Null for the row that is highlighted, or would be.
+  final double? start;
 
   static Widget? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ListHead>()?.head;
 
@@ -94,6 +97,12 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
 
   /// Of what the list begins with, once that was laid out.
   double _headHeight = 0;
+
+  /// See [ListHead.start].
+  late final _start = context.getInheritedWidgetOfExactType<ListHead>()?.start;
+
+  /// Until it is there. For a row, the height of what is above all of them has to be known.
+  bool _isStarting = true;
 
   /// The row that the mouse or a finger brought the highlight to. The list stays where it is for that.
   int? _pointed;
@@ -211,11 +220,15 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
       node.rect.top < (context.findRenderObject()! as RenderBox).localToGlobal(Offset.zero).dy;
 
   /// Keeps the highlighted row near the middle. A list with a head stays where it is while nobody is on its rows.
-  double _offsetIn(double viewport) => switch (_head) {
-    null => (widget.index + 0.5) * _extent - viewport / 2,
-    _ when _hasFocus => _headHeight + (widget.index + 0.5) * _extent - viewport / 2,
-    _ => _scroll.position.hasPixels ? _scroll.offset : 0,
-  };
+  double _offsetIn(double viewport) {
+    final offset = (widget.index + 0.5) * _extent - viewport / 2;
+    return switch (_head) {
+      null => offset,
+      _ when _hasFocus => _headHeight + offset,
+      _ when _isStarting => _start ?? _headHeight + offset,
+      _ => _scroll.offset,
+    };
+  }
 
   void _onFocusChange(bool hasFocus) {
     setState(() => _hasFocus = hasFocus);
@@ -227,8 +240,11 @@ class _RowListState extends State<RowList> with SingleTickerProviderStateMixin {
   void _onHeadHeight(double height) {
     final isOther = height != _headHeight;
     _headHeight = height;
-    if (isOther && _hasFocus && _pointed == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scroll.reveal(duration: Duration.zero));
+    if (isOther && (_hasFocus || _isStarting) && _pointed == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scroll.reveal(duration: Duration.zero);
+        _isStarting = false;
+      });
     }
   }
 
