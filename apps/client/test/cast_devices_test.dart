@@ -265,9 +265,12 @@ void main() {
       await ctx.play(newFilm(1), from: const Duration(minutes: 5));
       await openList(ctx);
 
+      final told = <String>[];
+      ctx.services.toasts.shown.listen((toasts) => told.addAll(toasts.map((toast) => toast.text)));
       await choose(ctx);
 
       expect(ctx.playing, 'm1');
+      expect(told, isEmpty);
       expect(find.byType(PlayerScreen), findsNothing);
       expect(find.byType(ControlScreen), findsOneWidget);
       expect(find.text(_titleOfList), findsNothing);
@@ -292,6 +295,22 @@ void main() {
       await tap(ctx, find.text('Play there'), wait: const Duration(seconds: 3));
       expect(find.text('Connecting to Den'), findsNothing);
       expect(find.text('What you play now goes to Den'), findsOneWidget);
+      await ctx.finish();
+    });
+
+    testWidgets('says no longer that it connects once it is there', (tester) async {
+      final ctx = await newContext(tester);
+      ctx.device.delay = const Duration(seconds: 3);
+      await ctx.play(newFilm(1), from: const Duration(minutes: 5));
+      await openList(ctx);
+      await choose(ctx, wait: const Duration(milliseconds: 100));
+      await ctx.back();
+      expect(find.text('Connecting to Den'), findsOneWidget);
+
+      await ctx.settle(const Duration(seconds: 3));
+
+      expect(find.byType(ControlScreen), findsOneWidget);
+      expect(find.text('Connecting to Den'), findsNothing);
       await ctx.finish();
     });
 

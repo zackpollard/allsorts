@@ -72,8 +72,9 @@ Future<void> playOnDevice(BuildContext context, BaseItemDto item) async {
 /// What plays here moves to the device, unless something else is to play there [instead]. Returns whether anything came
 /// of it.
 Future<bool> _choose(BuildContext context, {Instead? instead}) async {
-  final Session(:devices) = SessionScope.of(context);
+  final Session(:devices, :player) = SessionScope.of(context);
   final toasts = ServicesScope.of(context).toasts;
+  final wasPlaying = !player.isIdle;
   // Somebody may try one after the other. One that cannot take it changes nothing for one that is still on its way.
   final open = <Future<DeviceChoice>>{};
   Future<DeviceChoice>? last;
@@ -97,12 +98,22 @@ Future<bool> _choose(BuildContext context, {Instead? instead}) async {
     return false;
   }
 
-  // Nobody waits in front of the list for a Chromecast that takes a while. It goes on without them.
-  void tell(String text) => toasts.show(Toast(text, icon: AppIcons.cast, subject: deviceSubject));
-  if (devices.coming.value case ComingCast(:final device) when isOpen) {
-    tell(t('cast_connecting', {'name': device.name}));
+  // Nobody waits in front of the list for a Chromecast that takes a while. It goes on without them. Where a video ends here
+  // because the device has it by now, that has taken the list along.
+  Toast tell(String text) {
+    final toast = Toast(text, icon: AppIcons.cast, subject: deviceSubject);
+    toasts.show(toast);
+    return toast;
   }
+
+  final connecting = switch (devices.coming.value) {
+    ComingCast(:final device) when isOpen && !(wasPlaying && player.isIdle) => tell(
+      t('cast_connecting', {'name': device.name}),
+    ),
+    _ => null,
+  };
   final DeviceChoice(:isMade, :news) = await choice;
+  connecting == null ? null : toasts.remove(connecting);
   if (news != null && isOpen) {
     tell(describeCast(news)!);
   }
