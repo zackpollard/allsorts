@@ -28,14 +28,62 @@ typedef LineReport = ({
   double bitrate,
 });
 
+/// The players that differ in how they come to another quality. All times are in seconds.
+enum BenchPlayer {
+  /// As in Video.kt. It goes over by itself.
+  android(hasQualities: true),
+
+  /// Is opened again.
+  computer,
+
+  /// The same, with what was measured of a TV on 25 December 2026, and of a server that somebody else keeps busy: 4 to 5
+  /// seconds went by until it had made a piece, 0.4 until the player was closed, and the player loaded the first piece of
+  /// the list before it went to the place it was sent to. It does not say what it has, only the TV what waits in its
+  /// connections.
+  samsung(
+    beginsAnywhere: false,
+    closing: 0.4,
+    opening: 0.3,
+    toStart: 3,
+    toGoOn: 5,
+    work: 4,
+    room: (bytes: 46000000, length: Duration(seconds: 26), pieces: Duration(seconds: 19)),
+  );
+
+  const BenchPlayer({
+    this.hasQualities = false,
+    this.beginsAnywhere = true,
+    this.closing = 0,
+    this.opening = 0.15,
+    this.toStart = 1,
+    this.toGoOn = 2,
+    this.work = 1.2,
+    this.room,
+  });
+
+  final bool hasQualities;
+  final bool beginsAnywhere;
+  final double closing;
+  final double opening;
+
+  /// How much has to be there for the first picture, and after it ran dry or jumped.
+  final double toStart;
+  final double toGoOn;
+
+  /// How long the server takes to begin to convert.
+  final double work;
+
+  /// Null for one that says itself how much it has.
+  final PlayerRoom? room;
+}
+
 const _step = 0.1;
 const _question = 8000.0;
 
 /// How long a question is on its way there and back.
 const _way = 0.06;
 
-/// Long enough for the server to begin to convert, and how fast it then is.
-const _warmUp = 1.2;
+/// How fast the server converts once it has begun.
 const _workSpeed = 4;
 const _pieceLength = 3;
 
@@ -44,9 +92,9 @@ const _entry = 850.0 * 8;
 
 /// As in Video.kt.
 const _ahead = 50.0;
-const _enoughToStart = 1.0;
-const _enoughToGoOn = 2.0;
-const _opening = 0.15;
+
+/// What waits in a connection while the player has no room for it, in bits.
+const _held = 1500000 * 8;
 
 class _Load {
   _Load(this.left, this.beginsAt, this.onBits);
@@ -157,7 +205,7 @@ class _Server implements ApiTransport {
     final now = bench.line.now;
     final made = job == null ? -1 : job.first + (now - job.at) * _workSpeed ~/ _pieceLength;
     if (job == null || piece < job.first || piece > made + 8) {
-      jobs[session] = (first: piece, at: now + _warmUp);
+      jobs[session] = (first: piece, at: now + bench.player.work);
     }
     final (:first, :at) = jobs[session]!;
     final left = at + (piece - first + 1) * _pieceLength / _workSpeed - now;
@@ -250,17 +298,22 @@ class _Session implements PlayerSession {
 
   @override
   Future<void> prepare({Duration? start}) async {
-    await _sleep(_opening);
+    await _sleep(bench.player.opening);
     if (uri.path.endsWith('.m3u8')) {
       _pieces = await bench.relay.list(uri);
     }
-    await _go((start ?? Duration.zero).inMilliseconds / 1000);
+    final place = bench.player.beginsAnywhere ? start ?? Duration.zero : Duration.zero;
+    await _go(place.inMilliseconds / 1000, enough: bench.player.toStart);
   }
 
+  /// One that says itself how much it has shows a picture with little.
   @override
-  Future<void> seek(Duration position) => _go(position.inMilliseconds / 1000);
+  Future<void> seek(Duration position) => _go(
+    position.inMilliseconds / 1000,
+    enough: bench.player.room == null ? bench.player.toStart : bench.player.toGoOn,
+  );
 
-  Future<void> _go(double place) async {
+  Future<void> _go(double place, {required double enough}) async {
     if (_filledFrom != place) {
       position = loadedTo = _filledFrom = place;
       isWaiting = false;
@@ -269,7 +322,7 @@ class _Session implements PlayerSession {
       }
       unawaited(_keepFull(++_fill));
     }
-    while (buffered < _enoughToStart && loadedTo < bench.length) {
+    while (buffered < enough && loadedTo < bench.length) {
       await _sleep(_step);
       if (isClosed) {
         throw const PlayerException('Closed');
@@ -280,7 +333,7 @@ class _Session implements PlayerSession {
   Future<void> _keepFull(int fill) async {
     var next = isConverted ? position ~/ _pieceLength : 0;
     while (fill == _fill && loadedTo < bench.length) {
-      if (buffered >= _ahead) {
+      if (buffered >= _full) {
         await _sleep(_step);
         // Nothing is asked for again of a file, so the player of Android counts what is still under way.
         bench.line.busy += isConverted ? 0 : _step;
@@ -322,13 +375,22 @@ class _Session implements PlayerSession {
     }
   }
 
+  /// How much it loads ahead. Of a piece it takes all, and what it has no room for of a file waits in the connection.
+  double get _full => switch (bench.player.room) {
+    null => _ahead,
+    final room when isConverted => room.pieces.inSeconds.toDouble(),
+    _ => _room + _held / bench.bitrate,
+  };
+
+  double get _room => min(bench.player.room!.length.inSeconds.toDouble(), bench.player.room!.bytes * 8 / bench.bitrate);
+
   void step() {
     if (!isPlaying) {
       return;
     }
 
     isWaiting = isWaiting
-        ? buffered < _enoughToGoOn && loadedTo < bench.length
+        ? buffered < bench.player.toGoOn && loadedTo < bench.length
         : buffered < _step && loadedTo < bench.length;
     if (position >= bench.length) {
       isPlaying = false;
@@ -362,12 +424,17 @@ class _Session implements PlayerSession {
   Future<Duration> getPosition() async => Duration(milliseconds: (position * 1000).round());
 
   @override
-  Future<Arrival> getArrival() async => Arrival(
-    received: bench.line.bits ~/ 8,
-    // Only the one of Android says so, and that one has qualities.
-    busy: bench.hasQualities ? Duration(milliseconds: (bench.line.busy * 1000).round()) : null,
-    buffered: Duration(milliseconds: (buffered * 1000).round()),
-  );
+  Future<Arrival> getArrival() async => bench.player.room == null
+      ? Arrival(
+          received: bench.line.bits ~/ 8,
+          // Only the one of Android says so, and that one has qualities.
+          busy: bench.player.hasQualities ? Duration(milliseconds: (bench.line.busy * 1000).round()) : null,
+          buffered: Duration(milliseconds: (buffered * 1000).round()),
+        )
+      : Arrival(
+          received: bench.line.bits ~/ 8,
+          waiting: isConverted ? 0 : max(0, (buffered - _room) * bench.bitrate / 8).round(),
+        );
 
   @override
   Future<void> close() async {
@@ -377,6 +444,7 @@ class _Session implements PlayerSession {
     if (_load case final _Load load) {
       bench.line.drop(load);
     }
+    await _sleep(bench.player.closing);
   }
 
   @override
@@ -431,7 +499,7 @@ class LineBench {
     this.isAtHome = false,
     NetworkKind network = NetworkKind.costly,
     Map<String, String> chosen = const {},
-    this.hasQualities = true,
+    this.player = BenchPlayer.android,
     this.canConvert = true,
     this.isSong = false,
     this.isSoundAlone = false,
@@ -442,7 +510,7 @@ class LineBench {
 
   final int bitrate;
   bool isAtHome;
-  final bool hasQualities;
+  final BenchPlayer player;
 
   /// Whether the server does what it is asked for.
   final bool canConvert;
@@ -524,7 +592,8 @@ class LineBench {
             segmentFormat: SegmentFormat.ts,
             segmentVideoCodecs: const ['h264'],
             segmentAudioCodecs: const ['aac'],
-            hasQualities: hasQualities,
+            hasQualities: player.hasQualities,
+            room: player.room,
           ),
           device: _device,
           now: time.now,
@@ -649,10 +718,9 @@ String describe(LineReport report) {
       '${show(hour, 2)} | ${show(bitrate, 2)}';
 }
 
-/// `dart run test/line_bench.dart` prints what all of them do to a film. With `seen`, the player has to be opened again for
-/// another quality.
+/// `dart run test/line_bench.dart` prints what all of them do to a film. With the name of a [BenchPlayer], it is that one.
 Future<void> main(List<String> arguments) async {
-  final isSeen = arguments.contains('seen');
+  final player = BenchPlayer.values.where((player) => arguments.contains(player.name)).firstOrNull;
   print('${''.padRight(34)} | starts | stands still | changes      | GB/h   | Mbit/s');
   for (final (name, network, film) in [
     ('mobile data, a film of 8.2 Mbit/s', NetworkKind.costly, 8200000),
@@ -661,7 +729,7 @@ Future<void> main(List<String> arguments) async {
   ]) {
     print(name);
     Future<LineReport> watch(LineShape shape) =>
-        LineBench(shape, network: network, bitrate: film, hasQualities: !isSeen).watch();
+        LineBench(shape, network: network, bitrate: film, player: player ?? BenchPlayer.android).watch();
     for (final MapEntry(:key, :value) in lines.entries) {
       print('  ${key.padRight(32)} | ${describe(await watch(value))}');
     }
