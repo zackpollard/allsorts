@@ -247,6 +247,17 @@ void MediaControls::PassOn(UINT message, LPARAM value) {
   }
 }
 
+// Windows keeps a press to itself that has nowhere to go. In a film that is Previous, with which the app goes to its start.
+bool MediaControls::IsOffered(WPARAM key) {
+  boolean is_offered = true;
+  if (key == VK_MEDIA_NEXT_TRACK) {
+    controls_->get_IsNextEnabled(&is_offered);
+  } else if (key == VK_MEDIA_PREV_TRACK) {
+    controls_->get_IsPreviousEnabled(&is_offered);
+  }
+  return is_offered;
+}
+
 bool MediaControls::GetsKeyFromWindows(UINT message, WPARAM key, LPARAM facts) {
   const bool is_media_key = key >= VK_MEDIA_NEXT_TRACK && key <= VK_MEDIA_PLAY_PAUSE;
   if (!is_media_key || (message != WM_KEYDOWN && message != WM_KEYUP)) {
@@ -255,7 +266,7 @@ bool MediaControls::GetsKeyFromWindows(UINT message, WPARAM key, LPARAM facts) {
 
   // Whoever got it when it went down gets the rest of that press as well, whatever began or ended meanwhile.
   if ((HIWORD(facts) & KF_REPEAT) == 0) {
-    has_press_ = is_shown_;
+    has_press_ = is_shown_ && IsOffered(key);
   }
   return has_press_;
 }

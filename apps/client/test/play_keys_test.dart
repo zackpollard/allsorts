@@ -20,6 +20,10 @@ const _m = LogicalKeyboardKey.keyM;
 const _f = LogicalKeyboardKey.keyF;
 const _ctrl = LogicalKeyboardKey.controlLeft;
 
+/// What Flutter makes of these two on Windows.
+const _nextOnWindows = LogicalKeyboardKey(0xB0);
+const _previousOnWindows = LogicalKeyboardKey(0xB1);
+
 void main() {
   PlaybackPhase phaseOf(TestContext ctx) => ctx.session.player.playback.state.value.phase;
 
@@ -55,6 +59,54 @@ void main() {
       await ctx.finish();
     });
   }
+
+  /// Goes the way of a key by hand, because a test can only pretend keys that Flutter has a name for.
+  void send(LogicalKeyboardKey key, PhysicalKeyboardKey physicalKey, {String? character}) {
+    final press = KeyDownEvent(
+      logicalKey: key,
+      physicalKey: physicalKey,
+      character: character,
+      timeStamp: Duration.zero,
+    );
+    final focus = FocusManager.instance.primaryFocus!;
+    [focus, ...focus.ancestors].any((node) => node.onKeyEvent?.call(node, press) == KeyEventResult.handled);
+  }
+
+  for (final (name, previous, next) in [
+    ('', previousKey, nextKey),
+    (' of a keyboard on Windows', _previousOnWindows, _nextOnWindows),
+  ]) {
+    testWidgets('a film by itself goes to its start with the key for previous$name, and has nothing next', (
+      tester,
+    ) async {
+      final ctx = TestContext(tester, const {});
+      await ctx.start(window: _window);
+      await ctx.play(newFilm(1), from: const Duration(minutes: 10));
+
+      send(previous, PhysicalKeyboardKey.mediaTrackPrevious);
+      await ctx.settle();
+      expect(logOf(ctx).last, 'seek 0');
+      send(next, PhysicalKeyboardKey.mediaTrackNext);
+      await ctx.settle();
+
+      expect(logOf(ctx).last, 'seek 0');
+      expect(phaseOf(ctx), PlaybackPhase.playing);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await ctx.finish();
+    });
+  }
+
+  testWidgets('whoever types the character that Windows has another key for goes nowhere in a film', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(window: _window);
+    await ctx.play(newFilm(1), from: const Duration(minutes: 10));
+
+    send(_previousOnWindows, PhysicalKeyboardKey.equal, character: '±');
+    await ctx.settle();
+
+    expect(logOf(ctx), isNot(contains('seek 0')));
+    await ctx.finish();
+  });
 
   testWidgets('a menu over the video leaves Space to it', (tester) async {
     final ctx = TestContext(tester, const {});

@@ -77,6 +77,13 @@ final _keys = {
   LogicalKeyboardKey.pageDown: RemoteKey.channelDown,
 };
 
+/// The numbers that Windows has for these two. Flutter takes them for ° and ± there (3.50.4). With the real ones comes a
+/// character.
+final _keysTakenForCharacters = {
+  const LogicalKeyboardKey(0xB0): RemoteKey.next,
+  const LogicalKeyboardKey(0xB1): RemoteKey.previous,
+};
+
 bool isMediaKey(LogicalKeyboardKey key) => _keys[key]?.isMedia ?? false;
 
 /// Whether it is there to go to something on the page, or to press that.
@@ -238,7 +245,11 @@ class _RemoteAreaState extends State<RemoteArea> {
 
     final number = _numberOf(event);
     final isLetter = widget.takesLetters && DeskText.inUse == null && number == null;
-    final key = _mirror(_keys[event.logicalKey] ?? (isLetter ? _letters[event.logicalKey] : null));
+    final key = _mirror(
+      _keys[event.logicalKey] ??
+          (event.character == null ? _keysTakenForCharacters[event.logicalKey] : null) ??
+          (isLetter ? _letters[event.logicalKey] : null),
+    );
     if (key == RemoteKey.select &&
         event is KeyDownEvent &&
         FrontScreen.notePress(context, isTyping: widget.onCharacter != null)) {

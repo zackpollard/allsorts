@@ -44,6 +44,7 @@ class MediaControls {
                      ABI::Windows::Media::ISystemMediaTransportControlsDisplayUpdater* shown);
   HRESULT TellPlace();
   HRESULT Clear();
+  bool IsOffered(WPARAM key);
 
   HWND window_;
   flutter::MethodChannel<flutter::EncodableValue> channel_;
