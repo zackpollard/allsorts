@@ -12,6 +12,7 @@ import '../../components/option_menu.dart';
 import '../../components/pressable.dart';
 import '../../components/row_pull.dart';
 import '../../components/row_taking.dart';
+import '../../components/sheet.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -162,7 +163,7 @@ class _QueuePanelState extends State<QueuePanel> {
   /// The highlight stays on its song, and follows the music while the remote is elsewhere.
   void _onQueue(QueueState queue) {
     if (widget.isPassing && queue.current == null) {
-      return _close();
+      return (ModalRoute.of(context)! as OverRoute<Object?>).leave();
     }
 
     final held = _entries.elementAtOrNull(_highlight.value)?.id;
@@ -175,16 +176,6 @@ class _QueuePanelState extends State<QueuePanel> {
     });
     final index = _isInUse || _pulledId != null ? _indexOf(held) : queue.index;
     _highlight.value = index < 0 ? min(_highlight.value, max(0, _entries.length - 1)) : index;
-  }
-
-  /// Another menu may lie over it.
-  void _close() {
-    final route = ModalRoute.of(context);
-    if (route != null && route.isActive) {
-      Navigator.of(context)
-        ..popUntil((other) => other == route)
-        ..pop();
-    }
   }
 
   bool _onLift(int index) {

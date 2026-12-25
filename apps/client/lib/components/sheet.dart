@@ -29,8 +29,11 @@ class OverRoute<T> extends PageRoute<T> {
   final WidgetBuilder builder;
   final ValueListenable<double>? _inSight;
 
+  /// What is in front of it, which may be on its way out.
+  Route<Object?>? _next;
+
   /// Whether another one is in front of it, or behind it.
-  bool _isCovered = false;
+  bool get _isCovered => _next is OverRoute;
   bool _isOverOther = false;
 
   @override
@@ -50,7 +53,7 @@ class OverRoute<T> extends PageRoute<T> {
 
   @override
   void didChangeNext(Route<Object?>? next) {
-    _isCovered = next is OverRoute;
+    _next = next;
     super.didChangeNext(next);
   }
 
@@ -58,6 +61,18 @@ class OverRoute<T> extends PageRoute<T> {
   void didChangePrevious(Route<Object?>? previous) {
     _isOverOther = previous is OverRoute;
     super.didChangePrevious(previous);
+  }
+
+  /// Goes away, with the menus that were opened from it. A page that was opened since stays, with all that lies over it.
+  void leave() {
+    if (!isActive) {
+      return;
+    }
+
+    if (_next case final OverRoute<Object?> next) {
+      next.leave();
+    }
+    isCurrent ? navigator!.pop() : navigator!.removeRoute(this);
   }
 
   @override

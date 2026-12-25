@@ -7,6 +7,7 @@ import 'package:client/components/way_back.dart';
 import 'package:client/constants.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
+import 'package:client/screens/music/album_screen.dart';
 import 'package:client/screens/music/cover.dart';
 import 'package:client/screens/music/lyrics_panel.dart';
 import 'package:client/screens/music/now_playing_screen.dart';
@@ -14,6 +15,7 @@ import 'package:client/screens/music/queue_panel.dart';
 import 'package:client/screens/music/song_list.dart';
 import 'package:client/screens/music/transport.dart';
 import 'package:client/screens/player/hand_buttons.dart';
+import 'package:client/screens/player_screen.dart';
 import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart' hide RepeatMode;
@@ -60,10 +62,11 @@ Future<TestContext> _listen(
   EdgeInsets edges = _edges,
   double textScale = 1,
   Map<String, Object?> answers = const {},
+  Map<String, Object?> extra = const {},
 }) async {
   final ctx = TestContext(tester, MusicServer(songs: songs, answers: answers).all());
   await ctx.start(phone: phone, edges: edges, textScale: textScale);
-  await ctx.playSongs(songs);
+  await ctx.playSongs(songs, extra: extra);
   return ctx;
 }
 
@@ -448,6 +451,75 @@ void main() {
         await ctx.finish();
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('goes from below a page that was opened from it, which stays with its menus', (tester) async {
+      for (final hasMenu in [false, true]) {
+        final ctx = await _listen(tester, songs: 1);
+        await _openQueue(ctx);
+        await ctx.fingers.hold(tester.getCenter(_row(1)));
+        await ctx.settle();
+        await _tap(ctx, find.text(t('go_to_album')));
+        expect(find.byType(AlbumScreen), findsOneWidget);
+        if (hasMenu) {
+          await ctx.fingers.hold(tester.getCenter(find.byType(SongRow).first));
+          await ctx.settle();
+        }
+
+        await ctx.session.player.stop();
+        await ctx.settle();
+
+        expect(find.byType(SheetPage), hasMenu ? findsOneWidget : findsNothing);
+        if (hasMenu) {
+          await ctx.back();
+        }
+        expect(find.byType(AlbumScreen), findsOneWidget);
+        await ctx.back();
+        expect(find.byType(AlbumScreen), findsNothing);
+        expect(find.byType(QueuePanel), findsNothing);
+        expect(find.byType(NowPlayingScreen), findsNothing);
+        await ctx.finish();
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('leaves the page where its name is typed, and is saved after its last song', (tester) async {
+      final ctx = await _listen(
+        tester,
+        answers: {
+          'POST /Playlists': const {'Id': 'new'},
+        },
+      );
+      await _openQueue(ctx);
+      await _tap(ctx, find.widgetWithText(ButtonTile, t('save')));
+      await tester.enterText(find.byType(EditableText), 'Evening');
+
+      await ctx.session.player.stop();
+      await ctx.settle();
+      expect(find.byType(QueuePanel, skipOffstage: false), findsNothing);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await ctx.settle();
+
+      expect(ctx.server.changes.where((change) => change.startsWith('POST /Playlists')), hasLength(1));
+      expect(find.byType(EditableText), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('leaves the video that was started from a page over it, and that page', (tester) async {
+      final ctx = await _listen(tester);
+      await _openQueue(ctx);
+      await ctx.fingers.hold(tester.getCenter(_row(1)));
+      await ctx.settle();
+      await _tap(ctx, find.text(t('go_to_album')));
+      await ctx.play(newFilm(1));
+      expect(find.byType(PlayerScreen), findsOneWidget);
+
+      await ctx.session.player.stop();
+      await ctx.settle();
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(find.byType(AlbumScreen), findsOneWidget);
+      await ctx.finish();
     });
 
     testWidgets('of hundreds of songs has only those in sight, and begins at the one that plays', (tester) async {
