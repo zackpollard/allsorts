@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-const page = read('site/in.html');
+const page = read('site/public/in.html');
 const script = /<script>(.*)<\/script>/s.exec(page)[1];
 
 /** Opens the page with something behind its #. Says where that leads, or whether the help is shown. */
@@ -81,7 +81,7 @@ test('is the page that the app writes into its codes, and that Android opens in 
   const [, address] = /doorstepAddress = '([^']+)'/.exec(read('packages/core/lib/src/constants.dart'));
   const manifest = read('apps/client/android/app/src/main/AndroidManifest.xml');
   const [, scheme, host, path] = /<data android:scheme="(.+)" android:host="(.+)" android:path="(.+)"\/>/.exec(manifest);
-  const [{ target }] = JSON.parse(read('site/.well-known/assetlinks.json'));
+  const [{ target }] = JSON.parse(read('site/public/.well-known/assetlinks.json'));
 
   assert.equal(`${scheme}://${host}${path}`, address);
   assert.match(page, new RegExp(`${address}#`));
