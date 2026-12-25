@@ -228,6 +228,10 @@ const growingHoldBack = Duration(seconds: 4);
 /// Players start this far from the end of such a video. Any closer, they wait for pieces that do not exist yet.
 const growingLiveDistance = Duration(seconds: 12);
 
+/// Players look for new pieces by themselves every few seconds, and refuse to go to what they do not know. After this long
+/// they have looked.
+const growingNewsSpan = Duration(seconds: 8);
+
 /// This close to its end, such a video may stand still. After its last piece, the server takes half a minute to say so.
 const growingEdge = Duration(seconds: 22);
 const growingStallLimit = Duration(seconds: 45);

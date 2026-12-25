@@ -72,6 +72,8 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - Pausing, skipping and scrubbing work anywhere in the recorded part, in both directions.
 - Scrubbing to the end of that part, or choosing "go to live", shows what is being broadcast now.
 - A player needs some of the video ahead of it, so a jump ends a few seconds before the end of what there is. The clock and the mark show that place at once, and never one further on that they then fall back from. When more has come by then than was certain, the jump ends that much closer to live, and they move on with it. Someone who is closer to the end already stays there.
+- In the first seconds of a channel there is no closer place yet. Then the picture stays where it is, and the clock says so.
+- A player looks every few seconds for what is new, and refuses to go to what it does not know yet. It is asked again until it gets there, for up to 8 seconds. Someone who wants to go elsewhere meanwhile gets there. If it never works, the clock shows where the picture really is.
 - If the recording ends meanwhile, the video plays on to its end.
 - Under a finger the same line can be pulled from the beginning to live, and says in words how far behind that is. Someone who is behind when the programme ends stays where they are, and what was the way to live is gone (PHN-18).
 - Leaving early does not mark it as watched. Playing on to its end does.
@@ -86,7 +88,7 @@ Works while watching live TV, in the guide and in the channel list, on every dev
 - The time line shows the programme that belongs to the picture, also after rewinding into the one before.
 - Under a finger it says in words how far behind the picture is, like "10 min behind live". "Go to live" stands on the picture as a white button for 8 seconds, and after that whenever the controls are there. Pulled beyond live, the line stays at it.
 
-**Check:** open a channel, wait two minutes, rewind to the start and see how far behind live that is, scrub forward, then go to live. Pause for a minute and carry on.
+**Check:** open a channel, wait two minutes, rewind to the start and see how far behind live that is, scrub forward, then go to live. Pause for a minute and carry on. Open another one, and after about ten seconds go to the start and then to live: the clock goes on from where it says it is.
 
 ### LTV-4: from channel to channel
 

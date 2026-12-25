@@ -380,6 +380,13 @@ void main() {
       return sut;
     }
 
+    /// Everything there is has been there for long, so the player knows all of it.
+    Future<void> age(_Context ctx, GrowingSession sut) async {
+      sut.reach;
+      await pumpEventQueue();
+      ctx.now = ctx.now.add(growingNewsSpan);
+    }
+
     for (final (name, position, target, expected) in [
       ('leaves jumps to it', 0, 60, ['seek 60']),
       ('keeps off the end, where the player would wait', 60, 119, ['seek 108']),
@@ -477,6 +484,7 @@ void main() {
           if (to != null) {
             await sut.seek(to);
           }
+          await age(ctx, sut);
           ctx.player.current.canSeek = false;
           final playing = sut.play();
           await pumpEventQueue();
@@ -502,6 +510,7 @@ void main() {
         await timers.run(() async {
           final sut = ctx.session(canPlayerSeek: true);
           await sut.prepare(start: at(30));
+          await age(ctx, sut);
           ctx.player.current.canSeek = false;
           final playing = sut.play();
           await pumpEventQueue();
@@ -545,6 +554,103 @@ void main() {
 
           expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), hasLength(2));
           expect(sut.hasMissedStart, isMissed);
+        });
+      }
+    });
+
+    group('when the player has not seen yet what is new', () {
+      /// Opens a recording of which the first seconds are there, and jumps once the server has handed over more.
+      Future<(_Context, GrowingSession, Future<void>)> jumpTo(HeldTimers timers, int place) async {
+        final ctx = _Context();
+        final all = ctx.relay.seconds;
+        ctx.relay.seconds = [3, 3];
+        final sut = await playing(ctx);
+        await age(ctx, sut);
+        ctx.relay.seconds = all;
+        ctx.player.current.canSeek = false;
+        final jump = sut.seek(at(place))..ignore();
+        await pumpEventQueue();
+        return (ctx, sut, jump);
+      }
+
+      Future<void> pass(_Context ctx, HeldTimers timers) {
+        ctx.now = ctx.now.add(growingSecondTryDelay);
+        return timers.elapse(growingSecondTryDelay);
+      }
+
+      test('asks again until it gets there', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final (ctx, sut, jump) = await jumpTo(timers, 119);
+          await pass(ctx, timers);
+          ctx.player.current.canSeek = true;
+          await pass(ctx, timers);
+          await jump;
+
+          expect(ctx.player.current.log, ['seek 108', 'seek 108', 'seek 108']);
+          expect(sut.position, at(108));
+        });
+      });
+
+      test('says so in the end, and stays where it was', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final (ctx, sut, jump) = await jumpTo(timers, 119);
+          final failing = expectLater(jump, throwsA(isA<PlayerException>()));
+          for (var waited = Duration.zero; waited < growingNewsSpan; waited += growingSecondTryDelay) {
+            await pass(ctx, timers);
+          }
+          await failing;
+
+          expect(sut.position, Duration.zero);
+        });
+      });
+
+      test('takes a no at once for what has been there for long', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final (ctx, _, jump) = await jumpTo(timers, 5);
+
+          await expectLater(jump, throwsA(isA<PlayerException>()));
+          expect(ctx.player.current.log, ['seek 5']);
+        });
+      });
+
+      test('hears of someone who wants to go elsewhere while the list is still on its way', () async {
+        final timers = HeldTimers();
+        await timers.run(() async {
+          final ctx = _Context();
+          final sut = await playing(ctx);
+          ctx.player.current.canSeek = false;
+          final list = ctx.relay.holdReads = Completer();
+          final failing = expectLater(sut.seek(at(119)), throwsA(isA<PlayerException>()));
+
+          sut.giveUpJump();
+          list.complete();
+          await pumpEventQueue();
+          await pass(ctx, timers);
+          await failing;
+
+          expect(ctx.player.current.log, ['seek 108']);
+        });
+      });
+
+      for (final (name, stop) in <(String, FutureOr<void> Function(GrowingSession sut))>[
+        ('someone wants to go elsewhere', (sut) => sut.giveUpJump()),
+        ('it is closed', (sut) => sut.close()),
+      ]) {
+        test('does not go on when $name', () async {
+          final timers = HeldTimers();
+          await timers.run(() async {
+            final (ctx, sut, jump) = await jumpTo(timers, 119);
+            final failing = expectLater(jump, throwsA(isA<PlayerException>()));
+
+            await stop(sut);
+            await pass(ctx, timers);
+            await failing;
+
+            expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), hasLength(1));
+          });
         });
       }
     });

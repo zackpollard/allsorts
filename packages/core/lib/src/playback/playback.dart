@@ -768,6 +768,9 @@ class Playback {
     _seekTarget = target;
     _soughtAt = _now();
     if (isSeeking.value) {
+      if (_session case final GrowingSession session) {
+        session.giveUpJump();
+      }
       return;
     }
 

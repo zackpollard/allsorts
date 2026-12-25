@@ -63,6 +63,7 @@ class GrowingSession implements PlayerSession {
   /// Where the last jump led, or where the player has been seen since.
   Duration get position => _position;
   Duration _position = Duration.zero;
+  bool _isJumpGivenUp = false;
 
   /// Where to go once playing, also when that is the beginning. Left alone, such players start near the end of
   /// what there is. And only told to play first and to jump then, they show a picture at once.
@@ -287,6 +288,7 @@ class GrowingSession implements PlayerSession {
   }
 
   Future<void> _seekInPlayer(Duration position) async {
+    _isJumpGivenUp = false;
     final isAhead = position > _position;
     if (isAhead) {
       await _readQuietly();
@@ -297,9 +299,37 @@ class GrowingSession implements PlayerSession {
       return;
     }
 
-    await _requireInner().seek(target);
+    await _askUntilKnown(target);
     // Nobody asks the player where it is while it is paused.
     _position = target;
+  }
+
+  /// A player refuses to go to what it has not seen yet, and sees it a moment later.
+  Future<void> _askUntilKnown(Duration target) async {
+    while (true) {
+      try {
+        return await _requireInner().seek(target);
+      } on PlayerException {
+        if (!_isNews(target)) {
+          rethrow;
+        }
+      }
+      await Future<void>.delayed(growingSecondTryDelay);
+      _requireOpen();
+      if (_isJumpGivenUp) {
+        throw const PlayerException('Someone wants to go elsewhere');
+      }
+    }
+  }
+
+  /// Someone wants to go elsewhere, and a jump may still be waiting for the player to know the place.
+  void giveUpJump() => _isJumpGivenUp = true;
+
+  /// Whether [place] came in so lately that a player may not know of it.
+  bool _isNews(Duration place) {
+    final seen = _arrivals.where((arrival) => _isOver(growingNewsSpan, since: arrival.at)).lastOrNull?.length;
+    final known = seen ?? Duration.zero;
+    return place > known && _arrivals.isNotEmpty && _arrivals.last.length > known;
   }
 
   Duration _keepOffEnd(Duration position) {

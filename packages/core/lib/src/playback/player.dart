@@ -116,7 +116,8 @@ abstract interface class PlayerSession {
 
   Future<void> pause();
 
-  /// Completes when the picture is there. Throws [PlayerException] rather than wait forever.
+  /// Completes when the picture is there. Throws [PlayerException] rather than wait forever, or be somewhere else. Of a
+  /// video that is still being made a player may not know everything yet that the server has.
   Future<void> seek(Duration position);
 
   /// Picks an audio track. [find] hears how many the player lists, which can be fewer than there are in the file, and

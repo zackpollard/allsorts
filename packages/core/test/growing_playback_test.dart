@@ -245,6 +245,27 @@ void main() {
     expect((ctx.player.current.position, ctx.sut.position.value), (at(108), at(108)));
   });
 
+  test('goes elsewhere at once while the player does not know the way to live yet', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = newContext(capabilities: _seekingCapabilities);
+      await ctx.sut.start(_channel);
+      await ctx.advance(at(1));
+      await ctx.advance(at(1));
+      ctx.player.current.canSeek = false;
+      unawaited(ctx.sut.catchUp());
+      await pumpEventQueue();
+      expect(ctx.sut.isSeeking.value, isTrue);
+
+      unawaited(ctx.sut.seekTo(at(1)));
+      ctx.player.current.canSeek = true;
+      await timers.elapse(growingSecondTryDelay);
+
+      expect((ctx.sut.isSeeking.value, ctx.player.current.position), (false, at(1)));
+      expect(ctx.player.current.log.where((entry) => entry.startsWith('seek')), ['seek 0', 'seek 108', 'seek 1']);
+    });
+  });
+
   test('says so when a recording starts elsewhere than it should', () async {
     final timers = HeldTimers();
     await timers.run(() async {
