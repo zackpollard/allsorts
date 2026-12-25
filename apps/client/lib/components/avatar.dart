@@ -76,9 +76,12 @@ class _Initial extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: Palette.people[account.id.codeUnits.fold(0, (sum, unit) => sum + unit) % Palette.people.length],
     child: Center(
-      child: Text(
-        account.userName.characters.take(1).toUpperCase().string,
-        style: TextStyles.title.copyWith(fontSize: size * 0.45, height: 1),
+      // Their whole name stands beside it, or is said of the button.
+      child: ExcludeSemantics(
+        child: Text(
+          account.userName.characters.take(1).toUpperCase().string,
+          style: TextStyles.title.copyWith(fontSize: size * 0.45, height: 1),
+        ),
       ),
     ),
   );

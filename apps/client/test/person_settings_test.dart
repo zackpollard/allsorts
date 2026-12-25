@@ -112,6 +112,7 @@ void main() {
 
       await ctx.tapRow('Manage people');
 
+      expect(find.bySemanticsLabel(name), findsOneWidget, reason: 'without the letter in the circle');
       final words = find.descendant(of: find.widgetWithText(Face, name), matching: find.byType(RichText));
       expect(
         tester.renderObjectList<RenderParagraph>(words).map((text) => text.didExceedMaxLines),
