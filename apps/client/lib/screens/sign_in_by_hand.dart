@@ -13,6 +13,7 @@ import '../components/face.dart';
 import '../components/face_grid.dart';
 import '../components/load_view.dart';
 import '../components/markable.dart';
+import '../components/qr_view.dart';
 import '../components/room.dart';
 import '../components/spinner.dart';
 import '../components/stay_awake.dart';
@@ -25,6 +26,7 @@ import '../theme.dart';
 import 'connect_screen.dart';
 import 'find_server.dart';
 import 'form_screen.dart';
+import 'open_page.dart';
 import 'server_door.dart';
 
 /// Signing in on a phone or a tablet. Who the server knows comes first, as faces. A form is only there for somebody else,
@@ -665,6 +667,8 @@ class _CodeScreen extends StatefulWidget {
 }
 
 class _CodeScreenState extends State<_CodeScreen> {
+  static const _pictureSize = 200.0;
+
   SignIn? _signIn;
   String? _code;
   Exception? _problem;
@@ -728,6 +732,19 @@ class _CodeScreenState extends State<_CodeScreen> {
           ],
           (_, final String code) => [
             _buildCode(code),
+            if (ServicesScope.of(context).platform.otherApps != null)
+              ButtonRow(
+                kind: RowKind.steps,
+                actions: [
+                  RowAction(
+                    label: t('sign_in_browser'),
+                    icon: AppIcons.world,
+                    onSelect: () => unawaited(openPage(context, _signIn!.server.getCodePage(code))),
+                  ),
+                ],
+              ),
+            // For another phone or tablet. Whoever has none uses the button.
+            Center(child: QrView('${_signIn!.server.getCodePage(code)}', size: _pictureSize)),
             Text(
               t('sign_in_by_device_help', {'app': appName, 'action': t('approve_device')}),
               style: TextStyles.body.copyWith(color: Palette.textMuted),

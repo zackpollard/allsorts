@@ -14,6 +14,9 @@ class ServerInfo {
   final String name;
   final String version;
   final Uri baseUrl;
+
+  /// Where someone who is signed in lets in the device that shows this [code] of Quick Connect.
+  Uri getCodePage(String code) => Uri.parse('$baseUrl/web/#/quickconnect?code=$code');
 }
 
 /// Those that say more about the server come later.

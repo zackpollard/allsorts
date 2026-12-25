@@ -4,7 +4,6 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../components/button_row.dart';
-import '../../components/dialog.dart';
 import '../../components/observe.dart';
 import '../../components/question.dart';
 import '../../components/spinner.dart';
@@ -12,6 +11,7 @@ import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
+import '../open_page.dart';
 
 /// Offers the version that is newer than this one, and stays until it is there, or until someone has had enough of it.
 Future<void> showNewVersion(BuildContext context) async {
@@ -83,9 +83,7 @@ class _NewVersionPanelState extends State<_NewVersionPanel> {
   Future<void> _openDownloadPage() async {
     final navigator = Navigator.of(context);
     final page = Uri.parse('$releasesPage/latest');
-    if (!await _services.platform.otherApps!.open(page) && mounted) {
-      await tell(context, title: t('sign_in_no_browser'), detail: '$page');
-    }
+    await openPage(context, page);
     navigator.pop();
   }
 

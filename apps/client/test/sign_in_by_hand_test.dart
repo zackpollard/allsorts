@@ -455,14 +455,17 @@ void main() {
   group('the code of another device', () {
     testWidgets('is only asked for when someone wants it, and lets them in', (tester) async {
       final ctx = await _start(tester);
+      ctx.platform.otherApps = FakeApps();
       await ctx.tap('Home');
       await ctx.tap('Add someone');
       expect(ctx.server.to('/QuickConnect/Initiate'), isEmpty);
 
       await ctx.tap('Use a device that is signed in');
       expect(find.text('482 913'), findsOneWidget);
-      expect(find.byType(QrView), findsNothing);
+      expect(tester.widget<QrView>(find.byType(QrView)).address, endsWith('/web/#/quickconnect?code=482913'));
       await ctx.shoot('code');
+      await ctx.tap('Open in your browser');
+      expect('${ctx.platform.otherApps!.opened.single}', endsWith('/web/#/quickconnect?code=482913'));
       ctx.server.answers.addAll({
         'GET /QuickConnect/Connect': {'Authenticated': true},
         'POST /Users/AuthenticateWithQuickConnect': {

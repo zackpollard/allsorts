@@ -6,7 +6,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../components/avatar.dart';
 import '../components/button_row.dart';
-import '../components/dialog.dart';
 import '../components/load_view.dart';
 import '../components/markable.dart';
 import '../components/option_menu.dart';
@@ -24,6 +23,7 @@ import '../theme.dart';
 import 'form_screen.dart';
 import 'server_door.dart';
 import 'sign_in_by_hand.dart';
+import 'open_page.dart';
 import 'text_entry_screen.dart';
 
 class SignInScreen extends StatelessWidget {
@@ -115,12 +115,6 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
         }
         setState(() => _hasCode = false);
       }
-    }
-  }
-
-  Future<void> _openBrowser(Uri page) async {
-    if (!await _browser!.open(page) && mounted) {
-      await tell(context, title: t('sign_in_no_browser'), detail: '$page');
     }
   }
 
@@ -295,8 +289,6 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
 
   bool get _isTight => !Room.of(context).isAmple;
 
-  Uri _pageFor(String code) => Uri.parse('${widget.server.baseUrl}/web/#/quickconnect?code=$code');
-
   Widget _codePanel() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -313,7 +305,7 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
               RowAction(
                 label: t('sign_in_browser'),
                 icon: AppIcons.world,
-                onSelect: () => unawaited(_openBrowser(_pageFor(code))),
+                onSelect: () => unawaited(openPage(context, widget.server.getCodePage(code))),
               ),
             ],
           ),
@@ -340,7 +332,7 @@ class _SignInFromAfarState extends State<_SignInFromAfar> {
     crossAxisAlignment: CrossAxisAlignment.start,
     spacing: 28,
     children: [
-      QrView('${_pageFor(code)}', size: 230),
+      QrView('${widget.server.getCodePage(code)}', size: 230),
       Expanded(
         child: Text(t('sign_in_code_help'), style: TextStyles.body.copyWith(color: Palette.textMuted)),
       ),
