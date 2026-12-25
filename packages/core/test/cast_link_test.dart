@@ -435,16 +435,13 @@ void main() {
     check('comes back by itself, and nothing begins anew', (ctx) async {
       await ctx.cast();
       await ctx.play(['a', 'b'], from: minute * 39);
-      ctx.device.cutLines();
-      await ctx.time.settle();
-      expect(ctx.last!.step, CastStep.connecting);
       final position = ctx.remote.position;
+
+      ctx.device.cutLines();
       await ctx.time.pass(second);
+
       expect(ctx.remote.position, position + second);
-
-      await ctx.time.pass(second * 3);
-
-      expect(ctx.last!.step, CastStep.ready);
+      expect(ctx.news.sublist(ctx.news.length - 2), ['connecting', 'ready']);
       expect(ctx.told, ['PlayNow', 'Identify']);
       expect(ctx.device.lines, 1);
       await ctx.time.pass(minute);
@@ -467,11 +464,27 @@ void main() {
       expect(ctx.remote.isPlaying, isTrue);
     });
 
+    check('is not made without a break when the device hangs up each time', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      final before = ctx.lines;
+
+      for (var times = 0; times < 100; times++) {
+        ctx.device.cutLines();
+        await ctx.time.pass(const Duration(milliseconds: 100));
+      }
+
+      expect(ctx.lines - before, inInclusiveRange(4, 6));
+    });
+
     check('keeps what is asked for meanwhile', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
-      ctx.device.cutLines();
-      await ctx.time.settle();
+      ctx.device
+        ..isAway = true
+        ..cutLines();
+      await ctx.time.pass(second);
+      ctx.device.isAway = false;
 
       unawaited(ctx.remote.pause());
       await ctx.time.pass(second * 4);

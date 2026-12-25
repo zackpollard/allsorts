@@ -174,6 +174,9 @@ class CastContext {
   final notices = <RemotePlayerProblem>[];
   int starts = 0;
 
+  /// How often the app tried to get one to a device.
+  int lines = 0;
+
   /// Those that the server lets in.
   final tokens = {'t1'};
   final ended = <String>[];
@@ -244,7 +247,10 @@ class CastContext {
       signIn: CastSignIn(client: client, account: account, store: store, logger: playing.logger),
       address: CastAddress(ways: _Ways(), check: (address, {required id}) async => null),
       store: store,
-      open: (device) async => devices[device.id]!.connect(),
+      open: (device) async {
+        lines++;
+        return devices[device.id]!.connect();
+      },
       check: (_) => finding,
       findBitrate: () async => bitrate,
       findPage: () => wantedPage,

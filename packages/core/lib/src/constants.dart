@@ -665,7 +665,8 @@ const castSettle = Duration(seconds: 1);
 const castReportLimit = Duration(seconds: 5);
 const castReportInterval = Duration(milliseconds: 250);
 
-/// How to get back a line to a Chromecast that was cut, which on a phone happens each time it sleeps.
+/// How to get back a line to a Chromecast that was cut, which on a phone happens each time it sleeps. The pause is that
+/// between two tries.
 const castComebackPause = Duration(seconds: 2);
 const castComebackTries = 6;
 

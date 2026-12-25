@@ -54,6 +54,9 @@ class CastStage {
   Future<void>? _launching;
   bool _isLeft = false;
 
+  /// Until the next line may be made. A device that hangs up each time would otherwise be asked without a break.
+  Future<void> _pause = Future.value();
+
   /// Null until the device has said it.
   CastVolume? volume;
 
@@ -132,6 +135,7 @@ class CastStage {
   }
 
   Future<CastDevice> _connect() async {
+    _pause = Future.delayed(castComebackPause);
     final line = await _open();
     line.heard.listen(_hear);
     return CastDevice(line);
@@ -148,7 +152,7 @@ class CastStage {
 
   Future<CastDevice> _comeBack() async {
     for (var tries = 1; ; tries++) {
-      await Future<void>.delayed(castComebackPause);
+      await _pause;
       if (_isLeft) {
         throw const CastLineOver(LineEnd.left);
       }
