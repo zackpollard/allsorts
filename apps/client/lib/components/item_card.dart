@@ -177,7 +177,7 @@ class ItemPicture extends StatelessWidget {
     }
 
     if (item.isPlayed) {
-      return const _WatchedMark();
+      return _WatchedMark(word: t(item.isBook ? 'finished' : 'watched'));
     }
 
     return item.unplayedCount > 0 ? _Count(item.unplayedCount) : null;
@@ -191,13 +191,16 @@ class ItemPicture extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      ArtworkImage(
-        artwork: artwork,
-        width: width,
-        name: name,
-        icon: iconOf(item),
-        isWhole: item.type == BaseItemKind.tvChannel,
-        isCard: item.type != BaseItemKind.tvChannel,
+      // The name is beside it as well, wherever it stands.
+      ExcludeSemantics(
+        child: ArtworkImage(
+          artwork: artwork,
+          width: width,
+          name: name,
+          icon: iconOf(item),
+          isWhole: item.type == BaseItemKind.tvChannel,
+          isCard: item.type != BaseItemKind.tvChannel,
+        ),
       ),
       if (item.isOutside)
         Positioned.fill(child: RequestMark(item: item))
@@ -307,12 +310,15 @@ Caption captionInSeries(BaseItemDto item) => (
 );
 
 class _WatchedMark extends StatelessWidget {
-  const _WatchedMark();
+  const _WatchedMark({required this.word});
+
+  /// Only to be heard.
+  final String word;
 
   @override
-  Widget build(BuildContext context) => const DecoratedBox(
-    decoration: BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
-    child: Icon(AppIcons.watched, size: 24, color: Palette.accent),
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
+    child: Icon(AppIcons.watched, size: 24, color: Palette.accent, semanticLabel: word),
   );
 }
 

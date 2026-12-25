@@ -1,5 +1,6 @@
 import 'package:client/components/artwork_image.dart';
 import 'package:client/components/item_card.dart';
+import 'package:client/components/picture_card.dart';
 import 'package:client/i18n.dart';
 import 'package:client/icons.dart';
 import 'package:client/theme.dart';
@@ -8,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
+
+const _played = {'Played': true};
 
 void main() {
   setUpAll(() {
@@ -114,6 +117,24 @@ void main() {
     expect(markOn(4, find.text('Not aired yet')), findsOneWidget);
     expect(markOn(5, find.byIcon(AppIcons.record)), findsOneWidget);
     expect(markOn(6, find.byIcon(AppIcons.record)), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('a screen reader says once what it is, and whether it was watched', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ctx = TestContext(tester, {
+      'GET /Items': newPage([
+        {'Id': 'a', 'Name': 'Rain', 'Type': 'Series', 'UserData': _played},
+        {'Id': 'b', 'Name': 'Lamps', 'Type': 'Book', 'UserData': _played},
+        {'Id': 'c', 'Name': 'Fog', 'Type': 'Series'},
+      ]),
+    });
+    await ctx.start();
+    await ctx.press([up, right, select]);
+
+    String said(int card) => tester.getSemantics(find.byType(PictureCard).at(card)).label;
+    expect([for (var card = 0; card < 3; card++) said(card)], ['Rain\nWatched', 'Lamps\nFinished', 'Fog']);
+    semantics.dispose();
     await ctx.finish();
   });
 

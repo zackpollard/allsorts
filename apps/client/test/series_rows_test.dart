@@ -101,6 +101,19 @@ List<int?> _numbers(WidgetTester tester) => [
 Finder _rowOf(String name) => find.ancestor(of: find.textContaining(name), matching: find.byType(EpisodeRow));
 
 void main() {
+  testWidgets('a screen reader hears which episodes were watched, and that their pictures play', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ctx = await _open(tester, next: 2);
+
+    final pictures = [
+      for (final picture in find.byType(PlayPicture).evaluate()) tester.getSemantics(find.byWidget(picture.widget)),
+    ];
+    expect(pictures.map((picture) => picture.label).take(2), ['Play 1. Chapter 1.1\nWatched', 'Play 2. Chapter 1.2']);
+    expect(pictures.first, isSemantics(isButton: true, hasTapAction: true));
+    semantics.dispose();
+    await ctx.finish();
+  });
+
   testWidgets('shows how far each episode is watched, the one that goes on first', (tester) async {
     final ctx = await _open(
       tester,

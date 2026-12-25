@@ -22,8 +22,6 @@ class PlayPicture extends StatelessWidget {
     container: true,
     button: true,
     label: t('play_episode', {'episode': name}),
-    excludeSemantics: true,
-    onTap: onPlay,
     child: Pressable(
       onPress: onPlay,
       child: Stack(
