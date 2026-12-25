@@ -45,6 +45,9 @@ class _Film {
   ({Duration place, Duration until})? jump;
 
   bool get isTaken => takenAt != null;
+
+  /// Whether it comes without us.
+  bool get isUnderway => isTaken || toldAt != null;
 }
 
 /// To Jellyfin's page on a Chromecast, with no server in between.
@@ -804,7 +807,7 @@ class CastLink implements RemoteLink {
     _later?.cancel();
     _onTold = null;
     _onProblem = null;
-    if (_isLost || _film?.toldAt != null) {
+    if (_isLost || (_film?.isUnderway ?? false)) {
       stage.leave();
       return _onLeft(isDone: false);
     }

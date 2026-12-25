@@ -340,6 +340,54 @@ void main() {
       expect(ctx.page.itemId, 'a');
       expect(ctx.tokens, contains('cast-token-1'));
     });
+
+    Future<void> expectOn(CastContext ctx, String id, {Duration after = const Duration(seconds: 8)}) async {
+      await ctx.time.pass(after);
+
+      expect(ctx.device.page, isNotNull);
+      expect(ctx.page.itemId, id);
+      expect(ctx.page.state, 'PLAYING');
+      expect(ctx.tokens, contains('cast-token-1'));
+      expect(ctx.device.lines, 0);
+    }
+
+    check('lets the next title play on that the page began by itself', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b', 'c'], from: minute * 39);
+      await ctx.time.pass(minute * 2);
+      expect(ctx.remote.item!.id, 'b');
+
+      ctx.sut.release();
+
+      await expectOn(ctx, 'b');
+    });
+
+    check('by another person lets it play on too', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a', 'b'], from: minute * 39);
+      await ctx.time.pass(minute * 2);
+
+      ctx.sut.stop();
+
+      await expectOn(ctx, 'b');
+    });
+
+    check('lets it play on each time that they came back', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+
+      for (var times = 0; times < 3; times++) {
+        ctx.sut.release();
+        await ctx.time.pass(second * 5);
+        unawaited(ctx.sut.rejoinCast());
+        await ctx.time.pass(second);
+        expect(ctx.remote.item!.id, 'a');
+      }
+      ctx.sut.release();
+
+      await expectOn(ctx, 'a');
+      expect(ctx.told, ['PlayNow', 'Identify', 'Identify', 'Identify']);
+    });
   });
 
   group('watching here', () {
@@ -501,6 +549,24 @@ void main() {
       expect(ctx.device.page, isNull);
       expect(ctx.news.last, '-');
       expect(ctx.store.values, isEmpty);
+    });
+
+    check('leaves it playing when something begins here meanwhile', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a']);
+      ctx.sut.release();
+      await ctx.time.pass(second);
+      ctx.device.proofTime = second;
+
+      unawaited(ctx.sut.rejoinCast());
+      await ctx.time.pass(const Duration(milliseconds: 500));
+      await ctx.player.play(BaseItemDto(newFilm('e1')));
+      await ctx.time.pass(second * 5);
+
+      expect(ctx.sut.current.value, isNull);
+      expect(ctx.page.itemId, 'a');
+      expect(ctx.ended, isEmpty);
+      expect(ctx.last, isNull);
     });
 
     check('keeps it for later when the device does not answer', (ctx) async {

@@ -79,8 +79,21 @@ void main() => withServer('cast-page', (find) {
     }
   }
 
-  Future<Duration> findPlace(BaseItemDto film) async =>
-      (await find().client.library.getItem(itemId: film.id!)).userData!.playbackPositionTicks!.ticks;
+  Future<UserItemDataDto> findState(BaseItemDto film) async =>
+      (await find().client.library.getItem(itemId: film.id!)).userData!;
+
+  Future<Duration> findPlace(BaseItemDto film) async => (await findState(film)).playbackPositionTicks!.ticks;
+
+  /// After the test the server knows nothing of it.
+  Future<void> keepState(BaseItemDto film) async {
+    final UserItemDataDto(:playbackPositionTicks, :played) = await findState(film);
+    addTearDown(
+      () => find().client.userData.updateItemUserData(
+        itemId: film.id!,
+        body: UpdateUserItemDataDto.of(playbackPositionTicks: playbackPositionTicks, played: played),
+      ),
+    );
+  }
 
   RemotePlayer control(CastLink link) {
     final watch = Stopwatch()..start();
@@ -132,13 +145,7 @@ void main() => withServer('cast-page', (find) {
   test('a film plays there as the server knows, also after the app was gone, and stops at its place', () async {
     final film = films.first;
     expect(film.runTimeTicks!.ticks, greaterThan(minute * 10), reason: 'Places in short films are not kept');
-    final before = await findPlace(film);
-    addTearDown(
-      () => find().client.userData.updateItemUserData(
-        itemId: film.id!,
-        body: UpdateUserItemDataDto.of(playbackPositionTicks: before.inTicks, played: false),
-      ),
-    );
+    await keepState(film);
 
     final first = control(await cast());
     expect(await first.play([film], start: 0, from: minute * 4), isTrue);
@@ -167,6 +174,28 @@ void main() => withServer('cast-page', (find) {
       find().client.withToken(token).user.getCurrentUser(),
       throwsA(isA<RequestRejected>().having((error) => error.isUnauthorized, 'isUnauthorized', isTrue)),
     );
+  });
+
+  test('the next film plays on there each time that somebody leaves', () async {
+    final [film, next, ...] = films;
+    await keepState(film);
+    await keepState(next);
+    var remote = control(await cast());
+    await remote.play([film, next], start: 0, from: film.runTimeTicks!.ticks - second * 5);
+    await until('the page has begun the next one', () => remote.item?.id == next.id && remote.position > second);
+    final page = device.page! as PretendedJellyfinPage;
+
+    for (var times = 0; times < 2; times++) {
+      sut.leave();
+      await Future<void>.delayed(second * 2);
+      expect((device.lines, page.itemId, page.state), (0, next.id, 'PLAYING'));
+      expect((await findPages()).map((session) => session.nowPlayingItem!.id), [next.id]);
+
+      sut = restart();
+      remote = control((await sut.rejoin())!);
+      await until('it is known again', () => remote.item?.name == next.name);
+      expect(remote.queue.value.index, 1);
+    }
   });
 
   test('another sound and other subtitles are the ones that somebody chose', () async {

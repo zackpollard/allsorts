@@ -250,15 +250,18 @@ void main() {
       expect(ctx.places['a'], greaterThan(minute * 39 + second * 59));
     });
 
-    check('that somebody stops there is no trouble', (ctx) async {
+    check('that somebody stops there is no trouble, and is not followed by the next', (ctx) async {
       await ctx.cast();
-      await ctx.play(['a']);
+      await ctx.play(['a', 'b']);
 
       unawaited(ctx.page.press('Stop'));
       await ctx.time.pass(second * 5);
+      expect(ctx.remote.item, isNull);
+      await ctx.time.pass(minute);
 
       expect(ctx.news.last, 'ready');
-      expect(ctx.remote.item, isNull);
+      expect(ctx.told, ['PlayNow']);
+      expect(ctx.page.isOn, isFalse);
     });
 
     check('gives way to the one asked for after it', (ctx) async {
