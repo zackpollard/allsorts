@@ -1,61 +1,97 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../constants.dart';
 import '../platform.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/missing_player.dart';
+import '../shared/picture_memory.dart';
 import 'back_button.dart';
-
-/// What every TV plays. It only stands here until there is a player that says more.
-const _capabilities = PlaybackCapabilities(
-  containers: ['mp4'],
-  video: [VideoSupport(codec: 'h264', maxWidth: 1920, maxHeight: 1080, maxLevel: 41)],
-  audioCodecs: ['aac'],
-  segmentFormat: SegmentFormat.ts,
-  segmentVideoCodecs: ['h264'],
-  segmentAudioCodecs: ['aac'],
-);
+import 'tv_memory.dart';
+import 'tv_place.dart';
+import 'tv_services.dart';
+import 'webos_apps.dart';
+import 'webos_capabilities.dart';
+import 'webos_facts.dart';
+import 'webos_report.dart';
+import 'webos_screen.dart';
 
 /// LG TVs with webOS 26 or later.
 class WebosPlatform implements ClientPlatform {
-  WebosPlatform._({required this.store, required String directory, required HttpClient http})
-    : _directory = directory,
-      _http = http;
+  WebosPlatform._({
+    required WebosFacts facts,
+    required this.store,
+    required this.clock,
+    required WebosScreen screen,
+    required this.otherApps,
+    required int memory,
+    required String directory,
+    required HttpClient http,
+  }) : capabilities = webosCapabilities(facts),
+       deviceName = 'LG TV ${facts.model ?? ''}'.trim(),
+       software = [facts.system, facts.firmware, Platform.operatingSystemVersion].nonNulls.join(' '),
+       _screen = screen,
+       _memory = memory,
+       _directory = directory,
+       _http = http;
 
   /// What only the TV's package holds, by its name, and the file with its licence.
   static const licences = {'JSON for Modern C++': 'nlohmann_json', 'flutter-webos': 'flutter_webos'};
 
   /// [http] fetches the pictures. The program around the app says in [environment] where the app may write.
   static Future<WebosPlatform> load(Logger logger, {required HttpClient http, Map<String, String>? environment}) async {
-    final directory = (environment ?? Platform.environment)['FLUTTER_APPDATA_HOME'];
+    final surroundings = environment ?? Platform.environment;
+    final directory = surroundings['FLUTTER_APPDATA_HOME'];
     if (directory == null) {
       throw StateError('The TV did not name a data directory');
     }
 
     hearBackButton();
-    return WebosPlatform._(store: await FileStore.open(Directory(directory)), directory: directory, http: http);
+    final services = TvServices(logger);
+    final (facts, timeZone, store) = await (
+      WebosFacts.ask(services),
+      findTimeZone(services),
+      FileStore.open(Directory(directory)),
+    ).wait;
+    final platform = WebosPlatform._(
+      facts: facts,
+      store: store,
+      clock: LinuxClock(rule: timeZone),
+      screen: WebosScreen(services, appId: surroundings['FLUTTER_APP_ID'] ?? 'org.everyfin'),
+      otherApps: WebosApps(services),
+      memory: readMemory(),
+      directory: directory,
+      http: http,
+    );
+    if (devBridgeUrl.isNotEmpty) {
+      unawaited(reportTv(services, logger));
+    }
+    return platform;
   }
 
+  final WebosScreen _screen;
+  final int _memory;
   final String _directory;
   final HttpClient _http;
 
   @override
-  String get deviceName => 'LG TV';
+  final String deviceName;
 
   @override
-  String get software => Platform.operatingSystemVersion;
+  final String software;
 
   @override
   final KeyValueStore store;
 
   @override
-  final DeviceClock clock = LinuxClock();
+  final DeviceClock clock;
 
   @override
   VideoPlayer get player => const MissingPlayer();
@@ -69,8 +105,9 @@ class WebosPlatform implements ClientPlatform {
   @override
   WhileHidden get whileHidden => WhileHidden.nothing;
 
+  /// Off, the TV may leave the app in front.
   @override
-  Observable<bool>? get hasWindow => null;
+  Observable<bool> get hasWindow => _screen.isOn;
 
   @override
   SleepWatch? get sleep => null;
@@ -109,12 +146,12 @@ class WebosPlatform implements ClientPlatform {
   @override
   IconChoice? get iconChoice => null;
 
-  /// Posters take little, and a TV has little to spare.
+  /// The most is what the other TVs have. The smallest ones have so little that LG ends apps for others.
   @override
-  int get pictureMemory => 80 << 20;
+  int get pictureMemory => choosePictureMemory(_memory, least: 40 << 20, most: 80 << 20);
 
   @override
-  PlaybackCapabilities get capabilities => _capabilities;
+  final PlaybackCapabilities capabilities;
 
   @override
   PictureStore openPictures(
@@ -141,7 +178,7 @@ class WebosPlatform implements ClientPlatform {
   Network? get network => null;
 
   @override
-  OtherApps? get otherApps => null;
+  final OtherApps otherApps;
 
   @override
   MediaControls? get mediaControls => null;
@@ -153,7 +190,7 @@ class WebosPlatform implements ClientPlatform {
   Widget buildVideo(BuildContext context) => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand());
 
   @override
-  Future<void> keepScreenOn({required bool isOn}) async {}
+  Future<void> keepScreenOn({required bool isOn}) async => _screen.keepOn(isOn: isOn);
 
   @override
   SystemPlayer? get systemPlayer => null;

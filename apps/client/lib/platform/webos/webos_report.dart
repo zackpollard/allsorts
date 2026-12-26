@@ -1,0 +1,97 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
+
+import 'tv_services.dart';
+
+/// What the app might want to know from the TV one day. Which of it an app may ask is only known once one has.
+const _questions = <(String, TvAnswer)>[
+  (
+    'com.webos.service.config/getConfigs',
+    {
+      'configNames': [
+        'tv.model.modelname',
+        'tv.model.supportHDR',
+        'tv.model.edidType',
+        'tv.model.soundModeType',
+        'tv.config.supportDolbyHDRContents',
+        'tv.config.supportDolbyTVATMOS',
+        'tv.hw.panelResolution',
+        'tv.hw.displayType',
+        'tv.hw.ddrSize',
+        'tv.hw.SoCOutputFrameRate',
+        'tv.nyx.platformVersion',
+        'tv.nyx.firmwareVersion',
+      ],
+    },
+  ),
+  (
+    'com.webos.service.tv.systemproperty/getSystemInfo',
+    {
+      'keys': ['modelName', 'sdkVersion', 'firmwareVersion', 'boardType', 'UHD', 'ddrSize'],
+    },
+  ),
+  ('com.webos.settingsservice/getSystemSettings', {'key': 'localeInfo'}),
+  (
+    'com.webos.settingsservice/getSystemSettings',
+    {
+      'category': 'picture',
+      'keys': ['pictureMode', 'dynamicRange'],
+    },
+  ),
+  (
+    'com.webos.settingsservice/getSystemSettings',
+    {
+      'category': 'sound',
+      'keys': ['soundOutput', 'soundOutputDigital'],
+    },
+  ),
+  ('com.palm.systemservice/time/getSystemTime', {}),
+  ('com.webos.service.tvpower/power/getPowerState', {}),
+  ('com.webos.service.videooutput/getStatus', {}),
+  ('com.webos.service.arccontroller/getARCState', {}),
+];
+
+/// What the TV decodes, if an app may read it.
+const _codecs = '/etc/umediaserver/device_codec_capability_config.json';
+
+/// How much the app has fetched, if it may read it. No more than that, because the second names who it speaks with.
+const _traffic = ['/proc/net/dev', '/proc/net/tcp'];
+
+/// A longer line would be cut on its way.
+const _longest = 1000;
+
+/// Writes down what the TV says to every question, for development builds: nobody can look at it in another way.
+Future<void> reportTv(TvServices services, Logger logger) async {
+  final platform = WidgetsBinding.instance.platformDispatcher;
+  final view = platform.views.first;
+  logger.debug(
+    'This TV: ${view.physicalSize.width.round()} x ${view.physicalSize.height.round()} at ${view.devicePixelRatio}, '
+    '${view.display.refreshRate} Hz, ${platform.locale.toLanguageTag()}, ${DateTime.now().timeZoneName}, '
+    '${Platform.operatingSystemVersion}, Dart ${Platform.version}',
+  );
+  for (final (address, question) in _questions) {
+    if (await services.ask(address, question) case final TvAnswer answer) {
+      logger.debug('This TV: $address says $answer');
+    }
+  }
+  logger.debug('This TV: ${_read('/proc/meminfo').take(3).join(', ')}');
+  for (final file in _traffic) {
+    logger.debug('This TV: $file has ${_read(file).length} lines');
+  }
+  final codecs = _read(_codecs).map((line) => line.trim()).join();
+  for (var i = 0; i < codecs.length; i += _longest) {
+    logger.debug('This TV: $_codecs ${codecs.substring(i, min(i + _longest, codecs.length))}');
+  }
+}
+
+/// The lines of a file, or in place of them why it has none.
+List<String> _read(String file) {
+  try {
+    return File(file).readAsLinesSync();
+  } on FileSystemException catch (error) {
+    return ['cannot be read: ${error.osError?.message}'];
+  }
+}

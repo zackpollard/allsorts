@@ -8,11 +8,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
+import 'tv_bus.dart';
 
 void main() {
   late Directory home;
+  late TvBus bus;
 
-  setUp(() => home = Directory.systemTemp.createTempSync('webos'));
+  setUp(() {
+    home = Directory.systemTemp.createTempSync('webos');
+    bus = TvBus();
+  });
   tearDown(() => home.deleteSync(recursive: true));
 
   Future<WebosPlatform> load() =>
@@ -20,6 +25,38 @@ void main() {
 
   test('does not start without a place for its data', () async {
     await expectLater(WebosPlatform.load(MemoryLogger(), http: HttpClient(), environment: const {}), throwsStateError);
+  });
+
+  test('is called like the TV, and says what runs on it', () async {
+    bus.answers['com.webos.service.tv.systemproperty/getSystemInfo'] = {
+      'modelName': 'OLED55C5ELB',
+      'sdkVersion': '11.2.0',
+      'firmwareVersion': '33.20.71',
+    };
+    final sut = await load();
+
+    expect(sut.deviceName, 'LG TV OLED55C5ELB');
+    expect(sut.software, startsWith('11.2.0 33.20.71 '));
+  });
+
+  test('starts on a TV that answers no question', () async {
+    final sut = await load();
+
+    expect(sut.deviceName, 'LG TV');
+    expect(sut.software, Platform.operatingSystemVersion);
+    expect(sut.capabilities.isReported, isFalse);
+    expect(sut.hasWindow.value, isTrue);
+  });
+
+  test('keeps what it is given in the place that the TV names', () async {
+    await (await load()).store.write('device_id', 'abc');
+
+    expect((await load()).store.read('device_id'), 'abc');
+    expect(home.listSync(), isNotEmpty);
+  });
+
+  test('gives pictures no more than the other TVs do', () async {
+    expect((await load()).pictureMemory >> 20, inInclusiveRange(40, 80));
   });
 
   testWidgets('goes back at Escape, which is the Back button of the remote', (tester) async {

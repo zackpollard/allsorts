@@ -4,6 +4,8 @@
 # DEV_BRIDGE=http://<pc>:8787 builds the development version: a separate app beside the real one, with settings of its own,
 # that reports to tool/device/bridge.py and writes into a log on the TV. APP_SUFFIX=rig names another one. WINDOW_LOG=yes has
 # that log hold all that the app and the window system of the TV say to each other.
+# WITHOUT_PERMISSIONS=yes leaves out the list of what the app may ask the TV. With one, a TV with webOS 26 holds the app to it, and
+# without it that TV says what it would answer to anybody.
 # WEBOS_NDK_VERSION=12.0.0 builds for webOS 27 and later, and what LG's store takes.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -24,16 +26,25 @@ if [[ -n ${DEV_BRIDGE:-} ]]; then
     sed -i '1a \  "WAYLAND_DEBUG": "1",' "$copy/apps/client/webos/meta/flutter-conf.json"
   fi
   set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
+elif [[ ${WITHOUT_PERMISSIONS:-} == yes ]]; then
+  echo "WITHOUT_PERMISSIONS is only for development builds."
+  exit 1
 fi
 docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-8g}" --cpus "${BUILD_CPUS:-6}" \
   -v "$copy:/everyfin" -v "$FLUTTER_WEBOS_ROOT:$FLUTTER_WEBOS_ROOT" -v "$WEBOS_NDK_ROOT:/webos-ndk:ro" -v "$PUB_CACHE:$PUB_CACHE" \
   -e HOME=/tmp -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true \
   -e WEBOS_FLUTTER_NDK_ENV="/webos-ndk/$webos_ndk_version/environment-setup-ca9v1-webosmllib32-linux-gnueabi" \
-  -e WEBOS_ENGINE_LOCAL_PATH="/webos-ndk/downloads/$engine" \
+  -e WEBOS_ENGINE_LOCAL_PATH="/webos-ndk/downloads/$engine" -e WITHOUT_PERMISSIONS="${WITHOUT_PERMISSIONS:-}" \
   -w /everyfin/apps/client "$webos_image" bash -euc '
     flutter=$1; shift
     "$flutter" pub get --enforce-lockfile
-    "$flutter" build webos --no-pub --release --target lib/main_webos.dart "$@"' build "$flutter_webos" "$@"
+    "$flutter" build webos --no-pub --release --target lib/main_webos.dart "$@"
+    if [[ $WITHOUT_PERMISSIONS == yes ]]; then
+      # The kit always writes the list, if need be an empty one.
+      app=$(dirname "$(find build/webos -path "*/data/usr/palm/applications/*/appinfo.json")")
+      sed -i -E "s/,\"requiredACG\":\[[^]]*\]//" "$app/appinfo.json"
+      ares-package --no-minify "$app" -o "$(dirname "$(find build/webos -name "*.ipk")")"
+    fi' build "$flutter_webos" "$@"
 folder=$root/apps/client/build/webos
 rm -rf "$folder"
 mkdir -p "$folder"

@@ -61,6 +61,35 @@ void main() {
       expect([winter.toLocal().hour, summer.toLocal().hour], usual);
     });
 
+    group('with a rule for where the device is', () {
+      final (winter, summer) = (DateTime.utc(2027, 1, 15, 12), DateTime.utc(2027, 7, 15, 12));
+
+      setUp(() => sut.setTimeZone('UTC0'));
+      tearDown(() => sut.setTimeZone(null));
+
+      PosixClock load(String? rule) => PosixClock(sinceBoot: 1, rule: rule);
+
+      test('goes by it where the C library does not know, and returns to it', () {
+        final clock = load(timeZones['paris']);
+        expect([winter.toLocal().hour, summer.toLocal().hour], [13, 14]);
+
+        clock
+          ..setTimeZone(timeZones['kathmandu'])
+          ..setTimeZone(null);
+        expect([winter.toLocal().hour, summer.toLocal().hour], [13, 14]);
+        expect(clock.hasTimeZone, isTrue);
+      });
+
+      test('believes the C library where that knows', () {
+        sut.setTimeZone(timeZones['paris']);
+
+        expect(load(timeZones['kathmandu']).hasTimeZone, isTrue);
+        expect(winter.toLocal().hour, 13);
+      });
+
+      test('says that it does not know either', () => expect(load(null).hasTimeZone, isFalse));
+    });
+
     test('can read every zone on the list', () {
       addTearDown(() => sut.setTimeZone(null));
       for (final MapEntry(key: name, value: rule) in timeZones.entries) {

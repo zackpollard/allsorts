@@ -423,7 +423,8 @@ abstract interface class ClientPlatform {
   /// Read each time it is hidden, because a computer can hide it behind other windows or close its own.
   WhileHidden get whileHidden;
 
-  /// Whether the app has its window. Null where it ends with that, or never had one.
+  /// Whether the app has its window, on a device that is on. Null where it ends with that, never had one, or hears of it in
+  /// another way.
   Observable<bool>? get hasWindow;
 
   /// Null where the app is out of sight before the device sleeps.

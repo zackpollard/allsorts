@@ -17,7 +17,17 @@ final class _Time extends Struct {
 /// The clocks of a device whose C library is that of a Unix. Dart has none that goes on while the device sleeps, and no
 /// way to say where it is.
 class PosixClock implements DeviceClock {
-  PosixClock({required int sinceBoot}) : _sinceBoot = sinceBoot;
+  /// With a [rule] for where the device is, in case its C library does not know that.
+  PosixClock({required int sinceBoot, String? rule})
+    : _sinceBoot = sinceBoot,
+      _rule = _isLost ? rule : null,
+      hasTimeZone = rule != null || !_isLost {
+    if (_rule != null) {
+      setTimeZone(null);
+    }
+  }
+
+  static bool get _isLost => DateTime.now().timeZoneName == 'UTC';
 
   static const _variable = 'TZ';
   static final _read = cLibrary.lookupFunction<Int Function(Int, Pointer<_Time>), int Function(int, Pointer<_Time>)>(
@@ -33,10 +43,11 @@ class PosixClock implements DeviceClock {
 
   /// The number of the clock that goes on from when the device was started. Every system has its own.
   final int _sinceBoot;
+  final String? _rule;
   final _time = allocate(sizeOf<_Time>()).cast<_Time>();
 
   @override
-  final bool hasTimeZone = DateTime.now().timeZoneName != 'UTC';
+  final bool hasTimeZone;
 
   @override
   DateTime now() => DateTime.now();
@@ -52,8 +63,8 @@ class PosixClock implements DeviceClock {
 
   @override
   void setTimeZone(String? rule) {
-    // What the environment said when the app started.
-    final value = rule ?? Platform.environment[_variable];
+    // The last is what the environment said when the app started.
+    final value = rule ?? _rule ?? Platform.environment[_variable];
     withText(_variable, (name) => value == null ? _unset(name) : withText(value, (text) => _set(name, text, 1)));
     _apply();
   }
