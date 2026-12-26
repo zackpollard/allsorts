@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:client/components/stored_picture.dart';
 import 'package:client/components/toasts.dart';
 import 'package:client/constants.dart';
+import 'package:client/platform/webos/back_button.dart';
 import 'package:client/screens/details_screen.dart';
 import 'package:client/screens/music/music_rest.dart';
 import 'package:client/screens/screensaver.dart';
@@ -109,6 +110,30 @@ void main() {
 
     expect(_screensaver, findsNothing);
     expect(find.byType(DetailsScreen), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('so does the Back button of an LG remote, which comes as a key', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start();
+    hearBackButton();
+    await ctx.press([down, select]);
+    ctx.services.idle.rest();
+    await ctx.settle();
+    expect(_screensaver, findsOneWidget);
+
+    Future<void> back() async {
+      await ctx.press([LogicalKeyboardKey.escape]);
+      await ctx.settleMessages();
+      await ctx.settle();
+    }
+
+    await back();
+    expect(_screensaver, findsNothing);
+    expect(find.byType(DetailsScreen), findsOneWidget);
+
+    await back();
+    expect(find.byType(DetailsScreen), findsNothing);
     await ctx.finish();
   });
 
