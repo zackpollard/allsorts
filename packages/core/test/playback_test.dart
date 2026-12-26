@@ -1421,6 +1421,25 @@ void main() {
         ctx = TestContext()..player.stuckSeeks = 1;
       });
 
+      /// With a video that the server makes, and a player that begins every video at its beginning.
+      FakeRelay beginInPieces() {
+        final relay = FakeRelay()..seconds = List.filled(40, 3);
+        ctx = TestContext(
+          isDirect: false,
+          relay: relay,
+          capabilities: const PlaybackCapabilities(
+            containers: ['mkv'],
+            video: [VideoSupport(codec: 'h264', maxLevel: 51)],
+            audioCodecs: ['aac'],
+            segmentFormat: SegmentFormat.ts,
+            segmentVideoCodecs: ['h264'],
+            segmentAudioCodecs: ['aac'],
+            beginsAnywhere: false,
+          ),
+        )..player.stuckSeeks = 1;
+        return relay;
+      }
+
       test(
         'open the video once more as it was',
         () => timers.run(() async {
@@ -1439,20 +1458,7 @@ void main() {
       test(
         'open the list of a converted one where they stopped, so that the server does not begin twice again',
         () => timers.run(() async {
-          final relay = FakeRelay()..seconds = List.filled(40, 3);
-          ctx = TestContext(
-            isDirect: false,
-            relay: relay,
-            capabilities: const PlaybackCapabilities(
-              containers: ['mkv'],
-              video: [VideoSupport(codec: 'h264', maxLevel: 51)],
-              audioCodecs: ['aac'],
-              segmentFormat: SegmentFormat.ts,
-              segmentVideoCodecs: ['h264'],
-              segmentAudioCodecs: ['aac'],
-              beginsAnywhere: false,
-            ),
-          )..player.stuckSeeks = 1;
+          final relay = beginInPieces();
           unawaited(ctx.sut.start(ctx.item, from: _minute));
           await timers.elapse(convertedSeekLimit);
 
@@ -1461,6 +1467,56 @@ void main() {
           expect(ctx.player.current.log, isNot(contains(startsWith('seek'))));
           expect(RegExp(r'x\d+\.ts').firstMatch(await relay.offered!())![0], 'x20.ts');
           expect(ctx.sut.position.value, _minute);
+        }),
+      );
+
+      test(
+        'do not take a player that is slow to close for a stuck one, after someone jumped before it was ready',
+        () => timers.run(() async {
+          beginInPieces();
+          unawaited(ctx.sut.start(ctx.item, from: _minute));
+          await timers.elapse(Duration.zero);
+          final hold = ctx.player.holdPrepare = Completer();
+          await timers.elapse(convertedSeekLimit);
+          final holdClose = ctx.player.current.holdClose = Completer();
+          await ctx.sut.seekTo(_minute ~/ 2);
+          hold.complete();
+
+          await timers.elapse(convertedSeekLimit + const Duration(seconds: 5));
+          expect(ctx.player.sessions, hasLength(2));
+          final holdNext = ctx.player.holdPrepare = Completer();
+          holdClose.complete();
+          await timers.elapse(convertedSeekLimit - const Duration(seconds: 1));
+          expect(ctx.notices, isEmpty);
+          expect(ctx.player.sessions, hasLength(3));
+          holdNext.complete();
+          await timers.elapse(Duration.zero);
+
+          expect(ctx.phase, PlaybackPhase.playing);
+          expect(ctx.sut.position.value, _minute ~/ 2);
+          expect(timers.delays, isEmpty);
+        }),
+      );
+
+      test(
+        'try another way when the player that follows a slow one gets stuck as well',
+        () => timers.run(() async {
+          beginInPieces();
+          unawaited(ctx.sut.start(ctx.item, from: _minute));
+          await timers.elapse(Duration.zero);
+          final hold = ctx.player.holdPrepare = Completer();
+          await timers.elapse(convertedSeekLimit);
+          final holdClose = ctx.player.current.holdClose = Completer();
+          await ctx.sut.seekTo(_minute ~/ 2);
+          hold.complete();
+          await timers.elapse(convertedSeekLimit);
+          ctx.player.holdPrepare = Completer();
+          holdClose.complete();
+          await timers.elapse(Duration.zero);
+
+          await timers.elapse(convertedSeekLimit);
+
+          expect(ctx.logger.errors, [endsWith('No answer to the first seek')]);
         }),
       );
 

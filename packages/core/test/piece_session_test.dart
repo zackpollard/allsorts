@@ -181,10 +181,10 @@ void main() {
     await pumpEventQueue();
 
     expect(log, ['play, hang up']);
-    expect((sut.isLeaving, player.sessions.length), (true, 1));
+    expect((sut.isLeaving.value, player.sessions.length), (true, 1));
     hold.complete();
     await jump;
-    expect((sut.isLeaving, player.sessions.length), (false, 2));
+    expect((sut.isLeaving.value, player.sessions.length), (false, 2));
   });
 
   test('leaves the next film alone when it is closed during a jump', () async {
