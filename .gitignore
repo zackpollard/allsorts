@@ -7,6 +7,7 @@ pubspec_overrides.yaml
 *.p12
 *.apk
 *.ipa
+*.ipk
 *.jks
 key.properties
 apps/client/tizen/bin/
@@ -16,6 +17,7 @@ apps/client/tizen/.app.deps.json
 apps/client/tizen/*.user
 apps/client/linux/flutter/ephemeral/
 apps/client/windows/flutter/ephemeral/
+apps/client/webos/flutter/
 apps/client/macos/Flutter/ephemeral/
 apps/client/ios/Flutter/Generated.xcconfig
 apps/client/ios/Flutter/flutter_export_environment.sh

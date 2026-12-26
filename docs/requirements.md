@@ -1268,6 +1268,23 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 **Check:** with a page open, `adb shell wm size 1280x720`, `adb shell wm density 480` and `adb shell settings put system font_scale 1.3`, each undone after a look: the page is the same, only less sharp with the first. On a real TV, hold Down in a long library: all letters at the right are there.
 
+## On LG TVs
+
+### LGT-1: starting and leaving
+
+- The app is among the apps of the TV with its name and its icon. It is for TVs with webOS 26 or later.
+- Back goes back or closes what is open. On the first page the app asks whether to close it. The TV never asks that by itself.
+- Started again while it runs, the app is as it was left.
+
+**Check:** open a film's page, and press Back until the app asks. Choose to stay, press Home, and start it again: the same page is there. Press Back and close it: the TV shows its own home page, and the next start begins anew.
+
+### LGT-2: the remote
+
+- Everything can be done with the arrows, OK and Back, and also by pointing, clicking and with the wheel (DSK-4).
+- Play, pause, stop, forward, rewind, the channel buttons and the digits do what they do on other TVs, where the remote has them.
+
+**Check:** sign in with the arrows, OK and Back alone, and once more by pointing. Turn the wheel over a long page.
+
 ## On a computer
 
 ### DSK-1: the window

@@ -1,0 +1,16 @@
+{
+  "id": "org.everyfin",
+  "version": "0.1.1",
+  "vendor": "Everyfin",
+  "type": "native",
+  "main": "everyfin",
+  "title": "Everyfin",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "resolution": "1920x1080",
+  "uiRevision": 2,
+  "defaultWindowType": "card",
+  "handlesRelaunch": true,
+  "disableBackHistoryAPI": true,
+  "requiredACG": []
+}

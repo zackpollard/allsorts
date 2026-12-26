@@ -1,0 +1,7 @@
+# What tool/build_webos.sh fetches, by the version of LG's NDK: the engine for it, and the NDK itself.
+11.4.0 engine c197ca5199-11.4-3/webos-arm-release.zip 6b92fd875fb7819651ff553bf01810a335ce49113baaec8386a54dd1ab75848a
+11.4.0 engine c197ca5199-11.4-3/webos-common.zip 1a8ed9ef6720144b42374246e5543a679e24654e06f6ae9c326d6bcddf148e8d
+11.4.0 ndk 11.4.0/webos-ndk-flutter-starfish-x86_64-ca9v1-11.4.0.sh d64cf51ddea6f2e1ef1d56b163d7bfc03850b2516600555a90e05e1352176ca2
+12.0.0 engine c197ca5199-12.0-3/webos-arm-release.zip ee55eae341866e5a709faf18eb1d255a356614d80812463254acaa23b62ec8b9
+12.0.0 engine c197ca5199-12.0-3/webos-common.zip 17751e4a1d0e0551c55221c1bb848b57cbfc1d1c168cddc8eb3dc4d688c9b424
+12.0.0 ndk 12.0.0/webos-ndk-flutter-starfish-x86_64-ca9v1-12.0.0.sh e1ff9e62e8f9fc0aa6b2faedcf7be3f499cdaee438498327f77882aee774917a

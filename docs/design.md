@@ -34,7 +34,7 @@ Plezy and Fladder are open-source Flutter clients for Jellyfin, and both have un
 | Samsung 2021 and later | `flutter-tizen`, maintained by Samsung | High |
 | Android TV, Google TV, Fire OS, phones, tablets | Flutter | High |
 | iPhone, iPad, Mac, Windows, Linux | Flutter | High |
-| LG webOS 26 and later | LG's own `flutter-webos` SDK, released June 2026 | Good. LG updates its TVs of 2022 and later to webOS 26; older ones stay out. The Back button does not reach an app yet |
+| LG webOS 26 and later | LG's own `flutter-webos` SDK, released June 2026 | Good. LG updates its TVs of 2022 and later to webOS 26; older ones stay out. It has not run on a TV yet |
 | Apple TV | `flutter-tvos`, a community project | Moderate; not backed by Google or Apple |
 | Fire TV on Vega OS | React Native or web only | Needs its own UI |
 | Roku | Roku's own language only (from memory, not re-checked) | Needs its own UI |
@@ -386,6 +386,24 @@ A few things cannot be asked for, or the TV answers them wrongly. They are fixed
 | Containers | The list Samsung publishes |
 
 The server converts HDR to ordinary colours well only when tone mapping is turned on for its graphics chip. It is off by default there, and Dolby Vision 5 then comes out in green and purple. When the server converts Dolby Vision 5 it marks the picture as full range, which the TV overlooks: the contrast is slightly too strong.
+
+### LG specifics
+
+The app is built and starts, but nobody has seen it on a TV yet. "Pretended" means that the packaged app ran on a PC, with stand-ins for the parts of the TV ([webos_on_pc.sh](../tool/device/webos_on_pc.sh)). That shows what LG's engine makes of a button, not that a TV sends it.
+
+| Finding | Consequence |
+| --- | --- |
+| LG's kit comes with Flutter 3.47.9, older than the ones that build everything else | The code keeps to what all of them know. `tool/check.sh` finds what this one lacks, once `tool/setup.sh webos` has been run. The packages have a lock file of their own, `apps/client/webos/pubspec.lock` |
+| The compiler comes in LG's NDK, whose contract every person has to accept, and which nobody may hand on ([its page](https://github.com/lg-flutter-webos/ndk)) | It is in no image and not in this repository, and GitHub does not build this app. `tool/setup.sh webos` stops before it until someone has agreed |
+| An engine belongs to a version of the NDK: 11.4 for webOS 26, 12.0 for webOS 27. LG's store takes only packages of an NDK that ends in `.0.0` ([LG](https://github.com/lg-flutter-webos/artifacts)) | We build with 11.4.0. `WEBOS_NDK_VERSION=12.0.0` builds the other one from the same code |
+| The Back button arrives as Escape, but only with `disableBackHistoryAPI` in `appinfo.json`, and from NDK 11.4 on. Otherwise the TV offers to end the app on every page ([LG](https://github.com/lg-flutter-webos/plugins/tree/main/packages/webos_navigation)). Pretended: it arrives | The app takes Escape for Back, and asks on its first page itself |
+| Pretended: the coloured buttons, the digits, the channel buttons, play, pause, stop, forward and rewind arrive under Flutter's own names for them. The buttons for the volume never arrive | Nothing of our own is needed for the remote |
+| Pretended: the pointer of the remote is a mouse, OK is its click and the wheel scrolls. The TV draws the arrow itself | What a mouse can do on a computer, it can do here |
+| Pretended: with another app in front the app is `paused`, and `resumed` afterwards. Started again meanwhile, it stays the same one | The same as on the other TVs |
+| Of LG's own plugins several come under "LG Electronics Proprietary" or without a licence | None of them is in the app. What they reach, we would ask for ourselves |
+| The data of the app lies in a folder inside the one it is installed in ([the kit](https://github.com/lg-flutter-webos/flutter-webos)) | Whether sign-ins outlast a new version is the first thing to find out on a TV |
+
+What of LG's ends up in the package: the engine and its two libraries from LG's `artifacts`, which names the open parts in them (BSD, Apache, MIT) but gives no licence for the whole, and the program around the app, which is BSD like the kit, with nlohmann's JSON (MIT). Before a package goes to anybody else, LG has to say that the engine may be handed on.
 
 ### Linux specifics
 

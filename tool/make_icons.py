@@ -402,6 +402,8 @@ def find_texts():
 def find_pictures():
     """Every file with pictures, by its place: what it is made from, the sizes in it, and what makes it."""
     yield CLIENT / "tizen/shared/res/ic_launcher.png", write_svg(COLOURS[FIRST]), [512], lambda svg: draw(svg, 512)
+    yield CLIENT / "webos/meta/icon.png", write_svg(COLOURS[FIRST]), [80], lambda svg: draw(svg, 80)
+    yield CLIENT / "webos/meta/largeIcon.png", write_svg(COLOURS[FIRST]), [130], lambda svg: draw(svg, 130)
     for name, colours in COLOURS.items():
         yield CLIENT / f"windows/runner/icons/{name}.ico", write_svg(colours), WINDOWS_SIZES, make_windows_icon
 

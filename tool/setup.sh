@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Installs the pinned toolchain. Safe to run again. With "check" only what tool/check.sh needs, with "linux" only what
-# tool/build_linux.sh does, with "android" only what tool/build_android.sh does, and on a Mac with "macos" or "ios" only
-# what tool/build_macos.sh or tool/build_ios.sh does.
+# tool/build_linux.sh does, with "android" only what tool/build_android.sh does, with "webos" only what tool/build_webos.sh
+# does, and on a Mac with "macos" or "ios" only what tool/build_macos.sh or tool/build_ios.sh does. The part for LG is not
+# in the whole, because it needs a person who agrees to a contract, see tool/toolchain/webos_parts.sh.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 part=${1:-all}
+[ "$part" != webos ] || exec "$root/tool/toolchain/webos_parts.sh"
 
 # A tag can be moved to other code later, so the commit counts.
 fetch() {

@@ -128,6 +128,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | Have GitHub build the packages for every device, and keep them as a draft | `git tag v<version>`, then `git push origin v<version>` |
 | Build the app for Linux, with a player of its own, as a folder and as one file | `tool/build_linux.sh` |
 | Build the app for Android TV | `tool/build_android.sh` |
+| Build the app for LG TVs, once you have accepted [the contract of LG's NDK](https://github.com/lg-flutter-webos/ndk) | `WEBOS_NDK_ACCEPT_EULA=1 tool/setup.sh webos`, then `tool/build_webos.sh` |
 | Build the app for a Mac, with a player of its own, on a Mac with Xcode | `tool/setup.sh macos`, then `tool/build_macos.sh` |
 | Build the app for iPhones and iPads, on a Mac with Xcode | `tool/setup.sh ios`, then `tool/build_ios.sh` |
 | The same from another computer, on a Mac that `ssh` reaches | `MAC=<name@address> tool/build_ios.sh` |
@@ -135,6 +136,7 @@ You need Linux, Docker, Python 3, rsync and ffmpeg. The design, and what has bee
 | The same on that PC, with the player that `tool/build_player.sh windows` made on Linux | `powershell -ExecutionPolicy Bypass -File tool\build_windows.ps1` |
 | Try a real player with real videos | `tool/test_players.sh` |
 | Click in the app that was built for a Mac, on that Mac | `tool/test_mac_mouse.sh` |
+| Run the app for LG TVs on this PC, with a pretended TV around it | `tool/device/webos_on_pc.sh`, which explains itself |
 | Install it on a TV in Developer Mode | `APPS2SAMSUNG=<apps2samsung-cli> tool/device/install.sh` |
 | Start a private Jellyfin with generated films | `tool/test_server/start.py .test-server` |
 | Drive the app on the TV from the PC | `tool/device/bridge.py`, which explains itself |

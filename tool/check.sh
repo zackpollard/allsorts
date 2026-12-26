@@ -52,6 +52,21 @@ if [ -x "$flutter" ]; then
 else
   skipped="analysis and tests of the client with Flutter $flutter_version, which is not in $OFFICIAL_FLUTTER_ROOT. tool/setup.sh fetches it."
 fi
+# LG's Flutter is older than both and lacks some of what they have. Its compiler finds that, and so does its analysis.
+webos_flutter=$FLUTTER_WEBOS_ROOT/flutter/bin/flutter
+if [ -x "$webos_flutter" ]; then
+  webos_copy=$root/.toolchain/check-webos
+  webos_dart=$FLUTTER_WEBOS_ROOT/flutter/bin/cache/dart-sdk/bin/dart
+  if copy_code "$webos_copy" && cp "$root/apps/client/webos/pubspec.lock" "$webos_copy/apps/client/" &&
+    get_packages "$webos_copy" "$webos_dart" "$webos_flutter" >"$logs/copy-webos.log" 2>&1; then
+    run analyze-webos "$webos_dart" analyze "$webos_copy/packages" "$webos_copy/apps/client/lib"
+  else
+    run packages-webos bash -c "cat '$logs/copy-webos.log'; false"
+  fi
+else
+  skipped="${skipped:+$skipped
+SKIP }analysis with the Flutter of LG TVs, which is not in $FLUTTER_WEBOS_ROOT. tool/setup.sh webos fetches it."
+fi
 run format "$dart" format --page-width 120 --output none --set-exit-if-changed "$root/packages" "$root/apps/client/lib" "$root/apps/client/test" "$root/tool/device"
 for package in packages/jellyfin_api packages/core packages/cast apps/client; do
   run "analyze-${package##*/}" "$dart" analyze "$root/$package"
