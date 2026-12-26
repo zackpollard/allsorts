@@ -124,6 +124,16 @@ void main() {
     expect(sut.texts, isEmpty);
   });
 
+  test('says what the server converts also while it loads, when it is asked to repeat', () {
+    sut.assume();
+    hear([
+      _report('repeatmodechange', more: const {'PlayMethod': 'Transcode', 'PlaySessionId': 'run'}),
+    ]);
+
+    expect((sut.itemId, sut.conversion, sut.phase), ('a', 'run', CastPhase.loading));
+    expect(sut.place, isNull);
+  });
+
   test('knows no conversion by an empty name', () {
     hear([
       _tell('PLAYING', about: const {'playMethod': 'Transcode', 'playSessionId': ''}),

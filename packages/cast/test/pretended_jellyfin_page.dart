@@ -226,6 +226,9 @@ class PretendedJellyfinPage extends PretendedPlayer {
   bool _isStopWanted = false;
   bool _isOver = false;
 
+  /// Whether it tells after every word what it has on, which it never stops doing once it was asked to repeat.
+  bool _isTelling = false;
+
   bool get isOn => state != 'IDLE' || isLoading;
 
   /// "Ready to cast" lies over the film, until the next one is loaded.
@@ -289,6 +292,7 @@ class PretendedJellyfinPage extends PretendedPlayer {
       }
       _bitrate = words['maxBitrate'] as int?;
       unawaited(_do(command, words['options'] as Json? ?? const {}));
+      _isTelling ? _tellAll() : null;
     } else {
       _say({'type': 'error', 'message': 'Something is missing'});
     }
@@ -351,11 +355,26 @@ class PretendedJellyfinPage extends PretendedPlayer {
         _tell('playbackstop');
       case 'Identify':
         isCovered = isLoading;
+      case 'SetRepeatMode':
+        _isTelling = true;
       case 'SetAudioStreamIndex' || 'SetSubtitleStreamIndex':
         // The server says no to the broken numbers that it sends, and it goes on as before.
         break;
       default:
         _say({'type': 'playbackerror', 'message': 'NoCompatibleStream'});
+    }
+  }
+
+  /// The server hears of it as often, also of a film that still loads.
+  void _tellAll() {
+    void tell(String type) {
+      _tell(type);
+      unawaited(_report('/Progress'));
+    }
+
+    tell('repeatmodechange');
+    for (final time in const [Duration(milliseconds: 100), Duration(milliseconds: 500)]) {
+      _after(time, () => tell('playbackprogress'));
     }
   }
 

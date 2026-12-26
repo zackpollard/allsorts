@@ -302,6 +302,34 @@ void main() => withServer('cast-page', (find) {
     expect(await isConverted(), isFalse);
   });
 
+  test('neither is one that the page went on to while the app was gone', () async {
+    final next = findLong();
+    if (next == null) {
+      return markTestSkipped('No film here takes the server long');
+    }
+
+    final film = films.firstWhere((film) => film.id != next.id);
+    await keepState(film);
+    await keepState(next);
+    await control(await cast()).play([film, next], start: 0, from: film.runTimeTicks!.ticks - second * 5);
+    final page = device.page! as PretendedJellyfinPage;
+    await until('it plays', () => page.state == 'PLAYING');
+    sut.leave();
+    await until('the page loads the next one', () => page.isLoading && page.itemId == next.id);
+    await until('the server converts it', isConverted);
+
+    sut = restart();
+    final remote = control((await sut.rejoin())!);
+    expect(remote.session.value.nowPlayingItem?.id, next.id);
+    expect(page.isLoading, isTrue);
+    await remote.stop();
+    await until('it ends', () async => !await isConverted());
+
+    await Future<void>.delayed(second * 10);
+    expect(await isConverted(), isFalse);
+    expect(device.page, isNull);
+  });
+
   test('a film that did not come is in sight when it is chosen again', () async {
     final film = films.first;
     await keepState(film);

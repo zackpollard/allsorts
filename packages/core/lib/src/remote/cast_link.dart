@@ -332,7 +332,7 @@ class CastLink implements RemoteLink {
     final now = _steady();
     _placedAt = _playing.isPlaceNew ? now : _placedAt;
     if (_ending != null) {
-      return;
+      return _heard.add(null);
     }
 
     if (!hasSpoken) {
@@ -801,6 +801,9 @@ class CastLink implements RemoteLink {
 
   Future<void> _clearStage() async {
     final isOurs = _isOurs;
+    if (_isUnnamed) {
+      await _askForName();
+    }
     if (stage.hasPage) {
       await stage.end();
     }
@@ -817,6 +820,15 @@ class CastLink implements RemoteLink {
         deviceId: deviceId,
       );
     }
+  }
+
+  /// Whether the server may convert something for a film of ours that loads, and we have not heard its name for that. The
+  /// server hears that such a film is at zero when the page tells it, so one with a place to lose does not count.
+  bool get _isUnnamed => _playing.isSilent && _isOurs && _playing.conversion == null && _playing.start == Duration.zero;
+
+  Future<void> _askForName() async {
+    await _ask(CastCommand.repeat, const {'RepeatMode': 'RepeatNone'});
+    await _until(() => _playing.hasSpoken && _playing.itemId != null, limit: castSilence);
   }
 
   Future<void> _tellToPlay(_Film film) {

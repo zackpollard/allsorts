@@ -944,6 +944,59 @@ void main() {
         expect((ctx.pages.length, ctx.page.state), (1, 'PLAYING'));
       });
 
+      check('ends the title that the page has gone on with, and what the server converts for that', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a', 'b'], from: minute * 39);
+        ctx.sut.release();
+        ctx.page.takes = (_) => second * 30;
+        await untilOver(ctx);
+        await ctx.time.pass(second * 5);
+        final run = ctx.page.stream!.run;
+        expect(ctx.conversions, contains(run));
+        ctx.restart();
+        await comeBack(ctx);
+
+        unawaited(ctx.remote.stop());
+        await ctx.time.pass(second);
+        expect((ctx.device.page, ctx.isListed()), (null, false));
+        expect((ctx.places['a'], ctx.places['b']), (minute * 40, Duration.zero));
+
+        await ctx.time.pass(second * 10);
+        expect(ctx.conversions, isNot(contains(run)));
+      });
+
+      check('ends the film also when they left before the page said what the server converts', (ctx) async {
+        ctx.newPage = () => ctx.makePage(takes: (_) => second * 35);
+        await ctx.cast();
+        await ctx.play(['a'], wait: const Duration(milliseconds: 100));
+        ctx.sut.release();
+        await ctx.time.pass(second * 3);
+        expect(ctx.conversions, hasLength(1));
+        ctx.restart();
+        await comeBack(ctx);
+
+        unawaited(ctx.remote.stop());
+        await ctx.time.pass(second * 10);
+
+        expect((ctx.device.page, ctx.isListed()), (null, false));
+        expect(ctx.conversions, isEmpty);
+      });
+
+      check('ends it also when the page does not say what the server converts', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a']);
+        ctx.sut.release();
+        ctx.page
+          ..isLoading = true
+          ..deaf = 100;
+        await comeBack(ctx);
+
+        unawaited(ctx.remote.stop());
+        await ctx.time.pass(second * 2);
+
+        expect(ctx.device.page, isNull);
+      });
+
       check('takes nothing for its own that plays on another Chromecast', (ctx) async {
         await leave(ctx);
         ctx.playInKitchen('c', at: minute * 20);

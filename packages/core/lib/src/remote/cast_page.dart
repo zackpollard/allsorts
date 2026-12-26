@@ -20,7 +20,11 @@ enum CastCommand {
   previous('PreviousTrack'),
 
   /// Tells what is on, to whoever asks this last. It changes nothing.
-  identify('Identify');
+  identify('Identify'),
+
+  /// Makes the page tell what is on also while that loads. It does so after every other word from then on, and the server
+  /// hears it as well, with zero for the place of what loads. So this is only for a page that goes.
+  repeat('SetRepeatMode');
 
   const CastCommand(this.word);
 
@@ -263,11 +267,7 @@ class CastPlaying {
     start = _ticks(about['startPositionTicks']) ?? start;
     _offset = about['canClientSeek'] == false ? start : Duration.zero;
     canSeek = about['canSeek'] == true;
-    conversion = switch (about) {
-      // Without a name the server would end all that this device has.
-      {'playMethod': 'Transcode', 'playSessionId': final String id} when id.isNotEmpty => id,
-      _ => null,
-    };
+    conversion = _nameConversion(about['playMethod'], about['playSessionId']);
     _choose(about['mediaSourceId'], about['audioStreamIndex'], about['subtitleStreamIndex']);
   }
 
@@ -292,6 +292,9 @@ class CastPlaying {
     // Without a film it says all of this too, with nothing in it.
     if (state case {'ItemId': final String id} when id.isNotEmpty) {
       itemId = id;
+      if (state case {'PlayMethod': final Object? method, 'PlaySessionId': final Object? play}) {
+        conversion = _nameConversion(method, play);
+      }
       canSeek = state['CanSeek'] == true;
       _choose(state['MediaSourceId'], state['AudioStreamIndex'], state['SubtitleStreamIndex']);
       if (_ticks(state['PositionTicks']) case final Duration place
@@ -307,6 +310,10 @@ class CastPlaying {
     audioIndex = audio is int ? audio : audioIndex;
     subtitleIndex = subtitle is int ? subtitle : subtitleIndex;
   }
+
+  /// The server ends nothing without a name, and says no to an empty one.
+  static String? _nameConversion(Object? method, Object? play) =>
+      method == 'Transcode' && play is String && play.isNotEmpty ? play : null;
 
   static Duration? _ticks(Object? ticks) => ticks is num && ticks.isFinite ? ticks.round().ticks : null;
 }
