@@ -2,7 +2,7 @@
 
 What the official Jellyfin app can do, and what Everyfin does on a TV and on a phone or tablet. "Yes" means built and tested here. How it has to behave stands in [requirements.md](requirements.md). A new client copies this table and fills in its own column.
 
-The column for phones is that of Android, tried on emulated ones. An iPhone and an iPad have the same pages. What they do not have yet is said at the end.
+The column for phones is that of Android, tried on emulated ones. An iPhone and an iPad have the same pages, tried on simulated ones. What is different there is said at the end.
 
 ## Watching
 
@@ -129,4 +129,4 @@ What the official app has on a phone and Everyfin leaves out:
 | Links to a title for others | The official app has them in a browser only |
 | Renaming files, changing pictures and texts of titles | One tap leads to the page of the server for that |
 
-What is missing on an iPhone and an iPad so far: the small window, turning a video by a button and its brightness, and signing in a TV with the camera. Choosing a picture of oneself, downloads and telling mobile data from Wi-Fi are written and were never tried there. Files that play as they are go on coming while the app is closed. Copies that the server makes come only while it is open, and only then does the server hear what was watched without it.
+What is different on an iPhone and an iPad: the small window shows a video without its subtitles, how loud it is only its keys change, and an iPad does not turn a video by a button. Files that play as they are go on coming while the app is asleep, and copies that the server makes only while it is open. A server hears what was watched without it when iOS lets the app do so, or when somebody opens it. Their controls do not show what plays on another device, and a code read by the camera of the phone itself leads to the page of the server, not into the app. Android Auto has no counterpart there. The small window, the camera and downloads were not tried on a real one yet.

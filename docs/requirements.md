@@ -564,7 +564,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 
 ### OFF-5: downloads while an iPhone or iPad sleeps
 
-OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for what comes and no card, and the server hears what it has missed once somebody opens the app.
+OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for what comes and no card, and it decides by itself when the server hears what it has missed.
 
 - What was taken along goes on coming while the app is out of sight, while the screen is off, and after iOS has ended the app to make room. Whoever opens the app again finds all of that here within a few seconds, a film of several gigabytes included. That is so on mobile data and without the server, too.
 - The same holds out of sight as in sight: only networks that cost nothing by the byte unless someone allowed others, one video and three songs at a time, and 1 GB stays free. That goes for copies that the server makes, too.
@@ -572,9 +572,10 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 - When the server is reached at another address by then, or the person has signed in anew, everything that has come still counts. At most the last 64 MB are loaded once more. The same goes for what someone has wait.
 - Someone who closes the app by hand stops all of it, as iOS has it for every app. It goes on when they open it.
 - A copy that the server makes (OFF-1) comes while the app is open, and for half a minute after. It goes on where it was as soon as somebody opens the app.
-- When iOS has nothing left to load, it wakes the app to order more. How soon that is, iOS decides, and it takes longer each time. So of a very large order the rest may come only once the app is open again.
+- When iOS has nothing left to load, it wakes the app to order more, also when it had ended it before. How soon that is, iOS decides, and it takes longer each time. So of a very large order the rest may come only once the app is open again.
+- When somebody watched or marked something without the server, the app asks iOS for half a minute later on, to tell it. iOS gives that when it likes, sooner to an app that is opened often, and never to one that was closed by hand. When the server does not answer then, the app asks again. Whoever opens the app has it told at once.
 
-**Check:** on an iPhone, take a film of 3 GB along that it plays as it is, and an album. Switch the screen off at once, wait until they could be here, and open the app without the server: both play to their end. The same with the app opened on mobile data only. Do the same and start a game that needs much memory meanwhile. Do it once more, swipe the app away in the middle, and open it: it goes on. Leave the house in the middle, without mobile data allowed: nothing comes until there is Wi-Fi. Do that with a film in MKV and the app open: that stops as well, and the page says that it waits for Wi-Fi. Start the server anew in the middle of a film, wait until more of it comes, and switch the screen off: it comes to its end. Take a film in MKV along, switch the screen off for five minutes, and open the app: it goes on where it was.
+**Check:** on an iPhone, take a film of 3 GB along that it plays as it is, and an album. Switch the screen off at once, wait until they could be here, and open the app without the server: both play to their end. The same with the app opened on mobile data only. Do the same and start a game that needs much memory meanwhile. Do it once more, swipe the app away in the middle, and open it: it goes on. Leave the house in the middle, without mobile data allowed: nothing comes until there is Wi-Fi. Do that with a film in MKV and the app open: that stops as well, and the page says that it waits for Wi-Fi. Start the server anew in the middle of a film, wait until more of it comes, and switch the screen off: it comes to its end. Take a film in MKV along, switch the screen off for five minutes, and open the app: it goes on where it was. Mark a film as a favourite in plane mode, leave the app without closing it, end plane mode, and leave the device alone for a night: in the morning it is a favourite in a browser.
 
 ### OFF-6: smaller downloads
 
@@ -1798,8 +1799,9 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A video that is paused is not taken along. Closing the window, switching the screen off, and leaving in any other way pauses, as on a TV.
 - Nobody is asked who they are because of the time a video was in there (PHN-4).
 - Where the device does not let the app do it, the button says so. Where there is no such window, there is no button.
+- On an iPhone or iPad the window has the picture alone. The app draws the subtitles, so they are not in there, and "Playback" in the settings says so. The page of the video stays where it was, says where its picture is, also that it has no subtitles there, and brings it back with "Watch it here". The window has the buttons of iOS for pausing and jumping, and the next episode comes into the same window.
 
-**Check:** play a film with subtitles, go to the home screen and open another app: it plays on in the corner. Come back by the window. Pause and leave: nothing stays. Close the window: the film is paused where it was. Lock the phone while the window is there. Switch it off in the settings and use the button. Forbid it in the settings of Android and press the button.
+**Check:** play a film with subtitles, go to the home screen and open another app: it plays on in the corner. Come back by the window. Pause and leave: nothing stays. Close the window: the film is paused where it was. Lock the phone while the window is there. Switch it off in the settings and use the button. Forbid it in the settings of Android and press the button. On an iPad, press the button and stay in the app: its page says where the picture is, and has its controls. Pause and jump in the window. Let an episode end in there, and close the window: the next one is paused in the app.
 
 ### PHN-21: channels and the guide under a finger
 
@@ -2061,7 +2063,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - From the touch on the icon until the first page is there, the screen has the colour of the app. It is never white.
 - Whoever comes back finds the app as they left it, at once. That goes for another app, the Home Screen, and a screen that was locked.
 - When iOS has ended the app in the meantime, it starts from the beginning, with everybody still signed in. What the same person had on is there again, paused at the same place, as on Android TV (ATV-1). Nothing is there after somebody closed the app with a finger in the list of apps, or once someone else has used it.
-- Out of sight nothing of the app runs, unless music plays (IOS-9).
+- Out of sight nothing of the app runs but what IOS-9 names.
 - When iOS runs short of memory, or the app goes out of sight, it gives up the pictures it keeps in memory. The page on the screen stays whole.
 - The app has no button to end it. No app on an iPhone or iPad has one.
 
@@ -2070,7 +2072,8 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### IOS-2: notch, bars and windows
 
 - Nothing to read or to touch lies under the notch, the bar at the bottom or the round corners, whichever way the device is turned. What only looks nice, such as the picture behind a title, may go up to the edge, and a list scrolls through below the bar.
-- An iPhone turns to every side but upside down, and an iPad to all four.
+- An iPhone turns to every side but upside down, and an iPad to all four. The button that turns a video (PHN-18) is there on an iPhone from iOS 16 on, and on an iPad there is none, because its windows do not turn. A video that was turned that way goes with the hand again once the phone was held like that.
+- While a video fills the screen, the bar at the top is gone, and the line at the foot goes until somebody touches the screen.
 - On an iPad the app can have a window of any size that iPadOS allows. Where this window has buttons of its own, the page begins below them, also when they grow under a finger. In full screen that room is there for the page again.
 - Turning the device or pulling at the window keeps the page, its place and what was typed.
 - There is one window of the app, never two.
@@ -2099,7 +2102,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Sign-ins and settings are never copied: neither to iCloud, nor to a computer, nor when somebody moves to a new device. That one begins signed out.
 - They stay when the app is signed again after its 7 days, and when a new version is installed over the old one.
 - The server lists the device as "iPhone" or "iPad", because iOS does not tell apps what their owner calls it.
-- The app asks for one permission, to reach devices on the local network (IOS-7).
+- The app asks for two permissions, each only once somebody wants what it is for: to reach devices on the local network (IOS-7), and to use the camera (PHN-33). iOS asks once. From then on only its settings change that, and it closes the app when somebody does so there.
 
 **Check:** put the next version over this one, and let AltStore or SideStore sign it again: everybody is still signed in. Move to another device, or restore a backup there: Everyfin begins with its first page.
 
@@ -2108,11 +2111,11 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Opening the app leaves music from another app alone. That stops when something plays here, and goes on when nothing follows here any more: at the end, after going back out of a video, after a theme song. It does not start in a pause or between two songs.
 - The switch on the side of an iPhone does not silence a film or a song.
 - A call, an alarm, Siri or another app pauses what plays. It goes on by itself only when iOS says so, and only if nobody paused it in between. When headphones are pulled out or go away it pauses, and waits for someone, also when there is a call after that.
-- Music goes on with the screen off and behind other apps, from one song to the next. A video stops there, and is there again, paused where it was, for whoever comes back.
+- Music goes on with the screen off and behind other apps, from one song to the next. A video goes on in the small window (PHN-20) or stops there, and is there again, paused where it was, for whoever comes back.
 - The lock screen, Control Centre, the keys of headphones and the Dynamic Island show and do what DEV-5 says. A film has buttons for jumps there, as far as those of the app go. A song has buttons for the next and the last one. A channel has neither and no line to drag.
 - Music that was paused can be started again from the lock screen.
 
-**Check:** play a podcast in another app, open Everyfin and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case, and let the alarm go off after that: nothing plays by itself. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound stops, and the film is there, paused, when it is unlocked.
+**Check:** play a podcast in another app, open Everyfin and look around: it goes on. Play a film for a minute, pause it, go on, and go back to the page of the film: the podcast only goes on after the last of these. Do it with the switch on the side set to silent. Set an alarm and have someone call while a film and while an album plays, hang up, and then once pause before the call is over. Pull the headphones out, or put AirPods back into their case, and let the alarm go off after that: nothing plays by itself. Start an album, lock the device for ten minutes, and use every button of the lock screen. Pause there, wait for five minutes, and play again. Lock it during a film: the sound stops, and the film is there, paused, when it is unlocked. Make a film brighter and go to the Home Screen: that is as bright as before, and the film is bright again when it is back.
 
 ### IOS-7: finding servers at home
 
@@ -2134,7 +2137,8 @@ What is here goes for every phone and tablet, and for a computer where it says a
 ### IOS-9: out of sight
 
 - Within ten seconds after going out of sight without music, the app does nothing at all any more. Until then the server hears where a film was left, also over a slow line, and the connection for messages is closed. Nobody finds the device as one to play on after that.
-- With music, it asks for no more than the next song, its picture and what the server has to know.
+- With music, it asks for no more than the next song, its picture and what the server has to know. With a video in the small window it goes on as if it was in sight.
+- While titles are on their way, or a server waits for what somebody did without it, the app has what iOS gives it: half a minute after it went out of sight, and half a minute whenever iOS wakes it (OFF-5).
 
 **Check:** play a film, go to the Home Screen, and look at its place on another device at once. Leave the app out of sight for a night: in Settings > Battery it has no time in the background. Do the same after an album, which has the time of that album there.
 
