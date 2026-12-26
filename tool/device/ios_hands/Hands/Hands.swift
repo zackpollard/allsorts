@@ -48,8 +48,10 @@ final class Hands: XCTestCase {
     case "tap" where points.count == 1: points[0].tap()
     case "tap" where words.count > 1:
       let words = words.dropFirst().joined(separator: " ")
-      let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-      found.exists ? found.tap() : (trouble = "Nothing here says " + words)
+      let found = ["label ==", "label CONTAINS"].lazy
+        .map { [app] in app.descendants(matching: .any).matching(NSPredicate(format: $0 + " %@", words)).firstMatch }
+        .first { $0.exists }
+      found?.tap() ?? { trouble = "Nothing here says " + words }()
     case "double-tap" where points.count == 1: points[0].doubleTap()
     case "hold" where points.count == 1: points[0].press(forDuration: numbers.count > 2 ? numbers[2] : 1)
     case "drag" where points.count == 2:
