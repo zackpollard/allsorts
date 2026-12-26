@@ -38,7 +38,8 @@ class _Film {
   /// Since when the page has it on. Null while it has not.
   Duration? takenAt;
 
-  /// Whether less of it was thought of, because nothing came. Before that the server is asked how it gets on.
+  /// Whether less of it was thought of, because nothing came. Before that the server is asked how it gets on. It counts
+  /// as done for what somebody finds there who comes back: only what they press ends that.
   bool isWeighed = false;
   bool isLookedInto = false;
 
@@ -476,7 +477,9 @@ class CastLink implements RemoteLink {
       _index = 0;
     }
     final now = _steady();
-    return _Film(_index, from: _playing.start, tracks: const TrackChoice(), since: now)..takenAt = now;
+    return _Film(_index, from: _playing.start, tracks: const TrackChoice(), since: now)
+      ..takenAt = now
+      ..isWeighed = _onTold == null;
   }
 
   void _onIdle() {
@@ -619,10 +622,15 @@ class CastLink implements RemoteLink {
   /// over one that does not, it would lay what it shows with nothing on.
   Future<void> greet() async {
     _isUnheard = true;
-    if (!_playing.isSilent) {
-      await look();
+    if (_playing.isSilent) {
+      return;
     }
+
+    _isComing ? look().ignore() : await _isAnswering();
   }
+
+  /// Asks what is on, and returns whether the page says so. It does not while its player loads a film.
+  Future<bool> _isAnswering() => Future.any([look().then((_) => true), Future<bool>.delayed(castSilence, () => false)]);
 
   /// Puts the page there if it is not. Nothing is told by one that was, so it is asked.
   Future<void> launch() async {
@@ -644,8 +652,9 @@ class CastLink implements RemoteLink {
     }
 
     _playing.assume();
-    final isAnswered = await Future.any([look().then((_) => true), Future.delayed(castSilence, () => false)]);
-    final title = isAnswered ? null : await _server.findTitle(_deviceId).timeout(castSilence, onTimeout: () => null);
+    final title = await _isAnswering()
+        ? null
+        : await _server.findTitle(_deviceId).timeout(castSilence, onTimeout: () => null);
     if (_playing.isSilent) {
       _assume(sent, title);
       return true;
@@ -665,7 +674,6 @@ class CastLink implements RemoteLink {
     final film = _film =
         _Film(_index, from: isLast ? sent.from : Duration.zero, tracks: const TrackChoice(), since: now)
           ..takenAt = now
-          // Only what somebody presses ends the page now.
           ..isWeighed = true;
     _playing.assume(
       itemId: _items[_index].id,

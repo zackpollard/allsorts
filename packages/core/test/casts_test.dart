@@ -1061,7 +1061,9 @@ void main() {
     });
 
     group('between two titles', () {
-      Future<void> leave(CastContext ctx) async {
+      /// The next one takes [long] unless the page gets less.
+      Future<void> leave(CastContext ctx, {Duration long = second}) async {
+        ctx.newPage = () => ctx.makePage(takes: (bitrate) => bitrate! > castLessBitrate ? long : second);
         await ctx.cast();
         await ctx.play(['a', 'b', 'c'], from: minute * 39);
         ctx.sut.release();
@@ -1096,6 +1098,20 @@ void main() {
 
         expect(ctx.device.page, isNull);
         expect(ctx.ended, ['cast-token-1']);
+      });
+
+      check('leaves the next one alone when the server is slow with it, and says that it loads', (ctx) async {
+        await leave(ctx, long: second * 35);
+        ctx.converting = {'IsVideoDirect': false, 'HardwareAccelerationType': 'none', 'Width': 3840, 'Framerate': 0};
+        unawaited(ctx.sut.rejoinCast());
+        await ctx.time.pass(second * 3);
+        expect((ctx.remote.item!.name, ctx.remote.isWaiting), ('Film b', true));
+        expect(ctx.news, ['starting']);
+
+        await ctx.time.pass(second * 40);
+        expect((ctx.pages.length, ctx.page.itemId, ctx.page.state), (1, 'b', 'PLAYING'));
+        expect(ctx.told, ['PlayNow', 'Identify']);
+        expect(ctx.news.last, 'ready');
       });
     });
 
