@@ -45,7 +45,7 @@ fun keepsUp(video: Format, rate: Double?, findRate: (width: Int, height: Int) ->
         return true
     }
 
-    val pictures = rate ?: video.frameRate.toDouble().takeIf { it > 0 } ?: RATES.last().toDouble()
+    val pictures = listOfNotNull(rate, video.frameRate.toDouble()).firstOrNull { it > 0 } ?: RATES.last().toDouble()
     return findRate(video.width, video.height) >= pictures - NEARLY
 }
 
