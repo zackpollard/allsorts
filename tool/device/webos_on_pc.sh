@@ -22,12 +22,14 @@ folder=$root/.toolchain/webos_on_pc
 data=$folder/data
 docker build --quiet -t everyfin-webos-on-pc "$root/tool/device/webos_on_pc" >/dev/null
 [ -n "${KEEP:-}" ] || rm -rf "$data"
-rm -rf "$folder/app" "$folder/out"
+rm -rf "$folder/app" "$folder/out" "$data/log"
 mkdir -p "$folder"/{app,out} "$data"
 (cd "$folder/app" && ar x "$package" && tar -xzf data.tar.gz)
 app=$(echo "$folder"/app/usr/palm/applications/*)
 docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-6g}" --cpus "${BUILD_CPUS:-4}" --network "${NETWORK:-none}" \
   --tmpfs /run:mode=1777 -v "$folder/app:/app" -v "$data:/app/${app#"$folder/app/"}/appdata" -v "$folder/out:/out" \
   -e WAYLAND_DEBUG -e PATIENCE -e SWITCHES everyfin-webos-on-pc bash /code/run.sh "$@"
-grep -aE "^\[flutter[^]]*\] flutter: |^The app ended|\[bus\] .*not pretended" "$folder/out/app.log" || true
+# A development build writes into a file of its own, as it does on a TV.
+cat "$data"/log/* >>"$folder/out/app.log" 2>/dev/null || true
+grep -aE "^\[flutter[^]]*\] flutter: |^The (app|program) |\[bus\] .*not pretended" "$folder/out/app.log" || true
 ls "$folder"/out/*.png 2>/dev/null || true
