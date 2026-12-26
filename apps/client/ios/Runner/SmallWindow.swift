@@ -13,6 +13,7 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
   private let picture: PictureView
   /// Made with the first video, so that nothing of it delays the start of the app.
   private var window: AVPictureInPictureController?
+  private var isOffered = false
   private var asker: FlutterResult?
   private var possibility: NSKeyValueObservation?
   private var wasAway = false
@@ -37,7 +38,7 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
     channel = FlutterMethodChannel(name: "client/small_window", binaryMessenger: messenger)
     self.picture = picture
     super.init()
-    picture.onShow = { [unowned self] in follow($0) }
+    picture.onShow = { [unowned self] in follow() }
     channel.setMethodCallHandler { [unowned self] call, result in
       switch (call.method, call.arguments) {
       case ("offer", let size):
@@ -70,19 +71,23 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
 
   deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
-  private func follow(_ layer: AVPlayerLayer?) {
-    if let layer, window?.contentSource?.playerLayer !== layer {
-      window?.contentSource = .init(playerLayer: layer)
+  /// The app offers a video while the player still has no picture for it, so either of the two can come last.
+  private func follow() {
+    if let layer = picture.picture, isOffered || window != nil, window?.contentSource?.playerLayer !== layer {
+      let source = AVPictureInPictureController.ContentSource(playerLayer: layer)
+      if let window {
+        window.contentSource = source
+      } else {
+        window = AVPictureInPictureController(contentSource: source)
+        window?.delegate = self
+      }
     }
+    window?.canStartPictureInPictureAutomaticallyFromInline = isOffered
   }
 
   private func offer(isPlaying: Bool) {
-    if isPlaying, window == nil, let layer = picture.picture {
-      let window = AVPictureInPictureController(contentSource: .init(playerLayer: layer))
-      window.delegate = self
-      self.window = window
-    }
-    window?.canStartPictureInPictureAutomaticallyFromInline = isPlaying
+    isOffered = isPlaying
+    follow()
     if !isPlaying {
       leave()
     }

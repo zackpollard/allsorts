@@ -5,8 +5,8 @@ import UIKit
 final class PictureView: UIView {
   /// Of the video that was opened last, if it has a picture.
   private(set) var picture: AVPlayerLayer?
-  /// Hears of each one, and of none.
-  var onShow: ((AVPlayerLayer?) -> Void)?
+  /// Hears whenever there is another one, or none.
+  var onShow: (() -> Void)?
   private var size = CGSize.zero
   private var shape = "fit"
   /// Where the app has room for it. Null while that is the whole screen.
@@ -23,7 +23,7 @@ final class PictureView: UIView {
       layer.addSublayer(next)
       place()
     }
-    onShow?(next)
+    onShow?()
   }
 
   func place(_ size: CGSize, shape: String, part: CGRect?) {
