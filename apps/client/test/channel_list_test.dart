@@ -178,6 +178,18 @@ void main() {
       await next.finish();
     });
 
+    for (final (name, message) in [('channels_favorites', 'favorites_hint'), ('channels_kids', 'list_no_match')]) {
+      testWidgets('says what to do where there are none: $name', (tester) async {
+        final ctx = await open(LiveTvServer(tester));
+        ctx.server.answers['GET /LiveTv/Channels'] = newPage(const []);
+        await tap(ctx, find.byIcon(AppIcons.filter));
+        await tap(ctx, find.text(t(name)));
+
+        expect(find.text(t(message)), findsOneWidget);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('begins anew with the app on a TV', (tester) async {
       final ctx = await LiveTvServer(tester).open(tab: LiveTvTab.channels);
       await ctx.press([up, select, down, select]);

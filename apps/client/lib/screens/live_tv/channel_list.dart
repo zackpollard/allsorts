@@ -188,9 +188,8 @@ class ChannelListState extends State<ChannelList> {
     }
 
     if (total == 0) {
-      final isAll = _guide.filter.value == ChannelFilter.all;
       return QuietPanel(
-        message: isAll ? t('channels_none') : t('list_no_match'),
+        message: describeNoChannels(_guide.filter.value),
         icon: AppIcons.liveTv,
         focusNode: widget.focusNode,
       );

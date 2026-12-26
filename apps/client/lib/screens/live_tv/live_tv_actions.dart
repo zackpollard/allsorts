@@ -332,6 +332,13 @@ String describeChannelFilter(ChannelFilter filter) => switch (filter) {
   _ => t('channels_all'),
 };
 
+/// What stands where [filter] leaves no channels.
+String describeNoChannels(ChannelFilter filter) => switch (filter) {
+  ChannelFilter.all => t('channels_none'),
+  ChannelFilter.favorites => t('favorites_hint'),
+  _ => t('list_no_match'),
+};
+
 Future<ChannelFilter?> chooseChannelFilter(BuildContext context, ChannelFilter selected) async => (await showOptions(
   context,
   title: t('channels'),

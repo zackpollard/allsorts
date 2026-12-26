@@ -800,9 +800,11 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
       return const Center(child: Spinner());
     }
 
-    return _guide.filter.value == ChannelFilter.all
-        ? MessagePanel(message: t('channels_none'), icon: AppIcons.liveTv)
-        : MessagePanel(message: t('list_no_match'), action: t('channels_all'), isFocused: _hasFocus);
+    final filter = _guide.filter.value;
+    final message = describeNoChannels(filter);
+    return filter == ChannelFilter.all
+        ? MessagePanel(message: message, icon: AppIcons.liveTv)
+        : MessagePanel(message: message, action: t('channels_all'), isFocused: _hasFocus);
   }
 
   Widget _gridWithHours() => Padding(
