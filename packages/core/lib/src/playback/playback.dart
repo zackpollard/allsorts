@@ -1380,8 +1380,8 @@ class Playback {
     return _open();
   }
 
-  /// Forgets what was too slow for the server before, for someone who chooses it once more.
-  void tryCodecsAgain() => _planner.slowCodecs.forget();
+  /// Forgets that [codec] was too slow for the server before, for someone who chooses it once more.
+  void tryCodecAgain(String? codec) => _planner.slowCodecs.forget(codec);
 
   /// For a page on which somebody chooses a quality.
   QualityForecaster newForecaster() => QualityForecaster(client: _client, planner: _planner, files: _files);
@@ -2850,9 +2850,11 @@ class Playback {
     await _open();
   }
 
-  /// Whether the picture stops, or keeps stopping, because the server does not get on with the codec that someone chose.
+  /// Whether the picture stops, or keeps stopping, because the server does not get on with the codec that someone chose. One
+  /// that it takes by itself is not to blame: without the choice, the same would come.
   Future<bool> _isCodecTooSlow(Duration stoodStill) async {
-    final isChosen = _delivery == Delivery.converted && _custom?.codec != null;
+    final codec = _custom?.codec;
+    final isChosen = _delivery == Delivery.converted && codec != null && codec != _planner.usualCodec;
     // After a jump the server begins anew.
     final isWaiting = stoodStill >= stallLimit || (stoodStill >= droughtLimit && _jump == null);
     final stoppedAt = _movedAt!;

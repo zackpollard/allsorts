@@ -187,8 +187,13 @@ class PlaybackPlanner {
     null => const ConversionChoices(),
   };
 
+  /// After a codec that was too slow, the server makes what it does by itself. The one in the settings may be the same, or
+  /// even more work.
   ConversionChoices _choicesFor(PlaybackRequest request) => switch (request.custom) {
-    final CustomQuality custom => _choices.withCustom(custom),
+    final CustomQuality custom => _choices.withCustom(
+      custom,
+      isServerSlow: slowCodecs.isAnyTooSlow(request.source, custom: custom),
+    ),
     null => _choices,
   };
 
@@ -202,6 +207,9 @@ class PlaybackPlanner {
 
   /// Whether the server makes new pictures for this person.
   bool get canConvertPicture => _findPolicy?.call()?.enableVideoPlaybackTranscoding != false;
+
+  /// What the server converts to when nobody asks for anything else.
+  String? get usualCodec => _capabilities.segmentVideoCodecs.firstOrNull;
 
   /// See [PlaybackCapabilities.listCodecs].
   List<String> listCodecs({bool isLive = false}) => _capabilities.listCodecs(isLive: isLive);

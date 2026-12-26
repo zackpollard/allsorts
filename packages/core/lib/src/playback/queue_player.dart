@@ -697,7 +697,7 @@ class QueuePlayer {
   void _keepCustom(Quality? quality) {
     if (quality?.custom case final CustomQuality custom) {
       _person.customQuality.value = custom;
-      playback.tryCodecsAgain();
+      playback.tryCodecAgain(custom.codec);
     }
   }
 

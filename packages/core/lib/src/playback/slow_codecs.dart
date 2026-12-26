@@ -20,7 +20,11 @@ class SlowCodecs {
   bool isTooSlow(String codec, MediaSourceInfo file, {required CustomQuality custom}) =>
       _countPoints(file, custom) >= (_tooMany[codec] ?? double.infinity);
 
-  void forget() => _tooMany.clear();
+  /// Whether any codec was too much for as many points as [custom] leaves of [file].
+  bool isAnyTooSlow(MediaSourceInfo file, {required CustomQuality custom}) =>
+      _tooMany.keys.any((codec) => isTooSlow(codec, file, custom: custom));
+
+  void forget(String? codec) => _tooMany.remove(codec);
 
   static double _countPoints(MediaSourceInfo file, CustomQuality custom) {
     final MediaStream(:width, :height, :referenceFrameRate) = file.videoStream ?? const MediaStream({});

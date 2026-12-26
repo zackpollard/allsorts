@@ -3,6 +3,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'phones.dart';
 import 'playback_test.dart' as playback;
 
 const _hevc = CustomQuality(codec: 'hevc', lines: 720, most: 3000000);
@@ -19,11 +20,8 @@ const _device = PlaybackCapabilities(
 );
 
 class _TestContext extends playback.TestContext {
-  _TestContext({super.playbackInfo, super.policy})
-    : super(
-        capabilities: _device,
-        video: const {'Codec': 'h264', 'Width': 1920, 'Height': 1080, 'ReferenceFrameRate': 24},
-      );
+  _TestContext({super.playbackInfo, super.policy, super.device, super.capabilities = _device})
+    : super(video: const {'Codec': 'h264', 'Width': 1920, 'Height': 1080, 'ReferenceFrameRate': 24});
 
   Future<void> start({CustomQuality? custom = _hevc}) => sut.start(item, maxBitrate: custom?.most, custom: custom);
 
@@ -260,10 +258,60 @@ void main() {
       ctx.say(percent: 10);
       await ctx.stand(stallLimit);
 
-      ctx.sut.tryCodecsAgain();
+      ctx.sut.tryCodecAgain('hevc');
       await ctx.sut.setMaxBitrate(_hevc.most, custom: _hevc);
 
       expect(ctx.codecs, 'hevc,h264');
+    });
+
+    for (final (name, capabilities, custom) in [
+      ('that codec', _device, _hevc),
+      ('another one', iphone, const CustomQuality(codec: 'av1', lines: 720)),
+    ]) {
+      group('while the settings for everything say $name', () {
+        late _TestContext ctx;
+
+        setUp(() async {
+          ctx = _TestContext(
+            capabilities: capabilities,
+            device: DevicePreferences(MemoryStore())..convertedVideoCodec.value = 'hevc',
+          );
+          await ctx.start(custom: custom);
+          await ctx.advance(const Duration(minutes: 9));
+          ctx.say(percent: 10);
+          await ctx.stand(stallLimit);
+        });
+
+        test('goes on with what it makes by itself', () {
+          expect(ctx.notices, [PlaybackNotice.codecTooSlow]);
+          expect(ctx.codecs, startsWith('h264,'));
+        });
+
+        test('does that also for somebody who then leaves the codec to it', () async {
+          ctx.sut.tryCodecAgain(null);
+          await ctx.sut.setMaxBitrate(null, custom: const CustomQuality(lines: 720));
+
+          expect(ctx.codecs, startsWith('h264,'));
+        });
+
+        test('takes the one in the settings where that is less work', () async {
+          await ctx.sut.setMaxBitrate(null, custom: const CustomQuality(lines: 480));
+
+          expect(ctx.codecs, startsWith('hevc,'));
+        });
+      });
+    }
+
+    test('makes fewer bits of a codec that it would take by itself', () async {
+      final ctx = _TestContext();
+      await ctx.start(custom: const CustomQuality(codec: 'h264', lines: 720, most: 3000000));
+      await ctx.advance(const Duration(minutes: 9));
+      ctx.say(percent: 10);
+
+      await ctx.stand(stallLimit);
+
+      expect(ctx.notices, [PlaybackNotice.qualityLowered]);
+      expect(ctx.asked['MaxStreamingBitrate'], lessThan(3000000));
     });
 
     test('is not blamed for a line that is too slow', () async {

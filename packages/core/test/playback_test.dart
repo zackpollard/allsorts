@@ -261,6 +261,7 @@ class TestContext {
     Observable<bool>? following,
     List<Map<String, Object?>> attachments = const [],
     UserPolicy? policy,
+    DevicePreferences? device,
   }) {
     final source = {
       'Id': 'source1',
@@ -318,7 +319,12 @@ class TestContext {
     sut = Playback(
       client: client,
       player: player,
-      planner: PlaybackPlanner(client: client, findCapabilities: () => capabilities, findPolicy: () => policy),
+      planner: PlaybackPlanner(
+        client: client,
+        findCapabilities: () => capabilities,
+        findPolicy: () => policy,
+        device: device,
+      ),
       reporter: PlaybackReporter(client: client, logger: logger, queue: queue, onStopped: (_) => stops++),
       files: files,
       logger: logger,

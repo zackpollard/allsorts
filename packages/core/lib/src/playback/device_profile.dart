@@ -44,11 +44,12 @@ class ConversionChoices {
       drawnIn = device.drawnInSubtitles.value;
 
   /// The same with a quality that someone put together for what they watch. That goes before the settings for everything.
-  ConversionChoices withCustom(CustomQuality custom) => ConversionChoices(
+  /// The codec in those counts for nothing where [isServerSlow].
+  ConversionChoices withCustom(CustomQuality custom, {bool isServerSlow = false}) => ConversionChoices(
     maxAudioChannels: maxAudioChannels,
     areChannelsForAll: areChannelsForAll,
     maxWidth: custom.width,
-    videoCodec: custom.codec ?? videoCodec,
+    videoCodec: custom.codec ?? (isServerSlow ? null : videoCodec),
     audioCodec: audioCodec,
     drawnIn: drawnIn,
   );

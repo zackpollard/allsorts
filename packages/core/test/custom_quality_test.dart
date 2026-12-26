@@ -216,9 +216,19 @@ void main() {
       final ctx = _TestContext();
       ctx.sut.slowCodecs
         ..note('av1', _file(), custom: wanted)
-        ..forget();
+        ..forget('av1');
 
       expect(ctx.sut.findCustom(wanted, _file()), wanted);
+    });
+
+    test('goes without the codec after somebody asked for another one', () {
+      final ctx = _TestContext();
+      ctx.sut.slowCodecs
+        ..note('av1', _file(), custom: wanted)
+        ..forget('hevc')
+        ..forget(null);
+
+      expect(ctx.sut.findCustom(wanted, _file()), rest);
     });
   });
 
