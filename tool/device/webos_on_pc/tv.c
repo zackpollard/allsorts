@@ -3,6 +3,7 @@
 // state <number>, focus <0|1>, close.
 #include <fcntl.h>
 #include <libweston/libweston.h>
+#include <libweston/shell-utils.h>
 #include <linux/input-event-codes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -12,6 +13,7 @@
 #include <weston/weston.h>
 
 #include "text-server.h"
+#include "webos-foreign-server.h"
 #include "webos-input-manager-server.h"
 #include "webos-shell-server.h"
 
@@ -97,6 +99,80 @@ static void get_early_window(struct wl_client* client, struct wl_resource* resou
   add(client, &wl_shell_surface_interface, id, &early_window_functions);
 }
 static const struct wl_shell_interface early_shell_functions = {get_early_window};
+
+// A window for films lies behind the app. A green area stands for the picture, and is only there where the app lets it
+// through.
+typedef struct {
+  char name[32];
+  struct weston_curtain* picture;
+} FilmWindow;
+static struct weston_layer films;
+
+static const char* describe(const struct weston_region* region, char* text, size_t size) {
+  const pixman_box32_t* box = pixman_region32_extents((pixman_region32_t*)&region->region);
+  snprintf(text, size, "%d,%d %dx%d", box->x1, box->y1, box->x2 - box->x1, box->y2 - box->y1);
+  return text;
+}
+static int name_film(struct weston_surface* surface, char* text, size_t size) { return snprintf(text, size, "film"); }
+static void crop_film(struct wl_client* client, struct wl_resource* resource, struct wl_resource* whole,
+                      struct wl_resource* part, struct wl_resource* place) {
+  FilmWindow* film = wl_resource_get_user_data(resource);
+  char all[64], from[64], to[64];
+  SAY("%s shows %s of %s at %s", film->name, describe(wl_resource_get_user_data(part), from, sizeof from),
+      whole ? describe(wl_resource_get_user_data(whole), all, sizeof all) : "all",
+      describe(wl_resource_get_user_data(place), to, sizeof to));
+  if (film->picture) {
+    weston_shell_utils_curtain_destroy(film->picture);
+  }
+  const pixman_box32_t* box =
+      pixman_region32_extents(&((struct weston_region*)wl_resource_get_user_data(place))->region);
+  struct weston_curtain_params green = {
+      .get_label = name_film,
+      .g = 0.6,
+      .a = 1,
+      .pos = {.c = weston_coord(box->x1, box->y1)},
+      .width = box->x2 - box->x1,
+      .height = box->y2 - box->y1,
+  };
+  film->picture = weston_shell_utils_curtain_create(compositor, &green);
+  weston_surface_map(film->picture->view->surface);
+  weston_view_move_to_layer(film->picture->view, &films.view_list);
+}
+static void place_film(struct wl_client* client, struct wl_resource* resource, struct wl_resource* part,
+                       struct wl_resource* place) {
+  crop_film(client, resource, NULL, part, place);
+}
+static void end_film_window(struct wl_client* client, struct wl_resource* resource) { wl_resource_destroy(resource); }
+static void forget_film_window(struct wl_resource* resource) {
+  FilmWindow* film = wl_resource_get_user_data(resource);
+  SAY("%s is gone", film->name);
+  if (film->picture) {
+    weston_shell_utils_curtain_destroy(film->picture);
+  }
+  free(film);
+}
+static const struct wl_webos_exported_interface film_functions = {
+    .destroy = end_film_window,
+    .set_exported_window = place_film,
+    .set_crop_region = crop_film,
+    .set_property = nothing,
+};
+static void add_film_window(struct wl_client* client, struct wl_resource* resource, uint32_t id,
+                            struct wl_resource* surface, uint32_t type) {
+  static int count;
+  FilmWindow* film = calloc(1, sizeof *film);
+  snprintf(film->name, sizeof film->name, "_Window_Id_%d", ++count);
+  const struct wl_interface* interface = &wl_webos_exported_interface;
+  struct wl_resource* made = wl_resource_create(client, interface, interface->version, id);
+  wl_resource_set_implementation(made, &film_functions, film, forget_film_window);
+  SAY("a window for films, %s", film->name);
+  wl_webos_exported_send_window_id_assigned(made, film->name, type);
+}
+static const struct wl_webos_foreign_interface foreign_functions = {
+    .destroy = end_film_window,
+    .export_element = add_film_window,
+    .import_element = nothing,
+};
 
 static const struct wl_webos_seat_interface remote_functions = {nothing, nothing};
 static void get_remote(struct wl_client* client, struct wl_resource* resource, uint32_t id, struct wl_resource* of) {
@@ -212,6 +288,7 @@ WL_EXPORT int wet_module_init(struct weston_compositor* running, int* count, cha
       {&wl_webos_shell_interface, &shell_functions},
       {&wl_webos_input_manager_interface, &input_functions},
       {&text_model_factory_interface, &keyboards_functions},
+      {&wl_webos_foreign_interface, &foreign_functions},
   };
   compositor = running;
 
@@ -225,6 +302,8 @@ WL_EXPORT int wet_module_init(struct weston_compositor* running, int* count, cha
 
   weston_layer_init(&layer, compositor);
   weston_layer_set_position(&layer, WESTON_LAYER_POSITION_NORMAL);
+  weston_layer_init(&films, compositor);
+  weston_layer_set_position(&films, WESTON_LAYER_POSITION_BOTTOM_UI);
   weston_seat_init(&seat, compositor, "remote");
   weston_seat_init_pointer(&seat);
   weston_seat_init_keyboard(&seat, NULL);

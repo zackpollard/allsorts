@@ -42,6 +42,7 @@ using Clock = std::chrono::steady_clock;
 constexpr int kPlaces = 5;
 constexpr int kNever = -1;
 constexpr double kAhead = 20000;
+constexpr size_t kEnough = 1 << 20;
 
 int64_t MillisecondsSince(Clock::time_point start) {
   return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - start).count();
@@ -166,11 +167,9 @@ bool Fetch(Film& film, const std::string& address, std::string* text) {
   std::string answer;
   if (is_connected && !film.is_over && send(connection, question.data(), question.size(), MSG_NOSIGNAL) > 0) {
     char room[65536];
-    for (ssize_t more; (more = recv(connection, room, sizeof room, 0)) > 0;) {
-      // Of a whole film only the beginning is of use here.
-      if (answer.size() < (1u << 20) || text) {
-        answer.append(room, more);
-      }
+    // Of a whole film only the beginning is of use here.
+    for (ssize_t more; (text || answer.size() < kEnough) && (more = recv(connection, room, sizeof room, 0)) > 0;) {
+      answer.append(room, more);
     }
   }
   film.connection = -1;
@@ -353,7 +352,7 @@ int NDL_MediaLoadWithOption(const char* address, const char* options) {
     auto film = std::make_shared<Film>();
     film->place = chosen;
     film->address = address;
-    film->duration = Find("duration", 600000);
+    film->duration = Find("duration", 7200000);
     const std::string choices = options;
     const size_t start = choices.find("\"start\":");
     film->position = start == std::string::npos ? 0 : atof(choices.c_str() + start + 8);

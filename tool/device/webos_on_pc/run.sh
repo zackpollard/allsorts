@@ -13,12 +13,19 @@ weston --backend=headless --renderer=pixman --width=1920 --height=1080 --shell=k
   --debug --idle-time=0 >/out/tv.log 2>&1 &
 until [ -S "$XDG_RUNTIME_DIR/tv" ]; do sleep 0.1; done
 
+# Films play by the clock and are not seen, but the app fetches and opens them as on a TV.
+export STAND_IN=/run/film
+touch "$STAND_IN"
+mkdir -p /out/lib
+arm-linux-gnueabi-g++ -std=c++17 -O1 -fPIC -shared -Wl,-soname,libNDL_media.so.1 -I/stand_ins /stand_ins/ndl_media.cc \
+  -o /out/lib/libNDL_media.so.1
+
 cd /app/usr/palm/applications/*
 id=$(sed -nE 's/.*"id": *"([^"]+)".*/\1/p' appinfo.json)
 start() {
   local program
   program=$(sed -nE 's/.*"main": *"([^"]+)".*/\1/p' appinfo.json)
-  LD_LIBRARY_PATH=$PWD/lib:/tv LIBGL_ALWAYS_SOFTWARE=1 qemu-arm-static "./$program" ${SWITCHES:+"{\"engine-switches\":$SWITCHES}"} 2>&1
+  LD_LIBRARY_PATH=$PWD/lib:/tv:/out/lib LIBGL_ALWAYS_SOFTWARE=1 qemu-arm-static "./$program" ${SWITCHES:+"{\"engine-switches\":$SWITCHES}"} 2>&1
   echo "The app ended with $?"
 }
 start >>/out/app.log &
@@ -38,6 +45,7 @@ for step in "$@"; do
     (cd "$XDG_RUNTIME_DIR" && rm -f wayland-screenshot* && weston-screenshooter 2>/dev/null && mv wayland-screenshot* "/out/$value.png") ;;
   hide) tell /run/tv "state 1" && event background ;;
   show) tell /run/tv "state 3" && event foreground ;;
+  film:*) echo "$value" >"$STAND_IN" ;;
   again) tell /run/luna 'registerNativeApp {"returnValue":true,"event":"relaunch","message":"relaunch","parameters":{}}' ;;
   bus:*) tell /run/luna "$value" ;;
   start) start >>/out/app.log & ;;
