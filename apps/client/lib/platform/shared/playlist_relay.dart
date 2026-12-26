@@ -7,8 +7,26 @@ import 'package:core/core.dart';
 
 import '../../constants.dart';
 
-/// [end] completes when nobody is to wait for the answer any more.
-typedef _Answer = Future<void> Function(HttpResponse response, Completer<void> end);
+typedef _Answer = Future<void> Function(HttpResponse response, RelayAnswer answer);
+
+/// What a player reads here.
+class RelayAnswer {
+  RelayAnswer(this._name, this._end);
+
+  final String _name;
+  final _watch = Stopwatch()..start();
+  int _bytes = 0;
+
+  /// Completes when nobody is to wait for the rest any more.
+  final Completer<void> _end;
+
+  bool get _isOver => _end.isCompleted;
+
+  @override
+  String toString() => '$_name for ${showSeconds(_watch.elapsed)} (${_bytes ~/ 1000} kB${_isOver ? ', hung up' : ''})';
+}
+
+String showSeconds(Duration time) => '${(time.inMilliseconds / 1000).toStringAsFixed(1)} s';
 
 /// Offers our own lists to the player on an address only this device can reach.
 class LoopbackRelay implements PlaylistRelay {
@@ -24,6 +42,12 @@ class LoopbackRelay implements PlaylistRelay {
 
   /// Of all answers until the next offer.
   Completer<void> _end = Completer();
+
+  /// What a player reads now.
+  final answers = <RelayAnswer>{};
+
+  /// Hears of each when it is over.
+  void Function(RelayAnswer answer)? onAnswered;
 
   /// By their names. A list goes on naming those that were dropped until there is another one.
   final _pieces = <String, _Piece>{};
@@ -93,7 +117,7 @@ class LoopbackRelay implements PlaylistRelay {
 
   @override
   Future<Uri> offer(Future<String> Function() list) =>
-      _offer((_) => {'.m3u8': (response, end) => _writeList(response, list, end)});
+      _offer((_) => {'.m3u8': (response, answer) => _writeList(response, list, answer)});
 
   @override
   Future<Uri> offerQualities(List<int> bitrates, Future<String?> Function(int bitrate) read) => _offer((name) {
@@ -104,9 +128,9 @@ class LoopbackRelay implements PlaylistRelay {
       for (final bitrate in bitrates) ...['#EXT-X-STREAM-INF:BANDWIDTH=$bitrate', '$name/$bitrate.m3u8'],
     ].join('\n');
     return {
-      '.m3u8': (response, end) => _writeList(response, () async => text, end),
+      '.m3u8': (response, answer) => _writeList(response, () async => text, answer),
       for (final bitrate in bitrates)
-        '/$bitrate.m3u8': (response, end) => _writeList(response, () => read(bitrate), end),
+        '/$bitrate.m3u8': (response, answer) => _writeList(response, () => read(bitrate), answer),
     };
   });
 
@@ -151,20 +175,28 @@ class LoopbackRelay implements PlaylistRelay {
   }
 
   Future<void> _answer(HttpRequest request) async {
-    final (response, end) = (request.response, _end);
-    final answer = end.isCompleted ? null : _offered[request.uri.path] ?? _pieces[request.uri.path]?.write;
-    await (answer ?? _refuse)(response, end);
-    await response.close();
+    final HttpRequest(:response, uri: Uri(:path)) = request;
+    final answer = RelayAnswer(path.endsWith('.m3u8') ? 'list' : 'piece', _end);
+    final write = answer._isOver ? null : _offered[path] ?? _pieces[path]?.write;
+    answers.add(answer);
+    try {
+      await (write ?? _refuse)(response, answer);
+      await response.close();
+    } finally {
+      answers.remove(answer);
+      onAnswered?.call(answer);
+    }
   }
 
   static Future<void> _refuse(HttpResponse response, _) async => response.statusCode = HttpStatus.notFound;
 
-  static Future<void> _writeList(HttpResponse response, Future<String?> Function() list, Completer<void> end) async {
-    final text = await Future.any([list(), end.future.then((_) => null)]);
+  static Future<void> _writeList(HttpResponse response, Future<String?> Function() list, RelayAnswer answer) async {
+    final text = await Future.any([list(), answer._end.future.then((_) => null)]);
     if (text == null) {
-      return _refuse(response, end);
+      return _refuse(response, answer);
     }
 
+    answer._bytes = text.length;
     response.headers.contentType = _type;
     response.headers.set(HttpHeaders.cacheControlHeader, 'no-store');
     response.write(text);
@@ -194,16 +226,19 @@ class _Piece implements PieceAhead {
   }
 
   /// One that broke off is fetched once more.
-  Future<void> write(HttpResponse response, Completer<void> end) async {
+  Future<void> write(HttpResponse response, RelayAnswer answer) async {
     final kept = _kept;
     final piece = kept == null || kept.isBroken ? _fetch() : (kept..hold());
     try {
-      final head = await Future.any([piece.head, end.future.then((_) => throw const PlayerException('Hung up'))]);
+      final head = await Future.any([
+        piece.head,
+        answer._end.future.then((_) => throw const PlayerException('Hung up')),
+      ]);
       response.headers.contentType = head.type;
       response.contentLength = head.length;
       // What has come goes on at once, however little it is.
       response.bufferOutput = false;
-      await response.addStream(piece.read(until: end));
+      await response.addStream(piece.readFor(answer));
     } on PlayerException {
       // Where the head has gone out already, whoever reads it sees that something is missing.
       if (piece.received == 0) {
@@ -285,15 +320,17 @@ class _Fetch {
     _news = Completer();
   }
 
-  Stream<List<int>> read({required Completer<void> until}) async* {
-    for (var next = 0; !until.isCompleted && (next < _parts.length || !_isOver);) {
+  Stream<List<int>> readFor(RelayAnswer answer) async* {
+    for (var next = 0; !answer._isOver && (next < _parts.length || !_isOver);) {
       if (next < _parts.length) {
-        yield _parts[next++];
+        final part = _parts[next++];
+        answer._bytes += part.length;
+        yield part;
       } else {
-        await Future.any([_news.future, until.future]);
+        await Future.any([_news.future, answer._end.future]);
       }
     }
-    if (!until.isCompleted) {
+    if (!answer._isOver) {
       await whole;
     }
   }

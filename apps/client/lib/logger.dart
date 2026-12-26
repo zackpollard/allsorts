@@ -19,10 +19,19 @@ class ClientLogger implements Logger {
 
   /// Mentions pictures that took so long that people saw it.
   void noteFrames(List<FrameTiming> frames) {
-    final slow = [...frames.map((frame) => frame.totalSpan).where((time) => time >= slowFrame)]..sort();
-    if (slow.isNotEmpty) {
-      debug('${slow.length} of ${frames.length} pictures were slow, up to ${slow.last.inMilliseconds} ms');
+    final slow = [...frames.where((frame) => frame.totalSpan >= slowFrame)]
+      ..sort((a, b) => a.totalSpan.compareTo(b.totalSpan));
+    if (slow.isEmpty) {
+      return;
     }
+
+    final FrameTiming(:totalSpan, :buildDuration, :rasterDuration) = slow.last;
+    final waited = totalSpan - buildDuration - rasterDuration;
+    debug(
+      '${slow.length} of ${frames.length} pictures were slow, up to ${totalSpan.inMilliseconds} ms '
+      '(waited ${waited.inMilliseconds}, built ${buildDuration.inMilliseconds}, '
+      'drawn ${rasterDuration.inMilliseconds})',
+    );
   }
 
   void _write(String line) {

@@ -1,10 +1,12 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:video_player_videohole/video_player_platform_interface.dart' show PlayerLine;
+import 'package:video_player_videohole/video_player_platform_interface.dart' show PlayerLine, VideoPlayerTizen;
 
+import '../../constants.dart';
 import '../platform.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
@@ -12,6 +14,7 @@ import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/video_hole.dart';
+import 'player_watch.dart';
 import 'tizen_capabilities.dart';
 import 'tizen_player.dart';
 import 'tv_apps.dart';
@@ -22,6 +25,7 @@ class TizenPlatform implements ClientPlatform {
     required this.deviceName,
     required this.software,
     required this.store,
+    required this.relay,
     required this.capabilities,
     required this.otherApps,
     required String directory,
@@ -39,7 +43,14 @@ class TizenPlatform implements ClientPlatform {
 
   /// [http] fetches the pictures.
   static Future<TizenPlatform> load(Logger logger, {required HttpClient http}) async {
-    PlayerLine.onSlowCall = (name, time) => logger.debug('The player took ${time.inMilliseconds} ms over $name');
+    final relay = LoopbackRelay();
+    final watch = PlayerWatch(
+      log: logger.debug,
+      relay: relay,
+      countEvents: () => VideoPlayerTizen.eventCount,
+      isThorough: devBridgeUrl.isNotEmpty,
+    );
+    PlayerLine.onCall = (name, time) => unawaited(watch.follow(name, time));
     final facts = await _device.describe();
     final directory = facts['dataDirectory'] as String?;
     if (directory == null) {
@@ -64,6 +75,7 @@ class TizenPlatform implements ClientPlatform {
       deviceName: 'Samsung TV $model'.trim(),
       software: software,
       store: store,
+      relay: relay,
       capabilities: tizenCapabilities(TvFacts.of(facts, decoders: decoders)),
       otherApps: TvApps(logger),
       directory: directory,
@@ -90,7 +102,7 @@ class TizenPlatform implements ClientPlatform {
   final TizenVideoPlayer player = TizenVideoPlayer();
 
   @override
-  final PlaylistRelay relay = LoopbackRelay();
+  final PlaylistRelay relay;
 
   @override
   DeviceUse get use => DeviceUse.shared;
