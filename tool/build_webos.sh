@@ -8,7 +8,8 @@
 # without it that TV says what it would answer to anybody.
 # WINDOW_SIZE=3840x2160 asks for a window of that size instead of 1920x1080, to see on a TV what that brings and costs.
 # WITH_FILES=<folder> puts the files in it beside the program.
-# WEBOS_NDK_VERSION=12.0.0 builds for webOS 27 and later, and what LG's store takes.
+# WEBOS_NDK_VERSION=12.0.0 builds for webOS 27 and later, and what LG's store takes. With 11.2.0 it is for the first TVs with
+# webOS 26, if what is made with 11.4.0 does not open there. Each needs tool/setup.sh webos with the same version.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 engine=$(sed -nE "s/^$webos_ndk_version engine ([^ ]*arm-release\.zip) .*/\1/p" "$root/tool/toolchain/webos.txt")
@@ -19,7 +20,11 @@ done
 copy=$root/.toolchain/webos
 copy_code "$copy"
 # This Flutter brings older packages along than the others do.
-cp "$root/apps/client/webos/pubspec.lock" "$copy/apps/client/"
+if [ "$webos_ndk_version" = 11.2.0 ]; then
+  "$root/tool/toolchain/webos_older_flutter.sh" "$copy/apps/client"
+else
+  cp "$root/apps/client/webos/pubspec.lock" "$copy/apps/client/"
+fi
 if [[ -n ${WITH_FILES:-} ]]; then
   find "$WITH_FILES" -maxdepth 1 -type f -exec cp {} "$copy/apps/client/webos/meta/" \;
 fi

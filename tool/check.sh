@@ -76,6 +76,17 @@ else
   skipped="${skipped:+$skipped
 SKIP }analysis with the Flutter of LG TVs, which is not in $FLUTTER_WEBOS_ROOT. tool/setup.sh webos fetches it."
 fi
+# The one for the first TVs with webOS 26 is too old for what the packages are tested with, and only builds the client.
+older_flutter=$OLDER_FLUTTER_WEBOS_ROOT/flutter/bin/flutter
+if [ -x "$older_flutter" ]; then
+  older_copy=$root/.toolchain/check-webos-older
+  copy_code "$older_copy" && "$root/tool/toolchain/webos_older_flutter.sh" "$older_copy/apps/client" &&
+    run analyze-webos-older bash -c "cd '$older_copy/apps/client' && '$older_flutter' pub get --offline --enforce-lockfile &&
+      '$OLDER_FLUTTER_WEBOS_ROOT/flutter/bin/cache/dart-sdk/bin/dart' analyze lib"
+else
+  skipped="${skipped:+$skipped
+SKIP }analysis with LG's older Flutter, which is not in $OLDER_FLUTTER_WEBOS_ROOT. WEBOS_NDK_VERSION=11.2.0 tool/setup.sh webos fetches it."
+fi
 run format "$dart" format --page-width 120 --output none --set-exit-if-changed "$root/packages" "$root/apps/client/lib" "$root/apps/client/test" "$root/tool/device"
 for package in packages/jellyfin_api packages/core packages/cast apps/client; do
   run "analyze-${package##*/}" "$dart" analyze "$root/$package"

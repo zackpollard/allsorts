@@ -27,11 +27,13 @@ if [ "$(git -C "$FLUTTER_WEBOS_ROOT" rev-parse HEAD)" != "$flutter_webos_commit"
   echo "$FLUTTER_WEBOS_ROOT is not commit $flutter_webos_commit. Remove it and run this again."
   exit 1
 fi
-# The kit would fetch the newest Flutter by itself, and then the one it wants.
+# The kit would fetch the newest Flutter by itself, and then the one it wants. Without its tag Flutter doesn't know its own
+# version, and then no package fits it.
 if [ ! -d "$FLUTTER_WEBOS_ROOT/flutter" ]; then
   git init --quiet "$FLUTTER_WEBOS_ROOT/flutter"
-  git -C "$FLUTTER_WEBOS_ROOT/flutter" fetch --quiet --depth 1 https://github.com/flutter/flutter.git "$flutter_webos_flutter_commit"
-  git -C "$FLUTTER_WEBOS_ROOT/flutter" checkout --quiet --detach FETCH_HEAD
+  git -C "$FLUTTER_WEBOS_ROOT/flutter" fetch --quiet --depth 1 https://github.com/flutter/flutter.git \
+    "refs/tags/$flutter_webos_version:refs/tags/$flutter_webos_version"
+  git -C "$FLUTTER_WEBOS_ROOT/flutter" checkout --quiet --detach "$flutter_webos_flutter_commit"
 fi
 "$FLUTTER_WEBOS_ROOT/flutter/bin/flutter" --version
 docker build -t "$webos_image" -f "$root/tool/toolchain/webos.Dockerfile" "$root/tool/toolchain"
