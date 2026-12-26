@@ -1,5 +1,7 @@
 package org.everyfin
 
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import java.io.IOException
 import org.junit.Assert.assertEquals
@@ -14,14 +16,28 @@ class PlayerRulesTest {
     private val plays = Part(isExpected = true, isThere = true, isPlaying = true)
     private val unknown = plays.copy(isPlaying = false)
 
-    private fun lossOf(picture: Part, sound: Part, isKnownToReceiver: Boolean = false) =
-        findLoss(picture, sound, isKnownToReceiver)
+    private fun lossOf(
+        picture: Part,
+        sound: Part,
+        isKnownToReceiver: Boolean = false,
+        isChipInDoubt: Boolean = false,
+    ) = findLoss(picture, sound, isKnownToReceiver, isChipInDoubt)
 
     @Test
     fun `a film without its sound or its picture is not playing`() {
         assertNull(lossOf(plays, plays))
         assertEquals(Loss("The sound cannot be decoded"), lossOf(plays, unknown))
         assertEquals(Loss("The picture cannot be decoded"), lossOf(unknown, plays))
+    }
+
+    @Test
+    fun `a picture that the chip failed at right after another video says nothing about the file`() {
+        fun isAboutFile(picture: Part, sound: Part = plays) = lossOf(picture, sound, isChipInDoubt = true)?.isAboutFile
+
+        assertEquals(false, isAboutFile(unknown))
+        assertEquals("there is none to fail at", true, isAboutFile(lost))
+        assertEquals("the sound has nothing to do with it", true, isAboutFile(plays, unknown))
+        assertEquals(true, lossOf(unknown, plays)?.isAboutFile)
     }
 
     @Test
@@ -80,6 +96,18 @@ class PlayerRulesTest {
         assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED))
         assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED))
         assertFalse(isDecoderLost(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+    }
+
+    @Test
+    fun `the picture is lost when its decoder fails, and not that of the sound, or the line`() {
+        val picture = Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H265).build()
+        val sound = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AAC).build()
+
+        assertTrue(isPictureLost(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, picture))
+        assertTrue(isPictureLost(PlaybackException.ERROR_CODE_DECODING_FAILED, picture))
+        assertFalse(isPictureLost(PlaybackException.ERROR_CODE_DECODING_FAILED, sound))
+        assertFalse(isPictureLost(PlaybackException.ERROR_CODE_DECODING_FAILED, null))
+        assertFalse(isPictureLost(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, picture))
     }
 
     @Test

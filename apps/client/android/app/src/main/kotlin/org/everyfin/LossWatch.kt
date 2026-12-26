@@ -4,7 +4,7 @@ package org.everyfin
 private const val COMEBACK_MS = 3_000L
 
 /** What is missing from a video. It [mayComeBack] when that is up to a receiver, and not to the file. */
-data class Loss(val reason: String, val mayComeBack: Boolean = false)
+data class Loss(val reason: String, val mayComeBack: Boolean = false, val isAboutFile: Boolean = true)
 
 /** Only [REFUSE] is about the file itself. */
 enum class Verdict { WHOLE, WAIT, FAIL, REFUSE }
@@ -22,7 +22,7 @@ class LossWatch {
     fun judge(now: Long, loss: Loss?, isBegun: Boolean, isScreenBusy: Boolean): Verdict {
         val verdict = when {
             loss == null -> Verdict.WHOLE
-            !isBegun && !loss.mayComeBack -> Verdict.REFUSE
+            !isBegun && !loss.mayComeBack -> if (loss.isAboutFile) Verdict.REFUSE else Verdict.FAIL
             now - (since ?: now) >= COMEBACK_MS -> Verdict.FAIL
             else -> Verdict.WAIT
         }

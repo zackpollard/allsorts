@@ -35,37 +35,57 @@ class BlindDecoders(private val kept: SharedPreferences) {
     }
 }
 
+/** One of the decoders of this device, asked for one video. It [claims] to play that in time when Android says so. */
+@OptIn(UnstableApi::class)
+class Asked(val decoder: MediaCodecInfo, claims: () -> Boolean) {
+    val claims by lazy(claims)
+}
+
 /**
  * When a decoder cannot be opened, Media3 goes on to the next at once. That is right for as long as it helps. But a program that
- * takes over from the chip has to keep up with the film, or somebody waits for a picture that never comes. And while the chip is
- * only busy and [mayWait] says that it is worth waiting for, none takes over at all.
+ * takes over from the chip has to keep up with the film, or somebody waits for a picture that never comes. And as long as
+ * [mayWait] says that the chip is worth another try, none takes over at all.
  */
 @OptIn(UnstableApi::class)
-class ChipFirst(private val mayWait: () -> Boolean) {
-    /** Why the chip does not do it, which is also what Media3 says in the end. */
-    private var failure: Exception? = null
+class ChipFirst(private val mayWait: (chip: Asked, fault: Exception) -> Boolean) {
+    /** The first of the chip to fail and why, which is also what Media3 says in the end. */
+    @Volatile
+    private var failed: Pair<Asked, Exception>? = null
 
-    fun <T> open(decoder: MediaCodecInfo, keepsUp: () -> Boolean, make: () -> T): T {
-        failure?.let {
+    @Volatile
+    private var last: Asked? = null
+
+    /** Whether a decoder has been asked and did not answer yet. Media3 stands still for that time. */
+    @Volatile
+    var isOpening = false
+        private set
+
+    /** Who is at fault when there is no picture: the one that does not answer, or else the first that failed. */
+    val failing get() = last.takeIf { isOpening } ?: failed?.first ?: last
+
+    fun <T> open(next: Asked, make: () -> T): T {
+        failed?.let { (chip, fault) ->
             // Asked first, because what is worth waiting for now has to be that a moment later as well.
-            if (!decoder.hardwareAccelerated && (isTaken(it) && mayWait() || !keepsUp())) {
-                throw it
+            if (!next.decoder.hardwareAccelerated && (mayWait(chip, fault) || !next.claims)) {
+                throw fault
             }
         }
 
+        last = next
+        isOpening = true
         try {
-            return make().also { failure = null }
+            return make().also { failed = null }
         } catch (error: Exception) {
-            noteFailure(decoder, error)
+            giveUp(error)
             throw error
+        } finally {
+            isOpening = false
         }
     }
 
-    /** Also one that Media3 knows nothing of, such as that no picture came. */
-    fun noteFailure(decoder: MediaCodecInfo, error: Exception) {
-        if (decoder.hardwareAccelerated) {
-            failure = failure ?: error
-        }
+    /** Also for what Media3 knows nothing of, such as that no picture came. */
+    fun giveUp(error: Exception) {
+        last?.takeIf { it.decoder.hardwareAccelerated }?.let { failed = failed ?: (it to error) }
     }
 }
 
@@ -76,6 +96,9 @@ class DecoderChoice(
     private val all: MediaCodecSelector = MediaCodecSelector.DEFAULT,
 ) : MediaCodecSelector {
     private val failed: MutableSet<Pair<String, String>> = ConcurrentHashMap.newKeySet()
+
+    /** Whether any decoder is left out because it failed with this video. */
+    val isReduced get() = failed.isNotEmpty()
 
     /** Returns false when it was left out already. */
     fun exclude(decoder: MediaCodecInfo) = failed.add(decoder.name to decoder.mimeType)

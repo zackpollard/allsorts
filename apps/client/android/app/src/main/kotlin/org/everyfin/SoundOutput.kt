@@ -75,10 +75,10 @@ class SoundOutput(private val sink: AudioSink) : ForwardingAudioSink(sink) {
 /** What turns a video into pictures and sound. */
 @OptIn(UnstableApi::class)
 class Renderers(
-    context: Context,
+    private val context: Context,
     decoders: MediaCodecSelector,
     private val frameRate: Double?,
-    mayWait: () -> Boolean,
+    mayWait: (chip: Asked, fault: Exception) -> Boolean,
 ) : DefaultRenderersFactory(context) {
     val sound = SoundOutput(DefaultAudioSink.Builder(context).build())
     private val chipFirst = ChipFirst(mayWait)
@@ -88,24 +88,31 @@ class Renderers(
     var pictureDecoder: MediaCodecInfo? = null
         private set
 
+    /** Who is at fault when there is no picture, also when it was never at work. */
+    val failing get() = chipFirst.failing
+    val isOpening get() = chipFirst.isOpening
+
     init {
         setMediaCodecSelector(decoders)
         setEnableDecoderFallback(true)
     }
 
     /** No picture came out of it, although it says that it is at work. */
-    fun giveUp(decoder: MediaCodecInfo) = chipFirst.noteFailure(decoder, IllegalStateException("No picture came out of $decoder"))
+    fun giveUp() = chipFirst.giveUp(IllegalStateException("No picture came out of ${failing?.decoder}"))
 
     override fun getCodecAdapterFactory() = MediaCodecAdapter.Factory { wanted ->
         val decoder = wanted.codecInfo
         val open = { super.getCodecAdapterFactory().createAdapter(wanted) }
         if (MimeTypes.isVideo(decoder.mimeType)) {
-            val keepsUp = { keepsUp(wanted.format, frameRate, decoder::findSpeed) }
-            chipFirst.open(decoder, keepsUp, open).also { pictureDecoder = decoder }
+            chipFirst.open(Asked(decoder) { plays(decoder, wanted.format) }, open).also { pictureDecoder = decoder }
         } else {
             open()
         }
     }
+
+    /** A program may try what it can, as long as it is fast enough. */
+    private fun plays(decoder: MediaCodecInfo, video: Format) = keepsUp(video, frameRate, decoder::findSpeed) &&
+        (!decoder.hardwareAccelerated || decoder.isFormatSupported(context, video))
 
     override fun buildAudioRenderers(
         context: Context,

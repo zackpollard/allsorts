@@ -1,7 +1,11 @@
 package org.everyfin
 
 import android.media.MediaCodec
+import androidx.annotation.OptIn
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.UnstableApi
 import java.io.IOException
 
 /** How much of the device, and of what Android allows one app, may be taken by video that waits to be decoded. */
@@ -46,10 +50,11 @@ val UNSEEN = Part(isExpected = false, isThere = false, isPlaying = false)
 
 /**
  * Media3 plays what it can and says nothing of the rest, such as a film without its sound. In some kinds of file it does not
- * even find sound that it would know in others. This says what is missing.
+ * even find sound that it would know in others. This says what is missing. With the [chip in doubt][isChipInDoubt] it has been left
+ * out because it failed right after another video.
  */
-fun findLoss(picture: Part, sound: Part, isKnownToReceiver: Boolean) = when {
-    picture.isThere && !picture.isPlaying -> Loss("The picture cannot be decoded")
+fun findLoss(picture: Part, sound: Part, isKnownToReceiver: Boolean, isChipInDoubt: Boolean) = when {
+    picture.isThere && !picture.isPlaying -> Loss("The picture cannot be decoded", isAboutFile = !isChipInDoubt)
     picture.isExpected && !picture.isThere -> Loss("There is no picture")
     sound.isThere && !sound.isPlaying -> Loss("The sound cannot be decoded", mayComeBack = isKnownToReceiver)
     sound.isExpected && !sound.isThere -> Loss("There is no sound")
@@ -67,6 +72,10 @@ fun isRefusal(errorCode: Int, causes: List<Throwable>, isRightAfter: Boolean) = 
 /** Whether a decoder gave up on a video that it had taken, and not because something else needed it more. */
 fun isDecoderLost(errorCode: Int, causes: List<Throwable>) =
     errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED && !isDecoderTaken(errorCode, causes)
+
+/** Whether it was what makes the pictures that failed, and neither what makes the sound nor the line. */
+@OptIn(UnstableApi::class)
+fun isPictureLost(errorCode: Int, format: Format?) = errorCode in DECODER_FAILURES && MimeTypes.isVideo(format?.sampleMimeType)
 
 /** Another app may have it, or the last film may not have let go of it yet. Android says so in any of these ways. */
 fun isTaken(fault: Throwable) =

@@ -22,6 +22,11 @@ class LossWatchTest {
     }
 
     @Test
+    fun `a chip that may have failed for another reason says nothing about the file`() {
+        assertEquals(listOf(Verdict.FAIL), watch(unknown.copy(isAboutFile = false)))
+    }
+
+    @Test
     fun `what a receiver takes may come back, and says nothing about the file when it does not`() {
         assertEquals(listOf(Verdict.WAIT, Verdict.WAIT, Verdict.WHOLE), watch(away, away, null))
         assertEquals(listOf(Verdict.WAIT, Verdict.WAIT, Verdict.WAIT, Verdict.FAIL), watch(away, away, away, away))

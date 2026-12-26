@@ -64,6 +64,8 @@ fun newDecoder(
     isChip: Boolean = true,
 ): MediaCodecInfo = MediaCodecInfo.newInstance(name, type, alias, null, isChip, !isChip, isChip, false, false)
 
+fun asked(decoder: MediaCodecInfo = newDecoder(), claims: Boolean = true) = Asked(decoder) { claims }
+
 /** Settings that are kept for as long as the test runs, as far as names are kept in them. */
 private fun newPreferences(): SharedPreferences {
     val kept = mutableMapOf<String?, Any?>()

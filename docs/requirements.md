@@ -1235,11 +1235,13 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - Films, channels, recordings and music play as on a Samsung TV: from where someone stopped, with jumps, other sound, other speeds, and back to live.
 - A film never plays without its picture or without its sound because the device cannot decode it. Then the server converts it.
 - When the device still holds on to the last film, what plays next waits for it, and is tried twice more within about 15 seconds. Only then the server helps.
+- When the decoder of the device fails in any other way before the first picture of a film that was opened right after another video, it is tried once more, with everything let go of before. Only then something else takes over. When it refused the film, that takes 1 to 4 seconds longer. When it showed nothing, it takes up to 10 seconds longer, at most 17 in all. A channel is not tried again, and neither is what the device does not claim to play.
+- The playback information says "picture on try 2" when it took more than one, and the log says why.
 - When the chip does not do it, a decoder without a chip takes over only for a video that Android says it keeps up with, never for a film in 4K on a TV. Otherwise the server helps at once. When that was right after another film, this one is tried as it is again the next time.
 - When the decoder of the device gives up on a film, it goes on at the same place. When that happens a second time, the server converts the rest of it, if it can, and the app says so. Only for this time, and never for a channel.
 - What plays next begins without the menus of the app ever standing still, also when the server does not answer.
 
-**Check:** `tool/test_android_player.sh <device>` passes. Play a film from the start and from the middle, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Go from one 4K episode to the next with "Next" five times: each plays as it is. That matters most on a TV with a chip from Realtek, and none has shown it yet. Open a film in 4K and HDR10 five seconds after leaving it: it plays, as it is or from the server, and the playback information never names a decoder without a chip. On a Fire TV with a chip from MediaTek, play `trailing-pps.mp4` of [androidx/media#3648](https://github.com/androidx/media/issues/3648) to its end.
+**Check:** `tool/test_android_player.sh <device>` passes. Play a film from the start and from the middle, and jump in both directions. Go from one channel to the next ten times, wind one back and return to live. Play a running recording from its beginning. Go from one 4K episode to the next with "Next" five times: each plays as it is. That matters most on a TV with a chip from Realtek, and none has shown it yet. Open a film in 4K and HDR10 five seconds after leaving it: it plays, as it is or from the server, and the playback information never names a decoder without a chip. In an emulator with Android 11 and `adb root`, end `media.codec` while a film opens right after another one: it plays with the same decoder, on try 2. Do that to the first film after a start: another decoder or the server takes over at once. On a Fire TV with a chip from MediaTek, play `trailing-pps.mp4` of [androidx/media#3648](https://github.com/androidx/media/issues/3648) to its end.
 
 ### ATV-6: what the device can play
 
@@ -1248,7 +1250,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - A receiver that is away for a moment, as when the screen changes its rate, changes nothing: the film begins with its own sound once it is back.
 - What the device decodes too slowly, and every kind of HDR that its screen does not show, is converted by the server.
 - A broadcast in halves (1080i, 576i) is shown in whole pictures, without combs at edges that move.
-- When a decoder shows no picture, another one or the server takes over within ten seconds. It does not happen again with the next film.
+- When a decoder shows no picture, another one or the server takes over within ten seconds, or 17 right after another video (ATV-5). It does not happen again with the next film.
 
 **Check:** compare "What this TV can play" with what its maker says. Play the test cards of HDR10, HDR10+, HLG and Dolby Vision 5, 7, 8.1, 8.4 and 10.1. Watch a channel in 1080i with something in it that moves sideways. With a receiver, play a film with Dolby and one with DTS, and see on the receiver what arrives. Switch it off in the middle, and on again.
 

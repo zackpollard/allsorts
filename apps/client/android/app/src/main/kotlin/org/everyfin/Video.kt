@@ -22,6 +22,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
@@ -142,10 +143,16 @@ class Video(
     /** The thread that decodes looks at this one too. */
     @Volatile
     private var preparing: Answer? = null
-    private val watch = PictureWatch(choosePatienceMs(wish.frameRate))
+    private val watch = PictureWatch { choosePatienceMs(wish.frameRate, isSecondTry) }
     private val losses = LossWatch()
     private val received = Received(SystemClock::elapsedRealtime)
-    private val decoderWait = DecoderWait(chip, SystemClock.elapsedRealtime())
+    private val decoderWait = DecoderWait(chip, SystemClock.elapsedRealtime(), wish.isGrowing)
+
+    /** How often it was tried to get a picture, each time with a player of its own. */
+    private var tries = 1
+
+    /** Whether the chip has just this one try left. */
+    private var isSecondTry = false
     private val look = object : Runnable {
         override fun run() {
             checkPicture()
@@ -161,6 +168,8 @@ class Video(
     private var startMs = 0L
     private val jumps = mutableListOf<Answer>()
     private var surface: Surface? = null
+
+    @Volatile
     private var hasShown = false
     private var isWanted = false
     private var isEndTold = false
@@ -177,9 +186,7 @@ class Video(
         }
 
     private fun newPlayer(): ExoPlayer {
-        renderers = Renderers(context, choice, wish.frameRate) {
-            preparing != null && decoderWait.mayWait(SystemClock.elapsedRealtime())
-        }
+        renderers = Renderers(context, choice, wish.frameRate, ::mayTryAgain)
         trackChoice = TrackChoice(context, qualities ?: AdaptiveTrackSelection.Factory())
         val memory = context.getSystemService(ActivityManager::class.java)
         val device = ActivityManager.MemoryInfo().also(memory::getMemoryInfo).totalMem
@@ -380,6 +387,7 @@ class Video(
         "isChip" to renderers.pictureDecoder?.hardwareAccelerated,
         "isDolbyVision" to (renderers.pictureDecoder?.isForDolbyVision == true),
         "dropped" to dropped + (counters?.droppedBufferCount ?: 0),
+        "tries" to tries,
         "colours" to when (player.videoFormat?.colorInfo?.colorTransfer) {
             C.COLOR_TRANSFER_ST2084 -> "pq"
             C.COLOR_TRANSFER_HLG -> "hlg"
@@ -397,11 +405,19 @@ class Video(
     }
 
     private fun release() {
-        // It would say so when the decoder does not go in time, and that is no failure of the video.
+        var hasLetGo = true
+        // It says so when the decoder does not go in time, and that is no failure of the video.
         player.removeListener(this)
         player.removeAnalyticsListener(this)
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                hasLetGo = false
+            }
+        })
         player.release()
-        chip.onReleased(renderers.pictureDecoder, SystemClock.elapsedRealtime())
+        // One that never even began to work can hang as well.
+        val decoder = if (hasLetGo) renderers.pictureDecoder else renderers.failing?.decoder
+        chip.onReleased(decoder, SystemClock.elapsedRealtime(), hasLetGo)
     }
 
     private fun takeWaiting() = (listOfNotNull(preparing) + jumps).also {
@@ -453,6 +469,7 @@ class Video(
         picture = if (isUnseen || isComingBack) UNSEEN else tracks.findPart(C.TRACK_TYPE_VIDEO, isExpected = wish.hasPicture),
         sound = tracks.findPart(C.TRACK_TYPE_AUDIO, isExpected = wish.hasSound),
         isKnownToReceiver = sounds.any { receiver.knows(it.getTrackFormat(0)) },
+        isChipInDoubt = choice.isReduced && decoderWait.isRightAfter,
     )
 
     private fun Tracks.findPart(type: @C.TrackType Int, isExpected: Boolean) =
@@ -464,28 +481,36 @@ class Video(
         val isAhead = player.totalBufferedDuration >= ENOUGH_FOR_PICTURE_MS || !player.isLoading
         val hasMore = (0 until player.rendererCount)
             .any { player.getRendererType(it) == C.TRACK_TYPE_VIDEO && !player.getRenderer(it).isEnded }
-        val isDue = surface != null && hasMore && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
+        // Media3 stands still while a decoder opens, and says nothing of what has come in since.
+        val isOpening = isBeforePicture && renderers.isOpening
+        val isDue = isOpening || surface != null && hasMore && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
             (player.isPlaying || (!hasShown && player.playbackState == Player.STATE_BUFFERING && isAhead))
         val pictures = counts.renderedOutputBufferCount + counts.skippedOutputBufferCount + counts.droppedBufferCount
         if (!watch.isStuck(SystemClock.elapsedRealtime(), pictures, isDue)) {
             return
         }
 
-        val failed = renderers.pictureDecoder
-        if (failed == null || !choice.exclude(failed)) {
-            return fail("No picture came out of ${failed ?: "the decoder"}", isRefusal = true)
+        val failed = renderers.pictureDecoder.takeUnless { isOpening }
+        val reason = failed?.let { "No picture came out of $it" } ?: "No answer from ${renderers.failing?.decoder ?: "the decoder"}"
+        if (mayTryOnce()) {
+            return tryAgain(reason)
         }
 
-        // A file that somebody has packed anew can be the reason itself.
-        if (!isList && pictures == 0 && counts.queuedInputBufferCount >= FED) {
+        if (failed == null || !choice.exclude(failed)) {
+            return fail(reason, isRefusal = !isOpening && !decoderWait.isRightAfter)
+        }
+
+        // A file that somebody has packed anew can be the reason itself, and so can the video before.
+        if (!isList && !decoderWait.isRightAfter && pictures == 0 && counts.queuedInputBufferCount >= FED) {
             blind.add(failed)
         }
 
         // Another decoder may do better, and without one Media3 says that the picture cannot be decoded.
-        renderers.giveUp(failed)
+        renderers.giveUp()
         val place = player.currentPosition
         watch.reset()
         hasShown = false
+        isSecondTry = false
         player.stop()
         player.seekTo(place)
         player.prepare()
@@ -495,6 +520,8 @@ class Video(
 
     override fun onRenderedFirstFrame() {
         hasShown = true
+        isSecondTry = false
+        renderers.pictureDecoder?.let(chip::onShown)
         onFirstPicture()
         settle()
     }
@@ -514,22 +541,58 @@ class Video(
     }
 
     override fun onPlayerError(error: PlaybackException) {
-        val isTaken = preparing != null && isDecoderTaken(error.errorCode, error.causes)
-        val wait = if (isTaken) decoderWait.findNext(SystemClock.elapsedRealtime()) else null
-        if (wait == null) {
-            return fail(
-                describe(error),
-                isRefusal(error.errorCode, error.causes, decoderWait.isRightAfter),
-                isDecoderLost(error.errorCode, error.causes),
-            )
+        val reason = describe(error)
+        if (isDecoderTaken(error.errorCode, error.causes)) {
+            val wait = if (preparing != null) decoderWait.findNext(SystemClock.elapsedRealtime()) else null
+            if (wait != null) {
+                return tryAgain(reason, wait)
+            }
+        } else if (isPictureLost(error.errorCode, (error as? ExoPlaybackException)?.rendererFormat) && mayTryOnce()) {
+            return tryAgain(reason)
         }
 
-        // Where this was reported, a player that had failed once never played again.
+        fail(
+            reason,
+            isRefusal(error.errorCode, error.causes, decoderWait.isRightAfter),
+            isDecoderLost(error.errorCode, error.causes),
+        )
+    }
+
+    private val isBeforePicture get() = preparing != null && !hasShown
+
+    /** Whether there will be another try after this. The thread that decodes asks before it lets a program take over. */
+    private fun mayTryAgain(failing: Asked, fault: Exception) = if (isTaken(fault)) {
+        preparing != null && decoderWait.mayWait(SystemClock.elapsedRealtime())
+    } else {
+        isBeforePicture && decoderWait.mayTryOnce(failing)
+    }
+
+    /** The chip has failed, and not because it is taken. Says whether it is tried once more, and notes it in any case. */
+    private fun mayTryOnce(): Boolean {
+        val failing = renderers.failing ?: return false
+        if (isBeforePicture) {
+            return decoderWait.tryOnce(failing)
+        }
+
+        chip.onFailed(failing.decoder)
+        return false
+    }
+
+    /**
+     * With a new player, because where this was reported one that had failed once never played again. Without a time to [wait]
+     * this is the only other try, and begins as soon as the chip has had a rest.
+     */
+    private fun tryAgain(reason: String, wait: Long? = null) {
         release()
         player = newPlayer()
         player.setVideoSurface(surface)
         player.setMediaSource(newSource(), startMs)
-        clock.postDelayed({ player.prepare() }, wait)
+        watch.reset()
+        tries++
+        isSecondTry = wait == null
+        val rest = wait ?: chip.findRest(SystemClock.elapsedRealtime())
+        tell("again", mapOf("reason" to reason, "wait" to rest))
+        clock.postDelayed({ player.prepare() }, rest)
     }
 
     /** What Media3 says of its own accord comes only with every fiftieth. */
