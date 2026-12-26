@@ -71,6 +71,9 @@ class Downloads {
 
   /// Everything that is in the folder and whole.
   final _present = <String, int>{};
+
+  /// What is on a card that is not in the device, see [DownloadFolder.away].
+  final _away = <String>{};
   final _reports = <String, FetchReport>{};
 
   /// How much there was of each file that comes right now, over the last [fetchPaceSpan].
@@ -104,6 +107,7 @@ class Downloads {
     final present = await _folder.list();
     final wishes = await _readWishes(present);
     _present.addAll(present);
+    _away.addAll(_folder.away);
     _wishes.addAll(wishes);
     _isOpen = true;
     _fetcher.reports.listen(_onReport);
@@ -144,6 +148,11 @@ class Downloads {
 
   FetchReport reportOf(String name) => switch (_present[name]) {
     final int size => FetchReport(name: name, phase: FetchPhase.done, received: size, total: size),
+    null when _away.contains(name) => FetchReport(
+      name: name,
+      phase: FetchPhase.waiting,
+      problem: FetchProblem.placeGone,
+    ),
     null => _reports[name] ?? FetchReport(name: name, phase: FetchPhase.waiting),
   };
 
@@ -206,12 +215,15 @@ class Downloads {
   });
 
   /// Looks again at what there is, after a card was put into the device or taken out. What was on that comes back with it,
-  /// or is fetched once more if files go elsewhere by now.
+  /// and nobody fetches it meanwhile, wherever files go by now.
   Future<void> recount() => _add(() async {
     final present = await _folder.list();
     _present
       ..clear()
       ..addAll(present);
+    _away
+      ..clear()
+      ..addAll(_folder.away);
     _reports.removeWhere((name, report) => report.phase == FetchPhase.done && !present.containsKey(name));
     await _settle();
     await _fetcher.retry();
@@ -235,7 +247,10 @@ class Downloads {
     revision.value++;
     // What is not wanted any more makes room for the rest.
     await _deleteAll(unnamed);
-    await _fetcher.want([...orders.entries.where((entry) => !isHere(entry.key)).map((entry) => entry.value).nonNulls]);
+    bool isMissing(String name) => !isHere(name) && !_away.contains(name);
+    await _fetcher.want([
+      ...orders.entries.where((entry) => isMissing(entry.key)).map((entry) => entry.value).nonNulls,
+    ]);
     // Some may have become whole before they were stopped.
     await _deleteAll(_forgetOthers(named));
     // How much there is of those whose turn comes later nobody would hear otherwise.
@@ -246,8 +261,12 @@ class Downloads {
   /// Which files are here that are not [named]. From then on they are not. Those that are not whole are the business of
   /// who fetches them.
   List<String> _forgetOthers(Set<String> named) {
-    final others = _present.keys.where((name) => !named.contains(name) && !name.endsWith(unfinishedEnding)).toList();
+    final others = [
+      ..._present.keys.where((name) => !named.contains(name) && !name.endsWith(unfinishedEnding)),
+      ..._away.difference(named),
+    ];
     others.forEach(_present.remove);
+    _away.removeAll(others);
     _reports.removeWhere((name, _) => !named.contains(name));
     _pace.removeWhere((name, _) => !named.contains(name));
     return others;

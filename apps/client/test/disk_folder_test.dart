@@ -18,15 +18,17 @@ void main() {
   TitlePlace placeAt(String name, {bool isCard = false}) =>
       TitlePlace(id: isCard ? name : '', path: '${disk.path}/$name/titles', free: 1, total: 2, isCard: isCard);
 
+  DiskFolder newFolder() => DiskFolder(
+    findPlaces: () async => places,
+    findChosen: () => chosen,
+    measure: (place) async => place.isCard ? 11 : 22,
+  );
+
   setUp(() async {
     disk = await Directory.systemTemp.createTemp('titles');
     places = [placeAt('own')];
     chosen = '';
-    sut = DiskFolder(
-      findPlaces: () async => places,
-      findChosen: () => chosen,
-      measure: (place) async => place.isCard ? 11 : 22,
-    );
+    sut = newFolder();
     await sut.list();
   });
   tearDown(() => disk.delete(recursive: true));
@@ -165,6 +167,68 @@ void main() {
       await Directory('${disk.path}/pocket').rename('${disk.path}/card');
       await putCardIn();
       expect(await sut.list(), {'before': 3, 'film': 3});
+    });
+
+    group('that is not there', () {
+      setUp(() async {
+        await sut.append('film.part', bytes('abc'));
+        await sut.rename('film.part', 'film');
+        await sut.append('half.part', bytes('x'));
+        await Directory('${disk.path}/card').rename('${disk.path}/pocket');
+        places = [placeAt('own')];
+        chosen = '';
+      });
+
+      Future<void> putBack() async {
+        await Directory('${disk.path}/pocket').rename('${disk.path}/card');
+        await putCardIn();
+      }
+
+      for (final (name, isAnew) in [('', false), (', also after a restart', true)]) {
+        test('is known to have what is whole on it$name', () async {
+          final folder = isAnew ? newFolder() : sut;
+          expect(await folder.list(), {'before': 3});
+          expect(folder.away, {'film'});
+
+          await putBack();
+          expect(await folder.list(), {'before': 3, 'film': 3, 'half.part': 1});
+          expect(folder.away, isEmpty);
+        });
+      }
+
+      test('is not waited for with what somebody has thrown away', () async {
+        await sut.list();
+        await sut.delete('film');
+        await sut.list();
+        expect(sut.away, isEmpty);
+        final later = newFolder();
+        await later.list();
+        expect(later.away, isEmpty);
+      });
+
+      test('has nothing twice once it is back', () async {
+        await sut.append('film', bytes('new'));
+        await putBack();
+        expect(await sut.list(), {'before': 3, 'film': 3, 'half.part': 1});
+        expect(await sut.read('film', 0, 3), bytes('new'));
+        expect((isAt('own/titles/film'), isAt('card/titles/film')), (true, false));
+      });
+    });
+
+    test('that goes at the very end of a file leaves no empty one in its place', () async {
+      await sut.append('film.part', bytes('abc'));
+      await Directory('${disk.path}/card').rename('${disk.path}/pocket');
+      await expectLater(sut.rename('film.part', 'film'), throwsA(isA<PlaceGone>()));
+      places = [placeAt('own')];
+      expect(await sut.list(), {'before': 3});
+    });
+
+    test('that was wiped has nothing to wait for', () async {
+      await sut.append('film', bytes('abc'));
+      await sut.list();
+      await Directory('${disk.path}/card/titles').delete(recursive: true);
+      expect(await sut.list(), {'before': 3});
+      expect(sut.away, isEmpty);
     });
   });
 

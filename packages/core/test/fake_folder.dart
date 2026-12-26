@@ -18,6 +18,9 @@ class MemoryFolder implements DownloadFolder {
   final elsewhere = <String>{};
   Exception? failure;
 
+  @override
+  final away = <String>{};
+
   /// Whether files go to a card that is not there.
   bool isGone = false;
   bool failReads = false;
@@ -132,6 +135,7 @@ class MemoryFolder implements DownloadFolder {
     await hold?.call('delete');
     files.remove(name);
     elsewhere.remove(name);
+    away.remove(name);
   }
 
   @override
@@ -149,6 +153,9 @@ class FolderLease implements DownloadFolder {
 
   @override
   Future<Map<String, int>> list() => _do(_folder.list);
+
+  @override
+  Set<String> get away => _folder.away;
 
   @override
   Future<int?> getSize(String name) => _do(() => _folder.getSize(name));

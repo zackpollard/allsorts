@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -575,6 +576,46 @@ void main() {
     await ctx.run(ctx.downloads.recount);
     expect(ctx.of().titles.single.id, 'film');
     expect(home.source.asked.where((question) => question.contains('Download')), hasLength(1));
+  });
+
+  group('a card that is taken out while files go to the device', () {
+    const film = 'srv-film.mkv';
+    late Uint8List file;
+    Iterable<String> questions() => home.source.asked.where((question) => question.contains('Download'));
+    setUp(() async {
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      file = ctx.folder.files.remove(film)!;
+      ctx.folder.away.add(film);
+      await ctx.run(ctx.downloads.recount);
+    });
+
+    test('has what is on it waited for, and not fetched once more', () async {
+      for (final again in [false, true]) {
+        if (again) {
+          await ctx.restart();
+        }
+        await ctx.time.pass(const Duration(hours: 5));
+        expect(ctx.of().titles, isEmpty);
+        final sum = ctx.of().sumUp(wishOf('film'));
+        expect((sum.phase, sum.problem), (FetchPhase.waiting, FetchProblem.placeGone));
+      }
+
+      ctx.folder
+        ..away.clear()
+        ..files[film] = file;
+      await ctx.run(ctx.downloads.recount);
+      expect(ctx.of().titles.single.id, 'film');
+      expect(questions(), hasLength(1));
+    });
+
+    test('is not waited for by somebody who takes the title along anew', () async {
+      await ctx.run(() => ctx.of().remove(wishOf('film')));
+      expect(ctx.folder.away, isEmpty);
+      await ctx.take('film');
+      expect(ctx.of().titles.single.id, 'film');
+      expect(questions(), hasLength(2));
+    });
   });
 
   test('what is here stands together by what it belongs to, the last one first', () async {

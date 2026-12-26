@@ -21,6 +21,9 @@ class IoFolder implements DownloadFolder {
   };
 
   @override
+  final away = const {};
+
+  @override
   Future<int?> getSize(String name) async => switch (await _file(name).stat()) {
     FileStat(type: FileSystemEntityType.file, :final size) => size,
     _ => null,

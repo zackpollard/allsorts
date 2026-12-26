@@ -178,6 +178,9 @@ abstract interface class DownloadFolder {
   /// Everything in it, by name, with how many bytes each has. Files come and go meanwhile, which is no reason to fail.
   Future<Map<String, int>> list();
 
+  /// What was not there at the last [list], because it is on a card that is not in the device. It comes back with that.
+  Set<String> get away;
+
   /// How many bytes one file has, or null when there is none.
   Future<int?> getSize(String name);
 
@@ -206,7 +209,7 @@ abstract interface class DownloadFolder {
   /// Replaces what has the new name.
   Future<void> rename(String name, String to);
 
-  /// Nothing happens when there is no such file.
+  /// Nothing happens when there is no such file. One that is [away] is not waited for any longer.
   Future<void> delete(String name);
 
   /// For players and whatever else opens files by itself.

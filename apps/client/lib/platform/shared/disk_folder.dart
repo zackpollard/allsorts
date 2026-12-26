@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:core/core.dart';
 
 import '../platform.dart';
+import 'card_notes.dart';
 
 /// Keeps what people take along on the disk: in the device itself, or on a card where someone wants that. What is written
 /// as a whole always stays in the device, so a card that goes takes only files along, and nobody forgets what was on it.
@@ -26,6 +27,12 @@ class DiskFolder implements DownloadFolder {
 
   /// As they were when somebody last looked.
   List<TitlePlace> _places = const [];
+  CardNotes? _cards;
+
+  Set<String> _away = const {};
+
+  @override
+  Set<String> get away => _away;
 
   static File _in(TitlePlace place, String name) => File('${place.path}/$name');
 
@@ -43,10 +50,23 @@ class DiskFolder implements DownloadFolder {
   Future<Map<String, int>> list() async {
     final places = await _findPlaces();
     await Directory(places.first.path).create(recursive: true);
+    final cards = (_cards ??= CardNotes(_in(places.first, CardNotes.fileName)))..read();
     final files = <String, int>{};
+    final homes = <String, TitlePlace>{};
     for (final place in places.reversed) {
       try {
-        files.addAll(await _listIn(Directory(place.path)));
+        final found = await _listIn(Directory(place.path));
+        if (place.isCard) {
+          cards.set(place.id, found.keys.where((name) => !name.endsWith(unfinishedEnding)));
+        }
+        for (final MapEntry(key: name, value: size) in found.entries) {
+          if (homes[name] case final TitlePlace other) {
+            // Someone has taken it along anew while the card was away. Only one of them would ever be found.
+            await _deleteIn(other, name);
+          }
+          homes[name] = place;
+          files[name] = size;
+        }
       } on FileSystemException {
         if (place == places.first) {
           rethrow;
@@ -55,7 +75,9 @@ class DiskFolder implements DownloadFolder {
       }
     }
     _places = places;
-    return files;
+    _away = cards.listOthers({for (final place in places) place.id}).difference(files.keys.toSet());
+    await _guard(() async => cards.save());
+    return files..remove(CardNotes.fileName);
   }
 
   static Future<Map<String, int>> _listIn(Directory folder) async => {
@@ -117,13 +139,14 @@ class DiskFolder implements DownloadFolder {
       await Directory(to.path).create(recursive: true);
       try {
         await _in(from, name).copy(fresh.path);
-        await fresh.rename(_in(to, name).path);
       } on FileSystemException {
         await fresh.delete().then<void>((_) {}, onError: (_) {});
         rethrow;
       }
+      // Whoever looks at the same time finds one of them, and never both, or it would throw one away.
+      fresh.renameSync(_in(to, name).path);
+      _in(from, name).deleteSync();
     }, place: to);
-    await _in(from, name).delete();
     return true;
   }
 
@@ -147,37 +170,45 @@ class DiskFolder implements DownloadFolder {
   }
 
   @override
-  Future<void> cut(String name, int size) => _open(name, (file) => file.truncate(size));
+  Future<void> cut(String name, int size) => _open(_find(name), (file) => file.truncate(size));
 
   /// All of it is on the disk before it gets the name of a whole file, or a phone that runs out of power would have one
   /// with holes.
   @override
   Future<void> rename(String name, String to) async {
-    await _open(name, (file) => file.flush());
-    final file = _find(name);
-    await file.rename('${file.parent.path}/$to');
+    final place = _findPlace(name) ?? (throw const PlaceGone());
+    await _open(_in(place, name), (file) => file.flush());
+    await _in(place, name).rename(_in(place, to).path);
+    if (place.isCard) {
+      await _guard(() async => _cards!.add(place.id, to));
+    }
   }
 
-  Future<void> _open(String name, Future<void> Function(RandomAccessFile file) use) async {
-    final file = await _find(name).open(mode: FileMode.append);
+  static Future<void> _open(File file, Future<void> Function(RandomAccessFile file) use) async {
+    final open = await file.open(mode: FileMode.append);
     try {
-      await use(file);
+      await use(open);
     } finally {
-      await file.close();
+      await open.close();
     }
   }
 
   @override
   Future<void> delete(String name) async {
     for (final place in _places) {
-      try {
-        await _in(place, name).delete();
-      } on FileSystemException catch (error) {
-        if (error is! PathNotFoundException && !place.isCard) {
-          rethrow;
-        }
-        // It was in another place, or nowhere, or it goes with the card.
+      await _deleteIn(place, name);
+    }
+    _cards?.forget(name);
+  }
+
+  static Future<void> _deleteIn(TitlePlace place, String name) async {
+    try {
+      await _in(place, name).delete();
+    } on FileSystemException catch (error) {
+      if (error is! PathNotFoundException && !place.isCard) {
+        rethrow;
       }
+      // It was in another place, or nowhere, or it goes with the card.
     }
   }
 
