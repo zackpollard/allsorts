@@ -36,6 +36,17 @@ class ChipFirstTest {
     }
 
     @Test
+    fun `a chip that was refused just in time is waited for, also when no program is fast enough`() {
+        val decoderWait = DecoderWait(Chip().apply { onReleased(chip, 0) }, openedAt = 0)
+        val sut = ChipFirst { decoderWait.mayWait(8_000) }
+        assertThrows(IOException::class.java) { sut.open(chip, { true }) { throw taken } }
+
+        assertThrows(IOException::class.java) { sut.open(program, keepsUp = { false }) { "far too slow" } }
+
+        assertEquals("the player says so a moment later", 4_000L, decoderWait.findNext(8_001))
+    }
+
+    @Test
     fun `where the chip does not know the film at all, a program tries what it can`() {
         assertEquals("far too slow", openTooSlow())
 

@@ -47,7 +47,8 @@ class ChipFirst(private val mayWait: () -> Boolean) {
 
     fun <T> open(decoder: MediaCodecInfo, keepsUp: () -> Boolean, make: () -> T): T {
         failure?.let {
-            if (!decoder.hardwareAccelerated && (!keepsUp() || isTaken(it) && mayWait())) {
+            // Asked first, because what is worth waiting for now has to be that a moment later as well.
+            if (!decoder.hardwareAccelerated && (isTaken(it) && mayWait() || !keepsUp())) {
                 throw it
             }
         }
