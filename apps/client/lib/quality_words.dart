@@ -6,6 +6,14 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'format.dart';
 import 'i18n.dart';
 
+/// `Custom: AV1 · 1080p · 4 Mbps`, or what it is called where nobody has put it together.
+String describeQuality(Quality quality) => switch (quality) {
+  Quality(:final CustomQuality custom) => t('quality_custom_is', {'parts': describeCustom(custom)}),
+  Quality(isAutomatic: true) => t('quality_automatic'),
+  Quality(:final int most) => t('quality_up_to', {'rate': formatBitrate(most)}),
+  _ => t('best_quality'),
+};
+
 /// `4K`, or `1080p`.
 String formatLines(int lines) => lines == lineSteps.first ? '4K' : '${lines}p';
 
@@ -55,3 +63,47 @@ String describeGap(QualityGap gap, {required Quality chosen, required MediaSourc
     QualityGap.fileHasFewerBits => t('gap_fewer_bits', {'rate': formatBitrate(ownBitrate ?? 0)}),
   };
 }
+
+/// What so many bits a second take in an hour, `1.8 GB an hour`, for whoever does not think in those.
+String describeHour(int bitrate) => t('data_an_hour', {'size': formatSize(bitrate * Duration.secondsPerHour ~/ 8)});
+
+/// What a file has less of than somebody allows. Nobody needs to hear that of one that comes as it is.
+const _ofFile = {QualityGap.fileIsSmaller, QualityGap.fileHasFewerBits};
+
+/// What comes of the [chosen] quality for [file], one sentence each: first what it will be, and then why that is something
+/// else.
+List<String> describeForecast(
+  QualityForecast forecast, {
+  required Quality chosen,
+  required MediaSourceInfo file,
+  required bool isAdministrator,
+}) {
+  final QualityForecast(:facts, :delivery, :gaps, :isAsItIs) = forecast;
+  final isRefused = gaps.contains(QualityGap.notAllowed) || gaps.contains(QualityGap.impossible);
+  final words = facts == null ? null : {'facts': _describeForeseen(forecast, facts)};
+  return [
+    if (file.isInfiniteStream ?? false)
+      t('forecast_channel')
+    else if (words != null)
+      switch (delivery) {
+        Delivery.original => t(isRefused ? 'forecast_file' : 'forecast_already', words),
+        Delivery.repackaged => t('forecast_picture_kept', words),
+        Delivery.converted => t('forecast_made', words),
+      },
+    for (final gap in QualityGap.values)
+      if (gaps.contains(gap) && !(isAsItIs && _ofFile.contains(gap)))
+        describeGap(gap, chosen: chosen, file: file, facts: facts),
+    if (gaps.contains(QualityGap.codecSwitchedOff) && isAdministrator) t('gap_codec_where'),
+    if (delivery == Delivery.converted && file.videoStream?.videoRange == VideoRange.hdr) t('forecast_no_hdr'),
+  ];
+}
+
+/// The numbers are guesses, unless they are those of the file. Each of them stays in one line with its unit.
+String _describeForeseen(QualityForecast forecast, StreamFacts facts) => [
+  describeFacts(facts.withBitrate(null)),
+  for (final number in [
+    if (facts.bitrate case final int bitrate) formatBitrate(bitrate),
+    if (forecast.size case final int size) formatSize(size),
+  ])
+    (forecast.isAsItIs ? number : t('download_about', {'size': number})).replaceAll(' ', '\u00a0'),
+].where((part) => part.isNotEmpty).join(' · ');

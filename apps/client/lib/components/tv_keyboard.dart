@@ -35,6 +35,7 @@ class TvKeyboard extends StatefulWidget {
     this.focusNode,
     this.shortcuts = const [],
     this.layout = KeyboardLayout.full,
+    this.hasPoint = false,
     this.onLeave,
   });
 
@@ -51,6 +52,9 @@ class TvKeyboard extends StatefulWidget {
   final List<String> shortcuts;
 
   final KeyboardLayout layout;
+
+  /// Whether the digits have a point beside them, for numbers that can have one.
+  final bool hasPoint;
 
   /// Called when going on past the edge. Returns whether focus moved.
   final bool Function()? onLeave;
@@ -94,9 +98,10 @@ class _TvKeyboardState extends State<TvKeyboard> {
           _Key(t('shift'), action: _KeyAction.shift, width: 2),
           _Key(_isSymbols ? 'abc' : '#+=', action: _KeyAction.symbols, width: 2),
         ],
-        if (widget.layout == KeyboardLayout.digits)
-          const _Key('0')
-        else
+        if (widget.layout == KeyboardLayout.digits) ...[
+          if (widget.hasPoint) const _Key('.'),
+          const _Key('0'),
+        ] else
           _Key(t('space'), action: _KeyAction.space, width: 2),
         _Key(t('delete'), action: _KeyAction.erase, width: 2),
         if (widget.onDone != null) _Key(t('done'), action: _KeyAction.done, width: 2),

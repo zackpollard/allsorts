@@ -245,10 +245,3 @@ Future<Quality?> chooseQuality(BuildContext context, Quality current, {int? file
   );
   return choice?.value;
 }
-
-String describeQuality(Quality quality) => switch (quality.most) {
-  _ when quality.custom != null => describeCustom(quality.custom!),
-  _ when quality.isAutomatic => t('quality_automatic'),
-  final int most => t('quality_up_to', {'rate': formatBitrate(most)}),
-  null => t('best_quality'),
-};

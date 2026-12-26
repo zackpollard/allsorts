@@ -41,6 +41,9 @@ const spinnerDelay = Duration(milliseconds: 400);
 /// How long after the last press something counts as chosen rather than passed over.
 const restDelay = Duration(milliseconds: 250);
 
+/// How long after the last change to a quality the server is asked what it makes of that.
+const forecastPause = Duration(milliseconds: 400);
+
 /// How long someone rests on a name that is too long before it runs past.
 const runDelay = Duration(seconds: 1);
 

@@ -11,6 +11,7 @@ import '../../components/setting_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
+import '../../quality_words.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../music/queue_panel.dart';

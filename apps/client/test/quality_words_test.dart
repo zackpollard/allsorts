@@ -1,6 +1,5 @@
 import 'package:client/i18n.dart';
 import 'package:client/quality_words.dart';
-import 'package:client/screens/settings/playback_settings.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -24,9 +23,9 @@ void main() {
   }
 
   for (final (quality, words) in const [
-    (Quality.custom(CustomQuality(codec: 'av1', lines: 1080, most: 3000000)), 'AV1 · 1080p · 3 Mbps'),
-    (Quality.custom(CustomQuality(lines: 720)), '720p'),
-    (Quality.custom(CustomQuality(most: 1500000)), '1.5 Mbps'),
+    (Quality.custom(CustomQuality(codec: 'av1', lines: 1080, most: 3000000)), 'Custom: AV1 · 1080p · 3 Mbps'),
+    (Quality.custom(CustomQuality(lines: 720)), 'Custom: 720p'),
+    (Quality.custom(CustomQuality(most: 1500000)), 'Custom: 1.5 Mbps'),
     (Quality.upTo(1500000), 'Up to 1.5 Mbps'),
     (Quality.automatic, 'As fast as the connection allows'),
   ]) {
@@ -61,4 +60,97 @@ void main() {
       });
     }
   });
+
+  group('what comes', () {
+    const chosen = Quality.custom(CustomQuality(codec: 'av1', lines: 1080, most: 3000000));
+    const made = StreamFacts(codec: 'av1', width: 1920, height: 804, bitrate: 2900000);
+    const other = StreamFacts(codec: 'h264', width: 1920, height: 804);
+
+    List<String> describe(
+      QualityForecast forecast, {
+      bool isHdr = false,
+      bool isChannel = false,
+      bool isAdministrator = false,
+    }) => [
+      for (final sentence in describeForecast(
+        forecast,
+        chosen: chosen,
+        file: MediaSourceInfo({
+          'IsInfiniteStream': isChannel,
+          'MediaStreams': [
+            {'Type': 'Video', 'VideoRange': isHdr ? 'HDR' : 'SDR'},
+          ],
+        }),
+        isAdministrator: isAdministrator,
+      ))
+        sentence.replaceAll('\u00a0', ' '),
+    ];
+
+    for (final (name, forecast, sentences) in const [
+      (
+        'is said with everything that is known',
+        QualityForecast(delivery: Delivery.converted, facts: made, size: 2100000000),
+        ['Your server will make: AV1 · 1080p · about 2.9 Mbps · about 2.1 GB'],
+      ),
+      (
+        'is the file that is like it already, and nobody hears how little it has',
+        QualityForecast(
+          delivery: Delivery.original,
+          facts: made,
+          size: 2100000000,
+          gaps: {QualityGap.fileIsSmaller, QualityGap.fileHasFewerBits},
+        ),
+        ['The file is like this already, so it comes as it is: AV1 · 1080p · 2.9 Mbps · 2.1 GB'],
+      ),
+      (
+        'is the same picture in another file',
+        QualityForecast(delivery: Delivery.repackaged, facts: made),
+        ['The picture stays as it is: AV1 · 1080p · about 2.9 Mbps'],
+      ),
+      (
+        'is the file for whom nothing is converted',
+        QualityForecast(delivery: Delivery.original, facts: other, gaps: {QualityGap.notAllowed}),
+        [
+          'You get: H.264 · 1080p',
+          "Your server doesn't convert for you, so it comes as it is. An administrator can change that.",
+        ],
+      ),
+      (
+        'is another format where that is switched off',
+        QualityForecast(delivery: Delivery.converted, facts: other, gaps: {QualityGap.codecSwitchedOff}),
+        ['Your server will make: H.264 · 1080p', 'AV1 is switched off on your server, so it sends H.264.'],
+      ),
+    ]) {
+      test(name, () => expect(describe(forecast), sentences));
+    }
+
+    test('is for an administrator to change', () {
+      const forecast = QualityForecast(delivery: Delivery.converted, facts: other, gaps: {QualityGap.codecSwitchedOff});
+      expect(
+        describe(forecast, isAdministrator: true).last,
+        'You can switch it on in the Dashboard, under Playback, Transcoding.',
+      );
+    });
+
+    test('has no HDR once it is converted', () {
+      const kept = QualityForecast(delivery: Delivery.repackaged, facts: made);
+      const forecast = QualityForecast(delivery: Delivery.converted, facts: made);
+      expect(describe(forecast, isHdr: true).last, 'HDR is lost.');
+      expect(describe(kept, isHdr: true), hasLength(1));
+    });
+
+    test('shows of a channel only once it plays', () {
+      const forecast = QualityForecast(
+        delivery: Delivery.converted,
+        facts: StreamFacts(),
+        gaps: {QualityGap.codecNotInChannels},
+      );
+      expect(describe(forecast, isChannel: true), [
+        'What becomes of a channel only shows once it plays.',
+        "Channels don't come in AV1, so your server picks another format.",
+      ]);
+    });
+  });
+
+  test('a bitrate is said in what an hour takes', () => expect(describeHour(4000000), '1.8 GB an hour'));
 }
