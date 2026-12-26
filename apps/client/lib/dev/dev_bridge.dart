@@ -411,12 +411,14 @@ class DevBridge {
   }
 
   Future<void> _screenshot(String name) async {
-    final boundary = rootBoundary.currentContext?.findRenderObject();
+    final context = rootBoundary.currentContext;
+    final boundary = context?.findRenderObject();
     if (boundary is! RenderRepaintBoundary) {
       return;
     }
 
-    final image = await boundary.toImage(pixelRatio: 1.6);
+    // Sharper than the screen it would only take longer. A TV of LG has fewer pixels for each point than others.
+    final image = await boundary.toImage(pixelRatio: min(1.6, View.of(context!).devicePixelRatio));
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     await _post('/screenshot/$name', 'image/png', png!.buffer.asUint8List());
