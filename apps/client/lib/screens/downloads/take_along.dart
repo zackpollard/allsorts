@@ -435,6 +435,7 @@ class _OfferSheetState extends State<_OfferSheet> {
   List<String> _listNotes(DownloadOffer offer) {
     final (missing, all) = (offer.unplayableCount, offer.titles.length);
     final copied = _file == null ? offer.titles.map((title) => chooseFile(title.files)) : [_file];
+    final hasPictures = offer.titles.any((title) => shownKinds.contains(title.item.type));
     return [
       if (!offer.isAllowed)
         t('download_not_allowed_you')
@@ -451,7 +452,7 @@ class _OfferSheetState extends State<_OfferSheet> {
       if (_isCostly(_services) && !_mayCost) t('download_waits_here'),
       _size > offer.room
           ? t('download_too_much', {'free': formatSize(offer.room.clamp(0, 1 << 62))})
-          : t('download_comes_along', {'free': formatSize(offer.room)}),
+          : t(hasPictures ? 'download_comes_along' : 'download_free_here', {'free': formatSize(offer.room)}),
     ];
   }
 }

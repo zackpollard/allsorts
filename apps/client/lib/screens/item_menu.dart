@@ -217,7 +217,7 @@ ItemAction? downloadAction(BuildContext context, BaseItemDto item) {
   final isHere = progress.phase == FetchPhase.done;
   return ItemAction(
     label: t('download_remove'),
-    word: t(isHere ? 'download_here' : 'download_coming'),
+    word: t(isHere ? 'on_this_device' : 'download_coming'),
     icon: isHere ? AppIcons.downloaded : AppIcons.downloading,
     isOn: true,
     onSelect: () => removeFromHere(context, item),

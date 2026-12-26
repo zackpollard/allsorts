@@ -6,6 +6,7 @@ import 'package:client/screens/downloads/take_along.dart';
 import 'package:client/screens/home_shell.dart';
 import 'package:client/screens/open_item.dart';
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -45,7 +46,7 @@ void main() {
     expect(find.text('On its way'), findsWidgets);
     await home.ctx.settle(const Duration(seconds: 2));
     expect(home.here.titles.single.id, 'film1');
-    expect(tile('Downloaded'), findsOneWidget);
+    expect(tile('On this phone'), findsOneWidget);
     expect(home.titles.asks, 1);
     await home.finish();
   });
@@ -68,6 +69,7 @@ void main() {
         '4K': '9 MB · English · as it is on your server',
       });
       expect(sheet(home).button, 'Download 4 MB');
+      expect(find.textContaining('Subtitles come along.'), findsOneWidget);
 
       await tap(home, find.text('4K'));
       expect(sheet(home).button, 'Download 9 MB');
@@ -144,6 +146,27 @@ void main() {
       expect(home.here.titles.single.id, 'film1');
       await home.finish();
     });
+  });
+
+  testWidgets('says of an album how much is free, and nothing of subtitles', (tester) async {
+    final home = DownloadsHome(tester);
+    await home.start();
+    await open(home, 'album');
+    await tap(home, tile('Download'));
+
+    expect(find.textContaining('free here.'), findsOneWidget);
+    expect(find.textContaining('Subtitles'), findsNothing);
+    await home.finish();
+  });
+
+  testWidgets('what is here has a word that fits a narrow phone, beside the others', (tester) async {
+    final home = DownloadsHome(tester)..have(['film1']);
+    await home.start(phone: const Size(360, 640));
+    await open(home, 'film1');
+
+    expect(tile('On this phone'), findsOneWidget);
+    expect(find.byType(ButtonTile), findsNWidgets(4));
+    await home.finish();
   });
 
   testWidgets('says when there is not enough room', (tester) async {
@@ -239,12 +262,12 @@ void main() {
     final home = DownloadsHome(tester)..have(['film1']);
     await home.start();
     await open(home, 'film1');
-    await tap(home, tile('Downloaded'));
+    await tap(home, tile('On this phone'));
     expect(find.text('Remove The Film1 from this phone?'), findsOneWidget);
     await tap(home, find.text('Cancel'));
     expect(home.here.titles, hasLength(1));
 
-    await tap(home, tile('Downloaded'));
+    await tap(home, tile('On this phone'));
     await tap(home, find.text('Remove'));
     expect(home.here.wishes, isEmpty);
     expect(home.titles.folder.files, isEmpty);
@@ -256,7 +279,7 @@ void main() {
     final home = DownloadsHome(tester)..have(['season']);
     await home.start();
     await open(home, 'e1');
-    await tap(home, tile('Downloaded'));
+    await tap(home, tile('On this phone'));
     await tap(home, find.text('Remove'));
     expect(home.here.titles.single.id, 'e2');
     await home.finish();
