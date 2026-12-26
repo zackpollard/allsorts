@@ -548,13 +548,14 @@ How to try this, with a car or without one, is in [car.md](car.md).
 OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for what comes and no card, and the server hears what it has missed once somebody opens the app.
 
 - What was taken along goes on coming while the app is out of sight, while the screen is off, and after iOS has ended the app to make room. Whoever opens the app again finds all of that here within a few seconds, a film of several gigabytes included.
-- The same holds out of sight as in sight: only networks that cost nothing by the byte unless someone allowed others, one video and three songs at a time, and 1 GB stays free.
+- The same holds out of sight as in sight: only networks that cost nothing by the byte unless someone allowed others, one video and three songs at a time, and 1 GB stays free. That goes for copies that the server makes, too.
+- A server that is away for a while, such as while it starts anew, costs no more than that while. As soon as more of a film comes again, all that is left of it is ordered once more, so it goes on coming while the device sleeps.
 - When the server is reached at another address by then, or the person has signed in anew, everything that has come still counts. At most the last 64 MB are loaded once more. The same goes for what someone has wait.
 - Someone who closes the app by hand stops all of it, as iOS has it for every app. It goes on when they open it.
 - A copy that the server makes (OFF-1) comes while the app is open, and for half a minute after. It goes on where it was as soon as somebody opens the app.
 - When iOS has nothing left to load, it wakes the app to order more. How soon that is, iOS decides, and it takes longer each time. So of a very large order the rest may come only once the app is open again.
 
-**Check:** on an iPhone, take a film of 3 GB along that it plays as it is, and an album. Switch the screen off at once, wait until they could be here, and open the app without the server: both play to their end. Do the same and start a game that needs much memory meanwhile. Do it once more, swipe the app away in the middle, and open it: it goes on. Leave the house in the middle, without mobile data allowed: nothing comes until there is Wi-Fi. Take a film in MKV along, switch the screen off for five minutes, and open the app: it goes on where it was.
+**Check:** on an iPhone, take a film of 3 GB along that it plays as it is, and an album. Switch the screen off at once, wait until they could be here, and open the app without the server: both play to their end. Do the same and start a game that needs much memory meanwhile. Do it once more, swipe the app away in the middle, and open it: it goes on. Leave the house in the middle, without mobile data allowed: nothing comes until there is Wi-Fi. Do that with a film in MKV and the app open: that stops as well, and the page says that it waits for Wi-Fi. Start the server anew in the middle of a film, wait until more of it comes, and switch the screen off: it comes to its end. Take a film in MKV along, switch the screen off for five minutes, and open the app: it goes on where it was.
 
 ## People
 
@@ -1530,7 +1531,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 
 ### PHN-5: at home, outside, and on mobile data
 
-- Whether a network costs something is what the device says about it. Mobile data usually does, and so does a Wi-Fi that somebody marked that way, such as that of another phone.
+- Whether a network costs something is what the device says about it. Mobile data usually does, and so does a Wi-Fi that somebody marked that way, such as that of another phone. On an iPhone and an iPad, Low Data Mode is such a mark.
 - There are three choices of quality for videos: at home, away from home, and on mobile data, which goes for every network that costs something, also at home. A device that can be on mobile data says "Wi-Fi" with the other two. Music has one for everywhere and one for mobile data, and there the lower of the two counts. Each of them can be the best there is, as fast as the connection allows, or up to a number. With those for mobile data stands what an hour takes.
 - Until someone chooses, everything is the best at home, a video is as fast as the connection allows elsewhere, and so is all on mobile data. Whatever someone chose stays as it is.
 - As fast as the connection allows means:
@@ -1905,11 +1906,12 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - At the foot are Watched, Favourite and Playlist, each for all of them. When all are watched already, the button takes that back. Behind More are a collection, taking them along, and for whoever may do that joining films as versions of one, looking for their information again, and deleting. Nobody finds a word there for what they may not do. "Delete" comes only when the server lets this person delete each of them, and asks first.
 - What was done is said at the foot, with "Undo" for seven seconds, and with a screen reader until something else is done. That brings back exactly what was: how far each film had been watched, and for a series which of its episodes had been. What was put into a playlist or a collection goes out of it again. Deleting cannot be undone.
 - When it takes longer than a moment, the foot says how far it is and has "Stop". What is done by then stays done and can be undone.
-- When some of them fail, those stay chosen, and a message says how many and why. Without the server none of the others has to wait for that one by one.
+- With another filter, or a letter that leaves others out, nothing is chosen any more: nobody does something to titles that are not in the list. Another order changes nothing about what is chosen.
+- When some of them fail, those stay chosen, and a message says how many and why. The others can be undone all the same. Without the server none of the others has to wait for that one by one.
 - Going back, the cross at the foot and taking out the last one end it. Going to another place of the app and coming back does not.
 - With keys, OK chooses, holding it opens the menu of all that are chosen, and down from the end of the list leads to the foot. On TVs there is none of this.
 
-**Check:** on a phone, hold a film, choose "Select several" and five more, scroll far and choose another. Mark them as watched, look at two of them, and undo it. Do the same with a series of which three episodes were watched and one was begun: after "Undo" these are as they were. Choose all of a library with 200 titles, make them favourites, and stop it half way. Put four songs into a playlist and undo it. Delete two films, as somebody who may and as somebody who may not. Turn off the Wi-Fi and mark three. Turn the phone while some are chosen, go to Search and back, and then back. Do it on a tablet, on a computer with the mouse and then with keys only, and with a screen reader, which says of each title whether it is chosen.
+**Check:** on a phone, hold a film, choose "Select several" and five more, scroll far and choose another. Mark them as watched, look at two of them, and undo it. Do the same with a series of which three episodes were watched and one was begun: after "Undo" these are as they were. Choose all of a library with 200 titles, make them favourites, and stop it half way. Put four songs into a playlist and undo it. Delete two films, as somebody who may and as somebody who may not. Turn off the Wi-Fi and mark three. Choose all, then only those that nobody has watched: none is chosen. Choose three films, delete one of them on another device, and mark them: the other two can be undone. Turn the phone while some are chosen, go to Search and back, and then back. Do it on a tablet, on a computer with the mouse and then with keys only, and with a screen reader, which says of each title whether it is chosen.
 
 ### PHN-32: a picture of one's own
 
