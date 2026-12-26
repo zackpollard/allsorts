@@ -64,6 +64,13 @@ void main() {
     for (final (name, streams, listed, index, place) in [
       ('by its order', [newStream(2, 'subrip'), newStream(3, 'PGSSUB')], [text, pictures], 3, 1),
       (
+        'as the later one of two that are alike',
+        [newStream(2, 'subrip', language: 'eng'), newStream(3, 'subrip', language: 'eng')],
+        [inLanguage('en'), inLanguage('en')],
+        3,
+        1,
+      ),
+      (
         'without counting files beside the video, which have the first numbers',
         [newStream(0, 'subrip', isExternal: true), newStream(3, 'subrip')],
         [text],

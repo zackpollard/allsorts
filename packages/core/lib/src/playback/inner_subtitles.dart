@@ -79,14 +79,16 @@ int? findInner(List<InnerTrack> listed, MediaSourceInfo source, int index) {
     return isKind && (known == null || found == null || known == found);
   }
 
+  final all = [...listed.indexed];
   // Some players leave out what they do not know.
   for (final (known, found) in [
-    (inside, listed),
-    ([...inside.where((stream) => SubtitleKind.of(stream) != null)], [...listed.where((track) => track.kind != null)]),
+    (inside, all),
+    ([...inside.where((stream) => SubtitleKind.of(stream) != null)], [...all.where((entry) => entry.$2.kind != null)]),
   ]) {
-    final place = known.indexWhere((stream) => stream.index == index);
-    if (place >= 0 && known.length == found.length && found[place].kind != null) {
-      return known.indexed.every((entry) => isSame(entry.$2, found[entry.$1])) ? listed.indexOf(found[place]) : null;
+    final at = known.indexWhere((stream) => stream.index == index);
+    if (at >= 0 && known.length == found.length && found[at].$2.kind != null) {
+      final isAlike = known.indexed.every((entry) => isSame(entry.$2, found[entry.$1].$2));
+      return isAlike ? found[at].$1 : null;
     }
   }
   return null;
