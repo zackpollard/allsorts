@@ -379,6 +379,26 @@ void main() {
     });
   });
 
+  test('nobody asks the server beforehand for the subtitles of a film that is here', () async {
+    for (final (id, isAsked) in [('film', false), ('other', true)]) {
+      final [version] = home.items[id]!['MediaSources']! as List<Map<String, Object?>>;
+      version['MediaStreams'] = [
+        ...version['MediaStreams']! as List<Object?>,
+        {'Type': 'Subtitle', 'Codec': 'subrip', 'Index': 2, 'IsTextSubtitleStream': true},
+      ];
+      if (!isAsked) {
+        await ctx.take(id);
+      }
+      await sut.play(id);
+      home.requests.clear();
+
+      await ctx.run(sut.player.playback.expectSubtitles);
+
+      expect(sut.player.playback.state.value.subtitleStreams, hasLength(1));
+      expect(home.requests, isAsked ? contains('GET /Sessions') : isEmpty);
+    }
+  });
+
   group('subtitles that only the server can draw', () {
     setUp(() async {
       home.items['film']!['MediaSources'] = [

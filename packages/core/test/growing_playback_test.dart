@@ -69,6 +69,31 @@ void main() {
     expect((ctx.sut.state.value.isGrowing, ctx.sut.state.value.isLive), (true, false));
   });
 
+  test('nobody asks for the subtitles of a running recording beforehand', () async {
+    final ctx = newContext(
+      playbackInfo: const {
+        'PlaySessionId': 'session1',
+        'MediaSources': [
+          {
+            'Id': 'live1',
+            'IsInfiniteStream': true,
+            'TranscodingUrl': '/videos/item1/master.m3u8?ApiKey=token',
+            'MediaStreams': [
+              {'Type': 'Subtitle', 'Index': 2, 'Codec': 'subrip', 'IsTextSubtitleStream': true},
+            ],
+          },
+        ],
+      },
+    );
+    ctx.server.answers['GET /Sessions'] = const <Object>[];
+    await ctx.sut.start(_recording);
+
+    await ctx.sut.expectSubtitles();
+
+    expect((ctx.sut.state.value.isGrowing, ctx.sut.state.value.subtitleStreams.length), (true, 1));
+    expect(ctx.files.asked, isEmpty);
+  });
+
   test('joins a channel as it is broadcast', () async {
     final ctx = newContext();
 

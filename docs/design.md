@@ -928,6 +928,7 @@ They come out of the film itself where the player hands them out (`PlayerSession
 From the server PGS comes from `/Videos/{id}/{source}/Subtitles/{index}/Stream.pgssub` as the disc has it, which can be tens of megabytes for one film. Asked for as a file, it leaves direct play alone in 10.11 and in 12.4.
 
 - The server digs all subtitles of a file out at once, before the first byte comes, and goes on when nobody waits for it any more. Asking again gets there.
+- So asking for one of them early (`EarlySubtitles`) has all of them there later, also those of pictures. It reads the whole file once: 20 GB took 28 seconds of a fast disk on 12.4 and 16 seconds of the processor, and 60 MB stay on the server. A video that ran meanwhile, at 80 Mbit/s, was never held up. A larger file takes as much longer, and a disk of 150 MB a second needs 7 minutes for 60 GB. That is why it waits until the video runs well, and only for those who usually read subtitles or are about to.
 - 12.4 answers with the part that was asked for. 10.11 always sends the whole file, which the app then keeps, up to 96 MB.
 - The app reads on in pieces of 128 KB, 30 seconds ahead. A far jump looks for the place by halving the file, which took 9 requests and 1.3 MB in a file of 57 MB.
 - Decoding a line takes a quarter of a millisecond on a PC and a full screen 5 to 8, so it stays on the main thread. On the TV this has not been measured yet.

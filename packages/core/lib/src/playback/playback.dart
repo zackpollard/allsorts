@@ -14,6 +14,7 @@ import 'anew_session.dart';
 import 'connection.dart';
 import 'custom_quality.dart';
 import 'device_profile.dart';
+import 'early_subtitles.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
 import 'inner_subtitles.dart';
@@ -230,6 +231,8 @@ class Playback {
   final PlayerTurns _turns;
   final OpenStreams _streams;
   final DateTime Function() _now;
+
+  late final _early = EarlySubtitles(_client, _files, logger: _logger);
 
   final state = Observable(const PlaybackState());
   final position = Observable(Duration.zero);
@@ -2994,6 +2997,30 @@ class Playback {
     }
     if (isWanted()) {
       _showSubtitle();
+    }
+  }
+
+  /// Has the server get the subtitles out of the video that is on, for which it reads all of it, so that they are there once
+  /// somebody turns them on. With [isUsual] that is only done for those who usually read some that nobody else hands out.
+  Future<void> expectSubtitles({bool Function(MediaStream stream)? isUsual}) async {
+    final PlaybackState(:item, :source, :isGrowing, :subtitleIndex, :secondSubtitleIndex) = state.value;
+    if (item == null || source == null || isGrowing || _planner.isHere(item.id!)) {
+      return;
+    }
+
+    final usual = source.subtitleStreams.where(
+      (stream) => EarlySubtitles.areInside(stream) && !_planner.isDrawnIn(stream) && (isUsual?.call(stream) ?? true),
+    );
+    if (usual.isEmpty) {
+      return;
+    }
+
+    final listed = _hasAllTracks ? await _session?.listSubtitles() ?? const <InnerTrack>[] : const <InnerTrack>[];
+    final served = usual.map((stream) => stream.index!).where((index) => findInner(listed, source, index) == null);
+    final isEnough = isUsual != null && served.length < usual.length;
+    // Those that are on it was asked for already, and it gets out all of them at once.
+    if (served.isNotEmpty && !isEnough && !served.any({subtitleIndex, secondSubtitleIndex}.contains)) {
+      await _early.ask(item.id!, source);
     }
   }
 

@@ -253,6 +253,16 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('have the server get the subtitles ready as soon as somebody looks for them', (tester) async {
+      final ctx = await play(tester, answers: {'GET /Sessions': const <Object>[]});
+      expect(ctx.server.to('/Sessions'), isEmpty);
+
+      await open(ctx, 1);
+
+      expect(ctx.server.to('/Sessions'), hasLength(1));
+      await ctx.finish();
+    });
+
     testWidgets('keep subtitles beside the menu', (tester) async {
       final ctx = await play(tester);
       await open(ctx, 1);

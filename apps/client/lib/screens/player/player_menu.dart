@@ -186,6 +186,7 @@ class PlayerMenu {
   }
 
   Future<void> _chooseSubtitles(BuildContext context) async {
+    unawaited(_playback.expectSubtitles());
     final second = _secondSubtitles;
     final choice = await showOptions<Object>(
       context,

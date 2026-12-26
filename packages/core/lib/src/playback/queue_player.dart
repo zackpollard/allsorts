@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../accounts/profile.dart';
 import '../beforehand.dart';
 import '../constants.dart';
+import '../language/language_codes.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
 import '../music/loudness.dart';
@@ -1087,7 +1088,34 @@ class QueuePlayer {
     await playback.tick();
     _followOffers();
     _followSong();
+    _followSubtitles();
     unawaited(_followOutage());
+  }
+
+  /// Since when the video has run without a hitch, and the version that was seen to run well.
+  DateTime? _calmSince;
+  String? _calmVersion;
+
+  /// Once a video runs well, the server gets the subtitles ready that this person usually reads.
+  void _followSubtitles() {
+    final PlaybackState(:phase, :isStalled, :source) = playback.state.value;
+    final isCalm = phase == PlaybackPhase.playing && !isStalled;
+    final since = _calmSince = isCalm ? _calmSince ?? _now() : null;
+    if (since == null || _calmVersion == source?.id || _now().difference(since) < subtitleRestraint) {
+      return;
+    }
+
+    _calmVersion = source?.id;
+    final mode = SubtitleChoice.of(_profile.subtitleMode.value);
+    if (mode != SubtitleChoice.none) {
+      unawaited(
+        playback.expectSubtitles(
+          isUsual: (stream) => mode == SubtitleChoice.onlyForced
+              ? stream.isForced ?? false
+              : _subtitleWishes.contains(shortLanguage(stream.language)),
+        ),
+      );
+    }
   }
 
   /// Tells the player which song comes next, as soon as this one is nearly over.

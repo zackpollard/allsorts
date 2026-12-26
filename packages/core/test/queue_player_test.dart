@@ -58,7 +58,7 @@ class TestContext {
           now: () => now,
         ),
         reporter: PlaybackReporter(client: client, logger: logger, queue: queue),
-        files: FakeFiles(const {}),
+        files: files,
         logger: logger,
         now: () => now,
       ),
@@ -76,6 +76,7 @@ class TestContext {
   final player = FakePlayer();
   final network = FakeNetwork();
   final logger = MemoryLogger();
+  final files = FakeFiles(const {});
   final MemoryStore personStore;
   late final person = PersonPreferences(personStore, 'p');
   late final library = Library(client: server.client(), logger: logger);
@@ -1561,6 +1562,71 @@ void main() {
     ctx.sut.setPictureShape(PictureShape.stretch);
 
     expect((ctx.player.shape, ctx.device.pictureShape.value), (PictureShape.stretch, PictureShape.stretch));
+  });
+
+  group('the subtitles someone usually reads', () {
+    Future<TestContext> newWatching({String? language, SubtitleChoice mode = SubtitleChoice.standard}) async {
+      final own = (newItem('e1')['MediaSources']! as List<Map<String, Object?>>).single;
+      const text = {'Type': 'Subtitle', 'Codec': 'subrip', 'IsTextSubtitleStream': true};
+      final sources = [
+        {
+          ...own,
+          'MediaStreams': [
+            {...text, 'Index': 0, 'Language': 'dan'},
+            {...text, 'Index': 1, 'Language': 'eng', 'IsForced': true},
+          ],
+        },
+      ];
+      final ctx = TestContext();
+      ctx.server.answers
+        ..['GET /Sessions'] = const <Object>[]
+        ..['GET /Users/Me'] = {
+          'Id': 'u1',
+          'Configuration': {'SubtitleMode': mode.value, 'SubtitleLanguagePreference': language},
+        }
+        ..['GET /Items/e1'] = {...newItem('e1'), 'MediaSources': sources}
+        ..['POST /Items/e1/PlaybackInfo'] = {'PlaySessionId': 'e1', 'MediaSources': sources};
+      await ctx.profile.load();
+      await ctx.sut.play(BaseItemDto(newItem('e1')));
+      return ctx;
+    }
+
+    Future<void> watch(TestContext ctx, Duration duration) async {
+      const second = Duration(seconds: 1);
+      for (var watched = Duration.zero; watched < duration; watched += second) {
+        ctx.player.current.position += second;
+        await ctx.wait(second);
+      }
+    }
+
+    test('are asked for once the video has run well for a while, and only once', () async {
+      final ctx = await newWatching(language: 'dan');
+      final nearly = subtitleRestraint - const Duration(seconds: 2);
+      await watch(ctx, nearly);
+      await ctx.wait(standstillLimit);
+      expect(ctx.sut.playback.state.value.isStalled, isTrue);
+      await watch(ctx, nearly);
+      expect(ctx.files.asked, isEmpty);
+
+      await watch(ctx, subtitleRestraint * 3);
+
+      expect(ctx.files.asked, hasLength(1));
+    });
+
+    for (final (what, mode, language, count) in [
+      ('forced ones', SubtitleChoice.onlyForced, null, 1),
+      ('none in a language that is not there', SubtitleChoice.always, 'fre', 0),
+      ('none without a language', SubtitleChoice.standard, null, 0),
+      ('none for those who want none', SubtitleChoice.none, 'dan', 0),
+    ]) {
+      test('are $what', () async {
+        final ctx = await newWatching(mode: mode, language: language);
+
+        await watch(ctx, subtitleRestraint * 2);
+
+        expect(ctx.files.asked, hasLength(count));
+      });
+    }
   });
 
   group('chapters', () {
