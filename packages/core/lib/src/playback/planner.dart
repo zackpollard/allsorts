@@ -254,9 +254,10 @@ class PlaybackPlanner {
 
   bool isPlayedAsIs(MediaStream audio) => canPlaySound(audio, _capabilities, choices: _choices);
 
-  /// Whether a title plays from this device, so that the line to the server does not matter.
-  bool isHere(String itemId) => switch (_here?.findFile(itemId)) {
-    (:final source, uri: _) => _isPlayable(source),
+  /// Whether a title plays from this device, so that the line to the server does not matter. With [version], whether that
+  /// one does, as the server has it now.
+  bool isHere(String itemId, {MediaSourceInfo? version}) => switch (_here?.findFile(itemId, version: version?.id)) {
+    (:final source, uri: _) => (version == null || _isSameFile(source, version)) && _isPlayable(source),
     null => false,
   };
 

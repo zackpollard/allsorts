@@ -200,6 +200,12 @@ void main() {
       expect(sut.uri.host, 'home');
       expect(sut.player.playback.state.value.audioIndex, 2);
     });
+
+    test('is made as someone put it together when they chose what is only in the new one', () async {
+      sut.preferences.quality.value = const Quality.custom(CustomQuality(lines: 720));
+      await sut.play('film', tracks: const TrackChoice(sourceId: 'film', audioIndex: 2));
+      expect(sut.uri.path, contains('master.m3u8'));
+    });
   });
 
   group('what comes from the server although the film is here', () {
@@ -246,6 +252,16 @@ void main() {
         expect(sut.player.playback.state.value.maxBitrate, 4000000);
       });
     }
+
+    test('is made as someone put it together, and asked for once', () async {
+      sut.preferences.quality.value = const Quality.custom(CustomQuality(lines: 720));
+      (home.items['film']!['MediaSources']! as List<Map<String, Object?>>).last['Protocol'] = 'File';
+      const tracks = TrackChoice(sourceId: 'larger');
+      await ctx.run(() => sut.player.prepare(BaseItemDto(home.items['film']!), tracks: tracks));
+      await sut.play('film', tracks: tracks);
+      expect(sut.uri.path, contains('master.m3u8'));
+      expect(limits, hasLength(1));
+    });
 
     test('is no more than the line can carry where nobody chose', () async {
       home

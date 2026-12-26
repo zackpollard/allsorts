@@ -562,7 +562,8 @@ class Playback {
   }) {
     final most = maxBitrate ?? measuredBitrate ?? qualitySteps.first;
     final found = item.isSoundAlone ? null : _planner.findCustom(custom, source);
-    final isMadeAnew = found != null && !_planner.isHere(item.id!) && !found.isMetBy(source, mostNow: most);
+    final isMadeAnew =
+        found != null && !_planner.isHere(item.id!, version: source) && !found.isMetBy(source, mostNow: most);
     return _mapRequest(
       _mapStart(item, source, tracks, maxBitrate: maxBitrate),
       maxBitrate: most,
@@ -681,7 +682,7 @@ class Playback {
   /// device plays from there, whatever it is like.
   bool get _isMadeAnew {
     final PlaybackState(:item, :source) = state.value;
-    final isFromHere = !_isServerWanted && item != null && _planner.isHere(item.id!);
+    final isFromHere = !_isServerWanted && item != null && _planner.isHere(item.id!, version: source);
     return !isFromHere && source != null && !(_custom?.isMetBy(source, mostNow: _bitrateLimit) ?? true);
   }
 

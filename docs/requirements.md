@@ -355,7 +355,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - When nothing comes of it at all, the video plays as it would without, and says so.
 - A channel can come in H.264 or HEVC. There is no AV1 in what servers send of channels, so with AV1 chosen the server makes what it always does.
 - A Chromecast has formats of its own. It gets the bitrate, and neither codec nor size. The same goes for another device that somebody controls from here.
-- A title that is on this device plays from here. Somebody can have it from the server for this time, in any quality: the next one plays from here again, and so does the same one later.
+- A title that is on this device plays from here. Somebody can have it from the server for this time, in any quality: the next one plays from here again, and so does the same one later. Another version of it, which is not here, comes from the server as it was put together.
 
 **Check:** choose HEVC, 720p and 3 Mbit/s in a film in 4K, and read codec and size in the playback information. See that the app said the same before. Do it with AV1 on a server that has it switched off, with 1080p and 1 Mbit/s, and with a file that is H.264 in 1080p already and exactly that chosen. Go to another person and back: what was put together is still there. Slow the line down to 1 Mbit/s: it is still HEVC. Give the server two threads only and choose AV1: after a short while it plays in H.264, and the app says why. Put it together on a channel, on a phone at home and then on mobile data.
 
