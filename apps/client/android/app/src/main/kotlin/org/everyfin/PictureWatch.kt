@@ -21,14 +21,18 @@ fun choosePatienceMs(rate: Double?, isSecondTry: Boolean = false) = when {
 
 /** Notices when no picture comes although it should. Some decoders stay silent about what they cannot decode. */
 class PictureWatch(private val findPatienceMs: () -> Long) {
-    private var last = 0
+    private var last = 0 to 0
     private var since: Long? = null
 
-    /** [pictures] is how many have come so far, and [isDue] whether another one should. */
-    fun isStuck(now: Long, pictures: Int, isDue: Boolean): Boolean {
+    /**
+     * [pictures] is how many have come so far, and [isDue] whether another one should. Media3 opens one decoder after the other until
+     * one works, and each can take seconds. So the wait begins anew with every one of their [answers].
+     */
+    fun isStuck(now: Long, pictures: Int, answers: Int, isDue: Boolean): Boolean {
         val from = since
-        if (!isDue || pictures != last || from == null) {
-            last = pictures
+        val next = pictures to answers
+        if (!isDue || next != last || from == null) {
+            last = next
             since = if (isDue) now else null
             return false
         }

@@ -91,6 +91,7 @@ class Renderers(
     /** Who is at fault when there is no picture, also when it was never at work. */
     val failing get() = chipFirst.failing
     val isOpening get() = chipFirst.isOpening
+    val answers get() = chipFirst.answers
 
     init {
         setMediaCodecSelector(decoders)

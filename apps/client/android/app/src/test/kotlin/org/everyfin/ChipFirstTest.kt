@@ -114,6 +114,18 @@ class ChipFirstTest {
     }
 
     @Test
+    fun `every answer counts, also a refusal`() {
+        assertEquals("none yet", 0, sut.open(asked(chip)) { sut.answers })
+        assertEquals(1, sut.answers)
+
+        refuse(taken)
+        assertEquals(2, sut.answers)
+
+        assertThrows(IOException::class.java) { openSlow() }
+        assertEquals("nobody was asked", 2, sut.answers)
+    }
+
+    @Test
     fun `whoever looks from outside sees that a decoder still opens`() {
         assertEquals(true, sut.open(asked(chip)) { sut.isOpening })
         assertEquals(false, sut.isOpening)

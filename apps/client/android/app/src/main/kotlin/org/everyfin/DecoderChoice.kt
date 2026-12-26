@@ -60,6 +60,11 @@ class ChipFirst(private val mayWait: (chip: Asked, fault: Exception) -> Boolean)
     var isOpening = false
         private set
 
+    /** How many decoders have been opened or have refused. */
+    @Volatile
+    var answers = 0
+        private set
+
     /** Who is at fault when there is no picture: the one that does not answer, or else the first that failed. */
     val failing get() = last.takeIf { isOpening } ?: failed?.first ?: last
 
@@ -79,6 +84,8 @@ class ChipFirst(private val mayWait: (chip: Asked, fault: Exception) -> Boolean)
             giveUp(error)
             throw error
         } finally {
+            // Counted first, so that whoever sees that none opens any more knows of the answer.
+            answers++
             isOpening = false
         }
     }

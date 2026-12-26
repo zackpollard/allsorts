@@ -486,7 +486,7 @@ class Video(
         val isDue = isOpening || surface != null && hasMore && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) &&
             (player.isPlaying || (!hasShown && player.playbackState == Player.STATE_BUFFERING && isAhead))
         val pictures = counts.renderedOutputBufferCount + counts.skippedOutputBufferCount + counts.droppedBufferCount
-        if (!watch.isStuck(SystemClock.elapsedRealtime(), pictures, isDue)) {
+        if (!watch.isStuck(SystemClock.elapsedRealtime(), pictures, renderers.answers, isDue)) {
             return
         }
 

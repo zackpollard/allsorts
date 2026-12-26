@@ -8,8 +8,8 @@ class PictureWatchTest {
     private val sut = PictureWatch { patienceMs }
 
     /** What it says every second, for as many pictures as there were by then. */
-    private fun watch(vararg pictures: Int, isDue: (Int) -> Boolean = { true }) =
-        pictures.mapIndexed { second, count -> sut.isStuck(second * 1_000L, count, isDue(second)) }.indexOf(true)
+    private fun watch(vararg pictures: Int, answers: (Int) -> Int = { 0 }, isDue: (Int) -> Boolean = { true }) =
+        pictures.mapIndexed { second, count -> sut.isStuck(second * 1_000L, count, answers(second), isDue(second)) }.indexOf(true)
 
     @Test
     fun `nothing is wrong while pictures come`() = assertEquals(-1, watch(0, 0, 24, 48, 72, 96, 120, 144, 168, 192))
@@ -22,12 +22,20 @@ class PictureWatchTest {
     }
 
     @Test
+    fun `a decoder has all of its time, however long the one before it or its own start took`() {
+        patienceMs = 3_000
+        val answers = listOf(0, 0, 1, 1, 2, 2, 2, 2)
+
+        assertEquals("one refused after 2 seconds, and the next was there after 4", 7, watch(*IntArray(8), answers = answers::get))
+    }
+
+    @Test
     fun `the patience can end sooner while it waits`() {
         assertEquals(-1, watch(0, 0, 0, 0))
 
         patienceMs = 3_000
 
-        assertEquals(true, sut.isStuck(3_000, 0, isDue = true))
+        assertEquals(true, sut.isStuck(3_000, 0, answers = 0, isDue = true))
     }
 
     @Test
