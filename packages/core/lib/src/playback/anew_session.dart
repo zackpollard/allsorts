@@ -1,8 +1,9 @@
 import 'dart:async';
 
+import '../constants.dart';
 import 'player.dart';
 
-/// Opens the player anew for each jump, from the wanted place on. For what nobody can move around in, and for a player that
+/// Opens the player anew for a jump, from the wanted place on. For what nobody can move around in, and for a player that
 /// begins every video at its beginning.
 abstract class AnewSession implements PlayerSession {
   /// Opens the video from [place] on, or from the last place before it where it can begin. Says which that is.
@@ -11,6 +12,12 @@ abstract class AnewSession implements PlayerSession {
   /// What the player means by the beginning of what is open, which is at [start]. It said [before] there, and [now] as soon
   /// as it went on.
   Duration findOrigin({required Duration before, required Duration now, required Duration start}) => before;
+
+  /// Whether the player gets to [place] by itself in what is open, which begins at [start].
+  bool canMoveTo(Duration place, {required Duration start}) => false;
+
+  /// Right before what is open is closed.
+  void onLeaving() {}
 
   final _events = StreamController<PlayerEvent>.broadcast();
   PlayerSession? _inner;
@@ -28,6 +35,18 @@ abstract class AnewSession implements PlayerSession {
   /// Whether nothing of it was played yet, and whether the clock did not go on yet.
   bool _isFresh = false;
   bool _isClockNew = false;
+
+  /// Whether the player once ended up elsewhere than where it was sent.
+  bool _isLost = false;
+
+  bool _hasMoved = false;
+  bool _isLeaving = false;
+
+  /// Whether the player moved around in what is open, instead of beginning there.
+  bool get hasMoved => _hasMoved;
+
+  /// Whether a jump waits until the player before is closed, which takes as long as it takes.
+  bool get isLeaving => _isLeaving;
 
   @override
   Stream<PlayerEvent> get events => _events.stream;
@@ -51,6 +70,10 @@ abstract class AnewSession implements PlayerSession {
   @override
   Future<void> seek(Duration position) async {
     if (_isFresh && position == _base) {
+      return;
+    }
+
+    if (await _moveTo(position)) {
       return;
     }
 
@@ -117,6 +140,37 @@ abstract class AnewSession implements PlayerSession {
     unawaited(_events.close());
   }
 
+  /// Whether the player got there in what is open. That is quicker than another one, which first waits for the end of this.
+  Future<bool> _moveTo(Duration place) async {
+    final inner = _inner;
+    if (inner == null || _isLost || !canMoveTo(place, start: _base)) {
+      return false;
+    }
+
+    try {
+      if (_isClockNew) {
+        await getPosition();
+      }
+      if (_isClockNew) {
+        return false;
+      }
+
+      await inner.seek(_origin + place - _base);
+      final now = await inner.getPosition();
+      // It may count from elsewhere after a jump.
+      final origin = [
+        _origin,
+        _base,
+        Duration.zero,
+      ].where((origin) => (_base + now - origin - place).abs() <= strayLimit).firstOrNull;
+      _origin = origin ?? _origin;
+      _isLost = origin == null;
+      return _hasMoved = !_isLost;
+    } on PlayerException {
+      return false;
+    }
+  }
+
   Future<void> _openAt(Duration place) {
     final opening = _replace(place);
     _opening = opening.onError<Exception>((_, _) {});
@@ -124,11 +178,16 @@ abstract class AnewSession implements PlayerSession {
   }
 
   Future<void> _replace(Duration place) async {
+    _requireOpen();
     final old = _inner;
     _inner = null;
-    _isClockNew = false;
+    _isClockNew = _hasMoved = false;
     unawaited(_innerEvents?.cancel());
-    await old?.close();
+    if (old != null) {
+      _isLeaving = true;
+      onLeaving();
+      await old.close().whenComplete(() => _isLeaving = false);
+    }
     _requireOpen();
     final (session: inner, :start) = await openAt(place);
     _inner = inner;

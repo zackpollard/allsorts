@@ -42,6 +42,9 @@ class FakeSession implements PlayerSession {
   bool isIgnoringSeeks = false;
 
   /// Where jumps really ended.
+  /// Where the next jump ends, whatever it is told.
+  Duration? landing;
+
   final landings = <Duration>[];
 
   /// While the player is on its way.
@@ -90,7 +93,8 @@ class FakeSession implements PlayerSession {
       throw const PlayerException('No answer from the player');
     }
 
-    position = isIgnoringSeeks ? position : _player._findLanding(target);
+    position = isIgnoringSeeks ? position : landing ?? _player._findLanding(target);
+    landing = null;
     landings.add(position);
   }
 

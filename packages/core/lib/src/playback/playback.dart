@@ -10,6 +10,7 @@ import '../observable.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import '../report.dart';
+import 'anew_session.dart';
 import 'connection.dart';
 import 'device_profile.dart';
 import 'growing_list.dart';
@@ -819,14 +820,14 @@ class Playback {
         position.value = next;
       }
       _seekTarget = null;
-      _movedAt = _now();
+      final begun = _movedAt = _now();
       _noteJump(session!, to: next);
       final hasArrived = await _command((session) => session.seek(next));
       if (session != _session) {
         return;
       }
 
-      _logger.debug('Seek to $next took ${_now().difference(_movedAt!).inMilliseconds} ms');
+      _logger.debug('Seek to $next took ${_now().difference(begun).inMilliseconds} ms');
       // On its way there the picture could not move.
       _movedAt = _seenAt = _now();
       if (!hasArrived && _seekTarget == null) {
@@ -932,10 +933,13 @@ class Playback {
   Duration get _played => _now().difference(_seenAt!) * pace;
 
   /// Whether a jump back ended at the next place where a picture can start, instead of the one before. In some videos
-  /// those are ten seconds apart, and going back by ten again and again would lead nowhere. Whoever gets a list for each jump
-  /// begins where that does.
+  /// those are ten seconds apart, and going back by ten again and again would lead nowhere. Whoever got a list for the jump
+  /// began where that does.
   bool _isLate(Duration current) {
-    final backTo = _session is PieceSession ? null : _backTo;
+    final backTo = switch (_session) {
+      PieceSession(hasMoved: false) => null,
+      _ => _backTo,
+    };
     final isNew = _jump != null && _jump!.to > Duration.zero;
     return backTo != null && isNew && !state.value.isGrowing && current > backTo + _played + lateLimit;
   }
@@ -1507,6 +1511,10 @@ class Playback {
     }
 
     if (phase == PlaybackPhase.paused) {
+    if (isSeeking.value && session is AnewSession && session.isLeaving) {
+      // The jump itself has not begun yet.
+      _movedAt = _now();
+    }
       _reportProgressWhenDue();
       return;
     }
@@ -2220,6 +2228,7 @@ class Playback {
       player: _player,
       relay: relay,
       canPlayerSeek: _planner.canSeekGrowing,
+              hangUp: relay.hangUp,
       piecesAhead: _planner.piecesAhead,
       picture: picture,
       isSoundAlone: _isSoundAlone,
