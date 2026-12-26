@@ -170,18 +170,23 @@ void main() {
     await finish(ctx);
   });
 
-  testWidgets('stays within reach for a small file, for which there is nothing smaller to choose', (tester) async {
+  testWidgets('is within reach for a small file, for which there is nothing smaller to choose', (tester) async {
     final small = newEpisode(1);
-    ((small['MediaSources']! as List<Object?>).first! as Map<String, Object?>)['Bitrate'] = 300000;
-    final (ctx, _) = await play(tester, title: small, quality: const Quality.custom(_own));
+    ((small['MediaSources']! as List<Object?>).first! as Map<String, Object?>)['Bitrate'] = 400000;
+    final (ctx, _) = await play(tester, title: small);
 
     await openQuality(ctx);
-    expect(ctx.choices, ['Best for this TV', 'As fast as the connection allows', 'Custom: AV1 · 1080p · 4 Mbps']);
-    await ctx.choose('Best for this TV');
+    expect(ctx.choices, ['Best for this TV', 'As fast as the connection allows', 'Custom…']);
+    await ctx.shoot('player-list-small');
+    await ctx.choose('Custom…');
+    expect(find.text('300 kbps'), findsOneWidget);
+    await ctx.press([down, down, down, select]);
+    expect(stateOf(ctx).custom, const CustomQuality(most: 300000));
 
+    await openQuality(ctx);
+    expect(ctx.choices.last, 'Custom: 300 kbps');
+    await ctx.choose('Best for this TV');
     expect(stateOf(ctx).quality, Quality.best);
-    await openMore(ctx);
-    expect(find.text('Quality'), findsNothing);
     await finish(ctx);
   });
 }

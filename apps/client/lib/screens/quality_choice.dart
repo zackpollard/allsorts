@@ -138,12 +138,9 @@ Future<CustomQuality?> _putTogetherFor(BuildContext context) {
 }
 
 /// Whether there is anything to choose for the video that plays.
-bool canChooseQuality(Session session) {
-  final state = session.player.playback.state.value;
-  return _isHere(session, state.item) ||
-      (session.profile.policy?.enableVideoPlaybackTranscoding != false &&
-          (state.custom != null || _listSteps(state).isNotEmpty));
-}
+bool canChooseQuality(Session session) =>
+    session.profile.policy?.enableVideoPlaybackTranscoding != false ||
+    _isHere(session, session.player.playback.state.value.item);
 
 /// Those below the file, and the one that counts.
 List<int> _listSteps(PlaybackState state) =>
