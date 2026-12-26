@@ -94,3 +94,18 @@ jobs:
             .toolchain/flutter
             .toolchain/pub-cache
           key: ${{ steps.tools.outputs.cache-primary-key }}
+
+  # Swift is only read in full by Apple's own tools.
+  apple:
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos, ios]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tool/setup.sh ${{ matrix.system }}
+      - run: tool/build_${{ matrix.system }}.sh
