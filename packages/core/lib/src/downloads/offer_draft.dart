@@ -55,6 +55,9 @@ class OfferDraft {
 
   /// What the server has said, by the qualities of videos and of music that it was asked with.
   final _answers = <(Quality, Quality), Future<List<DownloadOffer>>>{};
+
+  /// Those of them that have come.
+  final _said = <(Quality, Quality), List<DownloadOffer>>{};
   Set<String>? _switchedOff;
 
   /// What it is asked now.
@@ -110,12 +113,17 @@ class OfferDraft {
 
   /// What the server says is kept. What it did not say is asked for again the next time.
   Future<List<DownloadOffer>> _find({required Quality videos}) {
-    final key = (videos, qualityOf(OfferPart.music));
-    return _answers[key] ??= _look({OfferPart.videos: key.$1, OfferPart.music: key.$2}).onError((error, stack) {
-      _answers.remove(key);
-      Error.throwWithStackTrace(error!, stack);
-    });
+    final key = _keyOf(videos);
+    return _answers[key] ??= _look({OfferPart.videos: key.$1, OfferPart.music: key.$2}).then(
+      (offers) => _said[key] = offers,
+      onError: (Object error, StackTrace stack) {
+        _answers.remove(key);
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
   }
+
+  (Quality, Quality) _keyOf(Quality videos) => (videos, qualityOf(OfferPart.music));
 
   Future<List<DownloadOffer>> _look(Map<OfferPart, Quality> qualities) async {
     Quality find(BaseItemDto item) => qualities[OfferPart.of(item)] ?? Quality.best;
@@ -132,10 +140,42 @@ class OfferDraft {
 
   Quality _findQuality(BaseItemDto item) => _qualities[OfferPart.of(item)] ?? Quality.best;
 
+  /// Asks about the qualities of a title by itself that nobody has chosen yet as well, one after the other, for as long as
+  /// that [isWanted]. Whoever chooses one then need not wait. What the server does not say stays a guess.
+  Future<void> askAhead({required bool Function() isWanted}) async {
+    if (files.isEmpty || !parts.contains(OfferPart.videos)) {
+      return;
+    }
+
+    for (final quality in listQualitiesOf(OfferPart.videos)) {
+      if (_said.containsKey(_keyOf(quality))) {
+        continue;
+      }
+
+      try {
+        await _find(videos: quality);
+      } on Exception catch (error) {
+        return _logger.debug('No more is known of other qualities: $error');
+      }
+      if (!isWanted()) {
+        return;
+      }
+
+      revision.value++;
+    }
+  }
+
   /// What would come of the videos in a [quality] that somebody only thinks about. Null where there are none. Throws as
   /// [PersonDownloads.lookAgain] does.
-  Future<OfferForecast?> foretell(Quality quality) async {
-    final offers = await _find(videos: quality);
+  Future<OfferForecast?> foretell(Quality quality) async => _foresee(await _find(videos: quality));
+
+  /// The same as far as the server has said it already.
+  QualityForecast? forecastIn(Quality quality) => switch (_said[_keyOf(quality)]) {
+    final List<DownloadOffer> offers => _foresee(offers)?.forecast,
+    null => null,
+  };
+
+  OfferForecast? _foresee(List<DownloadOffer> offers) {
     final files = [
       for (final (index, offer) in offers.indexed)
         if (OfferPart.of(items[index]) == OfferPart.videos)
@@ -267,7 +307,8 @@ class OfferDraft {
   }
 
   /// About how many bytes there are of the [part] in a [quality].
-  int sizeIn(OfferPart part, Quality quality) => _sumUp(_of(part), (_) => quality);
+  int sizeIn(OfferPart part, Quality quality) =>
+      (part == OfferPart.videos ? forecastIn(quality)?.size : null) ?? _sumUp(_of(part), (_) => quality);
 
   int _sumUp(Iterable<(BaseItemDto, DownloadOffer)> some, Quality Function(BaseItemDto item) findQuality) => [
     for (final (item, offer) in some) offer.sizeUpTo(fitQuality(item, findQuality(item)).most, file: _own?.source),

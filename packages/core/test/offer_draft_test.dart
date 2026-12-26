@@ -259,6 +259,52 @@ void main() {
     });
   });
 
+  group('the other qualities of a film', () {
+    test('are asked about one after the other, and then have the size that the server says', () async {
+      final sut = await ask(['film']);
+      final steps = [...sut.listQualitiesOf(OfferPart.videos).skip(1)];
+      expect([for (final step in steps) sut.forecastIn(step)], everyElement(isNull));
+
+      await ctx.run(() => sut.askAhead(isWanted: () => true));
+      expect(questions(), hasLength(steps.length));
+      expect([for (final step in steps) sut.forecastIn(step)?.facts?.lines], everyElement(isNotNull));
+      expect(
+        [for (final step in steps) sut.sizeIn(OfferPart.videos, step)],
+        [for (final step in steps) sut.forecastIn(step)?.size],
+      );
+
+      await ctx.run(() => sut.chooseQuality(OfferPart.videos, steps.last));
+      expect(sut.size, sut.sizeIn(OfferPart.videos, steps.last));
+      expect(questions(), hasLength(steps.length), reason: 'All of it was said before');
+    });
+
+    test('are left alone once nobody looks any more', () async {
+      final sut = await ask(['film']);
+      await ctx.run(() => sut.askAhead(isWanted: () => false));
+      expect(questions(), hasLength(1));
+    });
+
+    test('stay guesses where the server says nothing', () async {
+      final sut = await ask(['film']);
+      home.isAway = true;
+      await ctx.run(() => sut.askAhead(isWanted: () => true));
+      expect((sut.error, sut.forecastIn(_small)), (null, null));
+      expect(sut.sizeIn(OfferPart.videos, _small), 100000 * 18 ~/ 8);
+    });
+
+    test('are not asked about for several titles, nor for songs', () async {
+      addFilm('other');
+      for (final ids in [
+        ['film', 'other'],
+        ['song'],
+      ]) {
+        final sut = await ask(ids);
+        await ctx.run(() => sut.askAhead(isWanted: () => true));
+      }
+      expect(questions(), isEmpty);
+    });
+  });
+
   group('whoever thinks about a quality of their own', () {
     test('hears what would come, and nothing changes until they take it', () async {
       final sut = await ask(['film', 'song']);

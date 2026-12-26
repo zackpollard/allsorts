@@ -97,10 +97,10 @@ void main() {
     await openSheet(home);
     expect(rows(home), {
       'As it is on your server': '9 MB · H.264 · 1080p · 4 Mbps',
-      'Up to 3 Mbps': 'about 7 MB',
-      'Up to 1.5 Mbps': 'about 4 MB',
-      'Up to 720 kbps': 'about 2 MB',
-      'Up to 420 kbps': 'about 1 MB',
+      'Up to 3 Mbps': 'about 7 MB · 1080p',
+      'Up to 1.5 Mbps': 'about 4 MB · 1080p',
+      'Up to 720 kbps': 'about 2 MB · 1080p',
+      'Up to 420 kbps': 'about 1 MB · 1080p',
       'Custom…': null,
     });
     expect((ticked(home), button(home)), ('As it is on your server', 'Download 9 MB'));
@@ -115,6 +115,27 @@ void main() {
     final copy = TitleCopy.of(home.here.titles.single.mediaSources.single);
     expect((copy?.quality, home.here.wishes.single.quality), (_small, _small));
     expect(find.textContaining('On this phone: H.264 · 1080p · '), findsOneWidget);
+    await home.finish();
+  });
+
+  testWidgets('nothing is asked about other qualities before somebody sees them', (tester) async {
+    final [file] = newFilm()['MediaSources']! as List<Object?>;
+    final other = {...file! as Map<String, Object?>, 'Id': 'other', 'Name': 'Other'};
+    final home = await start(
+      tester,
+      film: {
+        ...newFilm(),
+        'MediaSources': [file, other],
+      },
+    );
+    await open(home, 'film');
+    final before = home.ctx.server.requests.length;
+    int questions() =>
+        home.ctx.server.requests.skip(before).where((request) => request.uri.path.endsWith('/PlaybackInfo')).length;
+    await tap(home, tile('Download'));
+    expect((rows(home)['Quality'], questions()), ('As it is on your server · H.264 · 1080p · 4 Mbps', 0));
+    await tap(home, find.text('Quality'));
+    expect((rows(home)['Up to 3 Mbps'], questions()), ('about 7 MB · 1080p', 4 * 2));
     await home.finish();
   });
 
@@ -234,9 +255,10 @@ void main() {
 
   testWidgets('a quality that nobody can say anything about leaves the others, and is asked for again', (tester) async {
     final home = await start(tester);
-    await openSheet(home);
     final answer = home.ctx.server.answers['POST /Items/film/PlaybackInfo'];
     home.ctx.server.answers['POST /Items/film/PlaybackInfo'] = const ServerUnreachable('gone');
+    await openSheet(home);
+    expect(rows(home)['Up to 1.5 Mbps'], 'about 4 MB');
     await tap(home, find.text('Up to 1.5 Mbps'));
     expect(button(home), 'Try again');
     expect(rows(home), hasLength(6));

@@ -60,6 +60,9 @@ class _OfferSheetState extends State<OfferSheet> {
 
   /// Whether it is to begin as soon as the server has said what comes, unless that is not what was chosen.
   bool _isEager = false;
+
+  /// Whether the server has been asked about the other qualities as well.
+  bool _isAhead = false;
   bool _isAdding = false;
   Object? _error;
 
@@ -70,6 +73,7 @@ class _OfferSheetState extends State<OfferSheet> {
     super.initState();
     _stopListening = _draft.revision.listen((_) => _follow());
     _open = _findOpen();
+    _askAhead();
   }
 
   @override
@@ -85,8 +89,17 @@ class _OfferSheetState extends State<OfferSheet> {
     if (_isEager && !_draft.isAsking) {
       _isEager = false;
       if (_draft.gaps.isEmpty) {
-        unawaited(_start());
+        return unawaited(_start());
       }
+    }
+    _askAhead();
+  }
+
+  /// Whoever sees the qualities of a video wants to know what each of them is.
+  void _askAhead() {
+    if (!_isAhead && !_draft.isAsking && _draft.offer != null && (_open?.contains(OfferPart.videos) ?? false)) {
+      _isAhead = true;
+      unawaited(_draft.askAhead(isWanted: () => mounted));
     }
   }
 
@@ -300,7 +313,10 @@ class _OfferSheetState extends State<OfferSheet> {
             optionSection(
               Option(value: part, label: _nameQuality(part), detail: _describeChosen(part), icon: AppIcons.quality),
               id: part,
-              onSelect: () => setState(() => _open!.add(part)),
+              onSelect: () {
+                setState(() => _open!.add(part));
+                _askAhead();
+              },
             ),
         if (file != null && file.sounds.length > 1)
           optionSection(
@@ -383,13 +399,17 @@ class _OfferSheetState extends State<OfferSheet> {
     );
   }
 
-  /// What is to know of one of them: how large it is at the most, and of the one in force what it will be.
+  /// What is to know of one of them: about how large it is, how many lines it has, and more of the one in force.
   String _describeQuality(OfferPart part, Quality quality, {required bool isMarked}) {
-    final isGuess = isMarked ? _draft.isGuessOf(part) : quality != Quality.best;
+    final forecast = part == OfferPart.videos ? _draft.forecastIn(quality) : null;
+    final isGuess = isMarked ? _draft.isGuessOf(part) : !(forecast?.isAsItIs ?? quality == Quality.best);
     final size = isMarked ? _draft.sizeOf(part) : _draft.sizeIn(part, quality);
     return [
       if (size > 0) isGuess ? t('download_about', {'size': formatSize(size)}) : formatSize(size),
-      if (isMarked) ?_describeMade(part),
+      if (isMarked)
+        ?_describeMade(part)
+      else if (forecast?.facts?.lines case final int lines when _draft.files.isNotEmpty)
+        formatLines(lines),
     ].join(' · ');
   }
 
