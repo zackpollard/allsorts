@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Everything that has to be green: format, analysis, tests, and generated code that matches its source.
 # The TV app is built with another Flutter than the rest, so analysis and the client's tests run with both.
-# tool/check.sh <name>... does only the parts of these names, such as test-core.
+# tool/check.sh <name>... does only the parts of these names, such as test-core. With a - before the names it does all others.
 set -uo pipefail
 source "$(dirname "$0")/env.sh"
 mkdir -p "$root/.toolchain"
@@ -13,9 +13,18 @@ skipped=
 places=$((($(nproc) + 3) / 4))
 
 only=" $* "
+known=" "
+is_wanted() {
+  case $only in
+    "  ") true ;;
+    " -"*) [[ $only != *" -$1 "* ]] ;;
+    *) [[ $only == *" $1 "* ]] ;;
+  esac
+}
 run() {
   local name=$1; shift
-  [[ $only == "  " || $only == *" $name "* ]] || return 0
+  known+="$name "
+  is_wanted "$name" || return 0
   while (($(jobs -rp | wc -l) >= places)); do sleep 0.1; done
   "$@" >"$logs/$name" 2>&1 &
   jobs[$name]=$!
@@ -97,6 +106,9 @@ run analyze-cast-try "$dart" analyze --packages="$root/packages/core/.dart_tool/
 run test-cast-try bash -c "cd '$root/packages/core' && '$dart' test ../../tool/device/cast_try_test.dart"
 
 failed=0
+for name in "$@"; do
+  [[ $known == *" ${name#-} "* ]] || { echo "FAIL no part is called ${name#-}"; failed=1; }
+done
 for name in $(printf '%s\n' "${!jobs[@]}" | sort); do
   wait "${jobs[$name]}"
   case $? in
