@@ -319,6 +319,38 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('Back leads from the whole screen to the page around the video, and from there away', (tester) async {
+      final ctx = await watch(tester);
+      final care = ctx.platform.screenCare!;
+      await tap(ctx, button(AppIcons.fullScreen));
+      await turn(ctx, _lying);
+
+      await ctx.back();
+      expect(care.turned, ScreenTurn.upright);
+      expect(find.byType(PlayerScreen), findsOneWidget);
+      await turn(ctx, _upright);
+      await ctx.back();
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      expect(care.turned, ScreenTurn.free);
+      await ctx.finish();
+    });
+
+    testWidgets('Back leaves a video at once whose phone was turned by hand, also after it was turned by the button', (
+      tester,
+    ) async {
+      final ctx = await watch(tester);
+      await tap(ctx, button(AppIcons.fullScreen));
+      await turn(ctx, _lying);
+      await turn(ctx, _upright);
+      await turn(ctx, _lying);
+
+      await ctx.back();
+
+      expect(find.byType(PlayerScreen), findsNothing);
+      await ctx.finish();
+    });
+
     testWidgets('a page over the video has the bars of the system', (tester) async {
       final server = LiveTvServer(tester);
       await server.open(phone: _lying);
@@ -473,6 +505,9 @@ void main() {
       expect(ctx.platform.screenCare!.turned, ScreenTurn.free);
       await tap(ctx, button(AppIcons.leaveFullScreen));
 
+      expect(find.byType(RowList), findsOneWidget);
+      await tap(ctx, button(AppIcons.fullScreen));
+      await ctx.back();
       expect(find.byType(RowList), findsOneWidget);
       await ctx.finish();
     });

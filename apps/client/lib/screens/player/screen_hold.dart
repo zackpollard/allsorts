@@ -18,6 +18,9 @@ class ScreenHold {
   final ScreenCare? _care;
   bool _hasBars;
   bool _isTurned = false;
+
+  /// Whether somebody had it turned to its side here. Whoever sees it upright again sets this back.
+  bool isLaid = false;
   bool _isLit = false;
 
   /// Whether the device turns when it is asked to. Others only fill the screen.
@@ -25,6 +28,7 @@ class ScreenHold {
 
   void turn({required bool isLying}) {
     _isTurned = true;
+    isLaid = isLying;
     unawaited(_care?.turn(isLying ? ScreenTurn.lying : ScreenTurn.upright));
   }
 

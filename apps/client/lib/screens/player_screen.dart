@@ -612,6 +612,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
     if (_isScrubbing) {
       _scrubber.cancel();
+    } else if (_isWhole) {
+      _leaveFilledScreen();
     } else if (_hasControls && _phase == PlaybackPhase.playing) {
       _hideControls();
     } else if (_isOfferShown && !_hasControls) {
@@ -731,17 +733,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (_services.platform.fullScreen case final FullScreen fullScreen) {
       fullScreen.toggle();
     } else if (_hold.canTurn) {
-      _hold.turn(isLying: true);
+      setState(() => _hold.turn(isLying: true));
     } else {
       setState(() => _isFilled = true);
     }
   }
 
+  /// Whether a button brought the picture to the whole screen. Then there is a page to go back to, with all of the rest.
+  bool get _isWhole => _isFilled || _hold.isLaid;
+
   void _leaveFilledScreen() {
     if (_isFilled) {
       setState(() => _isFilled = false);
     } else {
-      _hold.turn(isLying: false);
+      setState(() => _hold.turn(isLying: false));
     }
   }
 
@@ -763,6 +768,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _followStage() {
     if (_settledForm != _stage.form) {
       _settledForm = _stage.form;
+      if (_stage.isBelow) {
+        _hold.isLaid = false;
+      }
       _settleFocus();
     }
     final hasPicture = TickerMode.valuesOf(context).enabled;
@@ -793,7 +801,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _followStage();
     return BackForKeys(
       isKept: !_canLeave,
-      isBegun: _isScrubbing || _isLocked,
+      isBegun: _isScrubbing || _isLocked || _isWhole,
       onBack: _onBack,
       child: InSight(
         height: _inSight,
