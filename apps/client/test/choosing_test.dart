@@ -322,6 +322,22 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('what went through can be undone when others failed', (tester) async {
+    final ctx = await open(tester, answers: {'POST /UserPlayedItems/m2': 403});
+    await begin(ctx, 1);
+    await tap(ctx, film(2));
+    await tap(ctx, find.text('Watched'));
+    expect(find.text('1 marked as watched'), findsOneWidget);
+    expectTargets(tester);
+
+    await tap(ctx, find.text('Undo'));
+
+    expect(films.played, isNot(contains('m1')));
+    expect(find.text('Undo'), findsNothing);
+    expect(marked(tester), ['m2']);
+    await ctx.finish();
+  });
+
   testWidgets('without the server all stay chosen, and it says why', (tester) async {
     final ctx = await open(tester, answers: {'POST /UserPlayedItems/m1': const ServerUnreachable('')});
     await begin(ctx, 1);

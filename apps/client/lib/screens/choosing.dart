@@ -202,16 +202,19 @@ class ChoosingState extends State<Choosing> {
 
   /// Those that failed stay chosen, so that people see which these are and can try again.
   void _finish(BatchResult result, {required String? says, required bool isNothing}) {
-    if (result.failure case final Exception failure) {
-      _logger.error('${result.left.length} titles are left as they were', failure);
-      _isOn ? _chosen!.keep(result.left) : null;
-      return _say('${plural('batch_left', result.left.length)} ${explainFailure(failure)}');
-    }
-
-    if (result.undo case final Undo undo) {
+    final BatchResult(:left, :failure, :undo) = result;
+    if (undo != null) {
       setState(() => _done = (text: says!, undo: undo));
       // With a screen reader it takes a while to get there, so it stays until something else is done.
       _clock = MediaQuery.accessibleNavigationOf(context) ? null : Timer(undoDuration, _forget);
+    }
+    if (failure != null) {
+      _logger.error('${left.length} titles are left as they were', failure);
+      _isOn ? _chosen!.keep(left) : null;
+      return _say('${plural('batch_left', left.length)} ${explainFailure(failure)}');
+    }
+
+    if (undo != null) {
       return _chosen!.end();
     }
 
@@ -244,13 +247,20 @@ class ChoosingState extends State<Choosing> {
   Widget _build(BuildContext context, Map<String, BaseItemDto>? titles) {
     final foot = switch ((titles, _work, _done)) {
       (_?, final BatchWork work?, _) when _isSlow => _Progress(work: work, count: titles!.length),
-      (final titles?, _, _) => _ChoiceBar(
-        count: titles.length,
-        actions: _actionsFor([...titles.values]),
-        isAll: titles.length >= min(batchLimit, widget.items.total ?? batchLimit),
-        onAll: () => unawaited(_chooseAll()),
-        onNone: begin,
-        onEnd: _end,
+      (final titles?, _, final done) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // The others went through before these failed.
+          if (done != null) _DoneLine(text: done.text, onUndo: _undo),
+          _ChoiceBar(
+            count: titles.length,
+            actions: _actionsFor([...titles.values]),
+            isAll: titles.length >= min(batchLimit, widget.items.total ?? batchLimit),
+            onAll: () => unawaited(_chooseAll()),
+            onNone: begin,
+            onEnd: _end,
+          ),
+        ],
       ),
       (null, _, final done?) => _DoneLine(text: done.text, onUndo: _undo),
       _ => null,
