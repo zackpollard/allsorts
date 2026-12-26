@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'dart:ui' show FrameTiming;
 
@@ -8,6 +8,7 @@ import 'package:client/screens/player/styled_sheet.dart';
 import 'package:client/screens/player/styled_view.dart';
 import 'package:core/core.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -479,6 +480,7 @@ void main() {
 
   group('A film with styled subtitles', () {
     const length = Duration(minutes: 90);
+    const font = '/Videos/story/story/Attachments/4';
     final film = {
       'Id': 'story',
       'Name': 'The Story',
@@ -493,6 +495,9 @@ void main() {
           'RunTimeTicks': length.inTicks,
           'SupportsDirectPlay': true,
           'DefaultSubtitleStreamIndex': 2,
+          'MediaAttachments': [
+            {'Index': 4, 'FileName': 'arial.ttf', 'MimeType': 'application/x-truetype-font', 'DeliveryUrl': font},
+          ],
           'MediaStreams': [
             {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': 1920, 'Height': 1080},
             {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'Japanese'},
@@ -506,7 +511,9 @@ void main() {
     Future<TestContext> play(
       WidgetTester tester, {
       Uint8List? file,
+      Future<Uint8List>? whole,
       bool hasFile = true,
+      List<InnerTrack> inside = const [],
       void Function(PersonPreferences person)? prefer,
     }) async {
       Map<String, Object?> say(String text) => {
@@ -521,9 +528,10 @@ void main() {
       });
       if (hasFile) {
         ctx.server.files['/Videos/story/story/Subtitles/2/0/Stream.ass'] =
-            file ?? newStyled(['{\\an7\\pos(900,80)}$_block', newEvent('Hello', end: '0:20:00.00')]);
+            whole ?? file ?? newStyled(['{\\an7\\pos(900,80)}$_block', newEvent('Hello', end: '0:20:00.00')]);
       }
       prefer?.call(PersonPreferences(ctx.platform.store, 's1/u1'));
+      ctx.platform.player.inside = inside;
       await ctx.start();
       await ctx.play(film);
       ctx.platform.player.sessions.last.position = const Duration(seconds: 2);
@@ -594,6 +602,67 @@ void main() {
         await ctx.finish();
       });
     }
+
+    testWidgets('come out of the film at first, and nobody sees the change to those of the server', (tester) async {
+      final whole = Completer<Uint8List>();
+      const sign = r'{\an7\pos(900,80)}' + _block;
+      const area = Rect.fromLTWH(910, 90, 80, 80);
+      final ctx = await play(
+        tester,
+        whole: whole.future,
+        inside: [
+          (kind: SubtitleKind.styled, language: null, header: String.fromCharCodes(newStyled(const []))),
+          (kind: SubtitleKind.text, language: null, header: null),
+        ],
+      );
+      expect(find.byType(StyledView), findsNothing);
+
+      ctx.server.files[font] = newFont(family: 'Arial');
+      final session = ctx.platform.player.sessions.last;
+      session.inner[0]!.add([
+        const InnerCue(start: Duration(seconds: 1), end: Duration(seconds: 10), text: '0,0,Default,,0,0,0,,$sign'),
+      ]);
+      await ctx.settle();
+      expect(await ctx.brightestIn(area), const Color(0xFFFFFFFF));
+      final before = tester.widget<StyledView>(find.byType(StyledView)).subtitles;
+      expect(before.fonts.value, isNotEmpty);
+      whole.complete(newStyled([sign]));
+
+      for (var pictures = 0; pictures < 6; pictures++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(await ctx.brightestIn(area), const Color(0xFFFFFFFF), reason: 'picture $pictures');
+      }
+      expect(tester.widget<StyledView>(find.byType(StyledView)).subtitles, isNot(before));
+      await ctx.finish();
+    });
+
+    testWidgets('show what comes out of the film while it stands still', (tester) async {
+      final ctx = await play(
+        tester,
+        hasFile: false,
+        inside: [
+          (kind: SubtitleKind.styled, language: null, header: String.fromCharCodes(newStyled(const []))),
+          (kind: SubtitleKind.text, language: null, header: null),
+        ],
+      );
+      InnerCue at(int second, String text) => InnerCue(
+        start: Duration(seconds: second),
+        end: Duration(seconds: second + 9),
+        text: '$second,0,Default,,0,0,0,,$text',
+      );
+      final session = ctx.platform.player.sessions.last;
+      session.inner[0]!.add([at(100, 'Later')]);
+      await ctx.press([LogicalKeyboardKey.mediaPause]);
+      await ctx.settle();
+      expect((await ctx.brightestIn(const Rect.fromLTWH(910, 90, 80, 80))).a, 0);
+
+      session.inner[0]!.add([at(1, '{\\an7\\pos(900,80)}$_block')]);
+      await tester.pump();
+      await tester.pump();
+
+      expect(await ctx.brightestIn(const Rect.fromLTWH(910, 90, 80, 80)), const Color(0xFFFFFFFF));
+      await ctx.finish();
+    });
 
     testWidgets('can be shown in the look of the person instead, at once', (tester) async {
       final ctx = await play(tester);

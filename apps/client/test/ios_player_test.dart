@@ -35,8 +35,9 @@ void main() {
     final answered = find(r'(?:case|method ==) "(\w+)"', ['ios/Runner/Videos.swift']);
 
     expect(asked, contains('chooseSound'));
-    // Only a player that has several qualities at once is asked for another one, and this one is opened again.
-    expect(answered, asked.difference(const {'setBitrate'}));
+    // Only a player that has several qualities at once is asked for another one, and this one is opened again. It does not
+    // hand out subtitles either, see [SystemPlayer.handsOutSubtitles].
+    expect(answered, asked.difference(const {'setBitrate', 'listSubtitles'}));
   });
 
   test('names the next song as it will be opened, and takes that back', () async {

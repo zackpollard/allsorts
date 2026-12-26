@@ -6,7 +6,7 @@ import '../shared/system_player.dart';
 
 /// The player of Google for Android, Media3, reached through `Videos.kt`.
 class AndroidPlayer extends SystemPlayer {
-  AndroidPlayer(super.logger) : super(name: 'Media3');
+  AndroidPlayer(super.logger) : super(name: 'Media3', handsOutSubtitles: true);
 
   @override
   void rest() => SystemPlayer.channel.invokeMethod<void>('rest').ignore();

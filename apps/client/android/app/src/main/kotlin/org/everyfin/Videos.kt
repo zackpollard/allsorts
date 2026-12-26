@@ -124,6 +124,9 @@ class Videos(
             "setVolume" -> result.success(video.setVolume(call.float("volume")).let { null })
             "countSounds" -> result.success(video.countSounds())
             "chooseSound" -> result.success(video.chooseSound(call.int("ordinal")))
+            "listSubtitles" -> result.success(video.listSubtitles())
+            "readSubtitles" -> result.success(video.readSubtitles(call.int("place")).let { null })
+            "leaveSubtitles" -> result.success(video.leaveSubtitles(call.int("place")).let { null })
             "describe" -> {
                 val now = front.screen
                 result.success(video.describe() + mapOf("screen" to now.findHdr(), "screenRate" to now.refreshRate.toDouble()))

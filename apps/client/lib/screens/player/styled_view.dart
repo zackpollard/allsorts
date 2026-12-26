@@ -56,7 +56,7 @@ class _StyledViewState extends State<StyledView> {
   late StyledSheet _sheet;
   late FontBook _fonts;
   late StyledStage _stage;
-  late void Function() _stop;
+  late List<void Function()> _stops;
   Timer? _turn;
   bool _isMoving = false;
 
@@ -105,16 +105,26 @@ class _StyledViewState extends State<StyledView> {
 
   void _begin() {
     final scribe = _scribe!;
-    _fonts = FontBook();
+    final faces = widget.subtitles.fonts.value;
+    _fonts = FontBook()..add(faces.where(StyledFonts.shared.has).toList());
     _stage = StyledStage(widget.subtitles.file, fonts: _fonts, measure: scribe.measure, video: widget.subtitles.video);
     _sheet = StyledSheet(_stage, scribe);
-    _stop = widget.subtitles.fonts.listen((faces) => unawaited(_takeFonts(faces)));
-    unawaited(_takeFonts(widget.subtitles.fonts.value));
+    _stops = [
+      widget.subtitles.fonts.listen((faces) => unawaited(_takeFonts(faces))),
+      widget.subtitles.arrivals.listen((_) => _follow()),
+    ];
+    // Where the same lines come from elsewhere, nobody should see the change.
+    if (faces.every(StyledFonts.shared.has)) {
+      _follow();
+    }
+    unawaited(_takeFonts(faces));
   }
 
   void _end() {
     _turn?.cancel();
-    _stop();
+    for (final stop in _stops) {
+      stop();
+    }
     _sheet.dispose();
   }
 

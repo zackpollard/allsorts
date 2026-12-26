@@ -121,6 +121,7 @@ class StyledStage {
 
   /// All events before this one have come already.
   int _next = 0;
+  int _shuffles = 0;
 
   /// How much may be drawn at once, counted in pieces of text without an edge. See [easeOff].
   int _mostWork = _usualWork;
@@ -217,10 +218,11 @@ class StyledStage {
   }
 
   void _follow(int moment) {
-    if (moment < _moment) {
+    if (moment < _moment || _shuffles != file.shuffles) {
       _next = 0;
       _present = [];
     }
+    _shuffles = file.shuffles;
     _moment = moment;
     final events = file.events;
     final come = <StyledEvent>[];

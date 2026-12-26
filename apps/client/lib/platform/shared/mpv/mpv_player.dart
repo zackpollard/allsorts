@@ -304,6 +304,12 @@ class MpvSession implements PlayerSession {
   }
 
   @override
+  Future<List<InnerTrack>> listSubtitles() async => const [];
+
+  @override
+  Stream<List<InnerCue>> readSubtitles(int place) => const Stream.empty();
+
+  @override
   Future<bool> selectAudio(int? Function(int count) find) async {
     final tracks = await _run(() => _findTracks('audio'));
     final ordinal = find(tracks.length);

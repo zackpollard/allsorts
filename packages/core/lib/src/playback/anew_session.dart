@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../constants.dart';
 import '../observable.dart';
+import 'inner_subtitles.dart';
 import 'player.dart';
 
 /// Opens the player anew for a jump, from the wanted place on. For what nobody can move around in, and for a player that
@@ -115,6 +116,12 @@ abstract class AnewSession implements PlayerSession {
   }
 
   /// There is only the one that was asked for.
+  @override
+  Future<List<InnerTrack>> listSubtitles() async => const [];
+
+  @override
+  Stream<List<InnerCue>> readSubtitles(int place) => const Stream.empty();
+
   @override
   Future<bool> selectAudio(int? Function(int count) find) async => false;
 

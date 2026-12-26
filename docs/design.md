@@ -750,7 +750,7 @@ Films, channels and music play through libmpv. What it does for Linux it can do 
 Films, channels and music play through Media3, Google's own player, with the decoders of the device (`Video.kt`). The picture is a surface of its own below the app (`Picture.kt`), because only that way HDR and 4K reach the screen as they are.
 
 - **Every video has a player of its own, and all of them share one thread** that is not the one that draws. What the app asks of them is done there in order, so a video that opens waits for the last one to let go of its decoder, and the app waits for neither.
-- **The app draws the subtitles**, so Media3 never reads any.
+- **The app draws the subtitles**, so Media3 has no part that shows any and never chooses one. `InnerSubtitles.kt` listens to the part of Media3 that takes the file apart, and keeps what it says of subtitles instead of Media3. So turning some on changes nothing of what plays, several can be on at once, and what lies ahead in the buffer is there at once. It takes no more memory than before, when Media3 kept them for nobody.
 - **A list that grows is asked for from 1 millisecond on.** Media3 takes 0 as "wherever is best", which is near the end.
 - **A list says that it wants to be looked at more often than it does** (`QuickLists.kt`). Media3 waits as long as the longest piece takes, and a channel that begins with one piece ran dry before it looked again. Long lists are left alone for longer, because reading one of an evening takes a while.
 - **A list that has stopped growing is asked for again without end.** Media3 gives up after three and a half pieces. How long somebody has to wait is decided by the rest of the app, for every device alike.
@@ -918,7 +918,13 @@ Quick Connect gives a device a number, and whoever is signed in elsewhere says t
 
 Text subtitles are drawn by the app, and so are styled ones and the pictures of Blu-ray discs (PGS): burning into a 4K HDR film forces a full transcode, which most home servers cannot sustain. Pictures from DVDs and broadcasts are still burnt in.
 
-PGS comes from `/Videos/{id}/{source}/Subtitles/{index}/Stream.pgssub` as the disc has it, which can be tens of megabytes for one film. Asked for as a file, it leaves direct play alone in 10.11 and in 12.4.
+They come out of the film itself where the player hands them out (`PlayerSession.readSubtitles`), which is on Android. `findInner` matches the tracks of the player with those of the server by their order, and leaves it to the server where kinds or languages do not fit.
+
+- After a jump the player begins at a key frame, so a line that was already on screen before it may be missing. That is how every player does it, and the next line is right.
+- Styled ones begin with what the file has said so far, and those of the server take their place once it has all of them, because signs often stay for minutes and a jump would lose them. The fonts are handed over, and no picture in between is empty.
+- A shift of the timing asks for lines that the player has not read or has read long ago, so then the server's take their place as well, whatever kind they are.
+
+From the server PGS comes from `/Videos/{id}/{source}/Subtitles/{index}/Stream.pgssub` as the disc has it, which can be tens of megabytes for one film. Asked for as a file, it leaves direct play alone in 10.11 and in 12.4.
 
 - The server digs all subtitles of a file out at once, before the first byte comes, and goes on when nobody waits for it any more. Asking again gets there.
 - 12.4 answers with the part that was asked for. 10.11 always sends the whole file, which the app then keeps, up to 96 MB.

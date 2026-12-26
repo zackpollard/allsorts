@@ -330,6 +330,84 @@ void main() {
     });
   });
 
+  group('the subtitles in the file', () {
+    test('are listed by what they are', () async {
+      media3.answers['listSubtitles'] = () => [
+        {'kind': 'text', 'language': 'en', 'header': null},
+        {'kind': 'styled', 'language': null, 'header': '[Script Info]'},
+        {'kind': null, 'language': 'de', 'header': null},
+      ];
+      final session = await open();
+
+      expect(await session.listSubtitles(), [
+        (kind: SubtitleKind.text, language: 'en', header: null),
+        (kind: SubtitleKind.styled, language: null, header: '[Script Info]'),
+        (kind: null, language: 'de', header: null),
+      ]);
+    });
+
+    test('are none where Media3 has nothing to say, so that they come from the server', () async {
+      media3.answers['listSubtitles'] = () => throw PlatformException(code: 'gone');
+      final session = await open();
+
+      expect(await session.listSubtitles(), isEmpty);
+    });
+
+    test('are read for as long as somebody listens', () async {
+      final session = await open();
+      final cues = session.readSubtitles(2);
+      expect(media3.asked, isNot(contains('readSubtitles')));
+
+      final came = <InnerCue>[];
+      final listening = cues.listen(came.addAll);
+      await pumpEventQueue();
+      expect(media3.about('readSubtitles')['place'], 2);
+      final id = media3.about('readSubtitles')['id']! as int;
+      await media3.tell(id, 'subtitles', {
+        'place': 2,
+        'cues': [
+          {'start': 1000000, 'end': 2500000, 'text': 'Hello', 'picture': null},
+          {'start': 3000000, 'end': null, 'text': null, 'picture': Uint8List(3)},
+          {'start': 9000000, 'isApart': true},
+        ],
+      });
+      await media3.tell(id, 'subtitles', {'place': 1, 'cues': const <Object?>[]});
+      await pumpEventQueue();
+      await listening.cancel();
+      await pumpEventQueue();
+
+      final [words, picture, apart] = came;
+      expect(
+        (words.start, words.end, words.text),
+        (const Duration(seconds: 1), const Duration(milliseconds: 2500), 'Hello'),
+      );
+      expect((picture.start, picture.end, picture.picture?.length), (const Duration(seconds: 3), null, 3));
+      expect((apart.isApart, apart.start), (true, const Duration(seconds: 9)));
+      expect(media3.about('leaveSubtitles')['place'], 2);
+    });
+
+    test('go on for whoever came last', () async {
+      final session = await open();
+      final first = session.readSubtitles(0).listen((_) {});
+      session.readSubtitles(0).listen((_) {});
+      await first.cancel();
+      await pumpEventQueue();
+
+      expect(media3.asked, isNot(contains('leaveSubtitles')));
+    });
+
+    test('are left alone once it is closed', () async {
+      final session = await open();
+      final listening = session.readSubtitles(0).listen((_) {});
+      await session.close();
+      media3.calls.clear();
+      await listening.cancel();
+      await pumpEventQueue();
+
+      expect(media3.asked, isEmpty);
+    });
+  });
+
   group('the screen shows', () {
     const all = [VideoRangeType.dovi, VideoRangeType.hdr10, VideoRangeType.hlg];
     const without = [VideoRangeType.hdr10, VideoRangeType.hlg];

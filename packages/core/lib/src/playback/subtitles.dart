@@ -138,7 +138,7 @@ class SubtitleText {
 
 /// Subtitle text from the server, timed by us so it behaves the same everywhere.
 class Subtitles {
-  Subtitles(List<SubtitleCue> cues) : _cues = _cutTails([...cues]..sort((a, b) => a.start.compareTo(b.start)));
+  Subtitles(List<SubtitleCue> cues) : _cues = _arrange(cues);
 
   /// Where the server has them.
   static String pathOf({required String itemId, required String sourceId, required int index}) =>
@@ -163,7 +163,21 @@ class Subtitles {
     ]);
   }
 
-  final List<SubtitleCue> _cues;
+  List<SubtitleCue> _cues;
+
+  /// Those that came with [add]. The same line can come again, and says better then when it ends.
+  final _added = <(Duration, String), SubtitleCue>{};
+
+  /// For subtitles that begin with none and come a few at a time.
+  void add(Iterable<SubtitleCue> cues) {
+    for (final cue in cues) {
+      _added[(cue.start, cue.text)] = cue;
+    }
+    _cues = _arrange(_added.values);
+  }
+
+  static List<SubtitleCue> _arrange(Iterable<SubtitleCue> cues) =>
+      _cutTails([...cues]..sort((a, b) => a.start.compareTo(b.start)));
 
   /// A line that is still there for a moment when the next one comes would jump up and be gone. People who talk at the
   /// same time overlap for longer.

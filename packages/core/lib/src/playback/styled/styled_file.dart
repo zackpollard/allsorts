@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../../constants.dart';
+import '../inner_subtitles.dart';
+
 /// Subtitles in ASS or SSA, as their makers wrote them: with fonts, colours, places and movement of their own.
 ///
 /// How such files are to be understood is written down nowhere. What counts is what libass makes of them, which nearly
@@ -19,14 +22,7 @@ class StyledFile {
     required this.events,
     required this.fonts,
   }) : _styles = {for (final style in styles) style.name: style} {
-    families = {
-      for (final event in events) ...{
-        normalizeFamily(styleOf(event).family),
-        for (final match in _familyTag.allMatches(event.text)) normalizeFamily(match[1]!),
-        for (final match in _styleTag.allMatches(event.text))
-          if (findStyle(match[1]!.trim()) case final StyledStyle style) normalizeFamily(style.family),
-      },
-    }..remove('');
+    _noteFamilies(events);
   }
 
   /// [isHd] says whether the video has the colours of HD (BT.709).
@@ -54,11 +50,67 @@ class StyledFile {
   /// In the order of time.
   final List<StyledEvent> events;
 
+  /// Grows when some came in between others with [add]. Whoever goes through them in order has to begin anew then.
+  int get shuffles => _shuffles;
+  int _shuffles = 0;
+
   /// Font files that lie in the subtitles themselves.
   final List<Uint8List> fonts;
 
   /// All fonts that the lines ask for, in small letters. Found while reading, since that takes its time too.
-  late final Set<String> families;
+  final families = <String>{};
+
+  void _noteFamilies(Iterable<StyledEvent> events) {
+    for (final event in events) {
+      families
+        ..add(normalizeFamily(styleOf(event).family))
+        ..addAll(_familyTag.allMatches(event.text).map((match) => normalizeFamily(match[1]!)))
+        ..addAll([
+          for (final match in _styleTag.allMatches(event.text))
+            if (findStyle(match[1]!.trim()) case final StyledStyle style) normalizeFamily(style.family),
+        ]);
+    }
+    families.remove('');
+  }
+
+  /// What came with [add], by its start and its place in the file, and how many letters that is.
+  final _added = <(int, int)>{};
+  int _letters = 0;
+
+  /// Takes in lines that come out of a video while it plays, as [InnerCue] has them. Those that are there already stay
+  /// once. When they become more than a TV has room for, only those around the new ones stay.
+  void add(Iterable<InnerCue> cues) {
+    final last = events.lastOrNull;
+    final come = [
+      for (final cue in cues)
+        if (_Reader.readInner(cue) case final StyledEvent event when _added.add((event.start, event.order))) event,
+    ]..sort(_compare);
+    if (come.isEmpty) {
+      return;
+    }
+
+    events.addAll(come);
+    if (last != null && _compare(come.first, last) < 0) {
+      events.sort(_compare);
+      _shuffles++;
+    }
+    _noteFamilies(come);
+    _letters = come.fold(_letters, (sum, event) => sum + event.text.length);
+    if (_letters > innerStyledLetters) {
+      _keepAround(come.first.start, come.last.start);
+    }
+  }
+
+  void _keepAround(int from, int to) {
+    final kept = innerStyledKept.inMilliseconds;
+    events.retainWhere((event) => event.end >= from - kept && event.start <= to + kept);
+    _added.retainAll({for (final event in events) (event.start, event.order)});
+    _letters = events.fold(0, (sum, event) => sum + event.text.length);
+    _shuffles++;
+  }
+
+  static int _compare(StyledEvent a, StyledEvent b) =>
+      a.start != b.start ? a.start.compareTo(b.start) : a.order.compareTo(b.order);
 
   StyledStyle? findStyle(String name) => _styles[name];
 
@@ -263,7 +315,7 @@ class _Reader {
       }
     }
     _endFont();
-    _events.sort((a, b) => a.start != b.start ? a.start.compareTo(b.start) : a.order.compareTo(b.order));
+    _events.sort(StyledFile._compare);
     final (:width, :height) = _findCanvas();
     final (across, down) = (_readInt(_info['layoutresx']), _readInt(_info['layoutresy']));
     return StyledFile._(
@@ -327,7 +379,12 @@ class _Reader {
       _eventFields = _readFields(line, expected: expected);
     } else if (line.startsWith('Dialogue:')) {
       final fields = _splitFields(line.substring(9), _eventFields ?? _splitNames(expected));
-      final event = _readEvent(fields, text: fields['text'] ?? '');
+      final event = _readEvent(
+        fields,
+        order: _events.length,
+        start: _readTime(fields['start']),
+        end: _readTime(fields['end']),
+      );
       if (event.end > event.start && event.text.isNotEmpty) {
         _events.add(event);
       }
@@ -429,11 +486,26 @@ class _Reader {
     _ => number,
   });
 
-  StyledEvent _readEvent(Map<String, String> fields, {required String text}) => StyledEvent(
+  static final _innerFields = _splitNames('Order, Layer, Style, Name, MarginL, MarginR, MarginV, Effect, Text');
+
+  static StyledEvent? readInner(InnerCue cue) {
+    final (start, end) = (cue.start.inMilliseconds, cue.end?.inMilliseconds ?? 0);
+    final fields = _splitFields(cue.text, _innerFields);
+    return end <= start || (fields['text'] ?? '').isEmpty
+        ? null
+        : _readEvent(fields, order: _readInt(fields['order']), start: start, end: end);
+  }
+
+  static StyledEvent _readEvent(
+    Map<String, String> fields, {
+    required int order,
+    required int start,
+    required int end,
+  }) => StyledEvent(
     layer: _readInt(fields['layer']),
-    order: _events.length,
-    start: _readTime(fields['start']),
-    end: _readTime(fields['end']),
+    order: order,
+    start: start,
+    end: end,
     style: switch ((fields['style'] ?? '').trimRight().replaceFirst(RegExp(r'^\*+'), '')) {
       final name when name.toLowerCase() == 'default' => StyledFile.defaultStyle,
       final name => name,
@@ -442,8 +514,8 @@ class _Reader {
     marginLeft: _readInt(fields['marginl']),
     marginRight: _readInt(fields['marginr']),
     marginVertical: _readInt(fields['marginv']),
-    text: text,
-    isPlaced: _placeTag.hasMatch(text),
+    text: fields['text'] ?? '',
+    isPlaced: _placeTag.hasMatch(fields['text'] ?? ''),
   );
 
   static final _time = RegExp(r'^\s*(\d{1,4}):(\d{1,4}):(\d{1,4})[.:](\d{1,3})');

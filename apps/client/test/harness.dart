@@ -93,7 +93,10 @@ class FakeServer implements ApiTransport, FileReader {
     required int start,
     required int end,
     int wholeLimit = wholeFileLimit,
-  }) async => switch (files[uri.path]) {
+  }) async => switch (switch (files[uri.path]) {
+    final Future<Object> late => await late,
+    final known => known,
+  }) {
     final Exception error => throw error,
     final FileReader other => await other.read(uri, authorization: authorization, start: start, end: end),
     final Uint8List bytes => FilePart(
@@ -149,6 +152,10 @@ class FakeSession implements PlayerSession {
   bool canSetSpeed = true;
   bool canClose = true;
 
+  /// The subtitles in its file, and those of them that somebody listens to, by their place.
+  List<InnerTrack> inside = const [];
+  final inner = <int, StreamController<List<InnerCue>>>{};
+
   /// Until then it is still closing.
   Completer<void>? holdClose;
 
@@ -169,6 +176,12 @@ class FakeSession implements PlayerSession {
     log.add('seek ${target.inSeconds}');
     position = target;
   }
+
+  @override
+  Future<List<InnerTrack>> listSubtitles() async => inside;
+
+  @override
+  Stream<List<InnerCue>> readSubtitles(int place) => (inner[place] = StreamController(sync: true)).stream;
 
   @override
   Future<bool> selectAudio(int? Function(int count) find) async => true;
@@ -212,6 +225,9 @@ class FakePlayer implements VideoPlayer {
   int rests = 0;
   bool isMissing = false;
 
+  /// The subtitles that it finds in every file.
+  List<InnerTrack> inside = const [];
+
   @override
   void setPictureShape(PictureShape shape) => this.shape = shape;
 
@@ -233,7 +249,7 @@ class FakePlayer implements VideoPlayer {
       throw const PlayerMissing();
     }
 
-    sessions.add(FakeSession(uri));
+    sessions.add(FakeSession(uri)..inside = inside);
     return sessions.last;
   }
 }

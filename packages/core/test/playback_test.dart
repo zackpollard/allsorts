@@ -36,6 +36,9 @@ class FakeSession implements PlayerSession {
   Completer<void>? holdClose;
   bool canSeek = true;
 
+  /// The subtitles in the file that somebody listens to, by their place.
+  final inner = <int, StreamController<List<InnerCue>>>{};
+
   /// Where it was told that it will begin.
   Duration? preparedFor;
 
@@ -111,6 +114,15 @@ class FakeSession implements PlayerSession {
   }
 
   @override
+  Future<List<InnerTrack>> listSubtitles() async => _player.inside;
+
+  @override
+  Stream<List<InnerCue>> readSubtitles(int place) {
+    final cues = inner[place] = StreamController(sync: true, onCancel: () => log.add('leaves subtitles $place'));
+    return cues.stream;
+  }
+
+  @override
   Future<void> setVolume(double volume) async => log.add('volume ${volume.toStringAsFixed(2)}');
 
   @override
@@ -155,6 +167,9 @@ class FakePlayer implements VideoPlayer {
   Completer<void>? holdPrepare;
   Completer<void>? holdPlay;
   bool canSelectAudio = true;
+
+  /// The subtitles that the player finds in its file.
+  List<InnerTrack> inside = const [];
 
   /// How many audio tracks the player says there are.
   int audioCount = 2;

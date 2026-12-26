@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
+import 'inner_subtitles.dart';
 
 /// Something that happened in a player without being asked for.
 sealed class PlayerEvent {
@@ -104,7 +105,7 @@ class Arrival {
 }
 
 /// Plays one stream. Closing it at any time makes calls still waiting on it fail, but for [getShownRange],
-/// [getPictureWork] and [getArrival]: those never fail, and may have nothing to tell.
+/// [getPictureWork], [getArrival] and [listSubtitles]: those never fail, and may have nothing to tell.
 abstract interface class PlayerSession {
   Stream<PlayerEvent> get events;
 
@@ -123,6 +124,14 @@ abstract interface class PlayerSession {
   /// Picks an audio track. [find] hears how many the player lists, which can be fewer than there are in the file, and
   /// says which of them it is. Returns false when that is none, or when the player cannot.
   Future<bool> selectAudio(int? Function(int count) find);
+
+  /// The subtitles in the file, in the order that they have there. Empty for a player that cannot hand out any.
+  Future<List<InnerTrack>> listSubtitles();
+
+  /// Hands out one of [listSubtitles] by its place there, without drawing it: at once what it has of it from now on, and
+  /// more as it reads on. After a jump some may come again. That goes on until nobody listens any more, and changes
+  /// nothing of what plays.
+  Stream<List<InnerCue>> readSubtitles(int place);
 
   /// Plays faster or slower than normal, which is 1. Returns false when it cannot.
   Future<bool> setSpeed(double speed);

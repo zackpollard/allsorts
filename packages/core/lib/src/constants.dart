@@ -385,6 +385,9 @@ const subtitleTries = 60;
 /// How far the subtitles may run ahead of the last known position.
 const subtitleLookahead = Duration(seconds: 1);
 
+/// How long words stay when their file only says when something else comes, and nothing does.
+const openCueLength = Duration(seconds: 8);
+
 /// How much of subtitles that are pictures is read ahead, and kept to go back to. Some hold so much that this many bytes
 /// ahead have to do.
 const pgsAhead = Duration(seconds: 30);
@@ -400,6 +403,11 @@ const pgsTries = 12;
 /// The largest styled subtitles that are read, and how much of their fonts is kept for a video.
 const styledFileBytes = 24 * 1024 * 1024;
 const styledFontBytes = 32 * 1024 * 1024;
+
+/// How many letters of styled subtitles are kept that come out of a video as it plays. Of more only those stay that are
+/// this close to where it is.
+const innerStyledLetters = 6 * 1024 * 1024;
+const innerStyledKept = Duration(minutes: 3);
 
 /// How long subtitles wait for their fonts.
 const styledFontPatience = Duration(seconds: 8);

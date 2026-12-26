@@ -8,8 +8,18 @@ import '../ports.dart';
 import '../remote_file.dart';
 import 'pgs_reader.dart';
 
-/// Subtitles made of pictures. Their files are large, so only what is near the place someone watches is read and kept.
-class PgsSubtitles {
+/// Subtitles made of pictures, wherever they come from.
+abstract interface class PictureSubtitles {
+  /// What is on screen. Null before the first one, and while it is not known yet.
+  PgsCue? at(Duration moment);
+
+  /// When something else has to be shown next. Null when nothing follows, or nothing is known.
+  Duration? changeAfter(Duration moment);
+}
+
+/// Those that the server hands out as a file. That is large, so only what is near the place someone watches is read and
+/// kept.
+class PgsSubtitles implements PictureSubtitles {
   PgsSubtitles._(this._file, {DateTime Function()? now}) : _now = now ?? DateTime.now;
 
   final ByteSource _file;
@@ -69,12 +79,12 @@ class PgsSubtitles {
   /// may be far off, which only shows once another one follows.
   Duration get _until => _cues.length < 2 ? _from : _cues[_cues.length - 2].start;
 
-  /// What is on screen. Null before the first one, and while it is not known yet.
+  @override
   PgsCue? at(Duration moment) => _isAtEnd || moment <= _until ? _find(moment) : null;
 
   PgsCue? _find(Duration moment) => _cues.reversed.where((cue) => cue.start <= moment).firstOrNull;
 
-  /// When something else has to be shown next. Null when nothing follows, or nothing is known.
+  @override
   Duration? changeAfter(Duration moment) => _cues.where((cue) => cue.start > moment).firstOrNull?.start;
 
   /// Reads one more piece of what is on screen around [moment]. Returns false when that is all there, or on its way.

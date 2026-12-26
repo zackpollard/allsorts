@@ -15,7 +15,7 @@ import 'video_hole.dart';
 /// The player that a system has for all its apps, reached over a channel. The other end keeps the videos in turn, by
 /// numbers, so the next one can be asked for while the last one still closes.
 abstract class SystemPlayer implements VideoPlayer {
-  SystemPlayer(this._logger, {required this.name}) {
+  SystemPlayer(this._logger, {required this.name, this.handsOutSubtitles = false}) {
     channel.setMethodCallHandler((call) async => _onCall(call));
     _shape.addListener(placePicture);
     _pictureSize.addListener(placePicture);
@@ -28,6 +28,9 @@ abstract class SystemPlayer implements VideoPlayer {
 
   /// What its makers call it.
   final String name;
+
+  /// See [PlayerSession.readSubtitles].
+  final bool handsOutSubtitles;
   final _pictureSize = ValueNotifier<Size?>(null);
   final _shape = ValueNotifier(PictureShape.fit);
   SystemPlayerSession? _session;
@@ -137,6 +140,9 @@ class SystemPlayerSession implements PlayerSession {
   final _events = StreamController<PlayerEvent>.broadcast();
   final _calls = PlayerCalls();
 
+  /// Who listens to which of the subtitles in the file.
+  final _subtitles = <int, StreamController<List<InnerCue>>>{};
+
   /// Where it begins. The first jump goes there, because other players cannot begin in the middle.
   Duration? _start;
   bool _isPrepared = false;
@@ -178,6 +184,66 @@ class SystemPlayerSession implements PlayerSession {
   Future<bool> selectAudio(int? Function(int count) find) async {
     final ordinal = find((await _ask<int>('countSounds'))!);
     return ordinal != null && (await _ask<bool>('chooseSound', {'ordinal': ordinal}))!;
+  }
+
+  @override
+  Future<List<InnerTrack>> listSubtitles() async {
+    if (!_player.handsOutSubtitles) {
+      return const [];
+    }
+
+    try {
+      final listed = await _ask<List<Object?>>('listSubtitles');
+      return [
+        for (final track in listed!.cast<Map<Object?, Object?>>())
+          (
+            kind: SubtitleKind.values.asNameMap()[track['kind']],
+            language: track['language'] as String?,
+            header: track['header'] as String?,
+          ),
+      ];
+    } on PlayerException {
+      return const [];
+    }
+  }
+
+  @override
+  Stream<List<InnerCue>> readSubtitles(int place) {
+    late final StreamController<List<InnerCue>> cues;
+    void tell(String what) {
+      if (!_calls.isClosed) {
+        _tell<void>(what, {'place': place}).ignore();
+      }
+    }
+
+    return (cues = StreamController(
+      onListen: () {
+        _subtitles[place] = cues;
+        tell('readSubtitles');
+      },
+      onCancel: () {
+        // Somebody else may listen to the same ones by now.
+        if (_subtitles[place] == cues) {
+          _subtitles.remove(place);
+          tell('leaveSubtitles');
+        }
+      },
+    )).stream;
+  }
+
+  static InnerCue _readCue(Map<Object?, Object?> cue) {
+    final start = Duration(microseconds: cue['start']! as int);
+    return cue['isApart'] == true
+        ? InnerCue.apart(start)
+        : InnerCue(
+            start: start,
+            end: switch (cue['end']) {
+              final int end => Duration(microseconds: end),
+              _ => null,
+            },
+            text: cue['text'] as String? ?? '',
+            picture: cue['picture'] as Uint8List?,
+          );
   }
 
   @override
@@ -246,6 +312,8 @@ class SystemPlayerSession implements PlayerSession {
     }
 
     switch (about) {
+      case {'place': final int place, 'cues': final List<Object?> cues}:
+        _subtitles[place]?.add([...cues.cast<Map<Object?, Object?>>().map(_readCue)]);
       case {'width': final double width, 'height': final double height}:
         _picture = displaySize(Size(width, height), aspectRatio: aspectRatio);
         if (_isPrepared) {

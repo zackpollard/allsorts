@@ -143,6 +143,12 @@ class _ClockSession implements PlayerSession {
   }
 
   @override
+  Future<List<InnerTrack>> listSubtitles() async => const [];
+
+  @override
+  Stream<List<InnerCue>> readSubtitles(int place) => const Stream.empty();
+
+  @override
   Future<bool> selectAudio(int? Function(int count) find) async => true;
 
   @override

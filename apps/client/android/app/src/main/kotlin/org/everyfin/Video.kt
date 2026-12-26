@@ -146,6 +146,7 @@ class Video(
     private val watch = PictureWatch { choosePatienceMs(wish.frameRate, isSecondTry) }
     private val losses = LossWatch()
     private val received = Received(SystemClock::elapsedRealtime)
+    private val subtitles = InnerSubtitles { place, cues -> tell("subtitles", mapOf("place" to place, "cues" to cues)) }
     private val decoderWait = DecoderWait(chip, SystemClock.elapsedRealtime(), wish.isGrowing)
 
     /** How often it was tried to get a picture, each time with a player of its own. */
@@ -156,6 +157,7 @@ class Video(
     private val look = object : Runnable {
         override fun run() {
             checkPicture()
+            subtitles.forgetBefore(player.currentPosition * 1_000)
             if (losses.isWaiting && !player.currentTracks.isEmpty) {
                 isWhole()
                 trackChoice.chooseAgain()
@@ -238,7 +240,7 @@ class Video(
                 .setSubtitleParserFactory(SubtitleParser.Factory.UNSUPPORTED)
             // What somebody has taken along is a file of this device.
             val source = if (wish.uri.scheme == "file") FileDataSource.Factory().setListener(received) else http
-            return ProgressiveMediaSource.Factory(source, files)
+            return ProgressiveMediaSource.Factory(source, subtitles.listenTo(files))
                 .setLoadErrorHandlingPolicy(if (wish.isGrowing) OneWay() else DefaultLoadErrorHandlingPolicy())
                 .createMediaSource(MediaItem.fromUri(wish.uri))
         }
@@ -375,6 +377,12 @@ class Video(
         }
         return true
     }
+
+    fun listSubtitles() = subtitles.list()
+
+    fun readSubtitles(place: Int) = subtitles.turnOn(place)
+
+    fun leaveSubtitles(place: Int) = subtitles.turnOff(place)
 
     /** Of the decoder that is at work now. */
     private val counters get() = player.videoDecoderCounters?.apply { ensureUpdated() }

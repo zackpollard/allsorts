@@ -4,6 +4,7 @@ import 'dart:math';
 import '../constants.dart';
 import 'capabilities.dart';
 import 'growing_list.dart';
+import 'inner_subtitles.dart';
 import 'player.dart';
 
 /// Plays a video that is still being made, and moves around in all there is of it: a channel since it was
@@ -360,6 +361,12 @@ class GrowingSession implements PlayerSession {
 
   /// How close to live a player that jumps by itself can be in what is so long by now.
   Duration _findLast(Duration length) => _longest(length - growingLiveDistance, Duration.zero);
+
+  @override
+  Future<List<InnerTrack>> listSubtitles() async => const [];
+
+  @override
+  Stream<List<InnerCue>> readSubtitles(int place) => const Stream.empty();
 
   @override
   Future<bool> selectAudio(int? Function(int count) find) => _requireInner().selectAudio(find);

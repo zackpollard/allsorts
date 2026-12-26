@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -10,21 +11,40 @@ import '../../library/item_facts.dart';
 import '../../observable.dart';
 import '../../ports.dart';
 import '../../remote_file.dart';
+import '../inner_subtitles.dart';
 import 'font_face.dart';
 import 'styled_file.dart';
 
 /// Subtitles in ASS or SSA together with their fonts, which lie in the video beside them.
 class StyledSubtitles {
-  StyledSubtitles._(this.file, {required this.video});
+  StyledSubtitles._(
+    this.file, {
+    required this.video,
+    required List<({String name, Uri uri})> fontFiles,
+    required Future<Uint8List> Function(Uri uri, {required int limit}) read,
+    required Logger logger,
+  }) : _fontFiles = fontFiles,
+       _read = read,
+       _logger = logger;
 
   final StyledFile file;
+  final List<({String name, Uri uri})> _fontFiles;
+  final Future<Uint8List> Function(Uri uri, {required int limit}) _read;
+  final Logger _logger;
 
   /// Size of the video. Null when the server does not know it.
   final ({int width, int height})? video;
 
   /// Grows while the fonts come in.
   final fonts = Observable<List<FontFace>>(const []);
+
+  /// Changes when lines have come in. The [file] is the same as before.
+  final arrivals = Observable(0);
   bool _isClosed = false;
+
+  /// Every font that was fetched, by where it is. Lines that come later may ask for it.
+  final _seen = <Uri, List<FontFace>>{};
+  Future<void> _loading = Future.value();
 
   /// Where the server has them.
   static String pathOf({required String itemId, required MediaSourceInfo source, required int index}) {
@@ -45,7 +65,7 @@ class StyledSubtitles {
   ];
 
   /// Throws [DamagedFile] when there is nothing in it, and [ApiException] when it cannot be fetched. Fonts that cannot
-  /// be had are done without.
+  /// be had are done without, and those of [shown], which are on screen until these are there, are not fetched again.
   static Future<StyledSubtitles> load(
     JellyfinClient client,
     FileReader files, {
@@ -53,13 +73,10 @@ class StyledSubtitles {
     required MediaSourceInfo source,
     required int index,
     required Logger logger,
+    StyledSubtitles? shown,
     Duration fontPatience = styledFontPatience,
   }) async {
-    Future<Uint8List> read(Uri uri, {required int limit}) async {
-      final part = await files.read(uri, authorization: client.authorization, start: 0, end: limit, wholeLimit: limit);
-      return part.total > part.bytes.length ? throw const FileTooLarge() : part.bytes;
-    }
-
+    final read = _readWith(client, files);
     final bytes = await read(
       client.resolve(pathOf(itemId: itemId, source: source, index: index)),
       limit: styledFileBytes,
@@ -69,17 +86,80 @@ class StyledSubtitles {
       throw const DamagedFile('No styled subtitles');
     }
 
-    final (width, height) = (source.videoStream?.width ?? 0, source.videoStream?.height ?? 0);
-    final subtitles = StyledSubtitles._(file, video: width > 0 && height > 0 ? (width: width, height: height) : null);
-    final fonts = subtitles._loadFonts(
-      [for (final (:name, :path) in listFonts(itemId: itemId, source: source)) (name: name, uri: client.resolve(path))],
-      read: (uri) => read(uri, limit: styledFontBytes),
-      logger: logger,
-    );
-    // Letters that change their looks while someone reads them are worse than ones that come late.
-    await fonts.timeout(fontPatience, onTimeout: () {});
+    final subtitles = _of(client, read, itemId: itemId, source: source, file: file, logger: logger);
+    if (shown != null) {
+      subtitles._loading = shown._loading.then((_) {
+        subtitles._seen.addAll(shown._seen);
+        subtitles.fonts.value = shown.fonts.value;
+      });
+    }
+    await subtitles._awaitFonts(fontPatience);
     return subtitles;
   }
+
+  /// The same for those that come out of the video while it plays. This has the [header] and no lines yet, which come
+  /// with [add]. The fonts still come from the server, which has them at hand.
+  static StyledSubtitles begin(
+    JellyfinClient client,
+    FileReader files, {
+    required String itemId,
+    required MediaSourceInfo source,
+    required String header,
+    required Logger logger,
+  }) => _of(
+    client,
+    _readWith(client, files),
+    itemId: itemId,
+    source: source,
+    file: StyledFile.read(utf8.encode(header), isHd: _isHd(source.videoStream)),
+    logger: logger,
+  );
+
+  static StyledSubtitles _of(
+    JellyfinClient client,
+    Future<Uint8List> Function(Uri uri, {required int limit}) read, {
+    required String itemId,
+    required MediaSourceInfo source,
+    required StyledFile file,
+    required Logger logger,
+  }) {
+    final (width, height) = (source.videoStream?.width ?? 0, source.videoStream?.height ?? 0);
+    return StyledSubtitles._(
+      file,
+      video: width > 0 && height > 0 ? (width: width, height: height) : null,
+      fontFiles: [
+        for (final (:name, :path) in listFonts(itemId: itemId, source: source)) (name: name, uri: client.resolve(path)),
+      ],
+      read: read,
+      logger: logger,
+    );
+  }
+
+  static Future<Uint8List> Function(Uri uri, {required int limit}) _readWith(JellyfinClient client, FileReader files) =>
+      (uri, {required limit}) async {
+        final part = await files.read(
+          uri,
+          authorization: client.authorization,
+          start: 0,
+          end: limit,
+          wholeLimit: limit,
+        );
+        return part.total > part.bytes.length ? throw const FileTooLarge() : part.bytes;
+      };
+
+  /// Takes in lines, and completes once the fonts that they ask for are there or nobody should wait for them any longer.
+  Future<void> add(List<InnerCue> cues, {Duration fontPatience = styledFontPatience}) async {
+    final known = file.families.length;
+    file.add(cues);
+    if (file.families.length > known) {
+      await _awaitFonts(fontPatience);
+    }
+    arrivals.value++;
+  }
+
+  /// Letters that change their looks while someone reads them are worse than ones that come late.
+  Future<void> _awaitFonts(Duration patience) =>
+      (_loading = _loading.then((_) => _loadFonts())).timeout(patience, onTimeout: () {});
 
   /// By itself, as [client] and [files] cannot be handed to where it is read.
   static Future<StyledFile> _readFile(Uint8List bytes, {required bool isHd}) =>
@@ -99,35 +179,37 @@ class StyledSubtitles {
   /// Nothing more is fetched after this.
   void close() => _isClosed = true;
 
-  Future<void> _loadFonts(
-    List<({String name, Uri uri})> files, {
-    required Future<Uint8List> Function(Uri uri) read,
-    required Logger logger,
-  }) async {
-    final wanted = file.families;
+  Future<void> _loadFonts() async {
+    final wanted = {...file.families};
+    bool isMissing(String family) => !fonts.value.any((face) => _isNamed(face, family));
     for (final bytes in file.fonts) {
       await _keep(bytes, wanted);
     }
     // Videos bring along dozens of fonts, and only some are for these subtitles. Their names nearly always tell.
     final likely = {
-      for (final font in files)
+      for (final font in _fontFiles)
         if (wanted.any((family) => _isAlike(font.name, family))) font,
     };
-    for (final font in {...likely, ...files}) {
-      final isComplete = wanted.every((family) => fonts.value.any((face) => _isNamed(face, family)));
-      if (_isClosed || (isComplete && !likely.contains(font))) {
+    for (final font in {...likely, ..._fontFiles}) {
+      if (_isClosed || (!wanted.any(isMissing) && !likely.contains(font))) {
         break;
       }
 
+      if (_seen[font.uri] case final faces?
+          when !faces.any((face) => wanted.where(isMissing).any((family) => _isNamed(face, family)))) {
+        continue;
+      }
+
       try {
-        await _keep(await read(font.uri), wanted);
+        _seen[font.uri] = await _keep(await _read(font.uri, limit: styledFontBytes), wanted);
       } on Exception catch (error) {
-        logger.debug('A font is missing: $error');
+        _seen[font.uri] = const [];
+        _logger.debug('A font is missing: $error');
       }
     }
   }
 
-  Future<void> _keep(Uint8List bytes, Set<String> wanted) async {
+  Future<List<FontFace>> _keep(Uint8List bytes, Set<String> wanted) async {
     final faces = await runHeavy(bytes.length, () => FontFace.readAll(bytes));
     final kept = [...fonts.value];
     var size = kept.fold(0, (sum, face) => sum + face.size);
@@ -138,6 +220,10 @@ class StyledSubtitles {
       }
     }
     fonts.value = kept;
+    for (final face in faces.where((face) => !kept.contains(face))) {
+      face.dropBytes();
+    }
+    return faces;
   }
 
   static bool _isNamed(FontFace face, String family) => face.families.contains(family) || face.isCalled(family);

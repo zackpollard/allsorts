@@ -16,9 +16,11 @@ class StyledFonts {
   final _names = <String, String>{};
   int _bytes = 0;
 
+  bool has(FontFace face) => _names.containsKey(face.id);
+
   /// Returns whether letters can be drawn with it from now on.
   Future<bool> add(FontFace face, {required Logger logger}) async {
-    final isKnown = _names.containsKey(face.id);
+    final isKnown = has(face);
     final hasRoom = _bytes + face.size <= _mostBytes;
     if (!isKnown && !hasRoom && face.hasBytes) {
       logger.debug('No room for the font ${face.id}, as $_bytes bytes of others are there since the app started');

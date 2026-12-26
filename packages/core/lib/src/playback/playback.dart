@@ -16,6 +16,7 @@ import 'custom_quality.dart';
 import 'device_profile.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
+import 'inner_subtitles.dart';
 import 'line_judge.dart';
 import 'next_pieces.dart';
 import 'piece_session.dart';
@@ -164,6 +165,9 @@ class PlaybackState {
 
   List<MediaStream> get subtitleStreams => source?.subtitleStreams ?? const [];
 }
+
+/// Subtitles that come out of the file that plays, for as long as somebody listens.
+typedef _Inner = ({InnerTrack track, Stream<List<InnerCue>> cues});
 
 /// Plays one item from start to stop, including everything that goes wrong.
 ///
@@ -383,7 +387,12 @@ class Playback {
   bool _isChoiceUntold = false;
   Subtitles? _subtitles;
   Subtitles? _secondSubtitles;
-  PgsSubtitles? _pgs;
+  PictureSubtitles? _pgs;
+
+  /// Those that come out of the file as it plays, and whether the server was asked for all of them at once as well.
+  final _inner = <StreamSubscription<List<InnerCue>>>[];
+  StyledSubtitles? _innerStyled;
+  bool _isWholeAsked = false;
 
   /// Those last shown as the file has them, in case they come on again, and which ones of a video they are.
   ({MediaSourceInfo source, int index, StyledSubtitles subtitles})? _keptStyled;
@@ -1295,6 +1304,9 @@ class Playback {
   void setSubtitleOffset(Duration offset) {
     subtitleOffset.value = offset;
     _showSubtitle();
+    if (offset != Duration.zero) {
+      unawaited(_replaceInner());
+    }
   }
 
   /// Not with every step, because a held key takes many.
@@ -1678,9 +1690,7 @@ class Playback {
       }
       _setStalled(false);
       _learnRefusal();
-      // A line that was shown on time must not flicker because the player's clock runs in steps.
-      final ahead = _shownAt - current;
-      _showSubtitle(ahead > Duration.zero && ahead < subtitleLookahead ? _shownAt : current);
+      _showSubtitleAt(current);
     }
     if (current != null) {
       _seenAt = _now();
@@ -2934,6 +2944,8 @@ class Playback {
   void _clearSubtitles() {
     _subtitleChanges++;
     _subtitleTurn?.cancel();
+    _leaveInner();
+    _isWholeAsked = false;
     _subtitles = null;
     _secondSubtitles = null;
     _pgs = null;
@@ -2949,32 +2961,27 @@ class Playback {
       return;
     }
 
-    final change = _subtitleChanges;
-    final PlaybackState(:item, :source, subtitleIndex: first, secondSubtitleIndex: second) = state.value;
-    bool isWanted() =>
-        change == _subtitleChanges && first == state.value.subtitleIndex && second == state.value.secondSubtitleIndex;
-    Future<void> load<T>(Future<T> Function() ask, void Function(T loaded) keep) async {
-      final loaded = await _untilReady(ask, isWanted: isWanted);
-      if (isWanted()) {
-        keep(loaded);
-      }
+    final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
+    final isWanted = _watchSubtitles();
+    final inside = await _findInner([if (first != null && !_isDrawnIn(first) && !_isStyledKept(first)) first, ?second]);
+    if (!isWanted()) {
+      return;
     }
 
-    Future<Subtitles> readText(int index) =>
-        Subtitles.load(_client, itemId: item!.id!, sourceId: source!.id!, index: index);
-    Future<PgsSubtitles> readPgs(int index) =>
-        PgsSubtitles.load(_client, _files, itemId: item!.id!, sourceId: source!.id!, index: index, now: _now);
+    if (inside[first] case final _Inner inner) {
+      _followFirst(inner, isWanted: isWanted);
+    }
+    if (inside[second] case final _Inner inner) {
+      _followWords(inner, _secondSubtitles = InnerWords(isStyled: inner.track.kind == SubtitleKind.styled));
+    }
+    if (_innerStyled != null || subtitleOffset.value != Duration.zero) {
+      unawaited(_replaceInner());
+    }
 
     try {
       await Future.wait([
-        if (first != null && !_isDrawnIn(first))
-          _isSubtitle(first, isPgs)
-              ? load(() => readPgs(first), (loaded) => _pgs = loaded)
-              : _loadStyled(
-                  first,
-                  isWanted: isWanted,
-                ).then((isStyled) => isStyled ? null : load(() => readText(first), (loaded) => _subtitles = loaded)),
-        if (second != null) load(() => readText(second), (loaded) => _secondSubtitles = loaded),
+        if (first != null && !_isDrawnIn(first) && !inside.containsKey(first)) _loadFirst(first, isWanted: isWanted),
+        if (second != null && !inside.containsKey(second)) _loadSecond(second, isWanted: isWanted),
       ]);
     } on Exception catch (error, stack) {
       _logger.error('Subtitles failed', error, stack);
@@ -2987,6 +2994,142 @@ class Playback {
     }
   }
 
+  /// Whether the subtitles that are on by now are still to be shown in the same way.
+  bool Function() _watchSubtitles() {
+    final change = _subtitleChanges;
+    final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
+    return () =>
+        change == _subtitleChanges && first == state.value.subtitleIndex && second == state.value.secondSubtitleIndex;
+  }
+
+  /// From the server, which reads all of the file first, unless it has done that before.
+  Future<void> _loadFirst(int index, {required bool Function() isWanted}) async {
+    if (_isSubtitle(index, isPgs)) {
+      final PlaybackState(:item, :source) = state.value;
+      return _load(
+        () => PgsSubtitles.load(_client, _files, itemId: item!.id!, sourceId: source!.id!, index: index, now: _now),
+        (loaded) => _pgs = loaded,
+        isWanted: isWanted,
+      );
+    }
+
+    if (!await _loadStyled(index, isWanted: isWanted)) {
+      await _load(() => _readWords(index), (loaded) => _subtitles = loaded, isWanted: isWanted);
+    }
+  }
+
+  Future<void> _loadSecond(int index, {required bool Function() isWanted}) =>
+      _load(() => _readWords(index), (loaded) => _secondSubtitles = loaded, isWanted: isWanted);
+
+  Future<Subtitles> _readWords(int index) {
+    final PlaybackState(:item, :source) = state.value;
+    return Subtitles.load(_client, itemId: item!.id!, sourceId: source!.id!, index: index);
+  }
+
+  Future<void> _load<T>(
+    Future<T> Function() ask,
+    void Function(T loaded) keep, {
+    required bool Function() isWanted,
+  }) async {
+    final loaded = await _untilReady(ask, isWanted: isWanted);
+    if (isWanted()) {
+      keep(loaded);
+    }
+  }
+
+  /// Which of these come out of the file as it plays. The server is not asked for them. A title that is on this device
+  /// has its subtitles beside it.
+  Future<Map<int?, _Inner>> _findInner(List<int> wanted) async {
+    final session = _session;
+    final PlaybackState(:item, :source) = state.value;
+    if (wanted.isEmpty || session == null || !_hasAllTracks || _planner.isHere(item!.id!)) {
+      return const {};
+    }
+
+    final listed = await session.listSubtitles();
+    return {
+      for (final index in wanted)
+        if (findInner(listed, source!, index) case final int place)
+          index: (track: listed[place], cues: session.readSubtitles(place)),
+    };
+  }
+
+  void _followFirst(_Inner inner, {required bool Function() isWanted}) {
+    final kind = inner.track.kind;
+    if (kind == SubtitleKind.pictures) {
+      final pictures = _pgs = InnerPictures();
+      return _follow(inner, (cues) => pictures.addAll(cues, moment: clock.position + subtitleOffset.value));
+    }
+
+    if (kind == SubtitleKind.text || _subtitleLook?.value == SubtitleLook.own) {
+      return _followWords(inner, _subtitles = InnerWords(isStyled: kind == SubtitleKind.styled));
+    }
+
+    final PlaybackState(:item, :source) = state.value;
+    final styled = _innerStyled = StyledSubtitles.begin(
+      _client,
+      _files,
+      itemId: item!.id!,
+      source: source!,
+      header: inner.track.header ?? '',
+      logger: _logger,
+    );
+    _inner.add(
+      inner.cues.listen((cues) async {
+        await styled.add(cues);
+        // All of it may have come from the server by now.
+        if (isWanted() && styled == _innerStyled) {
+          styledSubtitles.value = styled;
+        }
+      }),
+    );
+  }
+
+  void _followWords(_Inner inner, InnerWords words) => _follow(inner, words.addAll);
+
+  void _follow(_Inner inner, void Function(List<InnerCue> cues) take) => _inner.add(
+    inner.cues.listen((cues) {
+      take(cues);
+      _showSubtitleAt(clock.position);
+    }),
+  );
+
+  /// Has those of the server take the place of what comes out of the file, once they are there. Then nothing is missing
+  /// that began before a jump, or that a shift asks for before the player has read it.
+  Future<void> _replaceInner() async {
+    if (_isWholeAsked || _inner.isEmpty) {
+      return;
+    }
+
+    _isWholeAsked = true;
+    final isWanted = _watchSubtitles();
+    final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
+    try {
+      final hasCome = await Future.wait([
+        if (_innerStyled != null)
+          _loadStyled(first!, isWanted: isWanted)
+        else if (!_isDrawnIn(first))
+          _loadFirst(first!, isWanted: isWanted).then((_) => true),
+        if (second != null) _loadSecond(second, isWanted: isWanted).then((_) => true),
+      ]);
+      if (isWanted() && !hasCome.contains(false)) {
+        _leaveInner();
+        _showSubtitleAt(clock.position);
+      }
+    } on Exception catch (error) {
+      _logger.debug('Subtitles go on coming out of the file: $error');
+    }
+  }
+
+  void _leaveInner() {
+    for (final cues in _inner) {
+      unawaited(cues.cancel());
+    }
+    _inner.clear();
+    _innerStyled?.close();
+    _innerStyled = null;
+  }
+
   /// Returns whether they are shown as the file has them. The words alone are better than nothing. Throws [FileTooLarge]
   /// where they are more than a TV can hold as well.
   Future<bool> _loadStyled(int index, {required bool Function() isWanted}) async {
@@ -2995,17 +3138,23 @@ class Playback {
     }
 
     final PlaybackState(:item, :source!) = state.value;
-    final kept = _keptStyled;
-    final isKept = kept != null && kept.source.id == source.id;
-    if (isKept && findRenumbered(kept.index, before: kept.source, after: source) == index) {
-      styledSubtitles.value = kept.subtitles;
+    if (_isStyledKept(index)) {
+      styledSubtitles.value = _keptStyled!.subtitles;
       return true;
     }
 
     _dropStyled();
     try {
       final loaded = await _untilReady(
-        () => StyledSubtitles.load(_client, _files, itemId: item!.id!, source: source, index: index, logger: _logger),
+        () => StyledSubtitles.load(
+          _client,
+          _files,
+          itemId: item!.id!,
+          source: source,
+          index: index,
+          logger: _logger,
+          shown: _innerStyled,
+        ),
         isWanted: isWanted,
       );
       if (!isWanted()) {
@@ -3021,13 +3170,19 @@ class Playback {
         return true;
       }
 
-      _areSubtitlesTooLarge = true;
+      _areSubtitlesTooLarge = _innerStyled == null;
       rethrow;
     } on Exception catch (error) {
       _logger.debug('Only the words of these subtitles: $error');
       return !isWanted();
     }
   }
+
+  bool _isStyledKept(int index) => switch ((_keptStyled, state.value.source)) {
+    (final kept?, final source?) when kept.source.id == source.id =>
+      findRenumbered(kept.index, before: kept.source, after: source) == index,
+    _ => false,
+  };
 
   void _dropStyled() {
     _keptStyled?.subtitles.close();
@@ -3058,11 +3213,17 @@ class Playback {
           rethrow;
         }
 
-        if (tries == 1) {
+        if (tries == 1 && _inner.isEmpty) {
           _notices.add(PlaybackNotice.subtitlesSlow);
         }
       }
     }
+  }
+
+  /// A line that was shown on time must not flicker because the player's clock runs in steps.
+  void _showSubtitleAt(Duration current) {
+    final ahead = _shownAt - current;
+    _showSubtitle(ahead > Duration.zero && ahead < subtitleLookahead ? _shownAt : current);
   }
 
   /// Shows what belongs to a moment, and comes back by itself when the next line is due. The
@@ -3084,9 +3245,11 @@ class Playback {
           )
         : SubtitleText(top: secondWords);
 
-    if (_pgs case final PgsSubtitles pgs) {
+    if (_pgs case final PictureSubtitles pgs) {
       subtitlePictures.value = pgs.at(moment);
-      unawaited(_readPgs(pgs));
+      if (pgs is PgsSubtitles) {
+        unawaited(_readPgs(pgs));
+      }
     }
 
     final changes = [
