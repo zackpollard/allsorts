@@ -16,7 +16,7 @@ abstract class AnewSession implements PlayerSession {
   /// Whether the player gets to [place] by itself in what is open, which begins at [start].
   bool canMoveTo(Duration place, {required Duration start}) => false;
 
-  /// Right before what is open is closed.
+  /// Right before a player is closed, unless all of this is closed.
   void onLeaving() {}
 
   final _events = StreamController<PlayerEvent>.broadcast();
@@ -198,6 +198,9 @@ abstract class AnewSession implements PlayerSession {
     } on PlayerException {
       // One that never got anywhere cannot say where it is.
       _inner = null;
+      if (!_isClosed) {
+        onLeaving();
+      }
       await inner.close();
       rethrow;
     }

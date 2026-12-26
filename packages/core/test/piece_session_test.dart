@@ -184,6 +184,32 @@ void main() {
     expect((hangUps, player.sessions.length), (0, 1));
   });
 
+  test('keeps a player that does not get ready waiting for no answer from here while it closes', () async {
+    final hold = Completer<void>();
+    final sut = newSut(hangUp: hold.complete);
+    player
+      ..onOpen = ((session) => session.holdClose = hold)
+      ..failures.add('No answer from the player');
+
+    await expectLater(sut.prepare(start: _second * 4).timeout(_second), throwsA(isA<PlayerException>()));
+
+    expect(player.current.isClosed, isTrue);
+  });
+
+  test('leaves the next film alone when it is closed before the player is ready', () async {
+    var hangUps = 0;
+    final sut = newSut(hangUp: () => hangUps++);
+    final hold = player.holdPrepare = Completer();
+    final outcome = expectLater(sut.prepare(start: _second * 4), throwsA(isA<PlayerException>()));
+    await pumpEventQueue();
+
+    await sut.close();
+    hold.completeError(const PlayerException('Closed'));
+
+    await outcome;
+    expect((hangUps, player.sessions.length), (0, 1));
+  });
+
   test('begins anew at the piece of a jump to before what is open, and plays on', () async {
     final sut = newSut();
     await sut.prepare(start: _second * 6);
