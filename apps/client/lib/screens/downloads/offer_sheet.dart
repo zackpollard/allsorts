@@ -216,12 +216,13 @@ class _OfferSheetState extends State<OfferSheet> {
     final offer = _draft.offer;
     // Once something is known, a quality that nobody can say anything about does not take the others away.
     final error = _error ?? (offer == null ? _draft.error : null);
+    final foot = offer == null || error != null ? null : _buildFoot(offer);
     return RemoteArea(
       canFocus: false,
       onPress: _onPress,
       child: Panel(
         title: t('download'),
-        foot: offer == null || error != null ? null : _buildFoot(offer),
+        foot: foot,
         child: switch ((error, offer)) {
           (final error?, _) => ErrorPanel.of(
             error,
@@ -229,7 +230,7 @@ class _OfferSheetState extends State<OfferSheet> {
             onRetry: _retry,
           ),
           (_, null) => LoadingPanel(focusNode: _list),
-          (_, final offer?) => _buildOffer(offer),
+          (_, final offer?) => _buildOffer(offer, hasButton: foot != null),
         },
       ),
     );
@@ -282,14 +283,14 @@ class _OfferSheetState extends State<OfferSheet> {
         BroadButton(icon: icon, label: label, isFocused: isFocused || Hands.areFingers(context)),
   );
 
-  Widget _buildOffer(DownloadOffer offer) {
+  Widget _buildOffer(DownloadOffer offer, {required bool hasButton}) {
     final file = _draft.file;
     final versions = [..._draft.files.where((file) => file.canCome)];
     final hasVersions = versions.length > 1;
     final parts = _draft.parts;
     return SectionColumn(
       firstNode: _list,
-      isAutofocused: false,
+      isAutofocused: !hasButton,
       isOpenEnded: true,
       sections: [
         if (hasVersions) ...[

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/constants.dart';
 import 'package:client/screens/downloads/download_settings.dart';
 import 'package:client/screens/downloads/here_view.dart';
 import 'package:client/screens/downloads/take_along.dart';
@@ -361,6 +362,32 @@ void main() {
     expect(TitleCopy.of(home.here.titles.single.mediaSources.single), isNull);
     await home.finish();
   });
+
+  for (final isSlow in [false, true]) {
+    testWidgets('what is here is in reach of a remote, ${isSlow ? 'after a while' : 'at once'}', (tester) async {
+      final home = await start(tester, quality: _small);
+      await open(home, 'film');
+      await tap(home, tile('Download'));
+      await come(home);
+
+      final server = home.ctx.server.answers;
+      final answer = server['POST /Items/film/PlaybackInfo']! as Object? Function(ApiRequest);
+      server['POST /Items/film/PlaybackInfo'] = (ApiRequest request) async {
+        await Future<void>.delayed(isSlow ? offerPatience * 2 : Duration.zero);
+        return answer(request);
+      };
+      unawaited(takeAlong(around(home), [BaseItemDto(home.items['film']!)], isAsked: true));
+      await tester.pump(offerPatience);
+      await come(home);
+      expect((ticked(home), button(home)), ('Up to 1.5 Mbps', null));
+      await home.ctx.choose('As it is on your server');
+      expect(ticked(home), 'As it is on your server');
+      await home.ctx.press([for (var i = 0; i < 20; i++) down, select]);
+      await come(home);
+      expect(home.here.wishes.single.quality, Quality.best);
+      await home.finish();
+    });
+  }
 
   testWidgets('an album has the steps of music', (tester) async {
     final home = await start(tester);
