@@ -47,6 +47,16 @@ void main() {
     expect(log, ['The player took 300 ms over getPosition']);
   });
 
+  testWidgets('says that a player had to be made on the thread that draws, however quick that was', (tester) async {
+    final sut = newSut(tester);
+
+    unawaited(sut.follow('create on the thread that draws', answer.future));
+    answer.complete(const Duration(milliseconds: 20));
+    await tester.pump();
+
+    expect(log, ['The player took 20 ms over create on the thread that draws']);
+  });
+
   testWidgets('says what else goes on while a call takes longer than a second, less and less often', (tester) async {
     final sut = newSut(tester);
 
