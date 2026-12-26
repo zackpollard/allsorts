@@ -861,6 +861,18 @@ void main() {
     expect(events.single, isA<PlayerFailed>());
   });
 
+  test('closes although the player never says where it is', () async {
+    final ctx = _Context();
+    ctx.player.onOpen = (session) => session.holdPosition = Completer();
+    final sut = ctx.session();
+    unawaited(sut.prepare(start: Duration.zero));
+    await pumpEventQueue();
+
+    await sut.close().timeout(const Duration(seconds: 1));
+
+    expect(ctx.player.current.isClosed, isTrue);
+  });
+
   test('closes the player that was on its way', () async {
     final ctx = _Context();
     final sut = ctx.session();
