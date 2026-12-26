@@ -54,6 +54,13 @@ void main() {
     }
   });
 
+  testWidgets('the sign for a film of our library is said, as no word below it is', (tester) async {
+    final ctx = await openRow(tester, OutsideServer(film: newMedia(5)));
+
+    expect(find.bySemanticsLabel(RegExp('In your library')), findsOneWidget);
+    await ctx.finish();
+  });
+
   testWidgets('a card without a name has something to call it', (tester) async {
     final ctx = await openRow(
       tester,

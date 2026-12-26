@@ -2,6 +2,7 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
 import '../theme.dart';
@@ -14,6 +15,9 @@ class RequestMark extends StatelessWidget {
   const RequestMark({super.key, required this.item});
 
   final BaseItemDto item;
+
+  /// What the sign says to a screen reader. The caption below the card says all the others.
+  String? _describeSign(Standing standing) => standing == Standing.there ? t('in_library') : null;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +34,7 @@ class RequestMark extends StatelessWidget {
                 end: 8,
                 child: DecoratedBox(
                   decoration: const BoxDecoration(color: Palette.scrim, shape: BoxShape.circle),
-                  child: Icon(icon, size: 24, color: color),
+                  child: Icon(icon, size: 24, color: color, semanticLabel: _describeSign(standing)),
                 ),
               ),
             if (download?.progress case final double progress when standing == Standing.loading)
