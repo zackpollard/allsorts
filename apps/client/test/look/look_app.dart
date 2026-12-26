@@ -210,6 +210,8 @@ class _LookApps extends FakeApps {
   }
 }
 
+/// CLOSING=<seconds> makes it like that of a TV on a bad day: each takes that long to close, the next one waits for that, and
+/// all of them read what they play.
 class _ClockPlayer extends FakePlayer {
   @override
   Future<PlayerSession> open(
@@ -219,6 +221,7 @@ class _ClockPlayer extends FakePlayer {
     bool hasSound = false,
     bool isSoundAlone = false,
   }) async {
+    await _ClockSession._closed;
     stdout.writeln('PLAYER opens $uri');
     mark(Moment.answered);
     return _ClockSession(uri);
@@ -229,50 +232,92 @@ class _ClockSession extends FakeSession {
   _ClockSession(this._uri);
 
   final Uri _uri;
+  final _http = HttpClient();
   final _clock = Stopwatch();
   final _line = double.tryParse(Platform.environment['LINE'] ?? '');
+  static final _closing = int.tryParse(Platform.environment['CLOSING'] ?? '');
+  static Future<void> _closed = Future.value();
+
+  /// How much a player keeps, how often it looks whether there is room for more, and whether it got where it was sent.
+  static const _room = Duration(seconds: 30);
+  static const _look = Duration(seconds: 1);
+  static const _glance = Duration(milliseconds: 100);
+
   bool _isClosed = false;
-  int _received = 0;
+
+  /// Of all players, as a TV counts it.
+  static int _received = 0;
   Duration _loaded = Duration.zero;
   Duration _askedAt = Duration.zero;
 
-  bool get _isLoading => _uri.path.endsWith('master.m3u8');
+  bool get _isLoading => _isListOfLists || _closing != null && _isList;
+  bool get _isListOfLists => _uri.path.endsWith('master.m3u8');
+  bool get _isList => _uri.path.endsWith('.m3u8');
 
   @override
   Future<void> prepare({Duration? start}) async {
     mark(Moment.opened);
-    if (_isLoading) {
-      unawaited(_load().onError<Exception>((error, _) => stdout.writeln('PLAYER stops loading: $error')));
+    if (_isLoading || _closing != null) {
+      final loading = _isLoading ? _loadPieces() : _load(_uri, () => true);
+      unawaited(loading.onError<Exception>((error, _) => stdout.writeln('PLAYER stops loading: $error')));
     }
   }
 
-  Future<void> _load() async {
-    final (relay, http) = (LoopbackRelay(), HttpClient());
-    final versions = const LineSplitter().convert(await relay.read(_uri));
-    final list = GrowingList(_uri.resolve(versions.firstWhere((line) => line.isNotEmpty && !line.startsWith('#'))));
-    for (; !_isClosed; await Future<void>.delayed(const Duration(seconds: 1))) {
-      list.read(await relay.read(list.uri));
-      for (final piece in list.newest(list.length - _loaded).toList().reversed) {
-        final response = await (await http.getUrl(piece.uri)).close();
-        await for (final chunk in response) {
-          _received += chunk.length;
-          if (_line case final double line) {
-            await Future<void>.delayed(Duration(microseconds: chunk.length * 8 ~/ line));
-          }
+  /// Begins at the beginning, and after a jump there. Nobody reads for one that is closed.
+  Future<void> _loadPieces() async {
+    final relay = LoopbackRelay();
+    final list = GrowingList(_isListOfLists ? await askForPieceList(_uri, relay: relay) : _uri);
+    list.read(await relay.read(list.uri));
+    while (!_isClosed) {
+      final begun = _loaded;
+      final next = list.newest(list.length - begun).lastOrNull;
+      if (next == null && list.isComplete && position >= list.length) {
+        return sink.add(const PlayerEnded());
+      }
+      if (next == null || begun - position > _room) {
+        if (!list.isComplete) {
+          list.read(await relay.read(list.uri));
         }
-        _loaded = piece.end;
+        await Future<void>.delayed(_look);
+        continue;
+      }
+
+      await _load(next.uri, () => _loaded == begun);
+      if (_loaded == begun) {
+        _loaded = next.end;
+      }
+    }
+  }
+
+  Future<void> _load(Uri uri, bool Function() isWanted) async {
+    final response = await (await _http.getUrl(uri)).close();
+    await for (final chunk in response) {
+      if (_isClosed || !isWanted()) {
+        return;
+      }
+
+      _received += chunk.length;
+      if (_line case final double line) {
+        await Future<void>.delayed(Duration(microseconds: chunk.length * 8 ~/ line));
       }
     }
   }
 
   @override
   Future<Arrival> getArrival() async {
+    if (!_isLoading) {
+      return Arrival(received: _closing == null ? null : _received);
+    }
+
     final left = _loaded - await getPosition();
     return Arrival(received: _received, buffered: left.isNegative ? Duration.zero : left);
   }
 
   @override
-  Future<void> close() async => _isClosed = true;
+  Future<void> close() {
+    _isClosed = true;
+    return _closed = Future.delayed(Duration(seconds: _closing ?? 0));
+  }
 
   @override
   Future<void> play() async {
@@ -285,8 +330,14 @@ class _ClockSession extends FakeSession {
 
   @override
   Future<void> seek(Duration target) async {
-    position = target;
+    position = _loaded = target;
     _askedAt = _clock.elapsed;
+    while (_isLoading && _closing != null && _loaded == target) {
+      await Future<void>.delayed(_glance);
+      if (_isClosed) {
+        throw const PlayerException('Closed');
+      }
+    }
   }
 
   /// The picture stands still where nothing is there yet.
