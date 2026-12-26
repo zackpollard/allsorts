@@ -84,14 +84,11 @@ enum CastEnd { finished, stopped, replaced, failed }
 
 /// Where a title stopped that the server was not told about.
 class CastStop {
-  const CastStop({required this.itemId, required this.place, this.sourceId, this.conversion});
+  const CastStop({required this.itemId, required this.place, this.sourceId});
 
   final String itemId;
   final Duration place;
   final String? sourceId;
-
-  /// What the server converts for it.
-  final String? conversion;
 }
 
 /// What Jellyfin's page has on, put together from its own words and from those of Google's player in it. The player knows
@@ -249,7 +246,8 @@ class CastPlaying {
     _offset = about['canClientSeek'] == false ? start : Duration.zero;
     canSeek = about['canSeek'] == true;
     conversion = switch (about) {
-      {'playMethod': 'Transcode', 'playSessionId': final String id} => id,
+      // Without a name the server would end all that this device has.
+      {'playMethod': 'Transcode', 'playSessionId': final String id} when id.isNotEmpty => id,
       _ => null,
     };
     _choose(about['mediaSourceId'], about['audioStreamIndex'], about['subtitleStreamIndex']);
@@ -258,7 +256,7 @@ class CastPlaying {
   /// At the end of a title the page has forgotten which one that was. When it stops one, the place is sometimes a number
   /// such as 3809467419.9999995, and the server takes only whole ones. It says the same words of a film that goes on.
   void _hearStop(Json state) {
-    final CastPlaying(:itemId, :sourceId, :conversion) = this;
+    final CastPlaying(:itemId, :sourceId) = this;
     final ticks = state['PositionTicks'];
     if (itemId == null || ticks is! num || !ticks.isFinite) {
       return;
@@ -267,7 +265,7 @@ class CastPlaying {
     final isOver = phase == CastPhase.idle;
     final isRefused = state['ItemId'] == '' || (ticks is! int && isOver);
     if (isRefused) {
-      refusedStop = CastStop(itemId: itemId, place: ticks.round().ticks, sourceId: sourceId, conversion: conversion);
+      refusedStop = CastStop(itemId: itemId, place: ticks.round().ticks, sourceId: sourceId);
     }
     isStopTold |= isOver || isRefused;
   }

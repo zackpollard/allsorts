@@ -452,6 +452,55 @@ void main() {
       expect(ctx.last!.step, CastStep.ready);
     });
 
+    group('and is converted on the server', () {
+      Future<void> load(CastContext ctx) async {
+        ctx.newPage = () => ctx.makePage(takes: (_) => second * 40);
+        await ctx.cast();
+        await ctx.play(['a'], wait: second * 5);
+        expect(ctx.conversions, {'run-1'});
+        ctx.newPage = ctx.makePage;
+      }
+
+      check('is not when the player gives it up', (ctx) async {
+        await load(ctx);
+
+        ctx.page.change('IDLE', reason: 'ERROR');
+        await ctx.time.pass(second);
+
+        expect(ctx.news.last, 'gaveUp!');
+        expect(ctx.conversions, isEmpty);
+      });
+
+      check('is not when somebody ends the page', (ctx) async {
+        await load(ctx);
+
+        ctx.device.leavePage();
+        await ctx.time.pass(second);
+
+        expect(ctx.news.last, 'gone!');
+        expect(ctx.conversions, isEmpty);
+      });
+
+      for (final (where, device) in [('there', den), ('on another device', kitchen)]) {
+        check('ends without the one that somebody begins with it $where', (ctx) async {
+          await load(ctx);
+
+          unawaited(ctx.remote.stop());
+          await ctx.time.settle();
+          device == den ? null : unawaited(ctx.choose(device));
+          await ctx.time.pass(Duration(milliseconds: device == den ? 0 : 2500));
+          await ctx.play(['a'], wait: second * 20);
+
+          expect((ctx.page.itemId, ctx.page.state), ('a', 'PLAYING'));
+          expect(ctx.conversions, {'run-2'});
+          expect(
+            ctx.server.to('/Videos/ActiveEncodings').map((request) => request.uri.queryParameters['playSessionId']),
+            everyElement('run-1'),
+          );
+        });
+      }
+    });
+
     check('that is stopped while it loads is gone from the screen at once', (ctx) async {
       ctx.newPage = () => ctx.makePage(takes: (_) => second * 40);
       await ctx.cast();

@@ -124,6 +124,14 @@ void main() {
     expect(sut.texts, isEmpty);
   });
 
+  test('knows no conversion by an empty name', () {
+    hear([
+      _tell('PLAYING', about: const {'playMethod': 'Transcode', 'playSessionId': ''}),
+    ]);
+
+    expect(sut.conversion, isNull);
+  });
+
   group('a stop that the server does not take', () {
     const film = {'playMethod': 'Transcode', 'playSessionId': 'run'};
 
@@ -134,8 +142,8 @@ void main() {
         _report('playbackstop', ticks: 3809467419.9999995),
       ]);
 
-      final CastStop(:itemId, :sourceId, :conversion, :place) = sut.refusedStop!;
-      expect((itemId, sourceId, conversion), ('a', 'a', 'run'));
+      final CastStop(:itemId, :sourceId, :place) = sut.refusedStop!;
+      expect((itemId, sourceId, sut.conversion), ('a', 'a', 'run'));
       expect(place, const Duration(milliseconds: 380946));
     });
 

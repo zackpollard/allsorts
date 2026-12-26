@@ -866,6 +866,12 @@ const castSettle = Duration(seconds: 1);
 const castReportLimit = Duration(seconds: 5);
 const castReportInterval = Duration(milliseconds: 100);
 
+/// The server still answers what a player has asked for and given up since. Each of these requests begins the conversion
+/// anew a fifth of a second after its end. So it is ended again after this long, and so many times, with twice the pause
+/// each time.
+const castEndInterval = Duration(milliseconds: 250);
+const castEndTries = 6;
+
 /// How often to tell the server of a stop that it did not take from the page. What the page said just before may arrive
 /// after that, and then the title is on again.
 const castReportTries = 3;

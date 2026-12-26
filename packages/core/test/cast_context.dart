@@ -113,6 +113,7 @@ class _Shelf implements PretendedJellyfin {
     final isSong = id.startsWith('song');
     if (!isSong) {
       _ctx.conversions.add(run);
+      _ctx._waiting[run] = _ctx.waiting;
     }
     return (
       address: '${address}videos/$id/${isSong ? 'universal' : 'master.m3u8'}?ApiKey=$token',
@@ -134,9 +135,8 @@ class _Shelf implements PretendedJellyfin {
       return;
     }
 
-    if (what == '/Stopped' && _ctx.conversions.remove(state['PlaySessionId'])) {
-      await Future<void>.delayed(CastContext.conversionEnd);
-    }
+    final run = state['PlaySessionId'];
+    what == '/Stopped' ? await _ctx._endConversion(run) : _ctx._waiting.remove(run);
     _ctx._hearReport(what, state);
   }
 
@@ -168,10 +168,8 @@ class CastContext {
           'User': {'Id': 'u1'},
         };
       },
-      'DELETE /Videos/ActiveEncodings': (ApiRequest request) {
-        conversions.remove(request.uri.queryParameters['playSessionId']);
-        return null;
-      },
+      'DELETE /Videos/ActiveEncodings': (ApiRequest request) =>
+          _endConversion(request.uri.queryParameters['playSessionId']),
       'POST /Sessions/Playing/Stopped': (ApiRequest request) {
         // It ends what the page has on only for somebody with the name of that. This device has its own.
         final isPage = request.headers['Authorization']!.contains(RegExp('Client="Chromecast".*DeviceId="RGVu"'));
@@ -245,6 +243,12 @@ class CastContext {
   final conversions = <String>{};
   int _runs = 0;
 
+  /// How many requests for the first of a film the server has got. It takes them one after the other, also those that the
+  /// player has given up since, and each of them begins a conversion anew that has ended.
+  int waiting = 3;
+  final _waiting = <String, int>{};
+  static const conversionRestart = Duration(milliseconds: 100);
+
   /// The server answers a stop only when what it converted is gone from its disk.
   static const conversionEnd = Duration(milliseconds: 1900);
 
@@ -295,6 +299,19 @@ class CastContext {
     }
 
     throw RequestRejected(400, '/Sessions/Playing$what');
+  }
+
+  Future<void> _endConversion(Object? run) async {
+    if (!conversions.remove(run)) {
+      return;
+    }
+
+    // The first of them has begun it.
+    if (_waiting[run] case final int left? when left > 1) {
+      _waiting[run! as String] = left - 1;
+      unawaited(Future<void>.delayed(conversionRestart, () => conversions.add(run as String)));
+    }
+    await Future<void>.delayed(conversionEnd);
   }
 
   Future<void> _answer() => _wait(answerTime);

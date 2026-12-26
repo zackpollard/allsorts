@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
@@ -45,8 +47,21 @@ class CastServer {
         if (session.nowPlayingItem?.id case final id? when itemId == null || id == itemId) session,
   ];
 
-  /// Ends what the server converts. A stop is answered at once after that, and two seconds later without it.
-  Future<void> endConversion(String id) async {
+  /// Ends what the server converts for good. A stop is answered at once after that, and two seconds later without it.
+  /// Every play has an [id] of its own, so nobody loses one that has begun since. Completes with the first answer.
+  Future<void> endConversion(String id) {
+    unawaited(_keepEnded(id));
+    return _endConversion(id);
+  }
+
+  Future<void> _keepEnded(String id) async {
+    for (var tries = 0; tries < castEndTries; tries++) {
+      await Future<void>.delayed(castEndInterval * (1 << tries));
+      unawaited(_endConversion(id));
+    }
+  }
+
+  Future<void> _endConversion(String id) async {
     try {
       await _client.send(
         'DELETE',

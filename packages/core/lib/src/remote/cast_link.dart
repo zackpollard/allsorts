@@ -337,6 +337,7 @@ class CastLink implements RemoteLink {
     }
     if (_playing.refusedStop case final CastStop stop) {
       _playing.refusedStop = null;
+      _endConversion();
       _isOurs ? _report(stop) : null;
     }
     _follow();
@@ -368,12 +369,14 @@ class CastLink implements RemoteLink {
       .onError<CastException>((error, _) => _logger.debug('Could not switch the text off: $error'))
       .ignore();
 
-  void _report(CastStop stop) {
-    stop.conversion == null ? null : _endConversion(stop.conversion!);
-    _awaitOnLeaving(_server.reportStop(stop));
-  }
+  void _report(CastStop stop) => _awaitOnLeaving(_server.reportStop(stop));
 
-  void _endConversion(String id) => _awaitOnLeaving(_server.endConversion(id));
+  /// Nobody watches it any more. The server then answers a stop at once, and does not always get one.
+  void _endConversion() {
+    if (_playing.conversion case final String id) {
+      _awaitOnLeaving(_server.endConversion(id));
+    }
+  }
 
   void _awaitOnLeaving(Future<void> work) => _reported = _reported.then((_) => work);
 
@@ -518,6 +521,7 @@ class CastLink implements RemoteLink {
 
     _film = null;
     _due.clear();
+    _endConversion();
     _onTrouble(trouble);
   }
 
@@ -550,6 +554,7 @@ class CastLink implements RemoteLink {
 
   void _onCleared() {
     final hadFilm = _film != null;
+    hadFilm ? _endConversion() : null;
     _forgetPage();
     _film = null;
     // With nothing on, the page is only put there again for the next film.
@@ -759,10 +764,7 @@ class CastLink implements RemoteLink {
       return;
     }
 
-    // The server then answers the page at once.
-    if (_playing.conversion case final String id) {
-      _endConversion(id);
-    }
+    _endConversion();
     // It would come back with the next film, and nobody may be connected by then.
     _isOurs && _playing.texts.isNotEmpty ? _hideText() : null;
     // What someone else has on is none of the page's business with our token.
@@ -783,14 +785,15 @@ class CastLink implements RemoteLink {
     if (stage.hasPage) {
       await stage.end();
     }
-    final CastPlaying(:itemId, :start, :sourceId, :conversion, :isStopTold) = _playing;
+    final CastPlaying(:itemId, :start, :sourceId, :isStopTold) = _playing;
     final place = _place ?? start;
     final isOurs = _isOurs;
+    _endConversion();
     _forgetPage();
     _heard.add(null);
     if (isOurs && !isStopTold && itemId != null) {
       // Of a film that still loads the server may have heard that it is at zero, and it keeps that.
-      _report(CastStop(itemId: itemId, place: place, sourceId: sourceId, conversion: conversion));
+      _report(CastStop(itemId: itemId, place: place, sourceId: sourceId));
     }
   }
 
