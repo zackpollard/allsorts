@@ -266,6 +266,32 @@ void main() => withServer('cast-page', (find) {
     expect(await findPlace(next), minute * 5);
   });
 
+  test('a film that is stopped while it loads is not converted any more', () async {
+    bool isLong(BaseItemDto film) =>
+        streams(film, MediaStreamType.video).any((video) => video.videoRange == VideoRange.hdr);
+    final film = films.where(isLong).firstOrNull;
+    if (film == null) {
+      return markTestSkipped('No film here takes the server long');
+    }
+
+    /// Without one that runs, the server keeps all but the speed of the last.
+    Future<bool> isConverted() async => (await find().client.session.getSessions()).any(
+      (session) => session.deviceName == den.name && session.transcodingInfo?.framerate != null,
+    );
+    await keepState(film);
+    final remote = control(await cast());
+    await remote.play([film], start: 0, from: minute);
+    await until('the server converts it', isConverted);
+    expect((device.page! as PretendedJellyfinPage).isLoading, isTrue);
+
+    await remote.stop();
+    await until('it ends', () async => !await isConverted());
+
+    // The server would begin it anew for what the page has asked for.
+    await Future<void>.delayed(second * 10);
+    expect(await isConverted(), isFalse);
+  });
+
   test('a film that did not come is in sight when it is chosen again', () async {
     final film = films.first;
     await keepState(film);

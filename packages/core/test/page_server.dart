@@ -23,7 +23,7 @@ class PageServer implements PretendedJellyfin {
   /// Has everything made anew, as the page has whatever a Chromecast does not read.
   static const _profile = {
     'TranscodingProfiles': [
-      {'Type': 'Video', 'Container': 'ts', 'Protocol': 'hls', 'VideoCodec': 'h264', 'AudioCodec': 'aac'},
+      {'Type': 'Video', 'Container': 'mp4', 'Protocol': 'hls', 'VideoCodec': 'h264', 'AudioCodec': 'aac'},
     ],
   };
 
@@ -74,7 +74,8 @@ class PageServer implements PretendedJellyfin {
     );
   }
 
-  /// Fetches the first part of the film from there on, for which the server begins to convert it.
+  /// Fetches the first part of the film from there on, for which the server begins to convert it. Google's player asks for
+  /// the beginning of the file at the same time.
   @override
   Future<void> load(PretendedStream stream, {required double from}) async {
     if (!stream.address.contains('.m3u8')) {
@@ -85,13 +86,18 @@ class PageServer implements PretendedJellyfin {
     final parts = await _fetchList(list.addresses.first);
     var end = 0.0;
     final part = parts.lengths.indexWhere((length) => (end += length) > from);
-    await _fetch(parts.addresses[part < 0 ? parts.addresses.length - 1 : part]);
+    await Future.wait([
+      if (parts.beginning case final Uri beginning) _fetch(beginning),
+      _fetch(parts.addresses[part < 0 ? parts.addresses.length - 1 : part]),
+    ]);
   }
 
   /// All that a list names, with how long each of it takes where the list says so.
-  Future<({List<Uri> addresses, List<double> lengths})> _fetchList(Uri address) async {
+  Future<({Uri? beginning, List<Uri> addresses, List<double> lengths})> _fetchList(Uri address) async {
     final lines = const LineSplitter().convert(utf8.decode(await _fetch(address)));
+    final beginning = lines.map(RegExp('^#EXT-X-MAP:URI="([^"]+)"').firstMatch).nonNulls.firstOrNull;
     return (
+      beginning: beginning == null ? null : address.resolve(beginning[1]!),
       addresses: [
         for (final line in lines)
           if (line.isNotEmpty && !line.startsWith('#')) address.resolve(line),
