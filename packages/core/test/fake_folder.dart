@@ -48,7 +48,10 @@ class MemoryFolder implements DownloadFolder {
   }
 
   @override
-  Future<int> getRoom() async => isGone ? throw const PlaceGone() : space - _used;
+  Future<int> getRoom() async {
+    _note('room');
+    return isGone ? throw const PlaceGone() : space - _used;
+  }
 
   @override
   Future<Uint8List> read(String name, int start, int end) async {

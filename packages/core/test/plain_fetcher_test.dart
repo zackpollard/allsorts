@@ -314,8 +314,8 @@ void main() {
       expect(folder.files, {'film': bytesOf(1000)});
     });
 
-    test('that goes to others meanwhile stops a file', () async {
-      final bytes = bytesOf(2 * fetchBlockBytes);
+    test('that goes to others meanwhile stops a file, and is looked at only now and then', () async {
+      final bytes = bytesOf(roomCheckBytes + 2 * fetchBlockBytes);
       source
         ..files['/film'] = bytes
         ..chunk = fetchBlockBytes;
@@ -327,7 +327,8 @@ void main() {
       final sut = newFetcher();
       await want(sut, [order('film', size: bytes.length)]);
       expect((await look(sut))['film']!.problem, FetchProblem.noRoom);
-      expect((await look(sut))['film']!.received, fetchBlockBytes);
+      expect((await look(sut))['film']!.received, roomCheckBytes);
+      expect(folder.log.where((what) => what == 'room'), hasLength(2));
     });
 
     test('that is gone altogether is no reason to give up', () async {

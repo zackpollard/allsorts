@@ -415,7 +415,7 @@ class PlainFetcher implements Fetcher {
 
   Future<void> _checkWay(_File file) async {
     _checkLine(file);
-    await _checkRoom((file.total ?? 0) - file.received - _countAhead(file.order.name, from: file.received));
+    await _checkRoom(file);
   }
 
   Future<void> _begin(_File file) async {
@@ -463,6 +463,7 @@ class PlainFetcher implements Fetcher {
     final bytes = StreamIterator(answer);
     file.onStop = bytes.cancel;
     final block = BytesBuilder(copy: false);
+    var sinceCheck = 0;
     try {
       while (!file.isStopped &&
           await bytes.moveNext().timeout(
@@ -476,9 +477,14 @@ class PlainFetcher implements Fetcher {
         }
 
         if (block.length >= fetchBlockBytes) {
+          sinceCheck += block.length;
           await _writeDown(file, block);
           // An answer can outlive the network it began on.
-          await _checkWay(file);
+          _checkLine(file);
+          if (sinceCheck >= roomCheckBytes) {
+            sinceCheck = 0;
+            await _checkRoom(file);
+          }
           _tellNow(file);
         }
       }
@@ -510,7 +516,8 @@ class PlainFetcher implements Fetcher {
     }
   }
 
-  Future<void> _checkRoom(int needed) async {
+  Future<void> _checkRoom(_File file) async {
+    final needed = (file.total ?? 0) - file.received - _countAhead(file.order.name, from: file.received);
     if (await _folder.getRoom() - needed < roomToKeep) {
       throw const _Trouble(FetchProblem.noRoom);
     }

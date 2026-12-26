@@ -888,6 +888,10 @@ const mediaPlaceInterval = Duration(seconds: 30);
 /// How many bytes always stay free on a device that things are taken along on. Below that, phones begin to complain.
 const roomToKeep = 1000 * 1000 * 1000;
 
+/// After how much of a file to look at the room again, which others may have taken meanwhile. A phone can need longer to say
+/// how much there is than to write a block down.
+const roomCheckBytes = 32 * 1024 * 1024;
+
 /// What the name of a file ends in as long as it is not whole.
 const unfinishedEnding = '.part';
 
