@@ -1,6 +1,8 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../books/reading_facts.dart';
 import '../library/item_facts.dart';
+import '../music/music_facts.dart';
 import 'download_wish.dart';
 import 'person_downloads.dart';
 
@@ -18,10 +20,7 @@ class HereGroup {
   bool get isHolder => titles.isEmpty || titles.first.id != item.id;
 
   /// Whether it is listened to or read, and not watched.
-  bool get isHeard => switch (titles.first.type) {
-    BaseItemKind.audio || BaseItemKind.audioBook || BaseItemKind.book => true,
-    _ => false,
-  };
+  bool get isHeard => titles.first.isSong || titles.first.isBook;
 
   bool get isWatched => titles.every((title) => title.isPlayed);
 }

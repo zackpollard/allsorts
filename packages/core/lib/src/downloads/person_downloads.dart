@@ -5,11 +5,13 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/account.dart';
 import '../accounts/profile.dart';
+import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../library/library.dart';
 import '../library/library_change.dart';
 import '../music/media_tree.dart';
+import '../music/music_facts.dart';
 import '../playback/capabilities.dart';
 import '../playback/device_profile.dart';
 import '../playback/title_copy.dart';
@@ -474,8 +476,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// What was noted of titles that are not here any more, as far as the server knows it.
   Future<void> _forgetOthers() => _notes.keep({..._known.titles.keys});
 
-  /// Those that were watched to the end, which someone may want to have the room of.
-  List<BaseItemDto> get watched => [...titles.where((title) => title.isPlayed)];
+  /// Those that were watched to the end, which someone may want to have the room of. Songs and books are none of them: they
+  /// are kept to be heard again.
+  List<BaseItemDto> get watched => [...titles.where((title) => title.isPlayed && !title.isSong && !title.isBook)];
 
   /// Those of them that were watched since they were taken along. Someone who takes along what they know wants to see it
   /// once more.

@@ -652,6 +652,20 @@ void main() {
       expect(ctx.files, {'srv-s1e1.mkv'});
     });
 
+    test('a song that was heard and a book that was read are nothing that was watched', () async {
+      home
+        ..addAlbum(2)
+        ..add({'Id': 'book', 'Type': 'AudioBook'}, bytes: 100);
+      await ctx.take('album', kind: DownloadKind.whole);
+      await ctx.take('book');
+      await ctx.time.pass(const Duration(hours: 1));
+      for (final id in ['song1', 'book', 's1e2']) {
+        await ctx.run(() => ctx.clientOf().userData.markPlayedItem(itemId: id));
+      }
+      expect([for (final title in ctx.of().watched) title.id], ['s1e2']);
+      expect([for (final title in ctx.of().watchedSince) title.id], ['s1e2']);
+    });
+
     test('those watched since they are here are known apart from what was known before', () async {
       final before = ctx.now().subtract(const Duration(days: 9)).toIso8601String();
       home.mark('s1e1', {'Played': true, 'LastPlayedDate': before});
