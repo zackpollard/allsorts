@@ -79,6 +79,7 @@ class DevBridge {
 
   /// What the last command did on the screen, or else the start of the app.
   late Run _last;
+  int? _firstLineMs;
   late final Future<Map<String, Object>> _opening;
 
   /// With the run that began with the app. Without [launch], the device is asked when that was.
@@ -196,7 +197,7 @@ class DevBridge {
       case 'jump':
         return _jump(value);
       case 'subtitle':
-        await SessionScope.of(_front).player.selectSubtitle(int.tryParse(value));
+        return _showSubtitle(int.tryParse(value));
       case 'picture':
         return _describePicture();
       case 'shot':
@@ -271,6 +272,31 @@ class DevBridge {
     return {'tookMs': watch.elapsedMilliseconds, ..._describePlace()};
   }
 
+  /// Shows these subtitles, and measures how long it takes until one of them is there. The place then says so.
+  Future<Map<String, Object?>> _showSubtitle(int? index) async {
+    final player = SessionScope.of(_front).player;
+    final Playback(:subtitle, :subtitlePictures, :styledSubtitles) = player.playback;
+    final watch = Stopwatch()..start();
+    late final List<void Function()> stops;
+    void look() {
+      if (!subtitle.value.isEmpty ||
+          styledSubtitles.value != null ||
+          (subtitlePictures.value?.pictures.isNotEmpty ?? false)) {
+        _firstLineMs = watch.elapsedMilliseconds;
+        for (final stop in stops) {
+          stop();
+        }
+      }
+    }
+
+    _firstLineMs = null;
+    stops = [
+      for (final part in <Observable<Object?>>[subtitle, subtitlePictures, styledSubtitles]) part.listen((_) => look()),
+    ];
+    await player.selectSubtitle(index);
+    return _describePlace();
+  }
+
   /// What the screen shows of a video, and who decodes it.
   Future<Map<String, Object?>> _describePicture() async {
     final playback = SessionScope.of(_front).player.playback;
@@ -311,6 +337,7 @@ class DevBridge {
         'isStalled': playback?.isStalled,
         'audio': playback?.audioIndex,
         'subtitle': playback?.subtitleIndex,
+        'firstLineMs': _firstLineMs,
       },
     };
   }

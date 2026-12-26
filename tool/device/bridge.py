@@ -22,7 +22,8 @@
   bridge.py drag 50 80 50 20 150     a finger from one place to another, in hundredths of the screen across and down, in that many
                                      milliseconds. It lets go there, so whatever is under it flies on
   bridge.py jump 90                  goes to that second of what plays, or to "live", and says how long that took
-  bridge.py subtitle 3               shows the subtitles of that number, and none without one
+  bridge.py subtitle 3               shows the subtitles of that number, and none without one. After that, info says how
+                                     many milliseconds it took until the first of them was there, as firstLineMs
   bridge.py picture                  what the screen shows of a video, and who decodes it
   bridge.py device                   its heat, its memory, how bright its screen can get and how loud it is. Only iPhones and iPads
   bridge.py awake 60                 leaves the screen on for that many seconds
