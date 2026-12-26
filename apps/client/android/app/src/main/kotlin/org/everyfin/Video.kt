@@ -186,7 +186,7 @@ class Video(
         }
 
     private fun newPlayer(): ExoPlayer {
-        renderers = Renderers(context, choice, wish.frameRate, ::mayTryAgain)
+        renderers = Renderers(context, choice, wish.frameRate, chip, ::mayTryAgain)
         trackChoice = TrackChoice(context, qualities ?: AdaptiveTrackSelection.Factory())
         val memory = context.getSystemService(ActivityManager::class.java)
         val device = ActivityManager.MemoryInfo().also(memory::getMemoryInfo).totalMem

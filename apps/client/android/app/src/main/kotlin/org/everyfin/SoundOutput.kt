@@ -78,10 +78,11 @@ class Renderers(
     private val context: Context,
     decoders: MediaCodecSelector,
     private val frameRate: Double?,
+    chip: Chip,
     mayWait: (chip: Asked, fault: Exception) -> Boolean,
 ) : DefaultRenderersFactory(context) {
     val sound = SoundOutput(DefaultAudioSink.Builder(context).build())
-    private val chipFirst = ChipFirst(mayWait)
+    private val chipFirst = ChipFirst(chip, mayWait)
 
     /** What makes the pictures. Media3 itself only tells its name, and some chips have the same one for every kind of video. */
     @Volatile

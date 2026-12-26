@@ -44,10 +44,10 @@ class Asked(val decoder: MediaCodecInfo, claims: () -> Boolean) {
 /**
  * When a decoder cannot be opened, Media3 goes on to the next at once. That is right for as long as it helps. But a program that
  * takes over from the chip has to keep up with the film, or somebody waits for a picture that never comes. And as long as
- * [mayWait] says that the chip is worth another try, none takes over at all.
+ * [mayWait] says that the chip is worth another try, none takes over at all. Once one does, it is noted that the [chip] has failed.
  */
 @OptIn(UnstableApi::class)
-class ChipFirst(private val mayWait: (chip: Asked, fault: Exception) -> Boolean) {
+class ChipFirst(private val chip: Chip, private val mayWait: (chip: Asked, fault: Exception) -> Boolean) {
     /** The first of the chip to fail and why, which is also what Media3 says in the end. */
     @Volatile
     private var failed: Pair<Asked, Exception>? = null
@@ -69,9 +69,9 @@ class ChipFirst(private val mayWait: (chip: Asked, fault: Exception) -> Boolean)
     val failing get() = last.takeIf { isOpening } ?: failed?.first ?: last
 
     fun <T> open(next: Asked, make: () -> T): T {
-        failed?.let { (chip, fault) ->
+        failed?.let { (first, fault) ->
             // Asked first, because what is worth waiting for now has to be that a moment later as well.
-            if (!next.decoder.hardwareAccelerated && (mayWait(chip, fault) || !next.claims)) {
+            if (!next.decoder.hardwareAccelerated && (mayWait(first, fault) || !next.claims)) {
                 throw fault
             }
         }
@@ -79,7 +79,14 @@ class ChipFirst(private val mayWait: (chip: Asked, fault: Exception) -> Boolean)
         last = next
         isOpening = true
         try {
-            return make().also { failed = null }
+            return make().also {
+                failed?.let { (first, fault) ->
+                    if (!next.decoder.hardwareAccelerated && !isTaken(fault)) {
+                        chip.onFailed(first.decoder)
+                    }
+                }
+                failed = null
+            }
         } catch (error: Exception) {
             giveUp(error)
             throw error

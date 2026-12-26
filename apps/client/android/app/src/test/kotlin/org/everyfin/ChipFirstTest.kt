@@ -4,17 +4,20 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChipFirstTest {
     private val chip = newDecoder()
     private val program = newDecoder("c2.android.hevc.decoder", isChip = false)
     private val taken = IOException("None to be had")
+    private val notes = Chip()
     private var mayWait = true
-    private val sut = ChipFirst { _, _ -> mayWait }
+    private val sut = ChipFirst(notes) { _, _ -> mayWait }
 
     private fun refuse(fault: Exception) = assertThrows(fault.javaClass) { sut.open(asked(chip)) { throw fault } }
 
@@ -43,7 +46,7 @@ class ChipFirstTest {
     @Test
     fun `a chip that was refused just in time is waited for, also when no program is fast enough`() {
         val decoderWait = DecoderWait(Chip().apply { onReleased(chip, 0) }, openedAt = 0, isGrowing = false)
-        val sut = ChipFirst { _, _ -> decoderWait.mayWait(8_000) }
+        val sut = ChipFirst(notes) { _, _ -> decoderWait.mayWait(8_000) }
         assertThrows(IOException::class.java) { sut.open(asked(chip)) { throw taken } }
 
         assertThrows(IOException::class.java) { sut.open(asked(program, claims = false)) { "far too slow" } }
@@ -72,7 +75,7 @@ class ChipFirstTest {
         val other = newDecoder(type = MimeTypes.VIDEO_DOLBY_VISION)
         val broken = IllegalStateException("Failed to begin")
         val told = mutableListOf<Pair<MediaCodecInfo, Exception>>()
-        val sut = ChipFirst { failed, fault -> true.also { told += failed.decoder to fault } }
+        val sut = ChipFirst(notes) { failed, fault -> true.also { told += failed.decoder to fault } }
         assertThrows(IllegalStateException::class.java) { sut.open(asked(other)) { throw broken } }
         assertThrows(IOException::class.java) { sut.open(asked(chip)) { throw taken } }
 
@@ -111,6 +114,31 @@ class ChipFirstTest {
         refuse(taken)
 
         assertEquals("slow", openSlow())
+    }
+
+    @Test
+    fun `the chip has failed when a program takes over from it`() {
+        mayWait = false
+        refuse(IllegalStateException("Failed to begin"))
+        assertThrows(IOException::class.java) { sut.open(asked(program)) { throw taken } }
+        assertTrue("nothing has taken over yet", notes.isTrusted(chip))
+
+        openSlow()
+
+        assertFalse(notes.isTrusted(chip))
+    }
+
+    @Test
+    fun `it has not when it was only taken, or when it has another decoder that does it`() {
+        val other = newDecoder(type = MimeTypes.VIDEO_DOLBY_VISION)
+        mayWait = false
+        refuse(taken)
+        openSlow()
+        assertThrows(IllegalStateException::class.java) { sut.open(asked(other)) { throw IllegalStateException("No use for it") } }
+        sut.open(asked(chip)) { "at work" }
+
+        assertTrue(notes.isTrusted(chip))
+        assertTrue(notes.isTrusted(other))
     }
 
     @Test
