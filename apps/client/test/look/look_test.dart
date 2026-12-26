@@ -58,6 +58,7 @@ const _keys = {
 /// With DESK there is a mouse: `point:Some_text` or `point:640,400` moves it, `click`, `click:right` and `click:back` press
 /// it where it is, and `wheel:5` turns it down by five notches, `wheel:5:shift` with Shift held. `drag:640,400,900,400`
 /// presses it at the first place and takes it to the second, where `drop` lets go.
+/// CODECS="h264 hevc av1" is what the device plays. Without that it is a Samsung TV of 2021.
 /// PICTURE=<file> is what somebody chooses on the device as a picture of themselves.
 /// NEAR=yes is a phone or a tablet, with SCREEN=390x844 in points, EDGES=47,0,34,0 for what the system has at the top,
 /// right, bottom and left, and TEXT=1.3 for how much larger it wants its texts. Fingers are there on every screen:

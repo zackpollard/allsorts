@@ -168,8 +168,17 @@ class _AloneTransport implements ApiTransport {
       request.uri.path.endsWith('/DisplayPreferences/settings') ? const ApiResponse(403) : _inner.send(request);
 }
 
+/// CODECS="h264 hevc av1" is what it plays, also in what a server sends. Without that it is a Samsung TV of 2021.
 class LookPlatform extends FakePlatform {
-  LookPlatform(this._kept);
+  LookPlatform(this._kept) {
+    if (_codecs case final List<String> codecs) {
+      containers = const ['mkv', 'mp4', 'mov'];
+      videoCodecs = codecs;
+      segmentCodecs = codecs;
+    }
+  }
+
+  static final _codecs = Platform.environment['CODECS']?.split(' ');
 
   final KeptAnswers? _kept;
 
@@ -195,7 +204,8 @@ class LookPlatform extends FakePlatform {
   final player = _ClockPlayer();
 
   @override
-  PlaybackCapabilities get capabilities => tizenCapabilities(const TvFacts(platformVersion: '6.0'));
+  PlaybackCapabilities get capabilities =>
+      _codecs == null ? tizenCapabilities(const TvFacts(platformVersion: '6.0')) : super.capabilities;
 
   @override
   FakeApps? get otherApps => _LookApps();
