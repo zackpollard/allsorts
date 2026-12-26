@@ -100,7 +100,7 @@ class Renderers(
         val decoder = wanted.codecInfo
         val open = { super.getCodecAdapterFactory().createAdapter(wanted) }
         if (MimeTypes.isVideo(decoder.mimeType)) {
-            val keepsUp = { keepsUp(wanted.format, frameRate, decoder::findRate) }
+            val keepsUp = { keepsUp(wanted.format, frameRate, decoder::findSpeed) }
             chipFirst.open(decoder, keepsUp, open).also { pictureDecoder = decoder }
         } else {
             open()

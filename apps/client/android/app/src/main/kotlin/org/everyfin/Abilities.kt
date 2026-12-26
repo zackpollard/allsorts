@@ -121,14 +121,14 @@ class Abilities(
         MediaCodecUtil.getDecoderInfos(type, false, false).filter { it !in blind }
 
     private fun describe(decoder: MediaCodecInfo): Map<String, Any?> {
-        val sizes = SIZES.map { (width, height) -> Triple(width, height, decoder.findRate(width, height)) }
+        val sizes = SIZES.map { (width, height) -> Triple(width, height, decoder.findSpeed(width, height).best) }
         return mapOf(
             "type" to decoder.mimeType,
             "name" to decoder.name,
             "isChip" to decoder.hardwareAccelerated,
             "profiles" to decoder.profileLevels.map { listOf(it.profile, it.level) },
             "sizes" to sizes.map { it.toList() },
-            "isUprightShown" to (isInHand && isUprightShown(sizes, decoder::findRate)),
+            "isUprightShown" to (isInHand && isUprightShown(sizes) { width, height -> decoder.findSpeed(width, height).best }),
         )
     }
 }
