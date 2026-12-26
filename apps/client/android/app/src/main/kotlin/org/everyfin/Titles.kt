@@ -83,10 +83,15 @@ data class TitlesOrder(val mayCost: Boolean, val isByHand: Boolean)
 /**
  * What to tell Android now, or null when it knows all it needs. Telling it once more ends what runs, so that is only done for another
  * network, or where a job that somebody has started takes the place of one that waits. Only while they look may there be such a one.
+ *
+ * Each time that nothing came of a job, Android waits twice as long before the next, up to five hours. It [isLate] when Dart fetches
+ * already and Android still waits. Then the same job is told anew, which begins at once.
  */
-fun nextOrder(known: TitlesOrder?, mayCost: Boolean, isRunning: Boolean, canBeByHand: Boolean) = when {
+fun nextOrder(known: TitlesOrder?, mayCost: Boolean, isRunning: Boolean, canBeByHand: Boolean, isLate: Boolean) = when {
     known == null || known.mayCost != mayCost -> TitlesOrder(mayCost, canBeByHand)
-    canBeByHand && !known.isByHand && !isRunning -> TitlesOrder(mayCost, isByHand = true)
+    isRunning -> null
+    canBeByHand && (isLate || !known.isByHand) -> TitlesOrder(mayCost, isByHand = true)
+    isLate && !known.isByHand -> known
     else -> null
 }
 
@@ -112,6 +117,9 @@ class Titles private constructor(private val app: Context) {
     private var isOver = false
     private var job: Pair<TitlesJob, JobParameters>? = null
     private var service: TitlesService? = null
+
+    /** Whether Android was told of the job since the last one ended, so that it begins it as soon as it can. */
+    private var isOrdered = false
 
     /** Whether somebody has pressed the notice, from before Dart has asked. */
     private var isAskedFor = false
@@ -240,12 +248,17 @@ class Titles private constructor(private val app: Context) {
         val known = jobs.getPendingJob(JOB)?.let {
             TitlesOrder(it.extras.getBoolean("mayCost"), isByHand = hasJobsByHand && it.isUserInitiated)
         }
+        fun orderAs(isByHand: Boolean): Boolean {
+            val isLate = now.isRunning && !isOrdered
+            val next = nextOrder(known, now.mayCost, isRunning = job != null, isByHand, isLate) ?: return true
+            val isTaken = jobs.schedule(build(now, next)) == JobScheduler.RESULT_SUCCESS
+            isOrdered = isOrdered || isTaken
+            return isTaken
+        }
         val canBeByHand = hasJobsByHand && program?.front?.page != null
-        val next = nextOrder(known, now.mayCost, isRunning = job != null, canBeByHand) ?: return
-        val isTaken = jobs.schedule(build(now, next)) == JobScheduler.RESULT_SUCCESS
-        // Nobody looks any more, although the page is still there.
-        if (!isTaken && next.isByHand) {
-            jobs.schedule(build(now, next.copy(isByHand = false)))
+        if (!orderAs(canBeByHand) && canBeByHand) {
+            // Nobody looks any more, although the page is still there.
+            orderAs(isByHand = false)
         }
     }
 
@@ -293,6 +306,7 @@ class Titles private constructor(private val app: Context) {
         main.removeCallbacks(giveUp)
         val (job, params) = job ?: (null to null)
         this.job = null
+        isOrdered = false
         job?.jobFinished(params, isMissing)
         service?.end()
         service = null
@@ -340,6 +354,7 @@ class Titles private constructor(private val app: Context) {
         }
 
         job = null
+        isOrdered = false
         if (service == null) {
             notices.cancel(TITLES_NOTICE)
             Outside.of(app).onTitles()
