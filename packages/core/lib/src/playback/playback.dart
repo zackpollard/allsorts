@@ -3182,6 +3182,9 @@ class Playback {
       _inner[inner.index] = inner.pieces.listen((pieces) {
         take(pieces);
         _showSubtitleAt(clock.position);
+        if (pieces.any((piece) => piece is InnerGap)) {
+          unawaited(_replaceInner());
+        }
       }, onError: _onInnerLost);
 
   /// The server has to do it then, for as long as this plays.
@@ -3193,7 +3196,7 @@ class Playback {
   }
 
   /// Has those of the server take the place of what comes out of the file, once they are there. Then nothing is missing
-  /// that began before a jump, or that a shift asks for before the player has read it.
+  /// that began before a jump, that a shift asks for before the player has read it, or that it could not keep.
   Future<void> _replaceInner() async {
     if (!_isWholeAsked && _inner.isNotEmpty) {
       await _fetchWhole(_inner.keys.toList());

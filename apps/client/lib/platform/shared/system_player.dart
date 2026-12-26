@@ -230,6 +230,7 @@ class SystemPlayerSession implements PlayerSession {
   static InnerPiece _readPiece(Map<Object?, Object?> piece) => switch (piece) {
     {'header': final String header} => InnerHeader(header),
     {'jump': final int to} => InnerJump(Duration(microseconds: to)),
+    {'isMissing': true} => const InnerGap(),
     _ => InnerCue(
       start: Duration(microseconds: piece['start']! as int),
       end: switch (piece['end']) {

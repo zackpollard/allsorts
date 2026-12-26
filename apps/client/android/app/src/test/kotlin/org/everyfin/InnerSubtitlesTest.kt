@@ -230,20 +230,110 @@ class InnerSubtitlesTest {
         assertEquals(listOf(10L, 20L, 100L), told.single().second.map { it["start"] as Long / SECOND })
     }
 
+    private fun openPictures(count: Int) = open(*Array(count) { newFormat(MimeTypes.APPLICATION_PGS) })
+
+    /** What somebody gets to hear who turns this one on now. */
+    private fun turnOn(place: Int): List<Map<String, Any?>> {
+        told.clear()
+        sut.turnOn(place)
+        return told.flatMap { it.second }
+    }
+
+    private fun startsOf(pieces: List<Map<String, Any?>>) = pieces.mapNotNull { it["start"] as Long? }.map { it / SECOND }
+
+    private val gap = mapOf("isMissing" to true)
+
     @Test
-    fun `does without those that nobody has on when there is no end to them`() {
-        open(newFormat(MimeTypes.APPLICATION_PGS), newFormat(MimeTypes.APPLICATION_PGS))
+    fun `forgets first what is over when there is no end to them`() {
+        openPictures(2)
+        for (second in 1L..3L) {
+            read(0, second, ByteArray(2 shl 20) { 0x80.toByte() })
+        }
+        sut.forgetBefore(3 * SECOND)
+        for (second in 4L..9L) {
+            read(1, second, ByteArray(2 shl 20) { 0x80.toByte() })
+        }
+
+        assertEquals(listOf(3L), startsOf(turnOn(0)))
+        assertEquals((4L..9L).toList(), startsOf(turnOn(1)))
+    }
+
+    @Test
+    fun `does without as few as it can, and says that something is missing`() {
+        openPictures(4)
+        for (second in 1L..4L) {
+            read(0, second, ByteArray(1 shl 20))
+            for (place in 1..3) {
+                read(place, second, ByteArray((if (place == 2) 6 else 3) shl 18))
+            }
+        }
+        read(0, 5, ByteArray(1 shl 20))
+        for (place in 1..3) {
+            read(place, 5, ByteArray(1 shl 18))
+        }
+
+        assertEquals((1L..5L).toList(), startsOf(turnOn(0)))
+        assertEquals((1L..5L).toList(), startsOf(turnOn(1)))
+        assertEquals((1L..5L).toList(), startsOf(turnOn(3)))
+        val cut = turnOn(2)
+        assertEquals(gap, cut.first())
+        assertEquals(listOf(5L), startsOf(cut))
+    }
+
+    @Test
+    fun `nothing is missing any more once that is over, or somewhere else`() {
+        openPictures(2)
+        fun fill() = (1L..9L).forEach { read(1, it, ByteArray(2 shl 20)) }
+        fill()
+        assertEquals(gap, turnOn(1).first())
+
+        sut.forgetBefore(9 * SECOND)
+        assertEquals(listOf<Any>(), turnOn(1).filter { it == gap })
+
+        sut.turnOff(1)
+        heard.seek(0, 0)
+        fill()
+        heard.seek(1000, 2 * SECOND)
+        read(1, 2, newPicture())
+        assertEquals(listOf(2L), startsOf(turnOn(1)))
+        assertEquals(listOf<Any>(), told.flatMap { it.second }.filter { it == gap })
+    }
+
+    @Test
+    fun `keeps no more of one that is on either, which has been handed out already`() {
+        openPictures(1)
+        sut.turnOn(0)
+        for (second in 1L..20L) {
+            read(0, second, ByteArray(2 shl 20))
+        }
+        assertEquals((1L..20L).toList(), startsOf(told.flatMap { it.second }))
+
+        val again = turnOn(0)
+
+        assertEquals(gap, again.first())
+        assertEquals(true, startsOf(again).size <= 8)
+        assertEquals(20L, startsOf(again).last())
+    }
+
+    @Test
+    fun `leaves out those that are on last`() {
+        openPictures(2)
         sut.turnOn(0)
         for (second in 1L..5L) {
             read(0, second, ByteArray(2 shl 20))
             read(1, second, ByteArray(2 shl 20))
         }
-        told.clear()
 
-        sut.turnOn(0)
-        sut.turnOn(1)
+        assertEquals((1L..5L).toList(), startsOf(turnOn(0)))
+        assertEquals(gap, turnOn(1).first())
+    }
 
-        assertEquals(listOf(5, 1), told.map { it.second.size })
+    @Test
+    fun `says what is missing after what stands before the lines`() {
+        open(newFormat(MimeTypes.TEXT_SSA, "Format: Start, End", "[Script Info]"))
+        repeat(9) { read(0, it + 1L, "x".repeat(2 shl 20)) }
+
+        assertEquals(listOf(mapOf("header" to "[Script Info]"), gap), turnOn(0).take(2))
     }
 
     @Test

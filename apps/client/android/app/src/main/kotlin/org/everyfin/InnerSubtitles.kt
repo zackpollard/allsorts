@@ -27,6 +27,9 @@ private const val KEPT_US = 30_000_000L
 /** A film can have dozens of subtitles, and nobody reads most of them. They never take more than this. */
 private const val MOST_BYTES = 16 shl 20
 
+/** Some of what comes next was read, and is not kept any more. */
+private val GAP = mapOf("isMissing" to true)
+
 /** What Media3 puts in front of words out of Matroska: when they begin, which always is 0 here, and when they end. */
 private val FRONT = Regex("""(?:1\n|WEBVTT\n\n|Dialogue: )[\d:]+(?:[.,]\d{3})?(?: --> |,)(\d+):(\d\d):(\d\d)[:.,](\d+)[\n,]""")
 
@@ -58,6 +61,9 @@ class InnerSubtitles(private val tell: (place: Int, pieces: List<Map<String, Any
     private class Track {
         var format: Format? = null
         val pieces = ArrayDeque<Piece>()
+
+        /** Where the last one begins that was read and dropped before anybody saw it. */
+        var droppedUs = C.TIME_UNSET
         val size get() = pieces.sumOf { it.bytes.size }
 
         fun describe(pieces: List<Piece>) = pieces.mapNotNull { readCue(format, it.timeUs, it.bytes)?.describe() }
@@ -66,11 +72,22 @@ class InnerSubtitles(private val tell: (place: Int, pieces: List<Map<String, Any
         fun forgetBefore(limitUs: Long) = repeat(pieces.indexOfLast { it.timeUs <= limitUs && isEntry(format, it.bytes) }) {
             pieces.removeFirst()
         }
+
+        fun drop() {
+            droppedUs = pieces.last().timeUs
+            pieces.clear()
+        }
+
+        fun clear() {
+            droppedUs = C.TIME_UNSET
+            pieces.clear()
+        }
     }
 
     private val tracks = mutableListOf<Track>()
     private val on = mutableSetOf<Int>()
     private var size = 0
+    private var positionUs = 0L
 
     /** Has everything that [files] find in Matroska and MP4 come here. */
     fun listenTo(files: ExtractorsFactory) = object : ExtractorsFactory {
@@ -95,7 +112,8 @@ class InnerSubtitles(private val tell: (place: Int, pieces: List<Map<String, Any
     fun turnOn(place: Int) {
         on += place
         val track = tracks.getOrNull(place) ?: return
-        (listOfNotNull(readHeader(track.format)) + track.describe(track.pieces)).takeIf { it.isNotEmpty() }?.let { tell(place, it) }
+        val front = listOfNotNull(readHeader(track.format), GAP.takeIf { track.droppedUs > positionUs })
+        (front + track.describe(track.pieces)).takeIf { it.isNotEmpty() }?.let { tell(place, it) }
     }
 
     @Synchronized
@@ -106,6 +124,7 @@ class InnerSubtitles(private val tell: (place: Int, pieces: List<Map<String, Any
     /** What was over long before this is of no more use. */
     @Synchronized
     fun forgetBefore(positionUs: Long) {
+        this.positionUs = positionUs
         tracks.forEach { it.forgetBefore(positionUs - KEPT_US) }
         size = tracks.sumOf { it.size }
     }
@@ -118,7 +137,8 @@ class InnerSubtitles(private val tell: (place: Int, pieces: List<Map<String, Any
 
     @Synchronized
     private fun goTo(timeUs: Long) {
-        tracks.forEach { it.pieces.clear() }
+        positionUs = timeUs
+        tracks.forEach(Track::clear)
         size = 0
         on.forEach { tell(it, listOf(mapOf("jump" to timeUs))) }
     }
@@ -141,8 +161,22 @@ class InnerSubtitles(private val tell: (place: Int, pieces: List<Map<String, Any
             track.describe(listOf(piece)).takeIf { it.isNotEmpty() }?.let { tell(place, it) }
         }
         if (size > MOST_BYTES) {
-            tracks.forEachIndexed { other, unread -> if (other !in on) unread.pieces.clear() }
-            size = tracks.sumOf { it.size }
+            makeRoom()
+        }
+    }
+
+    /**
+     * What is over goes first. Then whole tracks do, and before others those that lack something already, so that as many as
+     * possible have all that comes next. Those that are on go last.
+     */
+    private fun makeRoom() {
+        tracks.forEach { it.forgetBefore(positionUs) }
+        size = tracks.sumOf { it.size }
+        while (size > MOST_BYTES) {
+            val (_, track) = tracks.withIndex().filter { it.value.pieces.isNotEmpty() }
+                .maxWith(compareBy({ it.index !in on }, { it.value.droppedUs > positionUs }, { it.value.size }))
+            size -= track.size
+            track.drop()
         }
     }
 

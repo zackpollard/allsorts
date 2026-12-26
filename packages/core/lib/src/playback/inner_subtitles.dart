@@ -52,6 +52,11 @@ class InnerJump extends InnerPiece {
   final Duration to;
 }
 
+/// Some of what comes next is missing, because the player read it before somebody wanted it and could not keep it.
+class InnerGap extends InnerPiece {
+  const InnerGap();
+}
+
 /// Something to show from one moment on.
 class InnerCue extends InnerPiece {
   const InnerCue({required this.start, this.end, this.text = '', this.picture});

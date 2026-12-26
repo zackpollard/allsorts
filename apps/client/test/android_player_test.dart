@@ -370,6 +370,7 @@ void main() {
           {'start': 1000000, 'end': 2500000, 'text': 'Hello', 'picture': null},
           {'start': 3000000, 'end': null, 'text': null, 'picture': Uint8List(3)},
           {'jump': 9000000},
+          {'isMissing': true},
         ],
       });
       await media3.tell(id, 'subtitles', {'place': 1, 'pieces': const <Object?>[]});
@@ -377,13 +378,14 @@ void main() {
       await listening.cancel();
       await pumpEventQueue();
 
-      final [header as InnerHeader, words as InnerCue, picture as InnerCue, jump as InnerJump] = came;
+      final [header as InnerHeader, words as InnerCue, picture as InnerCue, jump as InnerJump, gap] = came;
       expect(
         (words.start, words.end, words.text),
         (const Duration(seconds: 1), const Duration(milliseconds: 2500), 'Hello'),
       );
       expect((picture.start, picture.end, picture.picture?.length), (const Duration(seconds: 3), null, 3));
       expect((header.text, jump.to), ('[Script Info]', const Duration(seconds: 9)));
+      expect(gap, isA<InnerGap>());
       expect(media3.about('leaveSubtitles')['place'], 2);
     });
 

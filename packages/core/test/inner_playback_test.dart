@@ -278,6 +278,34 @@ void main() {
     }
   });
 
+  group('some that the player has read and no longer has', () {
+    for (final (name, subtitle, place) in [('words', _text, _textPlace), ('pictures', _pgs, _pgsPlace)]) {
+      test('come from the server, and what is there is shown until then: $name', () async {
+        final ctx = await newPlaying();
+        final hold = Completer<void>();
+        ctx.files
+          ..files[_pgsFile] = (PgsFile()..block(59, left: 8)).take()
+          ..hold = (_) => hold.future;
+        final path = 'GET /Videos/item1/source1/Subtitles/$_text/0/Stream.js';
+        final ready = ctx.server.answers[path];
+        final late = ctx.server.answers[path] = Completer<Object?>();
+        await ctx.sut.selectSubtitle(subtitle);
+        await ctx.settle();
+        expect(ctx.askedFor, isEmpty);
+
+        await ctx.read(place, [const InnerGap(), if (subtitle == _text) _words(59, 62, 'Now') else _picture(58, 5)]);
+        expect((ctx.words, ctx.picture), subtitle == _text ? ('Now', null) : ('', 5));
+        expect(ctx.askedFor, hasLength(1));
+        hold.complete();
+        late.complete(ready);
+        await ctx.settle();
+
+        expect((ctx.words, ctx.picture), subtitle == _text ? ('Hello', null) : ('', 8));
+        expect(ctx.session.log, contains('leaves subtitles $place'));
+      });
+    }
+  });
+
   test('those of a DVD stay with the server', () async {
     final ctx = await newPlaying(subtitle: _disc);
 
