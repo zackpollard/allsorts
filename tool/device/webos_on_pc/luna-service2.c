@@ -1,5 +1,6 @@
 // The bus of the TV, on which programs ask its services. This writes down every question, says that every service is
-// there and that the app is known, and otherwise answers with what comes on the pipe /run/luna: "<method> <json>".
+// there and that the app is known, and otherwise answers with what answers.txt has for the method, and with what comes on the
+// pipe /run/luna: "<method> <json>". What a TV would refuse, it refuses in those words.
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -75,6 +76,23 @@ static void answer(unsigned long call, const char* payload) {
   g_source_set_callback(source, deliver, made, NULL);
   g_source_attach(source, calls[call].handle->context);
   g_source_unref(source);
+}
+
+// What a TV says to this method right away. Whoever has subscribed hears more of it later, from the pipe.
+static void answer_from_file(unsigned long call) {
+  char line[4096];
+  FILE* file = fopen("/code/answers.txt", "r");
+  size_t length = strlen(calls[call].method);
+  while (file && fgets(line, sizeof line, file)) {
+    line[strcspn(line, "\n")] = 0;
+    if (!strncmp(line, calls[call].method, length) && line[length] == ' ') {
+      answer(call, line + length + 1);
+      break;
+    }
+  }
+  if (file) {
+    fclose(file);
+  }
 }
 
 static void* read_pipe(void* data) {
@@ -167,6 +185,7 @@ bool LSCallFromApplication(LSHandle* handle, const char* address, const char* pa
   if (!strcmp(calls[call].method, "registerNativeApp")) {
     answer(call, "{\"returnValue\":true,\"subscribed\":true,\"event\":\"registered\",\"message\":\"registered\"}");
   }
+  answer_from_file(call);
   return true;
 }
 bool LSCallFromApplicationOneReply(LSHandle* handle, const char* address, const char* payload, const char* app,

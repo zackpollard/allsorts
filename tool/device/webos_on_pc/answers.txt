@@ -1,0 +1,8 @@
+getSystemInfo {"returnValue":true,"ddrSize":"3.5G","firmwareVersion":"33.21.71","modelName":"OLED55C5ELB","OLED":"true","sdkVersion":"11.2.0","UHD":"true","boardType":"O24_DVB_EU"}
+getConfigs {"returnValue":true,"configs":{"tv.config.supportDolbyTVATMOS":true,"tv.model.soundModeType":"Dolby Atmos","tv.config.supportDolbyHDRContents":true,"tv.hw.ddrSize":"3.5G","tv.hw.displayType":"OLED","tv.hw.panelResolution":"UD","tv.model.modelname":"OLED55C5ELB","tv.model.supportHDR":true,"tv.model.TVBrandName":"LG","tv.model.TVManufacturer":"LG Electronics","tv.nyx.firmwareVersion":"33.21.71","tv.nyx.platformVersion":"11.2.0","tv.model.edidType":"truehd"},"missingConfigs":[]}
+getProfiles {"returnValue":true,"list":[]}
+getSystemSettings {"returnValue":true,"settings":{"localeInfo":{"locales":{"UI":"de-DE","TV":"de-DE","FMT":"de-DE","STT":"de-DE"},"clock":"locale","timezone":""},"audioGuidance":"off"}}
+getPowerState {"returnValue":true,"subscribed":true,"state":"Active"}
+getStatus {"returnValue":true,"subscribed":true,"isInternetConnectionAvailable":true,"wired":{"state":"disconnected"},"wifi":{"state":"connected","interfaceName":"wlan0","ipAddress":"192.0.2.7","ssid":"test","onInternet":"yes"},"wifiDirect":{"state":"disconnected"}}
+getSystemTime {"returnValue":true,"utc":1798250000,"localtime":{"year":2026,"month":12,"day":26,"hour":3,"minute":33,"second":20},"offset":60,"timezone":"Europe/Berlin","TZ":"CET","timeZoneFile":"/var/luna/preferences/localtime"}
+launch {"returnValue":true,"appId":"com.webos.app.browser","instanceId":"1"}

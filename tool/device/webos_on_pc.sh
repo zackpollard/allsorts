@@ -11,6 +11,7 @@
 #   close, start      the TV closes the app, somebody starts it again
 #   bus:"<method> <json>"   an answer of the TV to what the app asked on its bus
 #   wait:<seconds>, shot:<name>             it takes about 8 seconds until the first page is there
+# What the services of the TV answer is in tool/device/webos_on_pc/answers.txt. ANSWERS=<file> takes another one, for another TV.
 # NETWORK=<network of docker> lets the app reach a test server. Otherwise it has none. KEEP=yes goes on with the data of the
 # last time. SWITCHES='{"enable-impeller":true}' starts the engine with these. WAYLAND_DEBUG=1 writes down all that the app and
 # the window system say. PATIENCE=<seconds> is how long the app has for each button, otherwise 2.5: more while the PC is busy.
