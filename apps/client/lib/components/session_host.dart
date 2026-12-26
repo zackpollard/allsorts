@@ -97,6 +97,10 @@ class _SessionHostState extends State<SessionHost> {
   void _onVideoGone() {
     _video = null;
     _endFullScreen();
+    // The page itself only goes once somebody sees the app again.
+    if (_platform.smallWindow case final SmallWindow window when window.isOn.value && !window.takesApp) {
+      unawaited(window.leave());
+    }
   }
 
   /// What filled the screen before the video still does after it.

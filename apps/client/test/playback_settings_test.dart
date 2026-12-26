@@ -117,6 +117,7 @@ void main() {
       );
       final DevicePreferences(:quality, :qualityCostly, :isGoingSmall, :hasLevelPulls) = ctx.services.preferences;
       expect(isGoingSmall.value, isTrue);
+      expect(find.text('It shows the picture without subtitles.'), findsNothing);
       expect(hasLevelPulls.value, isTrue);
 
       expect(find.text('Quality on Wi-Fi at home'), findsOneWidget);

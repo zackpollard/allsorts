@@ -14,6 +14,7 @@
 #     drag 100 700 100 200 | throw 100 700 100 200
 #     point 100 200 | click 100 200 | other-click 100 200 | scroll 100 200 0 300 (goes on down)  a mouse, a trackpad
 #     type <words> | key up|return|escape|f|... [cmd] [shift] [alt] [ctrl]              a keyboard
+#     outside <any of these>                                                           on what iOS itself shows, in front of all apps
 #     turn upright|left|right|over | home | back | lock                                the device itself
 #   ios.sh iphone shutdown         when all is done: it takes much of the Mac's memory
 #   ios.sh iphone simctl <words>   anything else, with DEVICE for the device

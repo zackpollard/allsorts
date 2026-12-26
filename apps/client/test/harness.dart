@@ -592,6 +592,11 @@ class FakeLinks implements AppLinks {
 }
 
 class FakeSmallWindow implements SmallWindow {
+  FakeSmallWindow({this.takesApp = true});
+
+  @override
+  final bool takesApp;
+
   @override
   final isOn = Observable(false);
 
@@ -608,7 +613,10 @@ class FakeSmallWindow implements SmallWindow {
   }
 
   /// Someone goes to another app.
-  void leave() => isOn.value = isAllowed && offered != null;
+  void goAway() => isOn.value = isAllowed && offered != null;
+
+  @override
+  Future<void> leave() async => isOn.value = false;
 }
 
 class FakeMenus implements AppMenus {

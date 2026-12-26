@@ -41,6 +41,9 @@ final class MediaControls {
     }
   }
 
+  /// The same as one of the buttons above, for a system that has them in another place as well.
+  func press(_ name: String) { channel.invokeMethod(name, arguments: nil) }
+
   private func show(_ playing: [String: Any]) {
     if let other = playing["title"] as? [String: Any] {
       title = describe(other)

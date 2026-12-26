@@ -48,7 +48,7 @@ void main() {
     expect(window.offered!.aspectRatio, closeTo(16 / 9, 0.01));
     final surface = tester.element(video);
 
-    window.leave();
+    window.goAway();
     await resize(ctx, const Size(240, 135));
 
     expect(tester.getRect(video), Offset.zero & const Size(240, 135));
@@ -75,7 +75,7 @@ void main() {
     await tap(ctx, AppIcons.speed);
     expect(menu, findsOneWidget);
 
-    ctx.platform.smallWindow!.leave();
+    ctx.platform.smallWindow!.goAway();
     await resize(ctx, const Size(240, 135));
 
     expect(menu, findsNothing);
@@ -108,7 +108,7 @@ void main() {
     var finger = await tester.startGesture(middle);
     await tester.pump(const Duration(seconds: 1));
     expect(playback.state.value.speed, 2);
-    window.leave();
+    window.goAway();
     await resize(ctx, const Size(240, 135));
     expect(playback.state.value.speed, 1);
     expect(ctx.platform.screenCare!.hasBars, isTrue);
@@ -121,7 +121,7 @@ void main() {
     await finger.moveBy(const Offset(60, 0));
     await tester.pump();
     expect(find.byType(SeekBubble), findsOneWidget);
-    window.leave();
+    window.goAway();
     await resize(ctx, const Size(240, 135));
     await finger.up();
     window.isOn.value = false;
@@ -133,7 +133,7 @@ void main() {
 
   testWidgets('the window keeps its shape when the video is paused in there', (tester) async {
     final ctx = await watch(tester);
-    final window = ctx.platform.smallWindow!..leave();
+    final window = ctx.platform.smallWindow!..goAway();
     await ctx.settle();
 
     await ctx.session.player.pause();
@@ -181,7 +181,7 @@ void main() {
     final watching = ctx.session.player.playback;
     await accounts.update(ctx.session.account, (known) => known.copyWith(pin: () => '1234', isPinAlwaysAsked: true));
 
-    final window = ctx.platform.smallWindow!..leave();
+    final window = ctx.platform.smallWindow!..goAway();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump(const Duration(hours: 1));
     window.isOn.value = false;
@@ -190,7 +190,7 @@ void main() {
     expect(accounts.question.value, isNull);
     expect(watching.state.value.phase, PlaybackPhase.playing);
 
-    window.leave();
+    window.goAway();
     await ctx.settle();
     window.isOn.value = false;
     hideApp(tester);
@@ -205,6 +205,49 @@ void main() {
     expect(find.byType(Timeline), findsOneWidget);
     expect(watching.state.value.phase, isNot(PlaybackPhase.playing));
     await ctx.finish();
+  });
+
+  group('a window that only has the picture', () {
+    Future<(TestContext, FakeSmallWindow)> watch(WidgetTester tester) async {
+      final window = FakeSmallWindow(takesApp: false);
+      final ctx = TestContext(tester, newSeriesAnswers());
+      await ctx.start(phone: _upright);
+      ctx.platform.smallWindow = window;
+      await ctx.play(newEpisode(1));
+      await ctx.settle();
+      window.goAway();
+      await ctx.settle();
+      return (ctx, window);
+    }
+
+    testWidgets('leaves its page the controls, which says where the picture is and brings it back', (tester) async {
+      final (ctx, window) = await watch(tester);
+      expect(find.text('This video is in the small window'), findsOneWidget);
+      expect(find.byType(VideoSubtitles), findsNothing);
+      expect([find.byType(Timeline), find.byType(BackArrow)], everyElement(findsOneWidget));
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Watch it here')));
+      await ctx.settle();
+
+      expect(window.isOn.value, isFalse);
+      expect(find.text('This video is in the small window'), findsNothing);
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    testWidgets('goes on out of sight, and is gone with the video though no page is drawn', (tester) async {
+      final (ctx, window) = await watch(tester);
+      hideApp(tester);
+      await tester.pump(const Duration(minutes: 1));
+      expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+
+      await ctx.session.player.stop();
+      await tester.pump();
+
+      expect(window.isOn.value, isFalse);
+      showApp(tester);
+      await ctx.finish();
+    });
   });
 
   testWidgets('without such a window there is no button', (tester) async {

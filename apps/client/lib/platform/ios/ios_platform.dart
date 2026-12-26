@@ -15,6 +15,7 @@ import '../shared/host_controls.dart';
 import '../shared/host_network.dart';
 import '../shared/host_picture_chooser.dart';
 import '../shared/host_screen_care.dart';
+import '../shared/host_small_window.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/picture_memory.dart';
 import '../shared/playlist_relay.dart';
@@ -136,8 +137,9 @@ class IosPlatform implements ClientPlatform {
   @override
   final ScreenCare screenCare;
 
+  /// iOS shows no more than the picture there.
   @override
-  SmallWindow? get smallWindow => null;
+  late final SmallWindow? smallWindow = _facts.hasSmallWindow ? HostSmallWindow(takesApp: false) : null;
 
   @override
   AppMenus? get menus => null;

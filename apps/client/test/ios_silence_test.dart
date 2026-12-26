@@ -34,7 +34,7 @@ void main() {
     expect(
       swift['Video.swift'],
       stringContainsInOrder([
-        'player = predecessor?.player ?? (wish.hasPicture ? AVPlayer() : AVQueuePlayer())\n',
+        'player = predecessor?.player ?? frozen?.player ?? (wish.hasPicture ? AVPlayer() : AVQueuePlayer())\n',
         '\n    player.isMuted = isSilent\n  }\n',
       ]),
     );

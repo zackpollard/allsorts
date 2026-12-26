@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../platform.dart';
 
-/// What Android calls picture-in-picture, reached through `SmallWindow.kt`.
+/// What Android and iOS call picture in picture, reached through `SmallWindow.kt` and `SmallWindow.swift`.
 class HostSmallWindow implements SmallWindow {
-  HostSmallWindow() {
+  HostSmallWindow({required this.takesApp}) {
     _channel.setMethodCallHandler((call) async => isOn.value = call.arguments as bool);
   }
 
@@ -15,9 +15,15 @@ class HostSmallWindow implements SmallWindow {
   final Observable<bool> isOn = Observable(false);
 
   @override
+  final bool takesApp;
+
+  @override
   Future<void> offer(Size? picture) =>
       _channel.invokeMethod('offer', picture == null ? null : [picture.width, picture.height]);
 
   @override
   Future<bool> enter() async => (await _channel.invokeMethod<bool>('enter'))!;
+
+  @override
+  Future<void> leave() => _channel.invokeMethod('leave');
 }

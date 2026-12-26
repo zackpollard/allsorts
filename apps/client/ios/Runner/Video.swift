@@ -42,6 +42,9 @@ final class Video {
   /// Nil for music, which goes on out of sight. With a picture AVPlayer pauses there by itself.
   let layer: AVPlayerLayer?
 
+  /// Gets "play" or "pause" when somebody has pressed that in the small window, which only knows the player.
+  var onPress: ((String) -> Void)?
+
   private let wish: Wish
   private let tell: (String, [String: Any]) -> Void
   private let player: AVPlayer
@@ -65,14 +68,17 @@ final class Video {
   private var hasMoved = false
   private var speed: Float = 1
 
-  init(_ wish: Wish, after predecessor: Successor?, tell: @escaping (String, [String: Any]) -> Void) {
+  init(
+    _ wish: Wish, after predecessor: Successor?, inPlaceOf frozen: Video?,
+    tell: @escaping (String, [String: Any]) -> Void
+  ) {
     self.wish = wish
     self.tell = tell
     isUnderWay = predecessor != nil
-    player = predecessor?.player ?? (wish.hasPicture ? AVPlayer() : AVQueuePlayer())
+    player = predecessor?.player ?? frozen?.player ?? (wish.hasPicture ? AVPlayer() : AVQueuePlayer())
     player.actionAtItemEnd = .pause
     item = predecessor?.item ?? Self.makeItem(wish.address, agent: wish.agent)
-    layer = wish.hasPicture ? AVPlayerLayer(player: player) : nil
+    layer = wish.hasPicture ? frozen?.layer ?? AVPlayerLayer(player: player) : nil
     pictureWatch = Watch(frameRate: wish.frameRate)
     // The app has a say in all of this itself: which sound it is, when the screen stays on, and what lies over the picture,
     // which another screen would not get.
@@ -156,10 +162,21 @@ final class Video {
         [weak self] note in
         self?.fail(Failure(note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error))
       },
+      center.addObserver(forName: AVPlayer.rateDidChangeNotification, object: player, queue: .main) {
+        [weak self] note in self?.hearRate(note.userInfo?[AVPlayer.rateDidChangeReasonKey] as? AVPlayer.RateDidChangeReason)
+      },
     ]
     clock = Timer.scheduledTimer(withTimeInterval: watchInterval, repeats: true) { [unowned self] _ in
       checkFile()
       checkPicture()
+    }
+  }
+
+  /// Whatever the app wants it says before it asks the player for that.
+  private func hearRate(_ reason: AVPlayer.RateDidChangeReason?) {
+    let isMoving = player.rate != 0
+    if reason == .setRateCalled, layer != nil, preparing == nil, isMoving != isWanted, !isEndTold {
+      onPress?(isMoving ? "play" : "pause")
     }
   }
 
@@ -252,13 +269,21 @@ final class Video {
     ]
   }
 
-  /// What goes on by itself.
-  func close() -> Successor? {
+  /// Stands still from now on, and tells nothing more. Its picture stays.
+  func freeze() {
     clock?.invalidate()
     observations.removeAll()
     observers.forEach(NotificationCenter.default.removeObserver)
     observers.removeAll()
     takeWaiting().forEach { $0(Failure("Closed")) }
+    if layer != nil {
+      player.pause()
+    }
+  }
+
+  /// What goes on by itself.
+  func close() -> Successor? {
+    freeze()
     if isEndTold, let next {
       return Successor(address: next.address, item: next.item, player: player)
     }
@@ -269,6 +294,7 @@ final class Video {
     (player as? AVQueuePlayer)?.removeAllItems()
     player.replaceCurrentItem(with: nil)
     layer?.player = nil
+    layer?.removeFromSuperlayer()
     return nil
   }
 

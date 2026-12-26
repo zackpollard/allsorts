@@ -40,6 +40,11 @@ final class Hands: XCTestCase {
     let numbers = words.dropFirst().compactMap { Double($0) }
     let points = stride(from: 0, to: numbers.count - 1, by: 2).map { find(numbers[$0], numbers[$0 + 1]) }
     switch words[0] {
+    case "outside" where words.count > 1:
+      let own = app
+      app = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+      defer { app = own }
+      return follow(Array(words.dropFirst()))
     case "tap" where points.count == 1: points[0].tap()
     case "tap" where words.count > 1:
       let words = words.dropFirst().joined(separator: " ")

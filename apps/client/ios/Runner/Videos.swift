@@ -12,6 +12,13 @@ final class Videos {
   private var videos: [Int: Video] = [:]
   private var last: Int?
   private var successor: Successor?
+  /// Its last picture stays in the small window, which would go away without one. The next one takes over what shows it.
+  private var frozen: Video?
+  private let overtime = Overtime()
+  /// Whether that window is there, and stays.
+  var needsPicture: () -> Bool = { false }
+  /// Somebody has pressed a button that iOS has for a video itself. The app has to know, and decides what comes of it.
+  var onPress: ((String) -> Void)?
 
   init(_ messenger: FlutterBinaryMessenger, picture: PictureView) {
     self.picture = picture
@@ -80,8 +87,7 @@ final class Videos {
     case "close":
       let end = describe(video)
       videos[id] = nil
-      keep(video.close())
-      video.layer?.removeFromSuperlayer()
+      needsPicture() && video.layer != nil ? freeze(video) : keep(video.close())
       result(end)
     default:
       result(FlutterMethodNotImplemented)
@@ -99,14 +105,35 @@ final class Videos {
     if let song = successor, song.address != address || song.player.currentItem !== song.item {
       drop(song)
     }
-    let video = Video(wish, after: successor) { [unowned self] what, about in
+    let video = Video(wish, after: successor, inPlaceOf: wish.hasPicture ? frozen : nil) { [unowned self] what, about in
       channel.invokeMethod(what, arguments: about.merging(["id": id]) { $1 })
     }
+    video.onPress = { [unowned self] in onPress?($0) }
     successor = nil
     videos[id] = video
     last = id
     picture.show(video.layer)
+    if video.layer === frozen?.layer {
+      frozen = nil
+    }
+    letGo()
     return nil
+  }
+
+  /// Nothing plays now, and that is when iOS stops an app that nobody sees. It gives new time after each video.
+  private func freeze(_ video: Video) {
+    letGo()
+    video.freeze()
+    frozen = video
+    overtime.renew()
+    overtime.take()
+  }
+
+  /// The small window has its next video, or is gone.
+  func letGo() {
+    _ = frozen?.close()
+    frozen = nil
+    overtime.giveBack()
   }
 
   private func keep(_ song: Successor?) {

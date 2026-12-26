@@ -186,6 +186,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool get _isOfferShown =>
       _isReady &&
       !_isSmall &&
+      !_isElsewhere &&
       !_isCovered &&
       !_isLocked &&
       !_isScrubbing &&
@@ -347,7 +348,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
-  bool get _isSmall => _small?.isOn.value ?? false;
+  /// Whether this page is in the small window.
+  bool get _isSmall => _small?.holdsPage ?? false;
+
+  /// Whether the picture is in there without this page.
+  bool get _isElsewhere => _small?.isElsewhere ?? false;
 
   /// Whoever goes to another app while a video plays, or is about to, takes it along.
   bool get _goesOnOutside =>
@@ -839,12 +844,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
   List<Widget> _buildFront(PlaybackState state, QueuePlayerState queue) {
     final stage = _stage;
     // Whoever is on a channel that fails still has the others.
-    final hasHandControls = !stage.isBar && (!_isCovered || _live.isOn);
-    final cover = _isCovered ? _buildCover(state, queue) : null;
+    final hasHandControls = !stage.isBar && (!_isCovered || _live.isOn) && (!_isElsewhere || stage.isBelow);
+    final cover = _isCovered
+        ? _buildCover(state, queue)
+        : _isElsewhere
+        ? Cover(
+            child: PictureElsewhere(
+              hasSubtitles: _playback.state.value.subtitleStream != null,
+              onReturn: _small!.leave,
+            ),
+          )
+        : null;
     return [
       _onPicture([
         if (_hands != null) _buildHand(),
-        if (_isWaiting(state)) const _Waiting(),
+        if (_isWaiting(state) && !_isElsewhere) const _Waiting(),
         if (_isInfoShown.value && _isReady && !_isCovered && !stage.isBelow)
           PlaybackInfo(playback: _playback, hasControls: _hasControls, head: stage.isBar ? 0 : HandControls.headHeight)
         else
@@ -855,6 +869,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
       ]),
       if (_isCovered) const Positioned.fill(child: ColoredBox(color: Palette.scrim)),
+      if (_isElsewhere) _onPicture(const [ColoredBox(color: Palette.black)]),
       // Whoever goes from channel to channel has to see which one it was that failed.
       if (queue.item case final BaseItemDto item when stage.isBar && (_isCovered ? _live.isOn : _hasControls))
         _live.isOn
@@ -885,7 +900,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       if (Hands.near(context) case final Hands hands when !hasHandControls) _buildArrow(hands),
       _onPicture([
-        if (_isReady && !_isCovered && !_isScrubbing) _buildSubtitles(),
+        if (_isReady && !_isCovered && !_isElsewhere && !_isScrubbing) _buildSubtitles(),
         if (_isOfferShown)
           Positioned(
             left: stage.isBelow ? _offerMargin : Room.sidesOf(context).left,

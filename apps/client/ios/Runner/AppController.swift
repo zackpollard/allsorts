@@ -14,11 +14,16 @@ final class AppController: UIViewController {
     program = Program(isComingBack: isComingBack)
     let messenger = program.messenger
     flutter = FlutterViewController(engine: program.engine, nibName: nil, bundle: nil)
+    let controls = MediaControls(messenger)
     videos = Videos(messenger, picture: picture)
+    videos.onPress = { controls.press($0) }
+    let smallWindow = SmallWindow(messenger, picture: picture)
+    videos.needsPicture = { [unowned smallWindow] in smallWindow.needsPicture }
+    smallWindow.onEnd = { [unowned videos] in videos.letGo() }
     super.init(nibName: nil, bundle: nil)
     program.screenCare.page = self
     helpers = [
-      MediaControls(messenger), Sound(messenger), CastSearch(messenger),
+      controls, Sound(messenger), CastSearch(messenger), smallWindow,
       CodeReader(messenger, textures: program.engine.textureRegistry) { [weak self] in self?.view.window?.windowScene },
       PictureChooser(messenger) { [weak self] in self },
     ]

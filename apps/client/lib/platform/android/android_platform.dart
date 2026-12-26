@@ -144,7 +144,7 @@ class AndroidPlatform implements ClientPlatform {
   ScreenCare? get screenCare => _hand?.screenCare;
 
   @override
-  late final SmallWindow? smallWindow = _hand != null && _facts.hasSmallWindow ? HostSmallWindow() : null;
+  late final SmallWindow? smallWindow = _hand != null && _facts.hasSmallWindow ? HostSmallWindow(takesApp: true) : null;
 
   @override
   late final CodeReader? codeReader = _hand != null && _facts.hasCamera ? HostCodeReader() : null;

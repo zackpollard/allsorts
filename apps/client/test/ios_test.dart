@@ -49,6 +49,7 @@ void main() {
   for (final (swift, dart) in [
     ('PictureChooser', 'host_picture_chooser'),
     ('ScreenCare', 'host_screen_care'),
+    ('SmallWindow', 'host_small_window'),
     ('CodeReader', 'host_code_reader'),
   ]) {
     test('$swift.swift answers what $dart.dart asks', () {
@@ -122,6 +123,7 @@ void main() {
         'cache': '${home.path}/cache',
         'isComingBack': true,
         'hasCamera': true,
+        'hasSmallWindow': true,
       };
       around = {'hasPointer': false, 'hasKeyboard': false, 'windowButtons': null};
       way = {'kind': 'free', 'id': 'en0 192.168.1.1'};
@@ -266,17 +268,19 @@ void main() {
       });
     }
 
-    test('leaves the sound to the keys, and has a camera', () async {
+    test('has a small window that leaves the app where it is, and leaves the sound to the keys', () async {
       final sut = await load();
 
+      expect(sut.smallWindow!.takesApp, isFalse);
       expect((sut.screenCare.canTurn.value, sut.screenCare.volume), (true, null));
       expect(sut.codeReader, isNotNull);
     });
 
-    test('has no camera where the device has none', () async {
-      facts['hasCamera'] = false;
+    test('has neither a camera nor a small window where the device has none', () async {
+      facts.addAll({'hasCamera': false, 'hasSmallWindow': false});
+      final sut = await load();
 
-      expect((await load()).codeReader, isNull);
+      expect((sut.codeReader, sut.smallWindow), (null, null));
     });
 
     test('does not close itself, as no app for iOS does', () async {

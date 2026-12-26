@@ -4,14 +4,18 @@ import UIKit
 /// The picture of a video, below the app, which leaves a hole for it.
 final class PictureView: UIView {
   /// Of the video that was opened last, if it has a picture.
-  private var picture: AVPlayerLayer?
+  private(set) var picture: AVPlayerLayer?
+  /// Hears of each one, and of none.
+  var onShow: ((AVPlayerLayer?) -> Void)?
   private var size = CGSize.zero
   private var shape = "fit"
   /// Where the app has room for it. Null while that is the whole screen.
   private var part: CGRect?
 
   func show(_ next: AVPlayerLayer?) {
-    picture?.removeFromSuperlayer()
+    if next !== picture {
+      picture?.removeFromSuperlayer()
+    }
     picture = next
     if let next {
       // The place has the shape of the picture already.
@@ -19,6 +23,7 @@ final class PictureView: UIView {
       layer.addSublayer(next)
       place()
     }
+    onShow?(next)
   }
 
   func place(_ size: CGSize, shape: String, part: CGRect?) {

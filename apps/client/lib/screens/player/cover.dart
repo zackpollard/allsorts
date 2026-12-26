@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -6,6 +8,7 @@ import '../../components/artwork_image.dart';
 import '../../components/button_row.dart';
 import '../../components/facts_line.dart';
 import '../../components/room.dart';
+import '../../components/sheet.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -108,4 +111,42 @@ class UpNext extends StatelessWidget {
         ? t('next_episode')
         : t('up_next', {'time': formatClock(Duration(seconds: state.secondsLeft!))});
   }
+}
+
+/// In the place of a picture that is in the small window, see [SmallWindow.takesApp].
+class PictureElsewhere extends StatelessWidget {
+  const PictureElsewhere({super.key, required this.hasSubtitles, required this.onReturn});
+
+  /// Whether somebody has some on. The app draws them, and that window shows nothing but the picture.
+  final bool hasSubtitles;
+  final Future<void> Function() onReturn;
+
+  @override
+  Widget build(BuildContext context) => InMiddle(
+    child: Padding(
+      padding: Room.marginsOf(context, top: 12, bottom: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          Text(
+            t(hasSubtitles ? 'small_window_on_without' : 'small_window_on'),
+            style: TextStyles.body,
+            textAlign: TextAlign.center,
+          ),
+          ButtonRow(
+            kind: RowKind.choices,
+            isAutofocused: true,
+            actions: [
+              RowAction(
+                label: t('small_window_back'),
+                icon: AppIcons.fullScreen,
+                onSelect: () => unawaited(onReturn()),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }

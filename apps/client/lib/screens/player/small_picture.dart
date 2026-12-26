@@ -23,6 +23,14 @@ class SmallPicture {
 
   Observable<bool> get isOn => _window.isOn;
 
+  /// Whether the page is in it, see [SmallWindow.takesApp].
+  bool get holdsPage => isOn.value && _window.takesApp;
+
+  /// Whether the picture has left the page.
+  bool get isElsewhere => isOn.value && !_window.takesApp;
+
+  Future<void> leave() => _window.leave();
+
   /// Tells what plays now. Null when that has ended or stands still, which is nothing to take along. A window that is there
   /// already keeps its shape.
   void follow(double? shape) {

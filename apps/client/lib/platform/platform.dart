@@ -126,8 +126,11 @@ abstract interface class DeviceVolume {
 
 /// The video in a small window in front of other apps.
 abstract interface class SmallWindow {
-  /// The whole app is in it then, no larger than that window, and only the picture and its subtitles have room there.
   Observable<bool> get isOn;
+
+  /// Whether the whole app is in it then, no larger than that window, so that only the picture and its subtitles have room.
+  /// Otherwise it has nothing but the picture, and the page stays where it was, also in front of everybody.
+  bool get takesApp;
 
   /// While something plays, with the size of its picture. From then on the app goes there by itself when someone leaves it
   /// for another one. Null takes that back.
@@ -135,6 +138,9 @@ abstract interface class SmallWindow {
 
   /// Goes there now. Returns false when the device does not let it.
   Future<bool> enter();
+
+  /// Brings the picture back to its page, where that is in front.
+  Future<void> leave();
 }
 
 /// What people say when the device asks them whether the app may use the camera.
