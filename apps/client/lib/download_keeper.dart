@@ -237,23 +237,26 @@ class DownloadKeeper {
       return null;
     }
 
-    final (:account, :person, :wish, progress: _) = missing.first;
+    final (:account, :person, :wish, :progress) = missing.first;
     final received = missing.fold(0, (sum, one) => sum + one.progress.received);
     final total = missing.fold(0, (sum, one) => sum + one.progress.total);
     final isAlone = missing.length == 1;
+    final isRunning = missing.any((one) => one.progress.phase == FetchPhase.running);
     return DownloadNews(
       // What someone has behind a PIN nobody else gets to see here either.
       title: isAlone && account.pin == null ? nameDownload(wish.item) : plural('downloads', missing.length),
-      detail: describeProgress(
-        received: received,
-        total: total,
-        left: isAlone ? person.getTimeLeft(wish) : null,
-        isGuess: missing.any((one) => one.wish.titles.any(isCopied)),
-      ),
+      detail:
+          (isRunning ? null : describeWaiting(wish, progress)) ??
+          describeProgress(
+            received: received,
+            total: total,
+            left: isAlone ? person.getTimeLeft(wish) : null,
+            isGuess: missing.any((one) => one.wish.titles.any(isCopied)),
+          ),
       kind: t('downloads'),
       pause: t('pause'),
       share: total == 0 ? null : received / total,
-      isRunning: missing.any((one) => one.progress.phase == FetchPhase.running),
+      isRunning: isRunning,
       mayCost: missing.any((one) => one.wish.mayCost),
     );
   }

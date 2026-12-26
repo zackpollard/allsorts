@@ -69,12 +69,22 @@ void main() {
     home.titles.isLineCostly = true;
     await home.start();
     expect((home.titles.told.last!.isRunning, home.titles.told.last!.mayCost), (false, false));
+    expect(home.titles.told.last!.detail, 'Waits for Wi-Fi');
     expect(home.titles.source.asked, isEmpty);
 
     home.titles.isLineCostly = false;
     network.way.value = (kind: NetworkKind.free, id: 'other');
     await home.ctx.settle(const Duration(seconds: 2));
     expect(home.titles.told.last, isNull);
+    await home.finish();
+  });
+
+  testWidgets('while one comes, that counts and not what others wait for', (tester) async {
+    final home = DownloadsHome(tester)..have(['film1', 'film2'], missing: {'film1', 'film2'});
+    final letGo = hold(home);
+    await home.start();
+    expect(home.titles.told.last!.detail, '0 of 8 MB');
+    letGo();
     await home.finish();
   });
 

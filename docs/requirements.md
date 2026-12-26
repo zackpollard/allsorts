@@ -526,7 +526,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - "Remove what you've watched" has the size that it frees. It means films, episodes and other videos, never songs and books. By itself that only happens when somebody has switched it on, only for what was watched since it was taken along, and never while something plays.
 - Among the settings: mobile data, off until somebody wants it, where files go when there is a card, what was watched, and removing everything. Files that were on another place stay there and play from there.
 - When the card is taken out, the list stays, says that it waits for the card, and goes on once it is back. Nothing is fetched anew in the meantime.
-- It goes on when the app is put away, swiped away or ended by the phone, and after the phone was started again. A line of the phone shows what comes and how far it is, with "Pause". Pressing it opens On this phone. The phone is asked whether that line may be shown at the first download, and a no changes nothing else.
+- It goes on when the app is put away, swiped away or ended by the phone, and after the phone was started again. A line of the phone shows what comes and how far it is, or what it waits for, with "Pause". Pressing it opens On this phone. The phone is asked whether that line may be shown at the first download, and a no changes nothing else.
 - What somebody with a PIN takes along nobody else gets to see: not on this page, not in the search, and that line has only their number in it.
 - There is none of this on TVs and computers.
 
