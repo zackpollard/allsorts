@@ -297,6 +297,16 @@ On this PC, from a Jellyfin with 20,000 songs, 490 songs of 50 albums are here a
 
 Measured on emulators (2 GB of memory, a server on this PC): a film of 2 GB came whole with the app swiped away, plane mode in its middle, and a restart. A favourite marked in plane mode was told 1.6 s after there was a network again, over Wi-Fi and over mobile data, and the program was gone afterwards. On Android 11 that took 1.7 s, also after a restart.
 
+Starts on the same emulator, while this PC did other work as well, so the least of ten counts more than the middle:
+
+| With something on the phone | First frame | First page | First picture |
+| --- | --- | --- | --- |
+| The server is there | 372 ms | 514 ms | 775 ms |
+| It says nothing | 285 ms | 410 ms | 1,584 ms, on the page On this phone |
+| Plane mode | 295 ms | 448 ms | 665 ms, on the page On this phone |
+
+For somebody with nothing on the phone nothing changed, before and after in turns: 43 starts (first picture at the least 628 > 627 ms), and 144 pages (page 31 > 29 ms, content 89 > 87, first picture 148 > 133 in the middle).
+
 ### The icon of the app
 
 `tool/icon.json` has its shape, its six sets of colours and the name as a path, and nothing else has them. `tool/make_icons.py` makes every file from that: the drawings of Android, the layers for Apple, the pictures for Windows, Linux, macOS and Samsung, `docs/icon.svg`, and `app_icon.dart` for the app itself. `tool/check.sh` compares them all. Pictures are not drawn again for that, because two versions of a program never draw exactly the same. Each has a line in it instead with the checksum of what it was made from.
