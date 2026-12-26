@@ -6,6 +6,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../accounts/account.dart';
 import '../constants.dart';
+import '../library/item_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 import 'cast_address.dart';
@@ -24,7 +25,7 @@ typedef CastReach = ({Ways ways, Future<CastLine> Function(CastNeighbour device)
 class _Kept {
   const _Kept(
     this.device, {
-    required this.items,
+    required this.sent,
     required this.page,
     required this.bitrate,
     required this.isTrusted,
@@ -32,7 +33,7 @@ class _Kept {
   });
 
   final CastNeighbour device;
-  final List<String> items;
+  final CastSent sent;
   final String page;
   final int bitrate;
 
@@ -57,7 +58,13 @@ class _Kept {
         port: json['port']! as int,
         hasPicture: json['hasPicture']! as bool,
       ),
-      items: (json['items']! as List).cast(),
+      sent: CastSent(
+        [for (final id in (json['items']! as List).cast<String>()) BaseItemDto.of(id: id)],
+        index: json['index'] as int? ?? 0,
+        from: (json['from'] as int? ?? 0).ticks,
+        sourceId: json['source'] as String?,
+        conversion: json['conversion'] as String?,
+      ),
       page: json['page']! as String,
       bitrate: json['bitrate']! as int,
       isTrusted: json['isTrusted']! as bool,
@@ -65,7 +72,7 @@ class _Kept {
     );
   }
 
-  _Kept get asLeft => _Kept(device, items: items, page: page, bitrate: bitrate, isTrusted: isTrusted, isLeft: true);
+  _Kept get asLeft => _Kept(device, sent: sent, page: page, bitrate: bitrate, isTrusted: isTrusted, isLeft: true);
 
   String write() => jsonEncode({
     'id': device.id,
@@ -74,7 +81,11 @@ class _Kept {
     'address': device.address,
     'port': device.port,
     'hasPicture': device.hasPicture,
-    'items': items,
+    'items': [for (final item in sent.items) item.id],
+    'index': sent.index,
+    'from': sent.from.inTicks,
+    'source': ?sent.sourceId,
+    'conversion': ?sent.conversion,
     'page': page,
     'bitrate': bitrate,
     'isTrusted': isTrusted,
@@ -220,7 +231,8 @@ class Casts {
     return kept == null || kept.isLeft ? null : _rejoin(kept, patience: patience);
   }
 
-  Future<CastLink?> _rejoin(_Kept kept, {required Duration patience}) async {
+  /// An idle page there goes only when somebody [isAsking].
+  Future<CastLink?> _rejoin(_Kept kept, {required Duration patience, bool isAsking = false}) async {
     if (!isOn.value || _signIn.token == null) {
       return null;
     }
@@ -231,6 +243,7 @@ class Casts {
       return null;
     }
 
+    var isPageKept = true;
     try {
       if (await _reach(link, cast) && await _join(link, cast, patience: patience)) {
         cast.isShown = true;
@@ -240,10 +253,11 @@ class Casts {
       // In another network there may be another device at its address.
       final isOver = await _server.isOn() == false;
       _letIn = isOver && !link.isLeft ? cast : _letIn;
+      isPageKept = !isAsking;
     } on CastException catch (error) {
       _logger.debug('Could not get back to the Chromecast: $error');
     }
-    link.close();
+    unawaited(link.leave(isPageKept: isPageKept));
     return null;
   }
 
@@ -273,7 +287,7 @@ class Casts {
         ? open
         : kept == null
         ? null
-        : await _rejoin(kept, patience: Duration.zero);
+        : await _rejoin(kept, patience: Duration.zero, isAsking: true);
     try {
       await link?.control(PlaystateCommand.stop);
     } on RemoteLinkFailed catch (error) {
@@ -322,7 +336,7 @@ class Casts {
       onStep: (step) => _tell(link, cast, step: step),
       onTrouble: (trouble) => _tell(link, cast, trouble: trouble),
       // One that took too long to leave has lost its place to another.
-      onSent: (items) => link == _link ? unawaited(_keep(cast, items)) : null,
+      onSent: (sent) => link == _link ? unawaited(_keep(cast, sent)) : null,
       onLeft: ({required isDone}) => isDone && cast == _letIn ? _forget() : Future.value(),
       steady: _steady,
       logger: _logger,
@@ -377,15 +391,12 @@ class Casts {
     }
 
     cast.isTrusted |= kept.isTrusted;
-    final items = [for (final id in kept.items) BaseItemDto.of(id: id)];
-    if (!await link.join(items, patience: patience)) {
+    if (!await link.join(kept.sent, patience: patience)) {
       return false;
     }
 
     await link.stage.vouch();
     _letIn = cast;
-    // It may have another address by now.
-    await _keep(cast, items);
     await link.greet();
     return true;
   }
@@ -438,11 +449,11 @@ class Casts {
     }
   }
 
-  Future<void> _keep(_Cast cast, List<BaseItemDto> items) => _store.write(
+  Future<void> _keep(_Cast cast, CastSent sent) => _store.write(
     _key,
     _Kept(
       cast.device,
-      items: [for (final item in items) item.id!],
+      sent: sent,
       page: cast.page,
       bitrate: cast.bitrate!,
       isTrusted: cast.isTrusted,

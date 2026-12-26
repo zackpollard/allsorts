@@ -996,7 +996,10 @@ Styled subtitles (ASS, SSA) come from `/Videos/{id}/{source}/Subtitles/{index}/0
   - Other tracks and other places in the queue begin with a stop, so for a second or two after such a choice nothing is on. Whoever leaves then still gets what they chose: the line stays until the page was told to play it. So the app has to be left alone for that moment when it goes out of sight.
   - A page that comes up late is ended when it is there, also when the line has nothing else to do any more. It takes up to 20 seconds, and nobody waits for it.
   - A line that is cut while the page comes up is not made again to end that. The page ends by itself after some minutes without a film.
-- **Coming back** joins what plays and starts nothing. When nothing plays there for the person as far as the server knows either, the app forgets it and ends the token. A device that does not answer, or another one at its address, changes nothing: they may only be in another network.
+- **Coming back** joins what plays, starts nothing and ends nothing: only what somebody presses ends the page. When nothing plays there for the person as far as the server knows either, the app forgets it and ends the token. A device that does not answer, or another one at its address, changes nothing: they may only be in another network.
+  - **A page that is there and says nothing loads a film.** Its player answers `GET_STATUS` in up to 0.13 seconds, but while it loads only once the first of the film is there: after 0.9, 4.6 and 9.3 seconds on a television, and not within 10 for one in 4K. So no limit for the answer is right. After a second of silence (`CastPlaying.isSilent`) the app takes it that the film which was sent last still loads, shows that one as on its way, and keeps the line, over which the answer comes. The server knows when the page has gone on to another title by itself. What the app keeps of what it sent has the place and the conversion in it for that (`CastSent`), so a stop ends all of it.
+  - A page that is silent for more than a minute, longer than its player tries, is let go of and stays as it is.
+  - The same silence of a page that somebody else has put there keeps the app from taking it for free.
 
 **On the pages** one is like any other device: `RemoteDevices.current` is what plays there, with the same strip and the same remote.
 

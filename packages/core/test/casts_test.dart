@@ -840,6 +840,152 @@ void main() {
       expect(ctx.news, ['starting', 'ready']);
     });
 
+    group('while a film loads there and the page answers nobody', () {
+      /// The app is gone two seconds after somebody chose the second of three films, which takes [long] to come.
+      Future<void> leave(CastContext ctx, {Duration long = const Duration(seconds: 35)}) async {
+        ctx.newPage = () => ctx.makePage(takes: (_) => long);
+        await ctx.cast();
+        await ctx.play(['a', 'b', 'c'], start: 1, from: minute * 5, wait: second * 2);
+        ctx.sut.release();
+        await ctx.time.pass(second * 2);
+        ctx
+          ..restart()
+          ..news.clear();
+      }
+
+      Future<void> comeBack(CastContext ctx) async {
+        unawaited(ctx.sut.rejoinCast());
+        await ctx.time.pass(second);
+      }
+
+      check('says that it loads for as long as it does, and leaves it alone', (ctx) async {
+        await leave(ctx);
+        await comeBack(ctx);
+        expect(ctx.news, ['starting']);
+        expect((ctx.remote.item!.name, ctx.remote.position, ctx.remote.isWaiting), ('Film b', minute * 5, true));
+
+        await ctx.time.pass(second * 25);
+        expect(ctx.news, ['starting', 'waiting']);
+
+        await ctx.time.pass(second * 8);
+        expect(ctx.news, ['starting', 'waiting', 'ready']);
+        expect(ctx.pages, hasLength(1));
+        expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+        expect(ctx.told, ['PlayNow', 'Identify']);
+        expect(ctx.remote.queue.value.index, 1);
+        expect(ctx.remote.position, greaterThan(minute * 5));
+      });
+
+      check('leaves it alone also when they go again, and after one second', (ctx) async {
+        await leave(ctx);
+        for (final wait in [const Duration(milliseconds: 500), second * 15]) {
+          unawaited(ctx.sut.rejoinCast());
+          await ctx.time.pass(wait);
+          ctx.sut.release();
+          await ctx.time.pass(second);
+          expect(ctx.device.lines, 0);
+        }
+        await ctx.time.pass(second * 20);
+
+        expect((ctx.pages.length, ctx.page.itemId, ctx.page.state), (1, 'b', 'PLAYING'));
+        expect(ctx.ended, isEmpty);
+      });
+
+      check('ends it when somebody stops it, with what the server converts for it', (ctx) async {
+        await leave(ctx);
+        await comeBack(ctx);
+        expect(ctx.conversions, hasLength(1));
+
+        unawaited(ctx.remote.stop());
+        await ctx.time.pass(second);
+
+        expect(ctx.device.page, isNull);
+        expect(ctx.conversions, isEmpty);
+        expect((ctx.remote.item, ctx.news.last), (null, 'ready'));
+      });
+
+      check('begins anew when somebody chooses another place', (ctx) async {
+        await leave(ctx);
+        await comeBack(ctx);
+        ctx.newPage = ctx.makePage;
+
+        unawaited(ctx.remote.seekTo(minute * 20));
+        await ctx.time.pass(second * 6);
+
+        expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+        expect(ctx.page.place, inInclusiveRange(20 * 60, 20 * 60 + 5));
+      });
+
+      check('does so when the device is chosen again', (ctx) async {
+        await leave(ctx);
+        expect(await ctx.cast(), isTrue);
+
+        expect(ctx.news, ['connecting', 'starting']);
+        expect(ctx.remote.item!.id, 'b');
+        await ctx.time.pass(second * 30);
+        expect((ctx.pages.length, ctx.page.state), (1, 'PLAYING'));
+        expect(ctx.told, ['PlayNow', 'Identify']);
+      });
+
+      check('knows the title that the page has gone on with by itself', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a', 'b'], from: minute * 39);
+        ctx.sut.release();
+        ctx.page.takes = (_) => second * 30;
+        await untilOver(ctx);
+        await ctx.time.pass(second * 5);
+        expect((ctx.page.itemId, ctx.page.isLoading), ('b', true));
+        ctx.restart();
+
+        await comeBack(ctx);
+        expect((ctx.remote.item!.name, ctx.remote.position), ('Film b', Duration.zero));
+
+        await ctx.time.pass(second * 30);
+        expect((ctx.pages.length, ctx.page.state), (1, 'PLAYING'));
+      });
+
+      check('says so when nothing comes of it', (ctx) async {
+        await leave(ctx, long: minute * 2);
+        await comeBack(ctx);
+        await ctx.time.pass(second * 45);
+
+        expect(ctx.news.last, 'gaveUp!');
+        expect(ctx.device.page, isNotNull);
+        expect(ctx.sut.canTakeBack, isTrue);
+      });
+
+      check('says no more than that it is over when it was something else', (ctx) async {
+        await leave(ctx);
+        await comeBack(ctx);
+
+        ctx.page.change('IDLE');
+        await ctx.time.pass(remoteGapLimit + second);
+
+        expect(ctx.news, ['starting', 'ready']);
+        expect(ctx.remote.item, isNull);
+      });
+
+      check('lets go of a page that never says anything, and ends nothing there', (ctx) async {
+        await ctx.cast();
+        await ctx.play(['a']);
+        ctx.sut.release();
+        ctx.page.isLoading = true;
+        ctx.news.clear();
+        await comeBack(ctx);
+        expect(ctx.remote.item!.id, 'a');
+        await ctx.time.pass(castSilenceLimit);
+
+        expect(ctx.sut.current.value, isNull);
+        expect(ctx.news, ['starting', 'waiting', '-', 'gone!']);
+        expect((ctx.device.lines, ctx.device.page == null), (0, false));
+        expect(ctx.ended, isEmpty);
+
+        ctx.page.isLoading = false;
+        await comeBack(ctx);
+        expect(ctx.remote.item!.id, 'a');
+      });
+    });
+
     check('goes on the same way when the device is chosen again', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
@@ -878,7 +1024,8 @@ void main() {
 
       expect(ctx.sut.current.value, isNull);
       expect(ctx.ended, ['cast-token-1']);
-      expect(ctx.device.page, isNull);
+      // Nobody has asked for that to go.
+      expect(ctx.device.page, isNotNull);
       expect(ctx.news.last, '-');
       expect(ctx.store.values, isEmpty);
     });

@@ -620,6 +620,19 @@ void main() {
       expect((ctx.page.stream!.audio, ctx.page.stream!.subtitle), (2, 3));
       expect(ctx.told, ['PlayNow', 'Stop', 'PlayNow', 'PlayNow']);
     });
+
+    check('of a film that still loads are there as soon as with another film', (ctx) async {
+      ctx.newPage = () => ctx.makePage(takes: (_) => second * 40);
+      await ctx.cast();
+      await ctx.play(['a'], from: minute, wait: second * 5);
+      ctx.newPage = ctx.makePage;
+
+      unawaited(ctx.remote.selectAudio(2));
+      await ctx.time.pass(second * 5);
+
+      expect((ctx.page.state, ctx.page.stream!.audio), ('PLAYING', 2));
+      expect(ctx.page.place, inInclusiveRange(60, 65));
+    });
   });
 
   group('the page', () {
@@ -1516,6 +1529,18 @@ void main() {
       await ctx.time.pass(second * 3);
       expect(ctx.page.itemId, 'a');
       expect(ctx.page.isCovered, isFalse);
+      hangUp();
+    });
+
+    check('keeps a film that is on its way there when somebody here only looks', (ctx) async {
+      ctx.newPage = () => ctx.makePage(takes: (_) => second * 20);
+      final hangUp = await playTheirs(ctx);
+      await ctx.cast();
+      ctx.sut.release();
+      await ctx.time.pass(second * 20);
+
+      expect((ctx.pages.length, ctx.page.state), (1, 'PLAYING'));
+      expect(ctx.ended, ['cast-token-1']);
       hangUp();
     });
 

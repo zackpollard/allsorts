@@ -31,6 +31,10 @@ abstract class PretendedPlayer extends PretendedPage {
   /// The texts that it shows, by their numbers. Null while it has not said.
   List<int>? texts;
 
+  /// Who asked something while a film loads. They get no answer before the first of that is there, which on a television
+  /// took up to 9.3 seconds, and longer than anybody waited.
+  final _waiting = <void Function()>[];
+
   double get place =>
       _place +
       (state == 'PLAYING' && !isStanding
@@ -50,6 +54,10 @@ abstract class PretendedPlayer extends PretendedPage {
   void change(String state, {double? place, String? reason, bool isStanding = false}) {
     set(state, place: place, reason: reason, isStanding: isStanding);
     say(mediaNamespace, describe(0));
+    for (final answer in [..._waiting]) {
+      answer();
+    }
+    _waiting.clear();
   }
 
   Json describe(Object? number, {bool isWhole = false}) => {
@@ -77,7 +85,8 @@ abstract class PretendedPlayer extends PretendedPage {
     }
 
     hearPlayer(words);
-    say(mediaNamespace, describe(words['requestId'], isWhole: true), to: sender);
+    void answer() => say(mediaNamespace, describe(words['requestId'], isWhole: true), to: sender);
+    isLoading ? _waiting.add(answer) : answer();
   }
 
   void hearPlayer(Json words);

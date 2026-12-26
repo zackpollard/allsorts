@@ -53,6 +53,19 @@ class _Film {
   bool get isUnderway => isTaken || toldAt != null;
 }
 
+/// What was sent to a device, and what of that was on last. There is nothing else to go by while the page says nothing.
+class CastSent {
+  const CastSent(this.items, {this.index = 0, this.from = Duration.zero, this.sourceId, this.conversion});
+
+  final List<BaseItemDto> items;
+  final int index;
+  final Duration from;
+  final String? sourceId;
+
+  /// What the server converts for it.
+  final String? conversion;
+}
+
 /// To Jellyfin's page on a Chromecast, with no server in between.
 ///
 /// The page is told what to play and does the rest with the server itself, so it plays on without us.
@@ -69,7 +82,7 @@ class CastLink implements RemoteLink {
     required CastServer server,
     required void Function(CastStep step) onStep,
     required void Function(CastTrouble trouble) onTrouble,
-    required void Function(List<BaseItemDto> items) onSent,
+    required void Function(CastSent sent) onSent,
     required Future<void> Function({required bool isDone}) onLeft,
     required Duration Function() steady,
     required Logger logger,
@@ -96,7 +109,7 @@ class CastLink implements RemoteLink {
   final CastServer _server;
   final void Function(CastStep step) _onStep;
   final void Function(CastTrouble trouble) _onTrouble;
-  final void Function(List<BaseItemDto> items) _onSent;
+  final void Function(CastSent sent) _onSent;
   final Future<void> Function({required bool isDone}) _onLeft;
   final Duration Function() _steady;
   final Logger _logger;
@@ -114,6 +127,9 @@ class CastLink implements RemoteLink {
   /// What the page says. Another one when the page is.
   CastPlaying _playing = CastPlaying();
   Duration? _spokeAt;
+
+  /// When it was last asked what is on, for as long as it says nothing.
+  Duration _lookedAt = Duration.zero;
 
   /// When the page last said where the film is, which it does not do while the line is cut, and since when the film is
   /// there at all.
@@ -194,7 +210,7 @@ class CastLink implements RemoteLink {
   bool get _isOurs => switch (_playing.address) {
     final String address when _keys.hasMatch(address) => address.contains(sender.token),
     final String _ => _items.any((item) => item.id == _playing.itemId),
-    null => false,
+    null => _playing.isSilent && _playing.itemId != null,
   };
 
   // What the device is
@@ -298,7 +314,7 @@ class CastLink implements RemoteLink {
   // What the page says
 
   void _hear(CastMessage message) {
-    final CastPlaying(:hasSpoken, :phase, :session, :place) = _playing;
+    final CastPlaying(:hasSpoken, :phase, :session, :itemId, :place) = _playing;
     if (!_playing.hear(message)) {
       return;
     }
@@ -316,7 +332,8 @@ class CastLink implements RemoteLink {
       _over = (itemId: _isOurs ? _playing.itemId : null, at: now, listedBy: _findListedBy(now));
     }
     if (_playing.isPlaceNew && (place == null || _playing.session != session)) {
-      _onCame(hasLoaded: phase == CastPhase.loading);
+      // What nobody knows anything of may have been there already.
+      _onCame(hasLoaded: phase == CastPhase.loading && (hasSpoken || itemId != null));
     }
     if (_playing.refusedStop case final CastStop stop) {
       _playing.refusedStop = null;
@@ -408,7 +425,7 @@ class CastLink implements RemoteLink {
     _played = _isOurs ? id : _played;
     if (film != null && film.isUnderway && id == _items[film.index].id) {
       film.takenAt = _steady();
-      return;
+      return _keep();
     }
 
     if (film != null && !film.isTaken) {
@@ -417,6 +434,22 @@ class CastLink implements RemoteLink {
     }
 
     _film = _isOurs ? _findNext(id) : null;
+    _keep();
+  }
+
+  /// Says what was sent and what of it is on, for whoever comes back.
+  void _keep() {
+    if (_film case final _Film film) {
+      _onSent(
+        CastSent(
+          _items,
+          index: film.index,
+          from: film.from,
+          sourceId: _tracksOf(film).sourceId,
+          conversion: film.isTaken ? _playing.conversion : null,
+        ),
+      );
+    }
   }
 
   /// The page has gone on by itself.
@@ -440,7 +473,8 @@ class CastLink implements RemoteLink {
     }
 
     final isBroken = _playing.end == CastEnd.failed;
-    if (!isBroken && film.hasMoved) {
+    // What nobody has seen there may have been over before.
+    if (!isBroken && (film.hasMoved || _begun == null)) {
       return _onOver(film);
     }
 
@@ -463,6 +497,7 @@ class CastLink implements RemoteLink {
 
     _film = null;
     _overAt = _steady();
+    _sayStep();
   }
 
   /// The page goes to the title at [index] by itself, or by a word that does not say which one that is.
@@ -558,36 +593,73 @@ class CastLink implements RemoteLink {
   }
 
   /// Asks what is on. Changes nothing there.
-  Future<void> look() async => stage.hasPage ? await stage.askPlayer({'type': 'GET_STATUS'}) : null;
+  Future<void> look() async {
+    _lookedAt = _steady();
+    if (stage.hasPage) {
+      await stage.askPlayer({'type': 'GET_STATUS'});
+    }
+  }
 
   /// From now on the page tells us, and not whoever spoke with it before. It hears that from us once its film moves:
   /// over one that does not, it would lay what it shows with nothing on.
-  Future<void> greet() {
+  Future<void> greet() async {
     _isUnheard = true;
-    return look();
+    if (!_playing.isSilent) {
+      await look();
+    }
   }
 
   /// Puts the page there if it is not. Nothing is told by one that was, so it is asked.
   Future<void> launch() async {
     await _ending;
     await stage.launch();
-    if (!_playing.hasSpoken) {
-      stage.askPlayer({'type': 'GET_STATUS'}).ignore();
+    if (!_playing.hasSpoken && !_playing.isSilent) {
+      stage.isFound ? _playing.assume() : null;
+      look().ignore();
     }
   }
 
-  /// Goes on with what was sent before, when it is on. Returns whether it is. Between two titles nothing is for a moment,
-  /// so [patience] is how long to wait for the next one.
-  Future<bool> join(List<BaseItemDto> items, {required Duration patience}) async {
-    _items = items;
+  /// Goes on with what was [sent] before, when it is on. Returns whether it is, as far as anybody can tell. Between two
+  /// titles nothing is for a moment, so [patience] is how long to wait for the next one.
+  Future<bool> join(CastSent sent, {required Duration patience}) async {
+    _items = sent.items;
     _index = -1;
     if (!await stage.join()) {
       return false;
     }
 
-    await stage.askPlayer({'type': 'GET_STATUS'});
+    _playing.assume();
+    final isAnswered = await Future.any([look().then((_) => true), Future.delayed(castSilence, () => false)]);
+    final titles = isAnswered ? const <String>[] : await _server.findTitles().timeout(castSilence, onTimeout: () => []);
+    if (_playing.isSilent) {
+      _assume(sent, titles);
+      return true;
+    }
+
     await _until(() => _film != null, limit: patience);
     return _film != null;
+  }
+
+  /// Something loads there, which is what was on last or what the page has gone on with since. The server may list it
+  /// among the [titles] that play.
+  void _assume(CastSent sent, List<String> titles) {
+    final listed = _items.indexWhere((item) => titles.contains(item.id), sent.index);
+    final isLast = listed < 0 || listed == sent.index;
+    final now = _steady();
+    _index = isLast ? sent.index : listed;
+    final film = _film =
+        _Film(_index, from: isLast ? sent.from : Duration.zero, tracks: const TrackChoice(), since: now)
+          ..takenAt = now
+          // Only what somebody presses ends the page now.
+          ..isWeighed = true;
+    _playing.assume(
+      itemId: _items[_index].id,
+      start: film.from,
+      sourceId: isLast ? sent.sourceId : null,
+      conversion: isLast ? sent.conversion : null,
+    );
+    _keep();
+    _wait();
   }
 
   // What is asked of the page
@@ -643,7 +715,7 @@ class CastLink implements RemoteLink {
       }
       // Something else may have been asked for meanwhile.
       if (_film == film) {
-        _onSent(_items);
+        _keep();
         await _tellToPlay(film);
         _wait();
       }
@@ -659,7 +731,8 @@ class CastLink implements RemoteLink {
 
   Future<void> _awaitPage() async {
     await launch();
-    await _until(() => _playing.hasSpoken, limit: castAgainInterval);
+    final limit = _playing.isSilent ? _lookedAt + castSilence - _steady() : castAgainInterval;
+    await _until(() => _playing.hasSpoken, limit: limit);
   }
 
   /// With nothing left to play the page shows that it is ready as soon as the server has answered its stop. It does not
@@ -757,6 +830,13 @@ class CastLink implements RemoteLink {
     }
 
     final now = _steady();
+    if (_playing.isSilent && now - since >= castSilenceLimit) {
+      return _lose();
+    }
+
+    if (_playing.isSilent && now - _lookedAt >= answerLimit) {
+      look().ignore();
+    }
     if (film.takenAt case final Duration takenAt) {
       // One that has moved waits for the network, and goes on by itself.
       if (!film.isWeighed && !film.hasMoved && now - takenAt >= castLessDelay && now - since >= castLessDelay) {
@@ -896,7 +976,7 @@ class CastLink implements RemoteLink {
     }
 
     _items = [..._items, ...items];
-    _onSent(_items);
+    _keep();
     _tell();
     await _ask(CastCommand.addLast, {
       'items': [for (final item in items) shortenForCast(item)],
@@ -929,7 +1009,7 @@ class CastLink implements RemoteLink {
       return;
     }
 
-    if (film.isTaken) {
+    if (film.isTaken && !_isComing) {
       // It only tells by itself now and then where it is.
       await stage.askPlayer({'type': 'GET_STATUS'});
     }
@@ -983,13 +1063,13 @@ class CastLink implements RemoteLink {
   @override
   void close() => unawaited(leave());
 
-  /// Lets go of the device. What plays there plays on, and with nothing on it is free again. Completes when nobody
-  /// speaks with it any more.
-  Future<void> leave() => _left ??= _leave();
+  /// Lets go of the device. What plays there plays on, and with nothing on it is free again, unless [isPageKept].
+  /// Completes when nobody speaks with it any more.
+  Future<void> leave({bool isPageKept = false}) => _left ??= _leave(isPageKept: isPageKept);
 
   bool get isLeft => _left != null;
 
-  Future<void> _leave() async {
+  Future<void> _leave({required bool isPageKept}) async {
     final isFollowed = _onTold != null;
     _onTold = null;
     _onProblem = null;
@@ -1023,7 +1103,7 @@ class CastLink implements RemoteLink {
       await _awaitReport(played, until: until);
     }
     // A device that hangs does not keep its sign-in.
-    await [_onLeft(isDone: true), _isTheirs ? Future.sync(stage.leave) : stage.clear()].wait;
+    await [_onLeft(isDone: true), isPageKept || _isTheirs ? Future.sync(stage.leave) : stage.clear()].wait;
   }
 
   /// The page tells the server where a title stopped after it has told us, and has to be let in for that. Returns whether

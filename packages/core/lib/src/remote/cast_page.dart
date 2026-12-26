@@ -147,6 +147,20 @@ class CastPlaying {
   /// Where the film begins that the server makes for it. The player counts from there.
   Duration _offset = Duration.zero;
 
+  /// Whether nobody knows what is on. The player answers nothing while it loads a film, so whoever finds it silent has to
+  /// take it for one that does.
+  bool get isSilent => !hasSpoken && phase == CastPhase.loading;
+
+  /// The page was there before us, and has yet to say something. This is what it may have on, as far as anybody knows.
+  void assume({String? itemId, String? sourceId, String? conversion, Duration start = Duration.zero}) {
+    this
+      ..phase = CastPhase.loading
+      ..itemId = itemId
+      ..sourceId = sourceId
+      ..conversion = conversion
+      ..start = start;
+  }
+
   /// Whether the server did not answer the page.
   bool get isCutOff => refusal?['type'] == 'connectionerror';
 

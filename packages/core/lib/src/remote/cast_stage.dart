@@ -82,6 +82,9 @@ class CastStage {
 
   bool get hasPage => _page != null;
 
+  /// Whether our page was there before us, with whatever is on it.
+  bool isFound = false;
+
   /// Nobody has vouched for the device yet, and a line that is cut stays so.
   Future<void> open() => _device = _connect();
 
@@ -93,7 +96,10 @@ class CastStage {
   }
 
   /// Whether our page is there already, which it then listens to.
-  Future<bool> join() async => (_page = await (await _device!).join(_id)) != null;
+  Future<bool> join() async {
+    _page = await (await _device!).join(_id);
+    return isFound = hasPage;
+  }
 
   /// Puts our page there if it is not.
   Future<void> launch() async {
@@ -112,7 +118,9 @@ class CastStage {
     final since = _steady();
     while (true) {
       try {
-        _page = await device.join(_id) ?? await device.launch(_id);
+        if (!await join()) {
+          _page = await device.launch(_id);
+        }
         return;
       } on CastRefused catch (error) {
         // It does that for a moment after the end of the last one.

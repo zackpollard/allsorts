@@ -29,6 +29,16 @@ class CastServer {
     }
   }
 
+  /// The titles that play there. Each but the first is one from when it begins to load.
+  Future<List<String>> findTitles() async {
+    try {
+      return [for (final session in await _findPages(null)) session.nowPlayingItem!.id!];
+    } on ApiException catch (error) {
+      _logger.debug('Could not ask the server what plays on the Chromecast: $error');
+      return const [];
+    }
+  }
+
   Future<List<SessionInfoDto>> _findPages(String? itemId) async => [
     for (final session in await _client.session.getSessions())
       if (session.client == _pageClient && session.userId == _userId)

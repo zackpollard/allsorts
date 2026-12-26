@@ -848,6 +848,12 @@ const castMoved = Duration(seconds: 1);
 /// How long a page may take to stop a film, and the server to hear of that. What it converts takes it two seconds.
 const castStopLimit = Duration(seconds: 3);
 
+/// The page of a Chromecast answers within a fifth of a second, but not at all while its player loads a film. So one that
+/// has said nothing for this long does that. The player gives up after 42 seconds, so one that is silent for longer than
+/// that says nothing any more.
+const castSilence = Duration(seconds: 1);
+const castSilenceLimit = Duration(seconds: 60);
+
 /// How often to ask for the page of a Chromecast again when that refuses it, and for how long. It does so for a fifth of
 /// a second after the end of the last one.
 const castLaunchInterval = Duration(milliseconds: 250);
