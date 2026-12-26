@@ -174,10 +174,20 @@ int NDL_MediaLoadWithOption(const char* address, const char* options) {
   film->player = create();
   const char* const start = strstr(options, "\"start\":");
   const std::string from = start ? "+" + std::to_string(atof(start + strlen("\"start\":")) / 1000) : "none";
-  const std::vector<std::pair<const char*, const char*>> choices = {
-      {"config", "no"}, {"vo", "null"},          {"ao", "null"},         {"idle", "yes"},
-      {"pause", "yes"}, {"hr-seek", "yes"},      {"tls-verify", "yes"},  {"cache", "yes"},
-      {"ytdl", "no"},   {"start", from.c_str()}, {"load-scripts", "no"}, {"audio-display", "no"}};
+  // Nobody hears a voice that gets higher with the speed, and a pretended processor is too slow to keep it as it is.
+  const std::vector<std::pair<const char*, const char*>> choices = {{"config", "no"},
+                                                                    {"vo", "null"},
+                                                                    {"ao", "null"},
+                                                                    {"idle", "yes"},
+                                                                    {"pause", "yes"},
+                                                                    {"hr-seek", "yes"},
+                                                                    {"tls-verify", "yes"},
+                                                                    {"cache", "yes"},
+                                                                    {"ytdl", "no"},
+                                                                    {"start", from.c_str()},
+                                                                    {"load-scripts", "no"},
+                                                                    {"audio-display", "no"},
+                                                                    {"audio-pitch-correction", "no"}};
   for (const auto& [name, value] : choices) {
     set_option(film->player, name, value);
   }
