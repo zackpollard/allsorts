@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../platform.dart';
 
-/// The screen of a phone or tablet, reached through `ScreenCare.kt`.
+/// The screen of a phone or tablet, reached through `ScreenCare.kt` and `ScreenCare.swift`.
 class HostScreenCare implements ScreenCare {
   HostScreenCare._(Map<Object?, Object?> description)
     : canTurn = Observable(description['canTurn']! as bool),

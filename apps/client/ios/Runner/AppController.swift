@@ -3,30 +3,27 @@ import UIKit
 
 /// Fills the window with the app. That is see-through, so that the picture of a video can lie below it.
 final class AppController: UIViewController {
-  private let flutter = FlutterViewController()
-  private let device: Device
-  private let surroundings: Surroundings
+  private let program: Program
+  private let flutter: FlutterViewController
   private let picture = PictureView()
   private let videos: Videos
   /// They only listen to the app.
-  private let helpers: [AnyObject]
-  private var pictureChooser: PictureChooser?
+  private var helpers: [AnyObject] = []
 
   init(isComingBack: Bool) {
-    let messenger = flutter.binaryMessenger
-    device = Device(messenger, isComingBack: isComingBack)
-    surroundings = Surroundings(messenger)
+    program = Program(isComingBack: isComingBack)
+    let messenger = program.messenger
+    flutter = FlutterViewController(engine: program.engine, nibName: nil, bundle: nil)
     videos = Videos(messenger, picture: picture)
-    var helpers: [AnyObject] = [
-      Abilities(messenger), Sound(messenger), MediaControls(messenger), CastSearch(messenger), WayOut(messenger),
+    super.init(nibName: nil, bundle: nil)
+    program.screenCare.page = self
+    helpers = [
+      MediaControls(messenger), Sound(messenger), CastSearch(messenger),
+      PictureChooser(messenger) { [weak self] in self },
     ]
     #if DEVELOPMENT
       helpers.append(Development(messenger))
     #endif
-    self.helpers = helpers
-    super.init(nibName: nil, bundle: nil)
-    Titles.shared.listen(to: messenger)
-    pictureChooser = PictureChooser(messenger) { [weak self] in self }
   }
 
   required init?(coder: NSCoder) { nil }
@@ -47,7 +44,7 @@ final class AppController: UIViewController {
 
   override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews()
-    surroundings.windowButtons = findWindowButtons()
+    program.surroundings.windowButtons = findWindowButtons()
   }
 
   /// The corner at the top that belongs to the buttons of the window, as on an iPad. The system only says how far things
@@ -66,9 +63,8 @@ final class AppController: UIViewController {
       ? CGRect(x: view.bounds.width - beside.right, y: 0, width: beside.right, height: below.top) : nil
   }
 
-  // What the app says about the bars of the system.
-  override var childForStatusBarStyle: UIViewController? { flutter }
-  override var childForStatusBarHidden: UIViewController? { flutter }
-  override var childForHomeIndicatorAutoHidden: UIViewController? { flutter }
-  override var supportedInterfaceOrientations: UIInterfaceOrientationMask { flutter.supportedInterfaceOrientations }
+  // What the app wants of the screen.
+  override var prefersStatusBarHidden: Bool { !program.screenCare.hasBars }
+  override var prefersHomeIndicatorAutoHidden: Bool { !program.screenCare.hasBars }
+  override var supportedInterfaceOrientations: UIInterfaceOrientationMask { program.screenCare.sides ?? .all }
 }

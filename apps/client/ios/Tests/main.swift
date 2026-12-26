@@ -123,10 +123,32 @@ private func testWatch() {
   }
 #endif
 
+private func testLight() {
+  var sut = Light()
+  expect("a film gets the light that somebody wants", sut.want(0.8, now: 0.3), 0.8)
+  expect("and another one while it plays", sut.want(0.9, now: 0.8), 0.9)
+  expect("other apps have the light from before", sut.leave(), 0.3)
+  expect("a wish from out of sight waits", sut.want(0.7, now: 0.3), nil)
+  expect("the film has its own again", sut.comeBack(now: 0.3004), 0.7)
+  expect("after the film it is as before", sut.want(nil, now: 0.7), 0.3)
+  expect("then nothing is changed any more", [sut.leave(), sut.comeBack(now: 0.5), sut.want(nil, now: 0.5)], [nil, nil, nil])
+
+  _ = sut.want(0.8, now: 0.3)
+  _ = sut.leave()
+  expect("what somebody has set elsewhere stays", sut.comeBack(now: 0.5), nil)
+  expect("also after the film", sut.want(nil, now: 0.5), nil)
+
+  _ = sut.want(0.8, now: 0.3)
+  _ = sut.leave()
+  expect("a film that ends out of sight changes nothing there", sut.want(nil, now: 0.3), nil)
+  expect("nor later", sut.comeBack(now: 0.3), nil)
+}
+
 private let cases = try JSONDecoder().decode(
   [PictureCase].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 testPictureArea(cases)
 testWatch()
+testLight()
 #if canImport(dnssd)
   testServiceSearch()
 #endif

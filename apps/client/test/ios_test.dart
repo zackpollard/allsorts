@@ -15,6 +15,7 @@ import 'harness.dart';
 const _surroundings = MethodChannel('client/surroundings');
 const _network = MethodChannel('client/network');
 const _titles = MethodChannel('client/titles');
+const _screen = MethodChannel('client/screen');
 
 /// A window of an iPad, whose buttons lie over its corner.
 const _windowed = {
@@ -41,14 +42,30 @@ void main() {
     expect(answered, asked.difference({'folders'}));
   });
 
-  test('the program around the app answers all that it is asked about a picture of somebody', () {
-    Set<String?> find(String pattern, String file) => {
-      for (final match in RegExp(pattern).allMatches(File(file).readAsStringSync())) match[1],
-    };
+  Set<String?> findNames(String pattern, String file) => {
+    for (final match in RegExp(pattern).allMatches(File(file).readAsStringSync())) match[1],
+  };
 
+  for (final (swift, dart) in [
+    ('PictureChooser', 'host_picture_chooser'),
+    ('ScreenCare', 'host_screen_care'),
+  ]) {
+    test('$swift.swift answers what $dart.dart asks', () {
+      final asked = findNames(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/shared/$dart.dart');
+
+      expect(asked, isNotEmpty);
+      expect(
+        // Only its owner changes how loud an iPhone is.
+        asked.difference({'getVolume', 'setVolume'}),
+        findNames(r'case \(?"(\w+)"', 'ios/Runner/$swift.swift'),
+      );
+    });
+  }
+
+  test('ScreenCare.swift knows every way to turn', () {
     expect(
-      find(r'case \("(\w+)"', 'ios/Runner/PictureChooser.swift'),
-      find(r"_channel\.invoke\w+(?:<.+>)?\('(\w+)'", 'lib/platform/shared/host_picture_chooser.dart'),
+      {...findNames(r'"(\w+)": \.(?:landscape|portrait)', 'ios/Runner/ScreenCare.swift'), ScreenTurn.free.name},
+      {for (final turn in ScreenTurn.values) turn.name},
     );
   });
 
@@ -107,6 +124,7 @@ void main() {
         })
         ..setMockMethodCallHandler(_surroundings, (_) async => around)
         ..setMockMethodCallHandler(_network, (_) async => way)
+        ..setMockMethodCallHandler(_screen, (_) async => {'canTurn': true, 'hasVolume': false})
         ..setMockMethodCallHandler(
           _titles,
           (call) async => call.method == 'recall'
@@ -122,6 +140,7 @@ void main() {
           ..setMockMethodCallHandler(Computer.channel, null)
           ..setMockMethodCallHandler(_surroundings, null)
           ..setMockMethodCallHandler(_network, null)
+          ..setMockMethodCallHandler(_screen, null)
           ..setMockMethodCallHandler(_titles, null)
           ..setMockMethodCallHandler(IosAbilities.channel, null);
         home.deleteSync(recursive: true);
@@ -234,6 +253,12 @@ void main() {
         expect((calls.last.method, calls.last.arguments), ('showIcon', name));
       });
     }
+
+    test('leaves the sound to the keys', () async {
+      final sut = await load();
+
+      expect((sut.screenCare.canTurn.value, sut.screenCare.volume), (true, null));
+    });
 
     test('does not close itself, as no app for iOS does', () async {
       await (await load()).exit();

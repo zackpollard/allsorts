@@ -13,6 +13,7 @@ import '../shared/file_store.dart';
 import '../shared/host_controls.dart';
 import '../shared/host_network.dart';
 import '../shared/host_picture_chooser.dart';
+import '../shared/host_screen_care.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/picture_memory.dart';
 import '../shared/playlist_relay.dart';
@@ -34,6 +35,7 @@ class IosPlatform implements ClientPlatform {
     required IosPlayer videos,
     required Surroundings surroundings,
     required this.network,
+    required this.screenCare,
     required HttpClient http,
   }) : _device = device,
        _facts = facts,
@@ -45,11 +47,12 @@ class IosPlatform implements ClientPlatform {
   /// [http] fetches the pictures.
   static Future<IosPlatform> load(Logger logger, {required HttpClient http}) async {
     final device = IosDevice(logger);
-    final (facts, abilities, surroundings, network) = await (
+    final (facts, abilities, surroundings, network, screenCare) = await (
       device.describe(),
       IosAbilities.ask(logger),
       Surroundings.look(),
       HostNetwork.look(),
+      HostScreenCare.look(),
     ).wait;
     return IosPlatform._(
       store: await FileStore.open(Directory(facts.data)),
@@ -59,6 +62,7 @@ class IosPlatform implements ClientPlatform {
       videos: IosPlayer(logger),
       surroundings: surroundings,
       network: network,
+      screenCare: screenCare,
       http: http,
     );
   }
@@ -127,8 +131,9 @@ class IosPlatform implements ClientPlatform {
   @override
   FullScreen? get fullScreen => null;
 
+  /// Only its owner changes how loud it is.
   @override
-  ScreenCare? get screenCare => null;
+  final ScreenCare screenCare;
 
   @override
   SmallWindow? get smallWindow => null;
