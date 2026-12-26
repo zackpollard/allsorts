@@ -676,6 +676,32 @@ void main() {
       expect([for (final title in ctx.of().watchedSince) title.id], ['s1e2']);
     });
 
+    for (final (name, isAway) in [('', false), (' without the server', true)]) {
+      test('one that was known before and is seen again to its middle$name is not watched yet', () async {
+        home.mark('s1e1', {'Played': true, 'PlayCount': 1, 'LastPlayedDate': '2025-01-01T00:00:00.000Z'});
+        await ctx.run(ctx.of().refresh);
+        expect([for (final title in ctx.of().watched) title.id], ['s1e1']);
+
+        home.isAway = isAway;
+        final client = ctx.clientOf();
+        await ctx.run(client.look);
+        await ctx.time.pass(const Duration(hours: 1));
+        Future<void> stop(Duration at) => ctx.run(
+          () => client.session.reportPlaybackStopped(
+            body: PlaybackStopInfo.of(itemId: 's1e1', positionTicks: at.inTicks),
+          ),
+        );
+        await ctx.run(() => client.session.reportPlaybackStart(body: PlaybackStartInfo.of(itemId: 's1e1')));
+        await stop(const Duration(minutes: 20));
+        expect(ctx.of().find('s1e1')?.isPlayed, isTrue);
+        expect(ctx.of().watched, isEmpty);
+        expect(ctx.of().watchedSince, isEmpty);
+
+        await stop(ctx.of().find('s1e1')!.runtime!);
+        expect([for (final title in ctx.of().watchedSince) title.id], ['s1e1']);
+      });
+    }
+
     test('a film that is on its way stops it', () async {
       home
         ..add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000)

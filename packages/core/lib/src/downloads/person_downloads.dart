@@ -476,9 +476,13 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   /// What was noted of titles that are not here any more, as far as the server knows it.
   Future<void> _forgetOthers() => _notes.keep({..._known.titles.keys});
 
-  /// Those that were watched to the end, which someone may want to have the room of. Songs and books are none of them: they
-  /// are kept to be heard again.
-  List<BaseItemDto> get watched => [...titles.where((title) => title.isPlayed && !title.isSong && !title.isBook)];
+  /// Those that were watched to the end, which someone may want to have the room of. One that they have seen before and are
+  /// in the middle of is still to be seen. Songs and books are none of them: they are kept to be heard again.
+  List<BaseItemDto> get watched => [
+    ...titles.where(
+      (title) => title.isPlayed && title.resumePosition == Duration.zero && !title.isSong && !title.isBook,
+    ),
+  ];
 
   /// Those of them that were watched since they were taken along. Someone who takes along what they know wants to see it
   /// once more.
