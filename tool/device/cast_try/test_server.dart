@@ -147,6 +147,9 @@ class TestServer {
           .where((session) => session.client == 'Chromecast' && session.deviceName == tvName)
           .firstOrNull;
 
+  /// Of a conversion that has ended the server still tells everything but the speed.
+  Future<bool> isConverting() async => (await findTv())?.transcodingInfo?.framerate != null;
+
   Future<String> describeTv() async {
     final session = await findTv();
     if (session == null) {

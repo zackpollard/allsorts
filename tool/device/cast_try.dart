@@ -20,7 +20,9 @@
 ///     cuts      the line cut when a film is asked for, while it loads and in its middle
 ///     dead      the network gone without either end hearing of it
 ///     hdr       HEVC in HDR10 for as long as it takes
-///     halts     a stop while a film loads
+///     halts     a stop while a film loads, and what the server converts after it
+///     over      another film while the first one loads
+///     return    leaving while a film loads, and coming back
 ///     patch     the film in 640x360 paused at the same second three times
 ///     away      the line cut and joined again, and a film left alone
 ///     app       our own app open on the device when all this begins, and what is there afterwards. Only with --android, and

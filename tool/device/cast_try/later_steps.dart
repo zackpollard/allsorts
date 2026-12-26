@@ -1,6 +1,6 @@
 part of 'walk.dart';
 
-/// What two trials on a television have asked for: whoever leaves, lines that are cut, and films that take long.
+/// What the trials on a television have asked for: whoever leaves, lines that are cut, and films that take long.
 extension on Walk {
   Future<Found> _findTracks() => _find(
     'two sounds and subtitles as text and as pictures',
@@ -89,6 +89,13 @@ extension on Walk {
       await Future<void>.delayed(const Duration(milliseconds: 1));
     }
     throw Failed('Not in ${took(watch)}: ${said.join(', ')}');
+  }
+
+  /// The same until [film] moves, for which the server may have to convert it.
+  Future<String> _followTo(Found film, Stopwatch watch) async {
+    final news = await _follow(watch, () => _isOn(film) || _stage.news?.trouble != null, limit: pace.converting);
+    final trouble = _stage.news?.trouble;
+    return trouble == null ? news : throw Failed('${trouble.name}: $news');
   }
 
   /// Other tracks, one after the other. Only the pictures tell whether "Ready to cast" lies over the film.
@@ -247,11 +254,7 @@ extension on Walk {
   Future<void> _walkHdr() => _step('HEVC in HDR10 and E-AC-3, in full', () async {
     final film = await _findHdr();
     final watch = await _stage.begin(film);
-    final news = await _follow(watch, () => _isOn(film) || _stage.news?.trouble != null, limit: pace.converting);
-    if (_stage.news?.trouble case final trouble?) {
-      throw Failed('${trouble.name}: $news');
-    }
-
+    final news = await _followTo(film, watch);
     await _sleep(6);
     final picture = await _stage.snap('hdr');
     final server = await film.server.describeTv();
@@ -264,15 +267,20 @@ extension on Walk {
         final film = await (isEarly ? _findTracks() : _findHdr());
         await _stage.begin(film, from: _findMiddle(film));
         isEarly ? await _sleep(0.5) : await _stage.until('The film on its way', () => _isLoading(film));
+        // By then the server is at it.
+        isEarly ? null : await _sleep(3);
         final (phase, watch) = (_stage.now.phase.name, Stopwatch()..start());
         await _stage.remote.stop();
         final answered = took(watch);
         final gone = await _follow(watch, () => _stage.now.phase == CastPhase.idle);
         final picture = await _stage.snap('stopped');
-        // It must not come after all.
-        await _sleep(12);
-        if (_stage.now.phase != CastPhase.idle) {
-          throw Failed('stopped at $phase: $gone, and then ${_stage.describe()}');
+        // It must not come after all, nor be converted for nobody.
+        await _sleep(20);
+        final isConverted = await film.server.isConverting();
+        if (_stage.now.phase != CastPhase.idle || isConverted) {
+          throw Failed(
+            'stopped at $phase: $gone, and then ${_stage.describe()}${isConverted ? ', still converted' : ''}',
+          );
         }
 
         final server = await _askServer(film, 2);
@@ -283,6 +291,45 @@ extension on Walk {
       });
     }
   }
+
+  Future<void> _walkOver() => _step('Another film while the first one loads', () async {
+    final (first, film) = (await _findHdr(), await _findTracks());
+    await _stage.begin(first);
+    await _stage.until('The first film on its way', () => _isLoading(first));
+    // As long as somebody takes to find another one.
+    await _sleep(1);
+    await film.server.remember(film.item.id!);
+    _stage.film = film;
+    _notes.say('step', '${DateTime.now()} asks for ${film.item.name} over the other');
+    final watch = Stopwatch()..start();
+    _begin(_stage.remote.play([film.item], start: 0, from: const Duration(minutes: 3)));
+    final news = await _followTo(film, watch);
+    await _sleep(6);
+    final (at, picture) = (await _stage.look(), await _stage.snap('over'));
+    final server = await film.server.describeTv();
+    return (device: '$news, then at ${clock(at)}, $picture', server: '$server, ${await _stage.stop()}');
+  });
+
+  /// The page answers nobody while a film loads.
+  Future<void> _walkReturn() => _step('Coming back while a film loads', () async {
+    final film = await _findHdr();
+    await _stage.begin(film, from: _findMiddle(film));
+    await _stage.until('The film on its way', () => _isLoading(film));
+    await _sleep(1);
+    _stage.leaveAlone();
+    await _sleep(2);
+    final watch = Stopwatch()..start();
+    await _stage.comeBack();
+    final found = '${took(watch)}, ${_stage.describe()}, ${await _stage.snap('return')}';
+    final news = await _followTo(film, watch);
+    await _sleep(6);
+    final (at, picture) = (await _stage.look(), await _stage.snap('return-on'));
+    final server = await film.server.describeTv();
+    return (
+      device: 'found again after $found: $news, then at ${clock(at)}, $picture',
+      server: '$server, ${await _stage.stop()}',
+    );
+  });
 
   /// A television showed a stripe across this film, here each time or only once.
   Future<void> _walkPatch() async {

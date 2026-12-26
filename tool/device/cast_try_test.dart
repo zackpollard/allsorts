@@ -51,8 +51,8 @@ const _patient = Pace(
   second: Duration(milliseconds: 50),
 );
 
-/// What two trials have asked for. Without `dead`, as the app believes in a silent line for ten seconds and more.
-const later = ['choices', 'leaving', 'cuts', 'hdr', 'halts', 'patch'];
+/// What the trials have asked for. Without `dead`, as the app believes in a silent line for ten seconds and more.
+const later = ['choices', 'leaving', 'cuts', 'hdr', 'halts', 'over', 'return', 'patch'];
 
 /// For what is going to hang, in a [step] or in a question before that ends.
 Pace _hurry({required int step}) => Pace(
@@ -211,7 +211,7 @@ void main() {
     );
 
     final rows = readRows();
-    expect(rows, hasLength(21));
+    expect(rows, hasLength(23));
     expect([
       for (final row in rows)
         if (row[1] != 'ok') row,
