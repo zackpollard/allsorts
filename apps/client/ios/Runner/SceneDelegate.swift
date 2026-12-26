@@ -19,14 +19,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
   /// Without this iOS stops the app about a second after it went out of sight, whatever is on its way then.
   func sceneDidEnterBackground(_ scene: UIScene) {
-    let app = UIApplication.shared
-    var task = UIBackgroundTaskIdentifier.invalid
-    let end = {
-      app.endBackgroundTask(task)
-      task = .invalid
-    }
-    task = app.beginBackgroundTask(expirationHandler: end)
-    DispatchQueue.main.asyncAfter(deadline: .now() + Self.lastWords, execute: end)
+    let overtime = Overtime()
+    overtime.take()
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.lastWords, execute: overtime.giveBack)
   }
 
   /// Asked for when the app goes out of sight. The system throws it away when someone closes the app, and keeps it when it

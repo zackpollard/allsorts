@@ -27,7 +27,7 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   private var endings: [String: () -> Void] = [:]
   /// Whether the app has something to do for titles as soon as it may.
   private var isBusy = false
-  private var time = UIBackgroundTaskIdentifier.invalid
+  private let overtime = Overtime()
 
   /// Made only when they are needed. From then on they tell of all that iOS has done meanwhile.
   private lazy var sessions = Dictionary(
@@ -43,7 +43,7 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   private override init() {
     super.init()
     NotificationCenter.default.addObserver(
-      self, selector: #selector(takeTime), name: UIApplication.didEnterBackgroundNotification, object: nil)
+      self, selector: #selector(goOutOfSight), name: UIApplication.didEnterBackgroundNotification, object: nil)
   }
 
   func listen(to messenger: FlutterBinaryMessenger) {
@@ -55,7 +55,7 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   func wake(for session: String, _ ending: @escaping () -> Void) {
     endings[session] = ending
     _ = sessions
-    takeTime()
+    goOutOfSight()
   }
 
   private func answer(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
@@ -65,7 +65,7 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
         try describePlace(result)
       case ("busy", let isBusy as Bool):
         self.isBusy = isBusy
-        isBusy ? takeTime() : giveTimeBack()
+        isBusy ? overtime.take() : overtime.giveBack()
         result(nil)
       case ("recall", _):
         try recall(result)
@@ -83,16 +83,12 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
     }
   }
 
-  /// The half minute that iOS gives an app out of sight, each time that it goes there or is woken.
-  @objc private func takeTime() {
-    if isBusy && time == .invalid {
-      time = UIApplication.shared.beginBackgroundTask(expirationHandler: { [unowned self] in giveTimeBack() })
+  /// Also when iOS has woken the app there.
+  @objc private func goOutOfSight() {
+    overtime.renew()
+    if isBusy {
+      overtime.take()
     }
-  }
-
-  private func giveTimeBack() {
-    UIApplication.shared.endBackgroundTask(time)
-    time = .invalid
   }
 
   // MARK: What there is
@@ -150,6 +146,11 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
       let session = sessions[lane], let address = (wish["uri"] as? String).flatMap(URL.init(string:))
     else { throw URLError(.badURL) }
 
+    // iOS may only now have said that it was there all along.
+    if let known = NSDictionary(contentsOf: note(of: try findFolder("loads").appendingPathComponent(id))) as? [String: Any] {
+      return tell(known)
+    }
+
     var question = URLRequest(url: address)
     question.setValue(wish["authorization"] as? String, forHTTPHeaderField: "Authorization")
     question.setValue(wish["range"] as? String, forHTTPHeaderField: "Range")
@@ -193,6 +194,10 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   /// iOS throws the file away as soon as this returns.
   func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
     let (id, _) = findWords(of: task)
+    if tasks[id] !== task {
+      // Ordered anew before iOS had said that this one was here.
+      tasks.removeValue(forKey: id)?.cancel()
+    }
     do {
       let file = try findFolder("loads").appendingPathComponent(id)
       try? files.removeItem(at: file)
