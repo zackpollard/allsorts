@@ -91,6 +91,7 @@ class DownloadWish {
     Set<String>? refused,
     bool? mayCost,
     bool? isPaused,
+    Quality? quality,
     List<BaseItemDto>? replaced,
   }) => DownloadWish(
     kind: kind,
@@ -101,7 +102,7 @@ class DownloadWish {
     refused: refused ?? this.refused,
     mayCost: mayCost ?? this.mayCost,
     isPaused: isPaused ?? this.isPaused,
-    quality: quality,
+    quality: quality ?? this.quality,
     replaced: replaced ?? this.replaced,
   );
 

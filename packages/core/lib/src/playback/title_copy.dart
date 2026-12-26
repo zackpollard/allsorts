@@ -33,6 +33,9 @@ class TitleCopy {
     _ => null,
   };
 
+  /// In what quality a [file] on this device was wanted, whatever has come of that.
+  static Quality qualityOf(MediaSourceInfo file) => of(file)?.quality ?? Quality.best;
+
   static const _key = 'Copy';
 
   /// How to ask the server for it: a path with all it needs to know. Nothing in there is of one person or one time, so

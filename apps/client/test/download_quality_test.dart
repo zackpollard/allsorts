@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/constants.dart';
+import 'package:client/download_words.dart';
 import 'package:client/screens/downloads/download_settings.dart';
 import 'package:client/screens/downloads/here_view.dart';
 import 'package:client/screens/downloads/take_along.dart';
@@ -618,6 +619,43 @@ void main() {
     expect(home.here.wishes.single.quality, Quality.best);
     expect(TitleCopy.of(home.here.titles.single.mediaSources.single), isNull);
     expect(find.text('H.264 instead of HEVC'), findsNothing);
+    await home.finish();
+  });
+
+  testWidgets('takes the original of what came as something else, and of nothing beside it', (tester) async {
+    Map<String, Object?> newEpisode(String id, {required String series, required int number}) => {
+      ...newFilm(id: id),
+      'Type': 'Episode',
+      'SeriesId': series,
+      'SeriesName': 'Series $series',
+      'ParentIndexNumber': 1,
+      'IndexNumber': number,
+    };
+    final like = newEpisode('like', series: 'b', number: 1);
+    final [file as Map<String, Object?>] = like['MediaSources']! as List<Object?>;
+    file['Bitrate'] = 2000000;
+    ((file['MediaStreams']! as List<Object?>).first! as Map<String, Object?>)['Codec'] = 'hevc';
+    final entries = [newEpisode('a1', series: 'a', number: 1), newEpisode('a2', series: 'a', number: 2), like];
+    const list = {'Id': 'list', 'Name': 'Evenings', 'Type': 'Playlist'};
+    final home = DownloadsHome.converting(tester, films: [list, ...entries]);
+    home.ctx.server.answers['GET /Playlists/list/Items'] = newPage(entries);
+    home.conversions.film = FakeFilm(codec: 'avc1');
+    await home.start();
+    home.ctx.session.preferences.downloadQuality.value = _hevc;
+    unawaited(takeAlong(around(home), [BaseItemDto(list)]));
+    await come(home);
+    await home.here.removeTitles({'a2'});
+
+    openHere(around(home));
+    await home.ctx.settle();
+    expect(find.text('H.264 instead of HEVC'), findsOneWidget);
+    await tap(home, find.text('Take the original  ·  9 MB'));
+    await come(home);
+    expect(find.text('H.264 instead of HEVC'), findsNothing);
+    final DownloadWish(:item, :titles) = home.here.wishes.single;
+    expect(item.id, 'list');
+    expect([for (final title in titles) title.id], ['a1', 'like']);
+    expect(titles.where(isCopied), isEmpty);
     await home.finish();
   });
 }

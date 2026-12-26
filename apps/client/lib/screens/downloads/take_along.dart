@@ -31,9 +31,17 @@ Future<bool> takeAlong(BuildContext context, List<BaseItemDto> items, {bool isAs
   _ => _take(context, items, isAsked: isAsked),
 };
 
-/// The same with [items] as they are on the server, for whoever got something else than they had chosen.
-Future<bool> takeOriginal(BuildContext context, List<BaseItemDto> items) =>
-    _take(context, items, isAsked: false, quality: Quality.best);
+/// Takes the files as they are on the server in the place of these [copies], for whoever got something else than they had
+/// chosen.
+Future<bool> takeOriginal(BuildContext context, List<BaseItemDto> copies) => _take(
+  context,
+  [
+    ...{for (final copy in copies) copy.id: copy}.values,
+  ],
+  isAsked: false,
+  quality: Quality.best,
+  replacing: copies,
+);
 
 /// Takes [item] away from this device again, with all that was chosen with it, once somebody has said so twice. Where only
 /// some [titles] of it were, it is those.
@@ -104,7 +112,13 @@ Future<bool> _chooseEpisodes(BuildContext context, BaseItemDto series, {required
   return _take(context, [chosen.value ?? series], isAsked: isAsked);
 }
 
-Future<bool> _take(BuildContext context, List<BaseItemDto> items, {required bool isAsked, Quality? quality}) async {
+Future<bool> _take(
+  BuildContext context,
+  List<BaseItemDto> items, {
+  required bool isAsked,
+  Quality? quality,
+  List<BaseItemDto> replacing = const [],
+}) async {
   final session = SessionScope.of(context);
   final services = ServicesScope.of(context);
   final Session(:here, :profile, preferences: person) = session;
@@ -119,6 +133,7 @@ Future<bool> _take(BuildContext context, List<BaseItemDto> items, {required bool
     logger: services.logger,
     videos: own ?? videos ?? Quality.best,
     music: own ?? music ?? Quality.best,
+    replacing: replacing,
   );
   final hasToChoose = isAsked || draft.parts.any((part) => (part == OfferPart.music ? music : videos) == null);
   // A server that takes longer than a moment has time to be seen thinking.

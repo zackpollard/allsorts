@@ -327,7 +327,7 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   Quality? qualityOf(BaseItemDto item) =>
       wishes.where((wish) => wish.item.id == item.id).firstOrNull?.quality ??
       switch (_known.titles[item.id]?.mediaSources.first) {
-        final MediaSourceInfo file => TitleCopy.of(file)?.quality ?? Quality.best,
+        final MediaSourceInfo file => TitleCopy.qualityOf(file),
         null => null,
       };
 
@@ -484,12 +484,67 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
         mayCost: mayCost,
         quality: offer.quality,
       ),
-      outdated: {
-        for (final title in titles)
-          if (_isReplacing(title)) _nameOf(title),
-      },
+      outdated: _listOutdated(titles),
     );
   }
+
+  /// Has what is in [offers] brought here in the place of these [copies], wherever this person wanted those. All else that
+  /// was chosen with them stays as it is. [file] is for one title by itself, and otherwise each keeps its version. The rest
+  /// is as for [add].
+  Future<void> replace(
+    List<BaseItemDto> copies,
+    List<DownloadOffer> offers, {
+    MediaSourceInfo? file,
+    int? audioIndex,
+    bool? mayCost,
+  }) async {
+    final offered = {
+      for (final offer in offers)
+        for (final title in offer.titles) title.item.id: title,
+    };
+    final others = <String, BaseItemDto>{};
+    for (final copy in copies) {
+      final wanted = file ?? copy.mediaSources.first;
+      final chosen = await _choose([?offered[copy.id]], wanted: wanted, audioIndex: audioIndex);
+      if (chosen.firstOrNull case final BaseItemDto other) {
+        others[_nameOf(copy)] = other;
+      }
+    }
+    final outdated = _listOutdated(others.values);
+    for (final wish in wishes) {
+      await _downloads.change(
+        _account.id,
+        wish.key,
+        (wish) => _replaceIn(wish, others, mayCost: mayCost),
+        outdated: outdated,
+      );
+    }
+  }
+
+  /// [wish] with [others] in the place of its titles, by the names of the files that these had.
+  DownloadWish _replaceIn(DownloadWish wish, Map<String, BaseItemDto> others, {required bool? mayCost}) {
+    final copies = [...wish.titles.where((title) => others.containsKey(_nameOf(title)))];
+    if (copies.isEmpty) {
+      return wish;
+    }
+
+    final titles = [for (final title in wish.titles) others[_nameOf(title)] ?? title];
+    final qualities = {for (final title in titles) TitleCopy.qualityOf(title.mediaSources.first)};
+    return wish.copyWith(
+      titles: titles,
+      // They play until the others are here.
+      replaced: [...wish.replaced, ...copies.where(_isHere)],
+      mayCost: mayCost,
+      isPaused: false,
+      // What comes next still has the one that somebody chose for that.
+      quality: wish.kind == DownloadKind.next || qualities.length > 1 ? null : qualities.single,
+    );
+  }
+
+  Set<String> _listOutdated(Iterable<BaseItemDto> titles) => {
+    for (final title in titles)
+      if (_isReplacing(title)) _nameOf(title),
+  };
 
   /// Whether what is here under the name of [title] is another file, which the server had before.
   bool _isReplacing(BaseItemDto title) => (_known.here[title.id] ?? const []).any(
@@ -906,7 +961,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       ...item.json,
       'MediaSources': [file.json],
     });
-    final offered = await _offer([only], quality: quality, audioIndex: audioIndex);
+    // What comes as it is was wanted like that, whatever the others of the same wish are.
+    final isAsItIs = copy == null && file.size == before.size;
+    final offered = await _offer([only], quality: isAsItIs ? Quality.best : quality, audioIndex: audioIndex);
     final TitleFile(:canCome, copy: other) = offered.single.files.single;
     return canCome ? _keep(item, other?.describe(file) ?? file) : null;
   }

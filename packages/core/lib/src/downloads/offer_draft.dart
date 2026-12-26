@@ -38,13 +38,18 @@ class OfferDraft {
     required Logger logger,
     Quality videos = Quality.best,
     Quality music = Quality.best,
+    this.replacing = const [],
   }) : _here = here,
        _canShrink = canShrink,
        _logger = logger,
-       _qualities = {OfferPart.videos: videos, OfferPart.music: music};
+       _qualities = {OfferPart.videos: videos, OfferPart.music: music},
+       _version = replacing.length == 1 ? replacing.single.mediaSources.first.id : null;
 
   /// Each of them is taken by itself.
   final List<BaseItemDto> items;
+
+  /// The copies in whose place these come, see [PersonDownloads.replace]. Without any they are chosen anew.
+  final List<BaseItemDto> replacing;
   final PersonDownloads _here;
   final bool Function(BaseItemDto item) _canShrink;
   final Logger _logger;
@@ -377,6 +382,10 @@ class OfferDraft {
 
   /// Has all of it brought here. See [PersonDownloads.add].
   Future<void> add({bool? mayCost}) async {
+    if (replacing.isNotEmpty) {
+      return _here.replace(replacing, _offers, file: _own?.source, audioIndex: audioIndex, mayCost: mayCost);
+    }
+
     for (final offer in _offers) {
       await _here.add(offer, file: _own?.source, audioIndex: audioIndex, mayCost: mayCost);
     }

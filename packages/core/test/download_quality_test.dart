@@ -346,6 +346,95 @@ void main() {
     });
   });
 
+  group('the file itself, in the place of a copy', () {
+    Future<void> replace(Set<String> ids, {bool? mayCost}) async {
+      final copies = [for (final wish in ctx.of().wishes) ...wish.titles.where((title) => ids.contains(title.id))];
+      final offers = await ctx.run(() => ctx.of().lookAll(copies));
+      await ctx.run(() => ctx.of().replace(copies, offers, mayCost: mayCost));
+      await settle();
+    }
+
+    List<(String?, Quality)> titles() => [
+      for (final title in ctx.of().wishes.single.titles) (title.id, TitleCopy.qualityOf(title.mediaSources.single)),
+    ];
+
+    test('leaves the others of a playlist as they are, and those away that were taken away', () async {
+      addEpisodes(3);
+      home.add({'Id': 'list', 'Type': 'Playlist'});
+      home.playlists['list'] = ['s1e1', 's1e2', 's1e3'];
+      await ctx.take('list', kind: DownloadKind.whole, quality: _small);
+      await settle();
+      await ctx.run(() => ctx.of().removeTitles({'s1e3'}));
+
+      await replace({'s1e1'});
+      expect(titles(), [('s1e1', Quality.best), ('s1e2', _small)]);
+      expect((ctx.of().wishes.single.item.id, ctx.of().wishes.single.quality), ('list', _small));
+      expect(playing('s1e1'), 'srv-s1e1.mkv');
+      expect(ctx.files, hasLength(2));
+
+      await replace({'s1e2'});
+      expect(titles(), [('s1e1', Quality.best), ('s1e2', Quality.best)]);
+      expect(ctx.of().wishes.single.quality, Quality.best);
+    });
+
+    test('is wanted for as long as it is on its way, while the copy plays', () async {
+      addEpisodes(5);
+      await ctx.take('series', kind: DownloadKind.next, quality: _small);
+      await settle();
+      home.source.isAway = true;
+      await replace({'s1e1', 's1e2', 's1e3'});
+      await ctx.run(ctx.of().refresh);
+      await settle();
+      expect(titles(), [for (var i = 1; i <= 3; i++) ('s1e$i', Quality.best)]);
+      expect(playing('s1e1'), endsWith('.mp4'));
+
+      home.source.isAway = false;
+      home.mark('s1e1', {'Played': true});
+      await ctx.run(ctx.of().refresh);
+      await ctx.run(ctx.downloads.retry);
+      await settle();
+      expect(playing('s1e2'), 'srv-s1e2.mkv');
+      expect(titles().last, ('s1e4', _small));
+      expect(ctx.of().wishes.single.replaced, isEmpty);
+    });
+
+    test('is that of the same version', () async {
+      home.items['film']!['MediaSources'] = [
+        for (final id in ['film', 'other']) fileOf(id, bytes: 900000),
+      ];
+      home
+        ..addFile('/Items/other/Download', 900000)
+        ..add({'Id': 'other', 'Type': 'Movie'});
+      final offer = await look('film', _small);
+      final [_, other] = offer.titles.single.files;
+      await ctx.run(() => ctx.of().add(offer, file: other.source));
+      await settle();
+      expect(copyOf('film')?.quality, _small);
+
+      await replace({'film'});
+      expect(playing('film'), 'srv-other.mkv');
+      expect(ctx.of().wishes.single.quality, Quality.best);
+    });
+
+    test('comes at once, also of what somebody has wait, over any network where they say so', () async {
+      home.source.isAway = true;
+      await ctx.take('film', quality: _small);
+      await ctx.run(() => ctx.of().pause(ctx.of().wishes.single, isPaused: true));
+      await replace({'film'}, mayCost: true);
+      final DownloadWish(:isPaused, :mayCost, :replaced) = ctx.of().wishes.single;
+      expect((isPaused, mayCost, replaced.length), (false, true, 0));
+    });
+
+    test('does not come where the server has none any more', () async {
+      await ctx.take('film', quality: _small);
+      await settle();
+      home.items.remove('film');
+      await replace({'film'});
+      expect(titles(), [('film', _small)]);
+      expect(copyOf('film'), isNotNull);
+    });
+  });
+
   group('the next episodes', () {
     test('keep the quality of the first ones', () async {
       addEpisodes(5);

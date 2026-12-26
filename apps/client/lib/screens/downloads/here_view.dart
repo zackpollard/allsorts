@@ -134,10 +134,7 @@ class _HereViewState extends State<HereView> {
           if (_here.wishes.isEmpty) _buildEmpty(),
           if (coming.isNotEmpty) ...[
             _title(t('download_coming_title')),
-            for (final wish in coming) ...[
-              _buildComing(wish),
-              ?_buildInstead('coming-${wish.key}', [wish]),
-            ],
+            for (final wish in coming) ...[_buildComing(wish), ?_buildInstead('coming-${wish.key}', wish.titles)],
           ],
           if (seen.isNotEmpty) ...[
             _title(t('download_films')),
@@ -228,33 +225,34 @@ class _HereViewState extends State<HereView> {
   }
 
   /// The offer for what is all here. What is still [coming] has its own.
-  Section? _buildInsteadOf(HereGroup group, List<DownloadWish> coming) => _buildInstead('here-${group.item.id}', [
-    for (final wish in _here.wishes)
-      if (!coming.contains(wish) && wish.titles.any((title) => group.titles.any((own) => own.id == title.id))) wish,
-  ]);
+  Section? _buildInsteadOf(HereGroup group, List<DownloadWish> coming) {
+    final own = {for (final title in group.titles) title.id};
+    return _buildInstead('here-${group.item.id}', [
+      for (final wish in _here.wishes)
+        if (!coming.contains(wish)) ...wish.titles.where((title) => own.contains(title.id)),
+    ]);
+  }
 
-  /// What the server has made in the place of what was chosen, and the way to the files as they are there. Null where all
-  /// of [wishes] is as somebody was told.
-  Section? _buildInstead(String id, List<DownloadWish> wishes) {
+  /// What the server has made in the place of what was chosen, and the way to the files of just that as they are there. Null
+  /// where all [titles] are as somebody was told.
+  Section? _buildInstead(String id, List<BaseItemDto> titles) {
     final others = [
-      for (final wish in wishes)
-        if (wish.titles.map(describeInstead).nonNulls.firstOrNull case final String words) (wish: wish, words: words),
+      for (final title in titles)
+        if (describeInstead(title) case final String words) (title: title, words: words),
     ];
     if (others.isEmpty) {
       return null;
     }
 
-    final size = [
-      for (final (:wish, words: _) in others)
-        for (final title in wish.titles) title.mediaSources.first.size ?? 0,
-    ].fold(0, (sum, size) => sum + size);
+    final sizes = {for (final (:title, words: _) in others) title.id: title.mediaSources.first.size ?? 0};
+    final size = sizes.values.fold(0, (sum, size) => sum + size);
     return Section(
       id: 'instead-$id',
       height: 66 * RoomText.growthOf(context),
       isRow: true,
       builder: (node, {required isAutofocused}) => SingleStop(
         focusNode: node,
-        onSelect: () => unawaited(takeOriginal(context, [for (final (:wish, words: _) in others) wish.item])),
+        onSelect: () => unawaited(takeOriginal(context, [for (final (:title, words: _) in others) title])),
         builder: (context, {required isFocused}) => Container(
           padding: Room.marginsOf(context).add(const EdgeInsets.only(bottom: 12)),
           alignment: AlignmentDirectional.centerStart,

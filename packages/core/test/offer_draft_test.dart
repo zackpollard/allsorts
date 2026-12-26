@@ -63,6 +63,7 @@ void main() {
     Quality videos = Quality.best,
     Quality music = Quality.best,
     bool Function(BaseItemDto item)? canShrink,
+    List<BaseItemDto> replacing = const [],
   }) => OfferDraft(
     here: ctx.of(),
     items: [for (final id in ids) BaseItemDto(home.items[id]!)],
@@ -70,6 +71,7 @@ void main() {
     logger: ctx.logger,
     videos: videos,
     music: music,
+    replacing: replacing,
   );
 
   Future<OfferDraft> ask(List<String> ids, {Quality videos = Quality.best, Quality music = Quality.best}) async {
@@ -394,6 +396,25 @@ void main() {
     expect(sut.file?.source.id, 'large');
     await ctx.run(sut.add);
     expect(ctx.of().wishes.single.titles.single.mediaSources.single.id, 'large');
+  });
+
+  test('what comes in the place of a copy begins with its version, and leaves the wish of that', () async {
+    addFilm('film', files: [fileOf('film'), fileOf('large', bytes: 18000000, bitrate: 8000000)]);
+    home.add({'Id': 'list', 'Type': 'Playlist'});
+    home.playlists['list'] = ['film'];
+    final offer = await ctx.run(
+      () => ctx.of().look(BaseItemDto(home.items['list']!), DownloadKind.whole, quality: _small),
+    );
+    await ctx.run(() => ctx.of().add(offer, file: offer.titles.single.files.last.source));
+    final [copy] = ctx.of().wishes.single.titles;
+
+    final sut = newDraft(['film'], replacing: [copy]);
+    await ctx.run(sut.ask);
+    expect((sut.file?.source.id, sut.size, sut.canCome), ('large', 18000000, true));
+    await ctx.run(sut.add);
+    final DownloadWish(:item, titles: [title]) = ctx.of().wishes.single;
+    expect((item.id, title.mediaSources.single.id), ('list', 'large'));
+    expect(TitleCopy.of(title.mediaSources.single), isNull);
   });
 
   test('what is here in the same quality need not come again, and in another one it does', () async {
