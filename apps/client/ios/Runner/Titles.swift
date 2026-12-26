@@ -16,7 +16,8 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   private static let interval = 0.5
   private static let noteEnding = ".note"
 
-  private let files = FileManager.default
+  /// Asked for each time: iOS wants its helpers for loading to keep nothing that is not safe between threads.
+  private var files: FileManager { .default }
   /// Where the app keeps everything. Finding it asks the keychain, so that happens once.
   private var home: URL?
   private var channel: FlutterMethodChannel?
