@@ -143,6 +143,9 @@ class FakeSession implements PlayerSession {
   bool canSetSpeed = true;
   bool canClose = true;
 
+  /// Until then it is still closing.
+  Completer<void>? holdClose;
+
   @override
   Stream<PlayerEvent> get events => sink.stream;
 
@@ -189,7 +192,10 @@ class FakeSession implements PlayerSession {
   Future<Arrival> getArrival() async => arrival;
 
   @override
-  Future<void> close() async => canClose ? log.add('close') : throw const PlayerException('Stuck');
+  Future<void> close() async {
+    await holdClose?.future;
+    canClose ? log.add('close') : throw const PlayerException('Stuck');
+  }
 }
 
 class FakePlayer implements VideoPlayer {
