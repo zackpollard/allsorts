@@ -545,6 +545,21 @@ void main() {
     expect(left(), isNull);
   });
 
+  test('says it as well while the server takes longer for a piece than the speed is taken over', () async {
+    home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 4000);
+    final fetcher = _Recorder([]);
+    ctx
+      ..fetcher = fetcher
+      ..downloads = ctx.newDownloads();
+    await ctx.open();
+    await ctx.take('film');
+    for (final received in [0, 100, 200]) {
+      await ctx.time.pass(const Duration(seconds: 30));
+      fetcher.told.add(FetchReport(name: 'srv-film.mkv', phase: FetchPhase.running, received: received, total: 4000));
+    }
+    expect(ctx.of().getTimeLeft(wishOf('film')), const Duration(minutes: 19));
+  });
+
   test('a film that one of two people has wait comes for the other', () async {
     home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 1000);
     await begin(people: ['ann', 'ben']);

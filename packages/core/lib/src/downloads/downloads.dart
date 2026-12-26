@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
@@ -548,8 +549,10 @@ class Downloads {
     }
 
     final now = _now();
+    // A server that converts slowly may take longer than that for one piece.
+    final old = pace.lastIndexWhere((mark) => now.difference(mark.at) > fetchPaceSpan);
     _pace[report.name] = pace
-      ..removeWhere((mark) => now.difference(mark.at) > fetchPaceSpan)
+      ..removeRange(0, max(0, old))
       ..add((at: now, received: report.received));
   }
 
