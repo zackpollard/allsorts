@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../constants.dart';
+import '../observable.dart';
 import 'player.dart';
 
 /// Opens the player anew for a jump, from the wanted place on. For what nobody can move around in, and for a player that
@@ -40,13 +41,12 @@ abstract class AnewSession implements PlayerSession {
   bool _isLost = false;
 
   bool _hasMoved = false;
-  bool _isLeaving = false;
 
   /// Whether the player moved around in what is open, instead of beginning there.
   bool get hasMoved => _hasMoved;
 
   /// Whether a jump waits until the player before is closed, which takes as long as it takes.
-  bool get isLeaving => _isLeaving;
+  final isLeaving = Observable(false);
 
   @override
   Stream<PlayerEvent> get events => _events.stream;
@@ -183,9 +183,9 @@ abstract class AnewSession implements PlayerSession {
     _isClockNew = _hasMoved = false;
     unawaited(_innerEvents?.cancel());
     if (old != null) {
-      _isLeaving = true;
+      isLeaving.value = true;
       onLeaving();
-      await old.close().whenComplete(() => _isLeaving = false);
+      await old.close().whenComplete(() => isLeaving.value = false);
     }
     _requireOpen();
     final (session: inner, :start) = await openAt(place);

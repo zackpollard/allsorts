@@ -1508,7 +1508,7 @@ class Playback {
         unawaited(seekTo(reach.value));
       }
     }
-    if (isSeeking.value && session is AnewSession && session.isLeaving) {
+    if (isSeeking.value && session is AnewSession && session.isLeaving.value) {
       // The jump itself has not begun yet.
       _movedAt = _now();
     }
@@ -2051,10 +2051,10 @@ class Playback {
       }
 
       final isStillWanted = position.value == wanted;
-      final beginning = _begin(session, isStale, from: isStillWanted ? from : null).then((_) => true);
+      final beginning = _begin(session, isStale, from: isStillWanted ? from : null);
       // A video that is still being made plays on from somewhere else in the end.
       final isPatient = isSecondTry && current.isGrowing;
-      final hasBegun = await (isPatient ? beginning : beginning.timeout(_seekLimit, onTimeout: () => false));
+      final hasBegun = await (isPatient ? beginning.then((_) => true) : _isInTime(beginning, session));
       if (isStale()) {
         return;
       }
@@ -2196,6 +2196,26 @@ class Playback {
     for (bool? isStill = isGapless ? null : true; isStill != _isPauseWanted && !isStale();) {
       isStill = _isPauseWanted;
       await (isStill ? session.pause() : session.play());
+    }
+  }
+
+  /// Whether [beginning] is over within the time for a jump. One that waits for a player to close has not begun yet.
+  Future<bool> _isInTime(Future<void> beginning, PlayerSession session) async {
+    final isLate = Completer<bool>();
+    Timer? limit;
+    void count(bool isLeaving) {
+      limit?.cancel();
+      limit = isLeaving ? null : Timer(_seekLimit, () => isLate.complete(false));
+    }
+
+    final isLeaving = session is AnewSession ? session.isLeaving : Observable(false);
+    count(isLeaving.value);
+    final stopListening = isLeaving.listen(count);
+    try {
+      return await Future.any([beginning.then((_) => true), isLate.future]);
+    } finally {
+      stopListening();
+      limit?.cancel();
     }
   }
 

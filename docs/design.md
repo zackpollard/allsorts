@@ -166,7 +166,9 @@ Nobody has seen yet what the TV's player counts from when its list begins in the
 **A player that is slow to close must not hold up anything but the next player.** The TV's player nearly always closes in less than a second. On 25 December 2026 it took 8 to 29 seconds five times in one evening, each time on a slow line or with the server gone. While it waits for a piece it does not let go. What is known of the rest, and what is done:
 - A second player that was made beside one that still closed made the whole TV slow for as long as it was there: pictures took 2 to 13 seconds, and keys as long. That happened with all three that were made like that, and with none of the others. Why is not known. The TV has decoders for one or two. So the plugin waits for the end of the last one, up to 40 seconds, instead of 3 as before.
 - A player used to be made on the thread that draws, with a dozen calls to the TV. That is done on its own thread now as well. Should a TV refuse that, it is made the old way, and the log says so.
-- What the player still reads from the app is ended before it is closed (`PlaylistRelay.hangUp`).
+- What the player still reads from the app is ended before it is closed (`PlaylistRelay.hangUp`), also when it never got ready.
+- A jump has its time from when the player before is closed, also the first one of a film. That one closes a player when someone jumped before it was ready.
+- One that never answers again is given up after those 40 seconds, whatever it was asked before.
 - The server ends its conversion only once the player is closed, or after three seconds, and then once more at the real end. A player that finds the piece it waits for gone asks for the next one, and the server converted on from there for a minute, for nobody.
 - `Playback.stop` waits three seconds at the most. Whoever leaves a film is on the page behind it at once in any case.
 
