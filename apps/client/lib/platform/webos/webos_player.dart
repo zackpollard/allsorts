@@ -162,6 +162,7 @@ class WebosPlayerSession implements PlayerSession {
   Duration? _start;
   bool _isPlaying = false;
   bool _hasPlayed = false;
+  bool _isOver = false;
   double _speed = 1;
   double _toldSpeed = 1;
   double _volume = 1;
@@ -230,6 +231,10 @@ class WebosPlayerSession implements PlayerSession {
   Future<void> play() async {
     _isPlaying = _hasPlayed = true;
     await _ask(FilmCall.play);
+    if (_isOver) {
+      return _end();
+    }
+
     unawaited(markMoving(getPosition));
     unawaited(_followSpeed());
   }
@@ -268,6 +273,7 @@ class WebosPlayerSession implements PlayerSession {
   Future<void> _jumpTo(Duration position) async {
     final jump = _jump = Completer();
     jump.future.ignore();
+    _isOver = false;
     _ending?.cancel();
     _ending = null;
     try {
@@ -405,13 +411,11 @@ class WebosPlayerSession implements PlayerSession {
 
     switch (readFilmEvent(json)) {
       case FilmLoaded(:final name):
-        if (!_loaded.isCompleted) {
-          _loaded.complete(name);
-        }
+        _onLoaded(name);
       case FilmJumped():
         _finish(_jump);
       case FilmEnded():
-        _end();
+        _onOver();
       case FilmTime(:final position):
         _position = position;
       case final FilmContents contents:
@@ -430,6 +434,21 @@ class WebosPlayerSession implements PlayerSession {
       case final FilmProblem problem:
         _onProblem(problem);
       case null:
+    }
+  }
+
+  void _onLoaded(String? name) {
+    if (!_loaded.isCompleted) {
+      _loaded.complete(name);
+    }
+  }
+
+  /// What is told to begin past its end may be over at once. Nobody hears of an end before it is told to play.
+  void _onOver() {
+    _isOver = true;
+    _onLoaded(null);
+    if (_hasPlayed) {
+      _end();
     }
   }
 

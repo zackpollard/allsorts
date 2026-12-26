@@ -576,6 +576,7 @@ void main() {
     testWidgets('once that it is over, when the last of it was seen', (tester) async {
       final session = await open();
       final events = listen(session);
+      await session.play();
       films.answers[FilmCall.position] = () => 599300;
       await session.getPosition();
       films
@@ -594,9 +595,24 @@ void main() {
       expect(events, hasLength(2));
     });
 
+    test('that it is over once it is to play, when it was to begin past its end', () async {
+      films.events[FilmCall.load] = [
+        {'endOfStream': <String, Object?>{}},
+      ];
+      final session = await open(start: const Duration(hours: 9));
+      final events = listen(session);
+      await settle();
+      expect(events, isEmpty);
+
+      await session.play();
+      await settle();
+      expect(events, [isA<PlayerEnded>()]);
+    });
+
     testWidgets('nothing of the end when somebody jumped back before it', (tester) async {
       final session = await open();
       final events = listen(session);
+      await session.play();
       films.answers[FilmCall.position] = () => 599300;
       await session.getPosition();
       films.say({'endOfStream': <String, Object?>{}});
