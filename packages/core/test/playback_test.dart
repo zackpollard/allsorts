@@ -42,10 +42,10 @@ class FakeSession implements PlayerSession {
   /// Says yes to every jump and stays where it is.
   bool isIgnoringSeeks = false;
 
-  /// Where jumps really ended.
   /// Where the next jump ends, whatever it is told.
   Duration? landing;
 
+  /// Where jumps really ended.
   final landings = <Duration>[];
 
   /// While the player is on its way.
@@ -2253,6 +2253,106 @@ void main() {
       expect(ctx.bodies('/Sessions/Playing/Stopped').single, containsPair('PositionTicks', _minute.inTicks));
       expect(ctx.server.to('/Videos/ActiveEncodings'), hasLength(1));
       expect(ctx.stops, 1);
+    });
+
+    group('while the player is slow to close', () {
+      late HeldTimers timers;
+      late TestContext ctx;
+      late Completer<void> hold;
+      const conversion = 'DELETE /Videos/ActiveEncodings';
+      const report = 'POST /Sessions/Playing/Stopped';
+      setUp(() => timers = HeldTimers());
+
+      Future<void> begin({bool isDirect = false, PlaylistRelay? relay}) async {
+        ctx = TestContext(isDirect: isDirect, relay: relay);
+        await ctx.sut.start(ctx.item);
+        await timers.elapse(Duration.zero);
+        hold = ctx.player.current.holdClose = Completer();
+        ctx.server.requests.clear();
+      }
+
+      test(
+        'keeps nobody waiting for longer than a few seconds, but opens no other player beside it',
+        () => timers.run(() async {
+          await begin();
+          var isStopped = false;
+
+          unawaited(ctx.sut.stop().whenComplete(() => isStopped = true));
+          await timers.elapse(closingLimit - const Duration(milliseconds: 1));
+          expect(isStopped, isFalse);
+          await timers.elapse(const Duration(milliseconds: 1));
+
+          expect(isStopped, isTrue);
+          unawaited(ctx.sut.start(ctx.item));
+          await timers.elapse(const Duration(minutes: 1));
+          expect(ctx.player.sessions, hasLength(1));
+          hold.complete();
+          await timers.elapse(Duration.zero);
+          expect(ctx.player.sessions, hasLength(2));
+          expect(ctx.phase, PlaybackPhase.playing);
+        }),
+      );
+
+      test(
+        'has the place noted at once, and the conversion ended only when nothing reads it any more',
+        () => timers.run(() async {
+          await begin();
+
+          unawaited(ctx.sut.stop());
+          await timers.elapse(const Duration(seconds: 1));
+          expect(ctx.server.changes, [report]);
+          hold.complete();
+          await timers.elapse(const Duration(minutes: 1));
+
+          expect(ctx.server.changes, [report, conversion]);
+        }),
+      );
+
+      test(
+        'ends the conversion once more, because a player that closes late may have asked for more of it',
+        () => timers.run(() async {
+          await begin();
+
+          unawaited(ctx.sut.stop());
+          await timers.elapse(closingLimit);
+          expect(ctx.server.changes, [report, conversion]);
+          hold.complete();
+          await timers.elapse(Duration.zero);
+
+          expect(ctx.server.changes, [report, conversion, conversion]);
+        }),
+      );
+
+      test(
+        'has nothing to end of a file as it is',
+        () => timers.run(() async {
+          await begin(isDirect: true);
+
+          unawaited(ctx.sut.stop());
+          await timers.elapse(closingLimit);
+          hold.complete();
+          await timers.elapse(Duration.zero);
+
+          expect(ctx.server.changes, [report]);
+        }),
+      );
+
+      test(
+        'first ends what it still reads from this device',
+        () => timers.run(() async {
+          final log = <String>[];
+          final relay = FakeRelay();
+          await begin(relay: relay);
+          relay.onHangUp = () => log.add(ctx.player.current.log.last);
+
+          unawaited(ctx.sut.stop());
+          await timers.elapse(Duration.zero);
+
+          expect(log, ['play']);
+          expect(ctx.player.current.log.last, 'close');
+          hold.complete();
+        }),
+      );
     });
 
     test('ends the conversion of a video that never started, leaving the watch history alone', () async {

@@ -35,8 +35,10 @@ class FakeRelay implements PlaylistRelay {
   Completer<void>? holdPieces;
   Future<String> Function()? offered;
 
+  void Function()? onHangUp;
+
   @override
-  void hangUp() {}
+  void hangUp() => onHangUp?.call();
 
   @override
   Future<String> read(Uri uri, {Duration limit = playlistLimit}) async {

@@ -152,6 +152,9 @@ const droughtStep = Duration(seconds: 1);
 /// How long nothing may come in while such a picture waits for more. A video can come in pieces with nothing in between.
 const arrivalGapLimit = Duration(seconds: 10);
 
+/// How long anyone waits for a player that closes. Only the next player waits until it is closed, however long that is.
+const closingLimit = Duration(seconds: 3);
+
 /// How long a seek may take before the video is opened again at its target. Now and
 /// then the TV's player never finishes one.
 const seekLimit = Duration(seconds: 10);
