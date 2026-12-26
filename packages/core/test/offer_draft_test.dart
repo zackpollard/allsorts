@@ -329,6 +329,13 @@ void main() {
       expect((asTheyAre.delivery, asTheyAre.size), (Delivery.original, 27000000));
     });
 
+    test('hears it only where not too many would have to be asked about', () async {
+      final ids = [for (var i = 0; i <= mostForetold; i++) 'film$i'];
+      ids.forEach(addFilm);
+      expect((await ask([...ids.skip(1), 'song'])).canForetell, isTrue);
+      expect((await ask(ids)).canForetell, isFalse);
+    });
+
     test('hears nothing of songs', () async {
       final sut = await ask(['album']);
       expect(await ctx.run(() => sut.foretell(_hevc)), isNull);

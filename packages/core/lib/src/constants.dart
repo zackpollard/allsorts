@@ -1035,6 +1035,10 @@ const forecastLimit = Duration(seconds: 6);
 /// How many questions about copies are open at the same time.
 const copiesAskedAtOnce = 4;
 
+/// Of more videos than that nobody hears what comes of a quality before they choose it. Each is two questions, and with
+/// every change to a quality of their own they would all be asked again.
+const mostForetold = 50;
+
 /// How wide the pictures are that come along with a title: behind its page, on it, on the card of a chapter, and at most
 /// while seeking.
 const keptBackdropWidth = 1280;

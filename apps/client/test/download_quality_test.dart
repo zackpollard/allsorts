@@ -310,6 +310,21 @@ void main() {
       await home.finish();
     });
 
+    testWidgets('says what holds for all where there are too many to ask about', (tester) async {
+      final films = [for (var i = 0; i <= mostForetold; i++) newFilm(id: 'many$i')];
+      final home = DownloadsHome.converting(tester, films: films);
+      await home.start();
+      unawaited(takeAlong(around(home), [...films.map(BaseItemDto.new)], isAsked: true));
+      await home.ctx.settle(const Duration(seconds: 2));
+      final asked = questions(home);
+      await tap(home, find.text('Custom…'));
+      await home.ctx.settle();
+      expect(find.text("Your server converts every video that isn't like this already."), findsOneWidget);
+      // Only for the codecs that may be switched off.
+      expect(questions(home) - asked, 2);
+      await home.finish();
+    });
+
     testWidgets('has the codec that is switched off, and says so', (tester) async {
       final home = await start(tester, policy: {'IsAdministrator': true});
       home.switchedOff.add('hevc');

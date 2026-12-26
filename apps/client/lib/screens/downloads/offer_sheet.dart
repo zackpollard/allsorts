@@ -157,8 +157,8 @@ class _OfferSheetState extends State<OfferSheet> {
       start: known ?? beginCustom(current: current, fileBitrate: _draft.bitrateOf(part)),
       codecs: _draft.codecs,
       findSwitchedOff: _draft.findSwitchedOff,
-      foretell: _foretell,
-      isReady: known != null,
+      foretell: _draft.canForetell ? _foretell : null,
+      isReady: current.custom == null && last.value != null,
     );
     if (chosen != null) {
       last.value = chosen;

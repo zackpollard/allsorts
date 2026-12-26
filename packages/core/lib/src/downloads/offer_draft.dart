@@ -165,6 +165,9 @@ class OfferDraft {
     }
   }
 
+  /// Whether there are few enough videos to [foretell] what comes of them.
+  bool get canForetell => _of(OfferPart.videos).fold(0, (sum, it) => sum + it.$2.titles.length) <= mostForetold;
+
   /// What would come of the videos in a [quality] that somebody only thinks about. Null where there are none. Throws as
   /// [PersonDownloads.lookAgain] does.
   Future<OfferForecast?> foretell(Quality quality) async => _foresee(await _find(videos: quality));
