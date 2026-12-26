@@ -364,7 +364,8 @@ class Titles private constructor(private val app: Context) {
 
     fun onService(service: TitlesService) {
         this.service = service
-        begin()
+        // All of it may have come before Android had the service there.
+        if (isOver) release(isMissing = false) else begin()
     }
 
     fun onServiceEnd() {
@@ -413,7 +414,9 @@ class Titles private constructor(private val app: Context) {
         val open = Intent(app, MainActivity::class.java).setAction(OPEN)
         val page = PendingIntent.getActivity(app, 0, open, PendingIntent.FLAG_IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) {
-            notices.createNotificationChannel(NotificationChannel(CHANNEL, kind, NotificationManager.IMPORTANCE_LOW))
+            // Android takes none without a name.
+            val name = kind.ifEmpty { app.applicationInfo.loadLabel(app.packageManager) }
+            notices.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_LOW))
             Notification.Builder(app, CHANNEL)
         } else {
             Notification.Builder(app).setPriority(Notification.PRIORITY_LOW)

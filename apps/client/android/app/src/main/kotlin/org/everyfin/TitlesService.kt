@@ -16,7 +16,10 @@ class TitlesService : Service() {
         locks = Locks(this, "everyfin:titles")
     }
 
-    /** Android begins it again when it had to end the program. */
+    /**
+     * When Android has to end the program, the job brings it back, see [Titles]. Beginning this one again would be of no use: nobody
+     * knows yet what there is to show, and from Android 12 on it may not come to the front without a page.
+     */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val titles = Titles.of(this)
         val notice = titles.drawNow()
@@ -27,7 +30,7 @@ class TitlesService : Service() {
         }
         locks.hold(processor = true, wifi = true)
         titles.onService(this)
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     fun end() {
