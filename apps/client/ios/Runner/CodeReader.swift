@@ -61,6 +61,10 @@ final class CodeReader {
     UIDevice.current.beginGeneratingDeviceOrientationNotifications()
     sight.open { [weak self] size in
       guard let self, let size else {
+        // Else iOS has it go on as soon as it may, and it would look for codes behind the words that it does not start.
+        if let self, self.sight === sight {
+          close()
+        }
         return result(FlutterError(code: "camera", message: "The camera does not start", details: nil))
       }
 
@@ -123,7 +127,10 @@ private final class CameraSight: NSObject, FlutterTexture, AVCaptureVideoDataOut
     for name in [Notification.Name.AVCaptureSessionWasInterrupted, .AVCaptureSessionRuntimeError] {
       observers.append(
         NotificationCenter.default.addObserver(forName: name, object: session, queue: .main) { [weak self] _ in
-          self?.onOpen == nil ? self?.onEnd() : self?.tellOpen(nil)
+          // One may still be on its way when this has been closed, and the next one is open.
+          guard let self, !observers.isEmpty else { return }
+
+          onOpen == nil ? onEnd() : tellOpen(nil)
         })
     }
   }
@@ -141,8 +148,10 @@ private final class CameraSight: NSObject, FlutterTexture, AVCaptureVideoDataOut
   }
 
   private func tellOpen(_ size: CGSize?) {
-    onOpen?(size)
+    let tell = onOpen
+    // Whoever hears that there will be none closes this.
     onOpen = nil
+    tell?(size)
   }
 
   private func prepare() -> Bool {
