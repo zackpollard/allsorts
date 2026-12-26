@@ -13,11 +13,16 @@ weston --backend=headless --renderer=pixman --width=1920 --height=1080 --shell=k
   --debug --idle-time=0 >/out/tv.log 2>&1 &
 until [ -S "$XDG_RUNTIME_DIR/tv" ]; do sleep 0.1; done
 
-# Films play by the clock and are not seen, but the app fetches and opens them as on a TV.
+# The app fetches and opens films as on a TV, and nobody sees them.
+source=ndl_media.cc
+if [[ ${REAL_FILMS:-} == yes ]]; then
+  source=ndl_mpv.cc
+  export MPV_LIBRARY=/usr/lib/arm-linux-gnueabi/libmpv.so.2
+fi
 export STAND_IN=/run/film
 touch "$STAND_IN"
 mkdir -p /out/lib
-arm-linux-gnueabi-g++ -std=c++17 -O1 -fPIC -shared -Wl,-soname,libNDL_media.so.1 -I/stand_ins /stand_ins/ndl_media.cc \
+arm-linux-gnueabi-g++ -std=c++17 -O1 -fPIC -shared -Wl,-soname,libNDL_media.so.1 -I/stand_ins "/stand_ins/$source" \
   -o /out/lib/libNDL_media.so.1
 
 cd /app/usr/palm/applications/*

@@ -1308,13 +1308,13 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 **Check:** set the TV to another language and time zone, and start the app: both are right. Play a film in Dolby Vision, on a TV that has it and on one that only has HDR10: each shows its own sign for it. Pause a film, and wait for the screensaver. Scroll through a library of thousands for minutes: the app stays open.
 
-### LGT-3: what plays
+### LGT-5: what plays
 
 - Films, channels, recordings and music play as on the other TVs: from where someone stopped, with jumps, other sound, subtitles and another speed. A recording that is still being made plays from its beginning, and can be jumped through up to now.
 - The picture is shown whole, in its own shape. The app never freezes, whatever the TV or the server does with a video: going back works at once.
 - When the app is closed or left in the middle of a film, neither picture nor sound stays behind.
 
-**Check:** play a film from its middle, jump ten times, change the sound, and pick 1.5 as the speed. Change the channel five times in a row, and as fast as the remote goes. Play a running recording from the beginning and jump up to now. Open and close a film twenty times, with someone at the TV who can pull its plug. Close the app in the middle of a film, and press Home in the middle of another one: the TV shows its own pages, without sound.
+**Check:** `tool/test_webos_player.sh` makes an app that passes on a TV. Play a film from its middle, jump ten times, change the sound, and pick 1.5 as the speed. Change the channel five times in a row, and as fast as the remote goes. Play a running recording from the beginning and jump up to now. Open and close a film twenty times, with someone at the TV who can pull its plug. Close the app in the middle of a film, and press Home in the middle of another one: the TV shows its own pages, without sound.
 
 ## On a computer
 

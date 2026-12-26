@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
+import 'stand_ins/webos_stand_in.dart';
 
 /// The way to an LG TV's library for films as it is in the app, with a library behind it that stands in for the TV's. How a
 /// real one behaves has to be seen on a TV.
@@ -48,21 +49,8 @@ void main() {
 
   setUpAll(() async {
     folder = Directory.systemTemp.createTempSync('films');
-    Future<void> compile(String source, String library) async {
-      final result = await Process.run('c++', [
-        ...['-std=c++17', '-O1', '-fPIC', '-shared', '-pthread', '-Itest/stand_ins', source],
-        ...['-Wl,-soname,$library', '-o', '${folder.path}/$library'],
-      ]);
-      expect(result.exitCode, 0, reason: '${result.stderr}');
-    }
-
-    await (
-      compile('test/stand_ins/ndl_media.cc', 'libNDL_media.so.1'),
-      compile('webos/runner/films.cc', 'libfilms.so'),
-    ).wait;
-    // The other one finds it by its name, because it is there already.
-    final tv = DynamicLibrary.open('${folder.path}/libNDL_media.so.1');
-    native = DynamicLibrary.open('${folder.path}/libfilms.so');
+    final (:tv, :app) = await openFilms(folder, standIn: 'ndl_media.cc');
+    native = app;
     final tell = tv.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('stand_in_rule');
     final say = tv.lookupFunction<Pointer<Uint8> Function(), Pointer<Uint8> Function()>('stand_in_said');
     rule = (rules) => withText(rules, tell);
@@ -95,10 +83,7 @@ void main() {
       }
       await request.response.close();
     });
-    messenger.setMockMethodCallHandler(
-      const MethodChannel('webos/exported_windows'),
-      (call) async => call.method == 'create' ? 'window' : null,
-    );
+    giveWindows(messenger);
     final logger = MemoryLogger();
     sut = WebosPlayer(
       films: FilmLibrary(NativeFilms(native), logger: logger),

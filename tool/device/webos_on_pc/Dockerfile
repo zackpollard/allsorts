@@ -16,5 +16,8 @@ luna-service2 5bc38aa348b35f5799f1bf9ed7c6cb513bc5f702 01e8f17ab5c1dba45c45f7419
 pmloglib 543c9caf6bd4f4e72e25140bb5821e7829c92eb5 7ee7498a97f102d6a13c50e2ce4fb3197e2edb014fb3451d1249b506a31fa6cc
 webos-wayland-extensions 4b243378b451bd139466c242ae1e58753fea0fbf f348d91e20d730d888ad1338cc1bf9a963516fa539c9c9a7451bf8af4fbc70ab
 END
+# For films that are really played, see webos_on_pc.sh.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libmpv2:armel \
+    && rm -rf /var/lib/apt/lists/*
 COPY . /code
 RUN bash /code/build.sh

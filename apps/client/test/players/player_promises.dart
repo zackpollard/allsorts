@@ -9,7 +9,17 @@ import 'video_server.dart';
 
 /// What the app counts on from every [VideoPlayer], tried on a real one. The [videos] are those of
 /// `tool/make_test_videos.sh`, in files of the [kind] that it was told to make.
-void describePlayer(Future<VideoPlayer> Function() create, {required Directory videos, String kind = 'mkv'}) {
+///
+/// Some players leave something to the device: whether it says what the screen shows of an ordinary film ([knowsSdr]) and
+/// of one in HDR ([knowsHdr]), and whether it counts what comes from the device itself ([countsOwn]).
+void describePlayer(
+  Future<VideoPlayer> Function() create, {
+  required Directory videos,
+  String kind = 'mkv',
+  bool knowsSdr = true,
+  bool knowsHdr = true,
+  bool countsOwn = true,
+}) {
   /// How far apart two pictures are, and what is lost by asking.
   const near = Duration(milliseconds: 60);
 
@@ -248,25 +258,28 @@ void describePlayer(Future<VideoPlayer> Function() create, {required Directory v
 
       await waitUntil(() async {
         final arrival = await session.getArrival();
-        return (arrival.received ?? 0) > 0 && (arrival.buffered ?? Duration.zero) > const Duration(seconds: 2);
+        return (!countsOwn || (arrival.received ?? 0) > 0) &&
+            (arrival.buffered ?? Duration.zero) > const Duration(seconds: 2);
       });
     });
 
-    test('counts nothing while nothing comes in', () async {
-      final session = await open('${VideoServer.stalled}.$kind');
-      await session.play();
-      Future<int> count() async => (await session.getArrival()).received ?? 0;
-      await waitUntil(() async => await count() > 0);
+    if (countsOwn) {
+      test('counts nothing while nothing comes in', () async {
+        final session = await open('${VideoServer.stalled}.$kind');
+        await session.play();
+        Future<int> count() async => (await session.getArrival()).received ?? 0;
+        await waitUntil(() async => await count() > 0);
 
-      // Some of it is still on its way, and players look at this about once a second.
-      await Future<void>.delayed(const Duration(seconds: 5));
-      final before = await count();
-      await Future<void>.delayed(const Duration(seconds: 2));
+        // Some of it is still on its way, and players look at this about once a second.
+        await Future<void>.delayed(const Duration(seconds: 5));
+        final before = await count();
+        await Future<void>.delayed(const Duration(seconds: 2));
 
-      expect(await count() - before, 0);
-    });
+        expect(await count() - before, 0);
+      });
+    }
 
-    for (final (file, isHdr) in [('film.$kind', false), ('hdr.$kind', true)]) {
+    for (final (file, isHdr) in [if (knowsSdr) ('film.$kind', false), if (knowsHdr) ('hdr.$kind', true)]) {
       test('says what the screen shows of ${isHdr ? 'a film in HDR' : 'an ordinary film'}', () async {
         final session = await open(file);
         await session.play();

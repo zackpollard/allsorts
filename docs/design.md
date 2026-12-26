@@ -435,6 +435,13 @@ The app is built, works against a server and plays films, but nobody has seen it
 | A TV takes an app from LG's store or from a computer, and never from another app. The store brings new versions by itself | The settings say that a new version is out, and nothing more (`VersionTold`) |
 | The data of the app lies in a folder inside the one it is installed in ([the kit](https://github.com/lg-flutter-webos/flutter-webos)) | Whether sign-ins outlast a new version is the first thing to find out on a TV. If they do not, an absolute path for `FLUTTER_APPDATA_HOME` in `webos/meta/flutter-conf.json` moves them. A development build says which places can hold them |
 
+The player is tried in four ways. All but the last take a stand-in for the TV's library, and prove what the app does and not what a TV does:
+
+- `test/webos_films_test.dart` has `films.cc` and the rest of the player against a library that answers late, twice, with a no, or never.
+- `tool/test_players.sh` has it keep the promises of a player with mpv behind the names of LG's library.
+- `tool/test_webos_player.sh` packs the same promises and their videos into an app of its own. On the pretended TV (`REAL_FILMS=yes`) that keeps all but the one about HDR, which only a TV can say.
+- The same app on a TV. Its log has all that the TV was asked and said.
+
 What of LG's ends up in the package: the engine and its two libraries from LG's `artifacts`, which names the open parts in them (BSD, Apache, MIT) but gives no licence for the whole, and the program around the app, which is BSD like the kit, with nlohmann's JSON (MIT). What the engine has from Sony's [flutter-embedded-linux](https://github.com/sony/flutter-embedded-linux) is under the terms of the kit, which names Sony too. The other open parts in it are those of every Flutter engine, and are in the list that Flutter makes for the app. Before a package goes to anybody else, LG has to say that the engine may be handed on.
 
 ### Linux specifics

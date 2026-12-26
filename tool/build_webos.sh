@@ -2,11 +2,12 @@
 # Builds the app for LG TVs with webOS 26 or later, in a container. Extra arguments go to the build. It lands in
 # apps/client/build/webos. tool/setup.sh webos brings what this needs.
 # DEV_BRIDGE=http://<pc>:8787 builds the development version: a separate app beside the real one, with settings of its own,
-# that reports to tool/device/bridge.py and writes into a log on the TV. APP_SUFFIX=rig names another one. WINDOW_LOG=yes has
-# that log hold all that the app and the window system of the TV say to each other.
+# that reports to tool/device/bridge.py and writes into a log on the TV. APP_SUFFIX=rig names another one, also without that.
+# WINDOW_LOG=yes has that log hold all that the app and the window system of the TV say to each other.
 # WITHOUT_PERMISSIONS=yes leaves out the list of what the app may ask the TV. With one, a TV with webOS 26 holds the app to it, and
 # without it that TV says what it would answer to anybody.
 # WINDOW_SIZE=3840x2160 asks for a window of that size instead of 1920x1080, to see on a TV what that brings and costs.
+# WITH_FILES=<folder> puts the files in it beside the program.
 # WEBOS_NDK_VERSION=12.0.0 builds for webOS 27 and later, and what LG's store takes.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -19,14 +20,19 @@ copy=$root/.toolchain/webos
 copy_code "$copy"
 # This Flutter brings older packages along than the others do.
 cp "$root/apps/client/webos/pubspec.lock" "$copy/apps/client/"
-if [[ -n ${DEV_BRIDGE:-} ]]; then
-  suffix=${APP_SUFFIX:-dev}
+if [[ -n ${WITH_FILES:-} ]]; then
+  find "$WITH_FILES" -maxdepth 1 -type f -exec cp {} "$copy/apps/client/webos/meta/" \;
+fi
+suffix=${APP_SUFFIX:-${DEV_BRIDGE:+dev}}
+if [[ -n $suffix ]]; then
   sed -i -E "s/(\"id\": \"[^\"]+)/\1.$suffix/; s/(\"title\": \"[^\"]+)/\1 ($suffix)/" "$copy/apps/client/webos/meta/appinfo.json"
   if [[ ${WINDOW_LOG:-} == yes ]]; then
     # The program puts all of this into its environment, and there the library for Wayland looks for it.
     sed -i '1a \  "WAYLAND_DEBUG": "1",' "$copy/apps/client/webos/meta/flutter-conf.json"
   fi
-  set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
+  if [[ -n ${DEV_BRIDGE:-} ]]; then
+    set -- "--dart-define=DEV_BRIDGE=$DEV_BRIDGE" "$@"
+  fi
 elif [[ ${WITHOUT_PERMISSIONS:-} == yes ]]; then
   echo "WITHOUT_PERMISSIONS is only for development builds."
   exit 1
