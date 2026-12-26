@@ -4,7 +4,7 @@
 
 | Folder | What it looks after | Its key |
 | --- | --- | --- |
-| `domain` | The records of everyfin.org, and the files of `site/public` there | The one that `access` makes: the records of this domain, the files of this Worker, nothing else |
+| `domain` | The records of everyfin.org, and the files of `site/public` there, with their headers | The one that `access` makes: the records of this domain, the files of this Worker, nothing else |
 | `access` | That key, the Worker that hands out the files, and its tie to the domain | One of the account that may make others. Only needed when something in this folder changes |
 
 ```sh

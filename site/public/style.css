@@ -1,0 +1,290 @@
+/* The page is one room. At night (dark) the app is its only light; by day (light) the sun is in it.
+   --tv is the width of the picture on the TV. The room was made around it, so everything in it is measured in --tv. */
+
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format("woff2"); font-weight: 400 700; font-display: swap }
+@font-face { font-family: Atkinson; src: url(fonts/atkinson.woff2) format("woff2"); font-weight: 400 600; font-display: swap }
+
+:root {
+  color-scheme: dark;
+  --day: none; --night: block;
+  --ground: #0b090a;
+  --ink: #f6efe8;
+  --soft: #c9bfb7;
+  --line: #ffffff24;
+  --lit: #ffffff0d;
+  --button: #fff; --on-button: #14100e;
+  --ring: #fff;
+  --dusk: linear-gradient(#0000 8%, #000 34%, #000 66%, #0000 84%);
+  --panel: color-mix(in srgb, var(--ground) 90%, #0000); --inset: 0rem;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-light=off]) {
+    color-scheme: light;
+    --day: block; --night: none;
+    --ground: #efe5d6;
+    --ink: #1c140f;
+    --soft: #382c24;
+    --line: #21181238;
+    --lit: #ffffff7a;
+    --button: #211812; --on-button: #fff8ee;
+    --ring: #211812; --dusk: none; --panel: none; --inset: .8rem;
+  }
+}
+:root[data-light=on] {
+  color-scheme: light;
+  --day: block; --night: none;
+  --ground: #efe5d6;
+  --ink: #1c140f;
+  --soft: #382c24;
+  --line: #21181238;
+  --lit: #ffffff7a;
+  --button: #211812; --on-button: #fff8ee;
+  --ring: #211812; --dusk: none; --panel: none; --inset: .8rem;
+}
+
+* { box-sizing: border-box; margin: 0 }
+html { font-size: clamp(106.25%, 78% + .36vw, 150%); background: var(--ground); -webkit-text-size-adjust: 100%; scroll-padding-top: 1.5rem }
+body { font: 400 1rem/1.5 Atkinson, system-ui, sans-serif; color: var(--ink); overflow-x: clip; --side: max(1.25rem, 5vw) }
+h1, h2, h3, .brand, .button, .numbers, .names, .typed, dt, .screens b { font-family: Figtree, system-ui, sans-serif }
+h1, h2, h3 { font-weight: 600; letter-spacing: -.025em; line-height: 1.06; text-wrap: balance }
+h2 { font-size: clamp(2rem, 1.2rem + 2.6vw, 4.4rem) }
+h3 { font-size: 1.5rem; letter-spacing: -.015em }
+p, dd { text-wrap: pretty }
+img { display: block; max-width: 100%; height: auto }
+ul, ol { list-style: none; padding: 0 }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: .22em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent) }
+a:hover { text-decoration-color: currentColor }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 5px; border-radius: 4px }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.skip { position: absolute; left: var(--side); top: -5rem; z-index: 9; padding: .6rem 1rem; background: var(--button); color: var(--on-button) }
+.skip:focus { top: .5rem }
+.night { display: var(--night) } .sun { display: var(--day) }
+
+/* Above the TV */
+.top { position: absolute; z-index: 3; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 1.1rem var(--side) }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.3rem; letter-spacing: -.02em; text-decoration: none }
+.brand img { width: 2.1rem; height: 2.1rem }
+.top nav { display: flex; align-items: center; gap: clamp(1rem, 2vw, 2rem) }
+.top nav a { text-decoration: none; padding: .5rem 0 }
+.top nav a:hover { text-decoration: underline }
+.switch { appearance: none; border: 0; background: none; padding: .4rem; margin: -.4rem; cursor: pointer; color: inherit }
+.rocker { display: block; width: 1.75rem; height: 2.35rem; border-radius: .3rem; padding: .28rem; background: linear-gradient(#3d3735, #282322); box-shadow: 0 0 0 1px #0008, 0 1px 0 1px #ffffff14 }
+.rocker::before { content: ""; display: block; height: 100%; border-radius: .16rem; background: linear-gradient(#171312 0 46%, #57504c 54%); box-shadow: inset 0 -.1rem .1rem #0006 }
+.switch[aria-checked=true] .rocker { background: linear-gradient(#fffaf2, #e9ddcb); box-shadow: 0 0 0 1px #6b56411f, 0 .15rem .3rem #5a43302e }
+.switch[aria-checked=true] .rocker::before { background: linear-gradient(#fffdf8 0 46%, #cdbda8 54%); box-shadow: inset 0 .06rem .1rem #fff, 0 0 0 1px #6b564133 }
+
+/* Living room */
+.living {
+  /* Below 56 % of the width, the picture of the room would end inside the window */
+  --tv: max(34rem, 56vw, min(61vw, calc((100svh - 19rem) * 16 / 9), 110rem));
+  position: relative; isolation: isolate; overflow: clip;
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--tv); column-gap: clamp(2rem, 3.4vw, 5rem);
+  padding: clamp(5.4rem, 11svh, 9rem) var(--side) 0;
+  height: calc(clamp(5.4rem, 11svh, 9rem) + var(--tv) * 1.4);
+}
+/* Rooms end softly, by day as at night */
+.living::after, .off .scene::after { content: ""; position: absolute; inset: auto 0 0; z-index: -1; height: calc(var(--tv) * .3); pointer-events: none; background: linear-gradient(#0000, var(--ground) 92%) }
+.words { position: relative; z-index: 1 }
+h1 { font-size: clamp(2.2rem, .3rem + 3.05vw, 5.6rem) }
+.lede { margin-top: 1.4rem; font-size: 1.1rem; max-width: 34em }
+.runs { margin-top: .7rem; max-width: 37em }
+.runs a { text-decoration-color: color-mix(in srgb, currentColor 30%, transparent) }
+.runs a:hover { text-decoration-color: currentColor }
+.act { margin-top: 1.6rem; display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.4rem }
+.small { margin-top: 1.3rem; font-size: .9rem; color: var(--soft); max-width: 30em }
+.button { display: inline-block; padding: .72rem 1.25rem; border-radius: .6rem; background: var(--button); color: var(--on-button); font-weight: 600; text-decoration: none; transition: scale .2s; border: 2px solid var(--button) }
+.button:hover { scale: 1.03 }
+.also { padding: .3rem 0 }
+
+.set { position: relative; width: var(--tv) }
+.wall { position: absolute; z-index: -1; pointer-events: none }
+.wall img { position: absolute; max-width: none; width: 100%; height: 100% }
+.lamps { position: absolute; inset: 0; isolation: isolate; display: var(--night) }
+.lamp { opacity: 0; visibility: hidden; mix-blend-mode: plus-lighter; transition: opacity .9s ease-out, visibility 0s .9s }
+.wall > .lamp { display: var(--night) }
+.lamp.is-on { opacity: 1; visibility: visible; transition-delay: 0s }
+.lamp, .sunlit { position: absolute; inset: 0 }
+.sunlit { display: var(--day) }
+.set > .wall { left: calc(var(--tv) * -.83333); top: calc(var(--tv) * -.65207); width: calc(var(--tv) * 2.66667); height: calc(var(--tv) * 2.22222) }
+.set > .wall .lamps { mask: linear-gradient(90deg, #0000, #000c 20%, #000c 27%, #000 32%, #000 88%, #0000), linear-gradient(#0000, #000 16%, #000 82%, #0000 96%); mask-composite: intersect }
+
+.glass { position: relative }
+.glass::before { content: ""; position: absolute; inset: 0 0 auto; aspect-ratio: 16 / 9; background: #0a0d13; box-shadow: 0 0 0 max(3px, calc(var(--tv) * .006)) #050506 }
+.glass::after { content: ""; display: var(--day); position: absolute; inset: 0 0 auto; aspect-ratio: 16 / 9; pointer-events: none; background: linear-gradient(112deg, #ffe9c81f, #ffe9c80a 38%, #0000 38.3%) }
+.screens { position: relative; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain }
+.screens::-webkit-scrollbar { display: none }
+.screens > li { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-width: 0 }
+.screens img { width: 100%; background: #0a0d13 }
+.screens:focus-visible { outline: 0 }
+.glass:has(.screens:focus-visible)::before { box-shadow: 0 0 0 max(3px, calc(var(--tv) * .006)) #050506, 0 0 0 calc(max(3px, var(--tv) * .006) + 3px) var(--ring) }
+.set .screens p { padding: clamp(1.3rem, 4svh, 2.1rem) 0 0; font-size: 1.1rem }
+.screens b { font-weight: 600; font-size: 1.35rem; letter-spacing: -.015em; margin-right: .5em }
+.was { position: absolute; inset: 0 auto auto 0; width: 100%; pointer-events: none; animation: gone .32s ease-out forwards }
+@keyframes gone { to { opacity: 0 } }
+.typed { position: absolute; z-index: 1; top: 5%; right: 3.4%; padding: .1em .45em; border-radius: .25em; background: #0a0d13e6; color: #fff; font-weight: 600; font-size: calc(var(--tv) * .055); line-height: 1.4; opacity: 0; transition: opacity .3s }
+.typed.is-on { opacity: 1; transition: none }
+
+.numbers { margin-top: clamp(.6rem, 2svh, 1rem); display: flex; align-items: center; gap: .6rem 1.6rem; flex-wrap: wrap }
+.numbers ol { display: flex; gap: .4rem; margin-left: -.7rem }
+.numbers a, .names a { display: flex; gap: .5em; padding: .5rem .7rem; min-height: 2.75rem; align-items: center; border-radius: .5rem; text-decoration: none; font-weight: 500 }
+.numbers a span:first-child { font-feature-settings: "tnum"; opacity: .78 }
+:is(.numbers, .names) a:not([aria-current]):hover { background: color-mix(in srgb, var(--ink) 12%, transparent) }
+.numbers [aria-current], .names [aria-current] { background: var(--button); color: var(--on-button) }
+.numbers a { white-space: nowrap }
+.hint { font-size: .9rem }
+@media (forced-colors: active) {
+  .numbers [aria-current], .names [aria-current] { outline: 2px solid; outline-offset: -2px }
+  .rocker { forced-color-adjust: none }
+  .screens:focus-visible { outline: 3px solid; outline-offset: -3px }
+}
+
+/* The other rooms. At night each is a pool of light, by day you see the room. */
+.rooms { position: relative; padding: clamp(4rem, 9vw, 9rem) 0 3rem; isolation: isolate; overflow: clip }
+.rooms > h2 { padding: 0 var(--side); max-width: 12em }
+.spot { position: relative; display: grid; align-items: center; padding: 0 var(--side) }
+.scene { position: relative }
+.say { position: relative; z-index: 1; max-width: 25rem }
+.say h3 { font-size: clamp(1.6rem, 1.1rem + 1.2vw, 2.6rem) }
+.say p { margin-top: .8rem; font-size: 1.1rem }
+.scene .wall { mask: var(--pool) }
+.device { position: absolute; display: block }
+.device > img, .device .screens { border-radius: var(--round, 0) }
+
+/* The size of each scene follows from the width of its screen, --w */
+.kitchen .wall { left: calc(var(--w) * -.76923); top: calc(var(--w) * -.67780); width: calc(var(--w) * 2.53846); height: calc(var(--w) * 2.23077) }
+.sofa .wall { left: calc(var(--w) * -2.5); top: calc(var(--w) * -1.48938); width: calc(var(--w) * 6); height: calc(var(--w) * 5.14286) }
+.desk .wall { left: calc(var(--w) * -.83333); top: calc(var(--w) * -.58116); width: calc(var(--w) * 2.66667); height: calc(var(--w) * 2.31884) }
+
+/* What it does, set like the names at the end of a film */
+.does { padding: clamp(2rem, 4vw, 4rem) var(--side) clamp(5rem, 9vw, 9rem) }
+dl > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 clamp(1.2rem, 2.4vw, 3rem) }
+dt { text-align: right; font-weight: 500; color: var(--soft) }
+.does h2 { margin-left: calc((100% + clamp(1.2rem, 2.4vw, 3rem)) * 5 / 12); }
+.does dl { margin-top: 3rem; font-size: clamp(1.1rem, .9rem + .7vw, 1.7rem); line-height: 1.38 }
+.does dl > div { padding: .62em 0 }
+.does dt { padding-top: 0 }
+.does dd { max-width: 27em }
+.yet { margin-top: 1.4em }
+.more { margin: 1.6rem 0 0 calc((100% + clamp(1.2rem, 2.4vw, 3rem)) * 5 / 12) }
+
+/* Every device, and the one under the light */
+.get { padding: clamp(3rem, 6vw, 6rem) var(--side) }
+.get h2 { max-width: 12em }
+.get .lede { max-width: 40em }
+.kinds { margin-top: 3rem }
+.kinds > li { position: relative; display: grid; grid-template: "tag tag" auto "name how" auto "need how" 1fr / minmax(0, 5fr) minmax(0, 7fr); gap: .4rem clamp(1.2rem, 2.4vw, 3rem); padding: 1.7rem var(--side); margin: 0 calc(var(--side) * -1); border-top: 1px solid var(--line); scroll-margin: 5rem }
+.kinds > li:last-child { border-bottom: 1px solid var(--line) }
+.kinds h3 { grid-area: name; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.5rem) }
+.kinds .need { grid-area: need; color: var(--soft) }
+.whole { white-space: nowrap }
+.how { grid-area: how; max-width: 40em }
+.how .act { margin-top: 1rem }
+.kinds .button { background: none; color: var(--ink); border-color: color-mix(in srgb, var(--ink) 50%, transparent) }
+.kinds > li:hover .button, .kinds > li:focus-within .button, .kinds > li:target .button, .kinds > .yours .button { background: var(--button); color: var(--on-button); border-color: var(--button) }
+.kinds > li::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .5s; background: radial-gradient(60% 130% at 22% 0, var(--lit), #0000) }
+.kinds > li:hover::before, .kinds > li:focus-within::before, .kinds > li:target::before, .kinds > .yours::before { opacity: 1 }
+.get { isolation: isolate }
+.tag { grid-area: tag; width: fit-content; margin-bottom: .3rem; padding: .1rem .6rem; border-radius: .4rem; background: var(--button); color: var(--on-button); font: 600 .85rem/1.6 Figtree, sans-serif; letter-spacing: 0 }
+
+/* Lights off */
+.off { position: relative; isolation: isolate; overflow: clip; text-align: center }
+.off .scene { --tv: min(46vw, 60rem); height: calc(var(--tv) * 1.84); overflow: clip }
+.off .wall { left: calc(50% - var(--tv) * 1.33333); top: calc(var(--tv) * -.13207); width: calc(var(--tv) * 2.66667); height: calc(var(--tv) * 2.22222); mask: var(--dusk) }
+.off .scene::before { content: ""; display: var(--day); position: absolute; inset: 0 0 auto; z-index: 1; height: 24%; pointer-events: none; background: linear-gradient(var(--ground), #0000) }
+.off .scene::after { z-index: 1 }
+.off .sunlit::after { content: ""; position: absolute; left: 31.25%; top: 29.3%; width: 37.5%; height: 25.75%; background: linear-gradient(112deg, #2b2826, #1a1817 38%, #121110 38.3%) }
+.standby { position: absolute; z-index: 2; left: calc(50% + var(--tv) * .458 - 1.375rem); top: calc(var(--tv) * 1.0851 - 1.375rem); width: 2.75rem; height: 2.75rem; border-radius: 50% }
+.standby::after { content: ""; position: absolute; inset: calc(50% - .14rem); border-radius: 50%; background: #ff4a32; box-shadow: 0 0 .5rem .1rem #ff3a20b0; animation: breathe 4s ease-in-out infinite }
+@keyframes breathe { 50% { opacity: .45 } }
+.nothing { padding: clamp(6rem, 14svh, 9rem) var(--side) 0 }
+.nothing p { margin-top: 1rem; font-size: 1.1rem }
+.off > p { padding: 1.6rem var(--side) 0; font: 500 1.4rem/1.2 Figtree, sans-serif; color: var(--soft) }
+
+.credits { padding: clamp(3rem, 6vw, 6rem) var(--side) 5rem }
+.credits h2 { font-size: 1.4rem; margin-left: calc((100% + clamp(1.2rem, 2.4vw, 3rem)) * 5 / 12); letter-spacing: -.01em }
+.credits dl { margin-top: 1.4rem }
+.credits dl > div { padding: .3rem 0 }
+.credits dd { max-width: 34em }
+details { margin: 1.6rem 0 0 calc((100% + clamp(1.2rem, 2.4vw, 3rem)) * 5 / 12) }
+summary { cursor: pointer; padding: .5rem 0; width: fit-content }
+.full { max-width: 44rem; color: var(--soft); font-size: .95rem; overflow-wrap: anywhere }
+.full h3 { font-size: 1.15rem; color: var(--ink); margin: 1.8rem 0 .5rem }
+.full p, .full li { margin-top: .6rem }
+
+@media (min-width: 1100px) {
+  :root { --pool: radial-gradient(50% 50% at 50% 50%, #000 38%, #0000 92%) }
+  .kitchen { --w: min(38vw, 62rem); min-height: calc(var(--w) * 1.75); grid-template-columns: 1fr var(--w); column-gap: 12vw; margin-top: calc(var(--w) * -.16) }
+  .kitchen .say { order: -1; max-width: 21rem }
+  .kitchen .scene { width: var(--w); height: calc(var(--w) * .67797); left: -6vw }
+  .sofa { --w: min(20vw, 27rem); --pool: radial-gradient(29% 42% at 50% 50%, #000 40%, #0000); min-height: calc(var(--w) * 3.5); margin-top: calc(var(--w) * -.35); grid-template-columns: var(--w) 1fr; column-gap: 29vw }
+  .sofa .scene { width: var(--w); height: calc(var(--w) * 2.1641); left: 11vw }
+  .desk { --w: min(45vw, 74rem); margin-bottom: calc(var(--w) * .4); min-height: calc(var(--w) * 1.75); margin-top: calc(var(--w) * -.3); grid-template-columns: 1fr var(--w); column-gap: 9vw }
+  .desk .say { order: -1; max-width: 21rem; align-self: start; margin-top: calc(var(--w) * .42) }
+  .desk .scene { width: var(--w); height: calc(var(--w) * .63333); left: -3vw }
+}
+.device { inset: 0 }
+.sofa .scene { --round: calc(var(--w) * .125); rotate: -4deg }
+.sofa .device { border-radius: var(--round); overflow: clip }
+.sofa .device:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 7px }
+.names ol { display: flex; flex-wrap: wrap; gap: .3rem; margin: 1rem 0 0 -.7rem }
+
+/* One above the other: phones, and tablets held upright */
+@media (max-width: 1099px) {
+  .living { --tv: calc(100vw - 24px); display: block; padding: 5rem 0 0; height: auto; padding-bottom: calc(var(--tv) * .3) }
+  .words { padding: 0 var(--side); max-width: 44rem }
+  .living .lede { margin-top: .9rem; font-size: 1.05rem }
+  .living .act { margin-top: 1.1rem }
+  .living .small { margin-top: .8rem; max-width: none; color: var(--ink) }
+  .set { margin: 1.7rem auto 0 }
+  .set > .wall { left: calc(var(--tv) * -.1); width: calc(var(--tv) * 1.2) }
+  .set > .wall .sunlit { mask: linear-gradient(#0000 2%, #000 27%, #000 82%, #0000 99%) }
+  .set > .wall .lamps { mask: linear-gradient(#0000 6%, #0007 28%, #000 34%, #000 82%, #0000 99%) }
+  .set .screens p { padding: calc(.9rem + .9vw) calc(var(--side) - 12px + var(--inset)) 0; font-size: 1rem; min-height: 5.4rem }
+  .set .screens b { display: block; font-size: 1.2rem }
+  .numbers { flex-direction: column; align-items: stretch; gap: 0; margin: .3rem calc(var(--side) - 12px) 0; padding: .35rem; border-radius: .9rem; background: var(--panel) }
+  /* By day the words under the TV would lie on the wood */
+  .set::after { content: ""; display: var(--day); position: absolute; z-index: -1; inset: calc(var(--tv) * .5625 + .8rem) calc(var(--side) - 12px) 0; border-radius: .9rem; background: color-mix(in srgb, var(--ground) 86%, #0000) }
+  .hint { padding: .35rem 0 .45rem; text-align: center }
+  .numbers ol { margin-left: 0; gap: .15rem }
+  .numbers li { flex: 1 }
+  .names a { padding: .5rem .52rem; font-size: .97rem }
+  .names ol { gap: .12rem; margin-left: -.52rem }
+  .numbers a { justify-content: center; padding: .5rem .2rem }
+  .spot { --pool: radial-gradient(60% 50% at 50% 50%, #000 42%, #0000 94%) }
+  .desk { margin-bottom: calc(var(--w) * .3) }
+  .scene { margin: 0 auto }
+  .say { width: 100%; max-width: 34rem }
+  .kitchen, .desk { --w: min(84vw, 44rem) }
+  .kitchen .scene { width: var(--w); height: calc(var(--w) * .67797); margin-top: calc(var(--w) * .4); margin-bottom: calc(var(--w) * .6) }
+  .sofa { --w: min(62vw, 20rem); --pool: radial-gradient(60% 32% at 50% 50%, #000 62%, #0000) }
+  .sofa .scene { width: var(--w); height: calc(var(--w) * 2.1641); margin-top: calc(var(--w) * .45); margin-bottom: calc(var(--w) * .42) }
+  .desk .scene { width: var(--w); height: calc(var(--w) * .63333); margin-top: calc(var(--w) * .45); margin-bottom: calc(var(--w) * .56) }
+  .off .scene { --tv: calc(100vw - 24px); height: calc(var(--tv) * 1.66) }
+  .off .wall { left: calc(50% - var(--tv) * .6); width: calc(var(--tv) * 1.2) }
+  .off .sunlit::after { left: 8.33%; width: 83.34% }
+  .rooms { padding-bottom: 5rem }
+}
+@media (max-width: 699px) {
+  .wide { display: none }
+  h1 { font-size: min(8vw, 2.6rem) }
+  .living .lede, .runs { font-size: 1rem; line-height: 1.45 }
+  .living .lede { margin-top: .8rem }
+  .runs { margin-top: .4rem }
+  .words { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1rem }
+  .words .button { padding: .72rem 1.05rem }
+  .words > :is(h1, .lede, .runs) { flex: 0 0 100% }
+  .words .also { display: none }
+  .living .small { flex: 1 1 8rem; margin-top: 1rem; font-size: .85rem; line-height: 1.4 }
+  .numbers a { flex-direction: column; gap: 0; padding: .4rem 0; line-height: 1.25 }
+  .numbers .name { font-size: min(.78rem, 3.3vw) }
+  dl > div, .kinds > li { display: block }
+  dt { text-align: left; font-size: .95rem }
+  .does h2, .more, .credits h2, details { margin-left: 0 }
+  .does dl { margin-top: 1.6rem }
+  .how { margin-top: .5rem }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .9s }

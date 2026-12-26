@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Made by tool/make_icons.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a2f78"/><stop offset="1" stop-color="#ffa15f"/></linearGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" fill="url(#sky)"/>
+    <path d="M78.88 400C117.92 258.48 222.84 141.36 364.36 102.32C396.08 93.78 415.6 116.96 400.96 143.8C357.04 224.32 371.68 317.04 440 400Z" fill="#421858"/>
+    <path d="M105.6 400C134.4 295.6 211.8 209.2 316.2 180.4C339.6 174.1 354 191.2 343.2 211C310.8 270.4 321.6 338.8 372 400Z" fill="#d8486b"/>
+    <path d="M128.32 400C146.88 332.72 196.76 277.04 264.04 258.48C279.12 254.42 288.4 265.44 281.44 278.2C260.56 316.48 267.52 360.56 300 400Z" fill="#ffe0a0"/>
+    <path d="M0 358C90 320 166 320 256 352C346 384 422 386 512 348L512 512L0 512Z" fill="#2c1648"/>
+    <path d="M0 426C90 388 166 388 256 420C346 452 422 454 512 416L512 512L0 512Z" fill="#1c0f35"/>
+  </g>
+</svg>

@@ -6,7 +6,15 @@ resource "cloudflare_worker_version" "site" {
 
   assets = {
     directory = "${path.module}/../../site/public"
+    config    = { not_found_handling = "404-page" }
   }
+
+  # Beside the folder and not in it: the provider would hand it out like any other file, and do nothing it says.
+  modules = [{
+    name         = "_headers"
+    content_type = "text/plain"
+    content_file = "${path.module}/../../site/_headers"
+  }]
 }
 
 resource "cloudflare_workers_deployment" "site" {

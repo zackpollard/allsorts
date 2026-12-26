@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everyfin: one app for Jellyfin, from the TV to the phone</title>
+<meta name="description" content="Everyfin plays what is on your Jellyfin server: films, series, live TV, music, photos and books. One app for TVs, phones, tablets and computers. Free and open source.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b090a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#cbbba8" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://everyfin.org/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://everyfin.org/">
+<meta property="og:title" content="Everyfin">
+<meta property="og:description" content="One app for Jellyfin, from the TV to the phone.">
+<meta property="og:image" content="https://everyfin.org/img/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A living room in the evening, lit by Everyfin on the TV.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/atkinson.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="page.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#get">Go to the downloads</a>
+<header class="top">
+  <a class="brand" href="#top"><img src="icon.svg" width="40" height="40" alt=""> Everyfin</a>
+  <nav aria-label="Page">
+    <a class="wide" href="#does">What it does</a>
+    <a href="#get">Get it</a>
+    <a class="wide" href="https://github.com/zackpollard/everyfin">Source</a>
+    <button class="switch" type="button" title="Lights" hidden><span class="rocker" aria-hidden="true"></span><span class="unseen">Lights</span></button>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="living" aria-labelledby="one">
+    <div class="words">
+      <h1 id="one">One app for Jellyfin, from the TV to the phone</h1>
+      <p class="lede">Everyfin plays what is on your <a href="https://jellyfin.org">Jellyfin</a> server: films, series, live TV, music, photos and books.</p>
+      <p class="runs">It runs on <a href="#samsung">Samsung TVs from 2021 on</a>, <a href="#androidtv">Android TV</a>, <a href="#firetv">Fire TV</a>, <a href="#android">Android</a>, <a href="#ios">iPhone and iPad</a>, <a href="#mac">Mac</a>, <a href="#windows">Windows</a> and <a href="#linux">Linux</a>.</p>
+      <p class="act"><a class="button" id="own" href="#get">Get Everyfin</a> <a class="also" id="others" href="#does">What it does</a></p>
+      <p class="small">Free and open source. Still a test version<span class="wide">, for people who like to try things</span>.</p>
+    </div>
+
+    <div class="set">
+      <div class="wall" aria-hidden="true">
+        <div class="lamps">
+          <picture class="lamp is-on"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-night-home-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-night-home-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-night-home-1400.avif 1400w, img/rooms/living-room-night-home-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-night-home-1400.webp" alt="" loading="lazy" fetchpriority="high" decoding="async"></picture>
+          <picture class="lamp"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-night-channel-playing-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-night-channel-playing-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-night-channel-playing-1400.avif 1400w, img/rooms/living-room-night-channel-playing-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-night-channel-playing-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+          <picture class="lamp"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-night-guide-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-night-guide-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-night-guide-1400.avif 1400w, img/rooms/living-room-night-guide-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-night-guide-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+          <picture class="lamp"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-night-films-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-night-films-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-night-films-1400.avif 1400w, img/rooms/living-room-night-films-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-night-films-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+          <picture class="lamp"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-night-film-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-night-film-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-night-film-1400.avif 1400w, img/rooms/living-room-night-film-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-night-film-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+          <picture class="lamp"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-night-who-is-watching-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-night-who-is-watching-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-night-who-is-watching-1400.avif 1400w, img/rooms/living-room-night-who-is-watching-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-night-who-is-watching-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+        </div>
+        <picture class="sunlit"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-day-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-day-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-day-1400.avif 1400w, img/rooms/living-room-day-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-day-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+      </div>
+      <div class="glass">
+        <ul class="screens" tabindex="0" aria-label="Everyfin on a TV, six screens">
+          <li id="tv-1">
+            <picture><source type="image/avif" srcset="img/screens/tv-home-720.avif 720w, img/screens/tv-home-1000.avif 1000w, img/screens/tv-home-1400.avif 1400w, img/screens/tv-home-1920.avif 1920w" sizes="(max-width: 1099px) calc(100vw - 24px), 61vw"><img src="img/screens/tv-home-1000.webp" width="1920" height="1080" alt="The start page on a TV: the film Spring at the top, below it Continue watching with four films, and On now with channels." fetchpriority="high" decoding="async"></picture>
+            <p><b>Home</b> What you were watching, and what is on now.</p>
+          </li>
+          <li id="tv-2">
+            <picture><source type="image/avif" srcset="img/screens/tv-channel-playing-720.avif 720w, img/screens/tv-channel-playing-1000.avif 1000w, img/screens/tv-channel-playing-1400.avif 1400w, img/screens/tv-channel-playing-1920.avif 1920w" sizes="(max-width: 1099px) calc(100vw - 24px), 61vw"><img src="img/screens/tv-channel-playing-1000.webp" width="1920" height="1080" alt="Channel 11, Matinee, playing Big Buck Bunny, with the time line, Channels, Record and Guide over the picture." loading="lazy" decoding="async"></picture>
+            <p><b>Live TV</b> Type a number to go to a channel. Pause it, and catch up to live.</p>
+          </li>
+          <li id="tv-3">
+            <picture><source type="image/avif" srcset="img/screens/tv-guide-720.avif 720w, img/screens/tv-guide-1000.avif 1000w, img/screens/tv-guide-1400.avif 1400w, img/screens/tv-guide-1920.avif 1920w" sizes="(max-width: 1099px) calc(100vw - 24px), 61vw"><img src="img/screens/tv-guide-1000.webp" width="1920" height="1080" alt="The guide of live TV: eight channels from half past seven to ten in the evening, with the film Sintel chosen." loading="lazy" decoding="async"></picture>
+            <p><b>Guide</b> What is on, and what comes next. Red dots will be recorded.</p>
+          </li>
+          <li id="tv-4">
+            <picture><source type="image/avif" srcset="img/screens/tv-films-720.avif 720w, img/screens/tv-films-1000.avif 1000w, img/screens/tv-films-1400.avif 1400w, img/screens/tv-films-1920.avif 1920w" sizes="(max-width: 1099px) calc(100vw - 24px), 61vw"><img src="img/screens/tv-films-1000.webp" width="1920" height="1080" alt="The library of films as two rows of posters, with a frame around Cosmos Laundromat." loading="lazy" decoding="async"></picture>
+            <p><b>Films</b> Your library, by name, genre, studio or collection.</p>
+          </li>
+          <li id="tv-5">
+            <picture><source type="image/avif" srcset="img/screens/tv-film-720.avif 720w, img/screens/tv-film-1000.avif 1000w, img/screens/tv-film-1400.avif 1400w, img/screens/tv-film-1920.avif 1920w" sizes="(max-width: 1099px) calc(100vw - 24px), 61vw"><img src="img/screens/tv-film-1000.webp" width="1920" height="1080" alt="The page of the film Spring: Resume from 3:14, Play from the start, Watched, Favourite, and more films like it." loading="lazy" decoding="async"></picture>
+            <p><b>A film</b> Go on where you stopped, also when that was on another device.</p>
+          </li>
+          <li id="tv-6">
+            <picture><source type="image/avif" srcset="img/screens/tv-who-is-watching-720.avif 720w, img/screens/tv-who-is-watching-1000.avif 1000w, img/screens/tv-who-is-watching-1400.avif 1400w, img/screens/tv-who-is-watching-1920.avif 1920w" sizes="(max-width: 1099px) calc(100vw - 24px), 61vw"><img src="img/screens/tv-who-is-watching-1000.webp" width="1920" height="1080" alt="Who's watching? Four people to choose from: Alex, Sam, Robin and Kim." loading="lazy" decoding="async"></picture>
+            <p><b>People</b> Everyone at home, switched quickly. A PIN for whoever wants one.</p>
+          </li>
+        </ul>
+        <p class="typed" aria-hidden="true"></p>
+      </div>
+      <nav class="numbers" aria-label="Screens">
+        <ol>
+          <li><a href="#tv-1"><span>1</span> <span class="name">Home</span></a></li>
+          <li><a href="#tv-2"><span>2</span> <span class="name">Live TV</span></a></li>
+          <li><a href="#tv-3"><span>3</span> <span class="name">Guide</span></a></li>
+          <li><a href="#tv-4"><span>4</span> <span class="name">Films</span></a></li>
+          <li><a href="#tv-5"><span>5</span> <span class="name">A film</span></a></li>
+          <li><a href="#tv-6"><span>6</span> <span class="name">People</span></a></li>
+        </ol>
+        <p class="hint" hidden></p>
+      </nav>
+    </div>
+  </section>
+
+  <section class="rooms" aria-labelledby="rest">
+    <h2 id="rest">The same in every room</h2>
+
+    <div class="spot kitchen">
+      <div class="scene">
+        <div class="wall" aria-hidden="true">
+          <picture class="lamp is-on"><source type="image/avif" srcset="img/rooms/kitchen-night.avif"><img src="img/rooms/kitchen-night.webp" alt="" loading="lazy" decoding="async"></picture>
+          <picture class="sunlit"><source type="image/avif" srcset="img/rooms/kitchen-day.avif"><img src="img/rooms/kitchen-day.webp" alt="" loading="lazy" decoding="async"></picture>
+        </div>
+        <picture class="device"><source type="image/avif" srcset="img/screens/tablet-films-600.avif 600w, img/screens/tablet-films-1000.avif 1000w, img/screens/tablet-films-1500.avif 1500w" sizes="(max-width: 1099px) 84vw, 40vw"><img src="img/screens/tablet-films-1000.webp" width="2360" height="1600" alt="The library of films on a tablet, as two rows of posters." loading="lazy" decoding="async"></picture>
+      </div>
+      <div class="say">
+        <h3>In the kitchen</h3>
+        <p>Look for tonight’s film on the tablet while the water boils, and start it on the TV from there.</p>
+      </div>
+    </div>
+
+    <div class="spot sofa">
+      <div class="scene">
+        <div class="wall" aria-hidden="true">
+          <div class="lamps">
+            <picture class="lamp is-on"><source type="image/avif" srcset="img/rooms/sofa-night-home.avif"><img src="img/rooms/sofa-night-home.webp" alt="" loading="lazy" decoding="async"></picture>
+            <picture class="lamp"><source type="image/avif" srcset="img/rooms/sofa-night-channel-playing.avif"><img src="img/rooms/sofa-night-channel-playing.webp" alt="" loading="lazy" decoding="async"></picture>
+            <picture class="lamp"><source type="image/avif" srcset="img/rooms/sofa-night-series.avif"><img src="img/rooms/sofa-night-series.webp" alt="" loading="lazy" decoding="async"></picture>
+            <picture class="lamp"><source type="image/avif" srcset="img/rooms/sofa-night-music-player.avif"><img src="img/rooms/sofa-night-music-player.webp" alt="" loading="lazy" decoding="async"></picture>
+          </div>
+          <picture class="sunlit"><source type="image/avif" srcset="img/rooms/sofa-day.avif"><img src="img/rooms/sofa-day.webp" alt="" loading="lazy" decoding="async"></picture>
+        </div>
+        <div class="device">
+          <ul class="screens" tabindex="0" aria-label="Everyfin on a phone, five screens">
+            <li id="phone-1"><picture><source type="image/avif" srcset="img/screens/phone-home-300.avif 300w, img/screens/phone-home-600.avif 600w, img/screens/phone-home-900.avif 900w" sizes="(max-width: 1099px) 62vw, 21vw"><img src="img/screens/phone-home-600.webp" width="1170" height="2532" alt="The start page on a phone, with the film Spring, Continue watching and On now." loading="lazy" decoding="async"></picture></li>
+            <li id="phone-2"><picture><source type="image/avif" srcset="img/screens/phone-channel-playing-300.avif 300w, img/screens/phone-channel-playing-600.avif 600w, img/screens/phone-channel-playing-900.avif 900w" sizes="(max-width: 1099px) 62vw, 21vw"><img src="img/screens/phone-channel-playing-600.webp" width="1170" height="2532" alt="Channel 11 playing Big Buck Bunny on a phone, with large buttons and the other channels below." loading="lazy" decoding="async"></picture></li>
+            <li id="phone-3"><picture><source type="image/avif" srcset="img/screens/phone-series-300.avif 300w, img/screens/phone-series-600.avif 600w, img/screens/phone-series-900.avif 900w" sizes="(max-width: 1099px) 62vw, 21vw"><img src="img/screens/phone-series-600.webp" width="1170" height="2532" alt="The page of the series Caminandes on a phone, with its three episodes." loading="lazy" decoding="async"></picture></li>
+            <li id="phone-4"><picture><source type="image/avif" srcset="img/screens/phone-music-player-300.avif 300w, img/screens/phone-music-player-600.avif 600w, img/screens/phone-music-player-900.avif 900w" sizes="(max-width: 1099px) 62vw, 21vw"><img src="img/screens/phone-music-player-600.webp" width="1170" height="2532" alt="The music player on a phone: Beautiful Dreamer by Stephen Foster, with a painting as its cover." loading="lazy" decoding="async"></picture></li>
+            <li id="phone-5"><picture><source type="image/avif" srcset="img/screens/phone-lyrics-300.avif 300w, img/screens/phone-lyrics-600.avif 600w, img/screens/phone-lyrics-900.avif 900w" sizes="(max-width: 1099px) 62vw, 21vw"><img src="img/screens/phone-lyrics-600.webp" width="1170" height="2532" alt="The same song with its words running along." loading="lazy" decoding="async"></picture></li>
+          </ul>
+        </div>
+      </div>
+      <div class="say">
+        <h3>On the sofa</h3>
+        <p>The same app, made for fingers. Scan the code on the TV to sign in there. Music goes on when the screen is off.</p>
+        <nav class="names" aria-label="Screens on the phone">
+          <ol>
+            <li><a href="#phone-1">Home</a></li>
+            <li><a href="#phone-2">Live TV</a></li>
+            <li><a href="#phone-3">A series</a></li>
+            <li><a href="#phone-4">Music</a></li>
+            <li><a href="#phone-5">Lyrics</a></li>
+          </ol>
+        </nav>
+      </div>
+    </div>
+
+    <div class="spot desk">
+      <div class="scene">
+        <div class="wall" aria-hidden="true">
+          <picture class="lamp is-on"><source type="image/avif" srcset="img/rooms/desk-night.avif"><img src="img/rooms/desk-night.webp" alt="" loading="lazy" decoding="async"></picture>
+          <picture class="sunlit"><source type="image/avif" srcset="img/rooms/desk-day.avif"><img src="img/rooms/desk-day.webp" alt="" loading="lazy" decoding="async"></picture>
+        </div>
+        <picture class="device"><source type="image/avif" srcset="img/screens/computer-player-700.avif 700w, img/screens/computer-player-1100.avif 1100w, img/screens/computer-player-1700.avif 1700w" sizes="(max-width: 1099px) 84vw, 46vw"><img src="img/screens/computer-player-1100.webp" width="2880" height="1824" alt="The film Spring playing on a computer, with the time line, volume and full screen below it." loading="lazy" decoding="async"></picture>
+      </div>
+      <div class="say">
+        <h3>At the desk</h3>
+        <p>On a Mac, on Windows and on Linux it is an app of its own, for mouse and keyboard. No browser has to be open.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="does" id="does" aria-labelledby="what">
+    <h2 id="what">What it does</h2>
+    <dl>
+      <div><dt>Films and series</dt><dd>Go on where you stopped. Skip intros and credits. Choose the sound, the subtitles and the quality.</dd></div>
+      <div><dt>Live TV</dt><dd>A guide, channels and recordings. Type a number to go to a channel. Pause it, and catch up later.</dd></div>
+      <div><dt>Recordings</dt><dd>One that is still running plays from the beginning, and up to live.</dd></div>
+      <div><dt>Music</dt><dd>Albums, playlists and a queue, with the words running along if the song has them.</dd></div>
+      <div><dt>Photos and books</dt><dd>Slideshows, home videos, EPUB books, CBZ comics and audiobooks.</dd></div>
+      <div><dt>People</dt><dd>Everyone at home has a place of their own. Changing over is quick, and a PIN is there for whoever wants one.</dd></div>
+      <div><dt>Signing in</dt><dd>The TV shows a QR code. Scan it with your phone, and nobody types a password with a remote.</dd></div>
+      <div><dt>Requests</dt><dd>If Seerr runs beside your server, ask for films and series that you do not have yet.</dd></div>
+      <div class="yet"><dt>Not yet</dt><dd>Other languages than English. LG TVs with webOS 26 or later come next.</dd></div>
+    </dl>
+    <p class="more"><a href="https://github.com/zackpollard/everyfin/blob/main/docs/parity.md">The whole list, compared with the official app</a></p>
+  </section>
+
+  <section class="get" id="get" aria-labelledby="runs">
+    <h2 id="runs">Does it run on what you have?</h2>
+    <p class="lede">You need a Jellyfin server and one of these. This is a test version that has been tried on few devices, so <a href="https://github.com/zackpollard/everyfin/issues">say when something is wrong</a>. It is in no app shop, and that is why most systems warn you about it. What they say stands with each.</p>
+    <ul class="kinds">
+      <li id="samsung" data-short="Samsung TV">
+        <h3>Samsung TV</h3>
+        <p class="need">From 2021 on</p>
+        <div class="how">
+          <p class="note">It is not in Samsung’s shop. Switch the TV to Developer Mode, then a computer or phone in the same network puts the app on it. For TVs from 2023 on you also need a Samsung account. TVs up to 2020 cannot run it. A stick or box with Android TV or Fire TV is a way around that.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.tpk">Download<span class="unseen"> Everyfin for Samsung TV</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-samsung-tv">How to install it<span class="unseen"> on Samsung TV</span></a></p>
+        </div>
+      </li>
+      <li id="androidtv" data-short="Android TV and Google TV">
+        <h3>Android TV and Google TV</h3>
+        <p class="need">TVs, sticks and boxes from Android 7.1 on</p>
+        <div class="how">
+          <p class="note">The TV warns about apps from outside its shop and asks you to allow this one.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk">Download<span class="unseen"> Everyfin for Android TV and Google TV</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-fire-tv-or-android-tv">How to install it<span class="unseen"> on Android TV and Google TV</span></a></p>
+        </div>
+      </li>
+      <li id="firetv" data-short="Fire TV">
+        <h3>Fire TV</h3>
+        <p class="need">Fire OS 6 or later</p>
+        <div class="how">
+          <p class="note">It is not in Amazon’s shop, so you allow it in the developer options first. A device that says “OS” without “Fire” takes apps from Amazon’s shop alone.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk">Download<span class="unseen"> Everyfin for Fire TV</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-fire-tv-or-android-tv">How to install it<span class="unseen"> on Fire TV</span></a></p>
+        </div>
+      </li>
+      <li id="android" data-short="Android phone or tablet">
+        <h3>Android phone or tablet</h3>
+        <p class="need">Android 7.1 or later</p>
+        <div class="how">
+          <p class="note">Open the file. Android warns about apps from outside its shop and asks whether your browser may install this one. It also plays <a href="https://github.com/zackpollard/everyfin/blob/main/docs/car.md">in the car</a>.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk">Download<span class="unseen"> Everyfin for Android phone or tablet</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-an-android-phone-or-tablet">How to install it<span class="unseen"> on Android phone or tablet</span></a></p>
+        </div>
+      </li>
+      <li id="ios" data-short="iPhone and iPad">
+        <h3>iPhone and iPad</h3>
+        <p class="need">iOS or iPadOS 15 or later</p>
+        <div class="how">
+          <p class="note">Apple only lets it in once it is signed. AltStore and SideStore do that for free. They need a computer the first time, and sign it again every 7 days.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.ipa">Download<span class="unseen"> Everyfin for iPhone and iPad</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-an-iphone-or-ipad">How to install it<span class="unseen"> on iPhone and iPad</span></a></p>
+        </div>
+      </li>
+      <li id="mac" data-short="Mac">
+        <h3>Mac</h3>
+        <p class="need">Apple silicon, macOS 12 or later</p>
+        <div class="how">
+          <p class="note">macOS says that it could not check the app. You allow it in System Settings, once for every version.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.dmg">Download<span class="unseen"> Everyfin for Mac</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-a-mac">How to install it<span class="unseen"> on Mac</span></a></p>
+        </div>
+      </li>
+      <li id="windows" data-short="Windows">
+        <h3>Windows</h3>
+        <p class="need">Windows 11, or 10 from version 1809 on, <span class="whole">64-bit</span> Intel or AMD</p>
+        <div class="how">
+          <p class="note">Windows says that it protected your PC. Choose “More info”, then “Run anyway”. Where Smart App Control is switched on, the app cannot run yet. If you would rather install nothing, take the <a href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64.zip">zip</a>.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64-setup.exe">Download<span class="unseen"> Everyfin for Windows</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-windows">How to install it<span class="unseen"> on Windows</span></a></p>
+        </div>
+      </li>
+      <li id="linux" data-short="Linux">
+        <h3>Linux</h3>
+        <p class="need"><span class="whole">64-bit</span> Intel or AMD, Ubuntu 22.04, Debian 12, Fedora 36, Arch or newer</p>
+        <div class="how">
+          <p class="note">One file. Allow it to run, then open it. Nothing is installed.</p>
+          <p class="act"><a class="button" href="https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-x86_64.AppImage">Download<span class="unseen"> Everyfin for Linux</span></a> <a class="also" href="https://github.com/zackpollard/everyfin#trying-it-on-linux">How to install it<span class="unseen"> on Linux</span></a></p>
+        </div>
+      </li>
+      <li id="lg" data-short="LG TV">
+        <h3>LG TV</h3>
+        <p class="need">webOS 26 or later</p>
+        <div class="how">
+          <p class="note">This comes next. There is nothing to download yet.</p>
+        </div>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="off">
+    <div class="scene">
+      <div class="wall" aria-hidden="true">
+        <picture class="lamp is-on"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-moon-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-moon-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-moon-1400.avif 1400w, img/rooms/living-room-moon-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-moon-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+        <picture class="sunlit"><source media="(max-width: 1099px)" type="image/avif" srcset="img/rooms/living-room-day-tall.avif"><source media="(max-width: 1099px)" srcset="img/rooms/living-room-day-tall.webp"><source type="image/avif" srcset="img/rooms/living-room-day-1400.avif 1400w, img/rooms/living-room-day-2400.avif 2400w" sizes="170vw"><img src="img/rooms/living-room-day-1400.webp" alt="" loading="lazy" decoding="async"></picture>
+      </div>
+      <a class="standby" href="#top"><span class="unseen">Turn the TV on again: back to the top</span></a>
+    </div>
+    <p class="night">Good night.</p>
+    <p class="sun">See you tonight.</p>
+  </div>
+  <div class="credits">
+    <h2>Who made what you see</h2>
+    <dl>
+      <div><dt>Everyfin</dt><dd><a href="https://github.com/zackpollard/everyfin">Free and open source</a>, <a href="https://github.com/zackpollard/everyfin/blob/main/LICENSE">MPL-2.0</a>. It is not made by the Jellyfin project, and nobody named here endorses it.</dd></div>
+      <div><dt>Films</dt><dd>Open films by the <a href="https://studio.blender.org/films/">Blender Foundation and Blender Studio</a>, under Creative Commons Attribution <a href="https://creativecommons.org/licenses/by/2.5/">2.5</a>, <a href="https://creativecommons.org/licenses/by/3.0/">3.0</a> and <a href="https://creativecommons.org/licenses/by/4.0/">4.0</a>. Cut and darkened here, and some posters put together from them.</dd></div>
+      <div><dt>Paintings</dt><dd><a href="https://www.clevelandart.org/open-access">The Cleveland Museum of Art</a>, CC0</dd></div>
+      <div><dt>Earth</dt><dd>NASA/JPL</dd></div>
+      <div><dt>Channels, programmes and people</dt><dd>Invented</dd></div>
+      <div><dt>The rooms</dt><dd>Made for this page, with Blender</dd></div>
+      <div><dt>Typefaces</dt><dd><a href="fonts/figtree-licence.txt">Figtree</a> and <a href="fonts/atkinson-licence.txt">Atkinson Hyperlegible Next</a>, SIL Open Font License</dd></div>
+      <div><dt>This page</dt><dd>No cookies, no counters, nothing from other servers</dd></div>
+    </dl>
+    <details>
+      <summary>Every film, painting and photo</summary>
+      <div class="full">
+<h3>Films</h3>
+<p>All © Blender Foundation | Blender Studio, <a href="https://studio.blender.org/films/">studio.blender.org/films/</a></p>
+<ul class="list"><li>Elephants Dream (2006), © Blender Foundation / Netherlands Media Art Institute<br><a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a><br><a href="https://orange.blender.org">orange.blender.org</a></li><li>Big Buck Bunny (2008)<br><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a><br><a href="https://peach.blender.org">peach.blender.org</a></li><li>Sintel (2010)<br><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a><br><a href="https://durian.blender.org">durian.blender.org</a></li><li>Tears of Steel (2012)<br><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a><br><a href="https://mango.blender.org">mango.blender.org</a></li><li>Caminandes: Llama Drama (2013), Gran Dillama (2013), Llamigos (2016), by Pablo Vazquez<br><a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a><br><a href="https://caminandes.com">caminandes.com</a></li><li>Cosmos Laundromat (2015), Glass Half (2015), The Daily Dweebs (2017), Hero (2018), Spring (2019), Coffee Run (2020), Sprite Fright (2021), Charge (2022), Wing It! (2023), Singularity (2026)<br><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a><br><a href="https://studio.blender.org/films/">studio.blender.org/films/</a></li></ul>
+<p>The studio says of its films: "generally released under Creative Commons Attribution License (CC-BY), with copyright © Blender Foundation" (<a href="https://studio.blender.org/remixing/">studio.blender.org/remixing/</a>).</p>
+<p>What we changed:</p>
+<ul><li>Posters of Spring, Sintel, Big Buck Bunny, Tears of Steel, Sprite Fright, Cosmos Laundromat, Charge and Coffee Run are the films' own, made smaller. Some carry small marks of their sponsors at the foot, as published.</li><li>Posters of Elephants Dream, Glass Half, The Daily Dweebs, Hero, Wing It!, Singularity and Caminandes were put together by us from a still and the lettering of the same film (cut out, darkened at the foot).</li><li>Backgrounds and small pictures are stills, cut and darkened by the app.</li><li>The faces of Alex, Sam, Robin and Kim are cut from Spring, Big Buck Bunny, Caminandes and Wing It!.</li><li>The descriptions, and the line "Winter does not end by itself." at Spring, are our own words, not the studio's.</li></ul>
+<p>Files came from Wikimedia Commons, download.blender.org, studio.blender.org and archive.org.</p>
+<h3>Music</h3>
+<p>Works and words are in the public domain ("Beautiful Dreamer", Stephen Foster, 1864). No recording is used. The covers are paintings of The Cleveland Museum of Art, Open Access, <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>, cut square:</p>
+<ul class="list"><li>Parlour Songs<br>Odilon Redon, Violette Heymann, 1910<br><a href="https://clevelandart.org/art/1926.1976">clevelandart.org/art/1926.1976</a></li><li>La mer; library Music<br>Claude Monet, Low Tide at Pourville, 1882<br><a href="https://clevelandart.org/art/1947.196">clevelandart.org/art/1947.196</a></li><li>Suite bergamasque<br>Claude Monet, Water Lilies (Agapanthus), about 1915-26<br><a href="https://clevelandart.org/art/1960.81">clevelandart.org/art/1960.81</a></li><li>Gymnopédies<br>Odilon Redon, Vase of Flowers, 1916<br><a href="https://clevelandart.org/art/1958.46">clevelandart.org/art/1958.46</a></li><li>Nocturnes<br>Frederic Edwin Church, Twilight in the Wilderness, 1860<br><a href="https://clevelandart.org/art/1965.233">clevelandart.org/art/1965.233</a></li><li>Peer Gynt<br>Thomas Cole, View of Schroon Mountain, 1838<br><a href="https://clevelandart.org/art/1917.1335">clevelandart.org/art/1917.1335</a></li><li>The Nutcracker<br>Edgar Degas, Frieze of Dancers, about 1895<br><a href="https://clevelandart.org/art/1946.83">clevelandart.org/art/1946.83</a></li><li>The Carnival of the Animals<br>Henri Rousseau, Fight between a Tiger and a Buffalo, 1908<br><a href="https://clevelandart.org/art/1949.186">clevelandart.org/art/1949.186</a></li><li>The Four Seasons<br>Claude Monet, Gardener's House at Antibes, 1888<br><a href="https://clevelandart.org/art/1916.1044">clevelandart.org/art/1916.1044</a></li><li>Goldberg Variations<br>Claude Monet, Spring Flowers, 1864<br><a href="https://clevelandart.org/art/1953.155">clevelandart.org/art/1953.155</a></li><li>The Entertainer<br>Henri de Toulouse-Lautrec, Monsieur Boileau at the Café, 1893<br><a href="https://clevelandart.org/art/1925.1409">clevelandart.org/art/1925.1409</a></li><li>From the New World<br>Winslow Homer, Early Morning After a Storm at Sea, 1900-03<br><a href="https://clevelandart.org/art/1924.195">clevelandart.org/art/1924.195</a></li><li>The Planets<br>Katsushika Hokusai, South Wind, Clear Sky, early 1830s<br><a href="https://clevelandart.org/art/1930.189">clevelandart.org/art/1930.189</a></li></ul>
+<h3>Live TV</h3>
+<p>Channels, their logos (drawn for this, letters in Figtree), programmes and episodes are invented. Photos seen in the pictures:</p>
+<ul class="list"><li>The Island Race<br>Jay Mantri, <a href="https://stocksnap.io/photo/catalina-harbor-SIM51MKKXS">stocksnap.io/photo/catalina-harbor-SIM51MKKXS</a><br>CC0</li><li>Sunday Best<br>Jay Mantri, <a href="https://stocksnap.io/photo/bread-food-16661D4C1C">stocksnap.io/photo/bread-food-16661D4C1C</a><br>CC0</li><li>The Bread Trail<br>Krzysztof Puszczyński, <a href="https://stocksnap.io/photo/bread-baguette-9J9OUZYDZ3">stocksnap.io/photo/bread-baguette-9J9OUZYDZ3</a><br>CC0</li><li>Library Live TV<br>Johannes Plenio, <a href="https://stocksnap.io/photo/lighthouse-dramatic-Y43KGXSIDV">stocksnap.io/photo/lighthouse-dramatic-Y43KGXSIDV</a><br>CC0</li><li>The News Hour<br>NASA/JPL, Earth, PIA18033, <a href="https://photojournal.jpl.nasa.gov/catalog/PIA18033">photojournal.jpl.nasa.gov/catalog/PIA18033</a><br>public domain. NASA does not endorse this app</li></ul>
+<h3>App</h3>
+<p>Letters: Figtree, SIL Open Font License 1.1. Icons: Material Icons by Google, Apache License 2.0. The app itself: Everyfin, MPL-2.0.</p>
+      </div>
+    </details>
+  </div>
+</footer>
+</body>
+</html>

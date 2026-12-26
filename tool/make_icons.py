@@ -401,6 +401,7 @@ def make_windows_icon(svg):
 def find_texts():
     """Every file of text, by its place."""
     yield ROOT / "docs/icon.svg", write_svg(COLOURS[FIRST])
+    yield ROOT / "site/public/icon.svg", write_svg(COLOURS[FIRST])
     for name, colours in COLOURS.items():
         if name != FIRST:
             yield CLIENT / f"linux/icons/{name}.svg", write_svg(colours)
