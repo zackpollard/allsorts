@@ -6,6 +6,9 @@ import 'package:client/platform/shared/disk_folder.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../packages/core/test/fake_folder.dart';
+import 'harness.dart';
+
 void main() {
   late Directory disk;
   late List<TitlePlace> places;
@@ -84,6 +87,71 @@ void main() {
       expect(await sut.read('film', 0, 3), bytes('abc'));
       await sut.delete('film');
       expect(isAt('card/titles/film'), isFalse);
+    });
+
+    test('says how much room there is where a file is', () async {
+      expect((await sut.getRoom(of: 'before'), await sut.getRoom(of: 'new')), (22, 11));
+    });
+
+    test('takes a file along that was begun in the device', () async {
+      expect(await sut.move('before'), isTrue);
+      expect((isAt('own/titles/before'), isAt('card/titles/before')), (false, true));
+      await sut.append('before', bytes('ed'));
+      expect(await sut.read('before', 0, 9), bytes('owned'));
+
+      expect(await sut.move('before'), isFalse);
+      expect(await sut.move('nothing'), isFalse);
+      expect(await sut.list(), {'before': 5});
+
+      chosen = '';
+      expect(await sut.move('before'), isTrue);
+      expect(await sut.list(), {'before': 5});
+      expect(isAt('card/titles/before'), isFalse);
+    });
+
+    test('leaves a file where it is that the card does not take', () async {
+      await Directory('${disk.path}/card/titles').create();
+      final isFull = await Process.run('ln', ['-s', '/dev/full', '${disk.path}/card/titles/before.new']);
+      expect(isFull.exitCode, 0);
+      await expectLater(sut.move('before'), throwsA(isA<NoRoomLeft>()));
+      expect(await sut.list(), {'before': 3});
+    }, skip: !File('/dev/full').existsSync());
+
+    test('that somebody chooses in the middle of a film takes all of it, and the device keeps its room', () async {
+      const film = 3000000;
+      final folder = DiskFolder(
+        findPlaces: () async => places,
+        findChosen: () => chosen,
+        measure: (place) async => place.isCard ? 9 * roomToKeep : roomToKeep + film ~/ 3,
+      );
+      final order = FetchOrder(
+        name: 'film',
+        uri: Uri.parse('http://server/film'),
+        authorization: '',
+        lane: FetchLane.videos,
+        size: film,
+      );
+      await folder.list();
+      chosen = '';
+      await folder.append(PlainFetcher.partOf(order), bytesOf(film ~/ 3));
+      final fetcher = PlainFetcher(
+        folder: folder,
+        source: FakeSource({'/film': bytesOf(film)})..chunk = 65536,
+        logger: MemoryLogger(),
+        now: DateTime.now,
+      );
+      Future<FetchReport> findEnd() => fetcher.reports.firstWhere((report) => report.phase != FetchPhase.running);
+
+      final stopped = findEnd();
+      await fetcher.want([order]);
+      expect((await stopped).problem, FetchProblem.noRoom);
+
+      chosen = 'card';
+      final done = findEnd();
+      await fetcher.retry();
+      expect((await done).phase, FetchPhase.done);
+      expect((isAt('own/titles/${PlainFetcher.partOf(order)}'), isAt('card/titles/film')), (false, true));
+      expect(await folder.read('film', 0, film), bytesOf(film));
     });
 
     test('that goes takes only what is on it', () async {

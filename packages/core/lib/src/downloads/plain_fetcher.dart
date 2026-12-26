@@ -184,13 +184,32 @@ class PlainFetcher implements Fetcher {
       return true;
     }
 
-    await (file.order.isInPieces ? _receivePieces(file) : _receiveWhole(file));
+    try {
+      await _receiveAll(file);
+    } on NoRoomLeft {
+      await _receiveElsewhere(file, orElse: const NoRoomLeft());
+    } on TooLargeForPlace {
+      await _receiveElsewhere(file, orElse: const TooLargeForPlace());
+    }
     if (file.isStopped) {
       return false;
     }
 
     await _folder.rename(partOf(file.order), name);
     return true;
+  }
+
+  Future<void> _receiveAll(_File file) => file.order.isInPieces ? _receivePieces(file) : _receiveWhole(file);
+
+  /// Where it was begun nothing more goes. Goes on where somebody wants files by now, if that is another place with room for
+  /// all of it. Throws [orElse] if not.
+  Future<void> _receiveElsewhere(_File file, {required Exception orElse}) async {
+    final all = file.total ?? file.received;
+    if (await _folder.getRoom() - all < roomToKeep || !await _folder.move(partOf(file.order))) {
+      throw orElse;
+    }
+
+    await _receiveAll(file);
   }
 
   Future<void> _receiveWhole(_File file) async {
@@ -521,8 +540,8 @@ class PlainFetcher implements Fetcher {
 
   Future<void> _checkRoom(_File file) async {
     final needed = (file.total ?? 0) - file.received - _countAhead(file.order.name, from: file.received);
-    if (await _folder.getRoom() - needed < roomToKeep) {
-      throw const _Trouble(FetchProblem.noRoom);
+    if (await _folder.getRoom(of: partOf(file.order)) - needed < roomToKeep) {
+      throw const NoRoomLeft();
     }
   }
 

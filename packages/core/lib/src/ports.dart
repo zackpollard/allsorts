@@ -181,8 +181,9 @@ abstract interface class DownloadFolder {
   /// How many bytes one file has, or null when there is none.
   Future<int?> getSize(String name);
 
-  /// How many bytes there is still room for where files are put. Throws [PlaceGone].
-  Future<int> getRoom();
+  /// How many bytes there is still room for where the file [of] is, or where files are put when there is none of that name.
+  /// Throws [PlaceGone].
+  Future<int> getRoom({String? of});
 
   /// The bytes from [start] up to [end], or up to the end of the file when that comes first.
   Future<Uint8List> read(String name, int start, int end);
@@ -194,6 +195,10 @@ abstract interface class DownloadFolder {
   /// Puts [bytes] at the end of a file, which is made when there is none. Throws [NoRoomLeft], [PlaceGone] and
   /// [TooLargeForPlace].
   Future<void> append(String name, Uint8List bytes);
+
+  /// Takes a file along to where files are put by now, which somebody may have changed since it was begun. Returns false when
+  /// that is where it is. Throws what [append] does.
+  Future<bool> move(String name);
 
   /// Takes away what a file has beyond [size].
   Future<void> cut(String name, int size);

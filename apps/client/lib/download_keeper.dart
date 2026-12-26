@@ -28,6 +28,7 @@ class DownloadKeeper {
       _downloads.revision.listen((_) => _tellSoon()),
       _downloads.progress.listen((_) => _tellSoon()),
       _keeping.placeChanges.listen((_) => _isOpen ? _try(_downloads.recount) : null).cancel,
+      _services.preferences.downloadPlace.listen((_) => _isOpen ? _try(_downloads.retry) : null),
       _keeping.pauses.listen((_) => _try(_pauseAll)).cancel,
       _keeping.wakes.listen((_) => _isOpen ? _refresh() : null).cancel,
       // One that is just being told is not kept waiting.

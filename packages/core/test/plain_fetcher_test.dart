@@ -328,7 +328,8 @@ void main() {
       await want(sut, [order('film', size: bytes.length)]);
       expect((await look(sut))['film']!.problem, FetchProblem.noRoom);
       expect((await look(sut))['film']!.received, roomCheckBytes);
-      expect(folder.log.where((what) => what == 'room'), hasLength(2));
+      // Once before it, once on the way, and then for another place.
+      expect(folder.log.where((what) => what == 'room'), hasLength(3));
     });
 
     test('that is gone altogether is no reason to give up', () async {
@@ -340,6 +341,51 @@ void main() {
       await want(sut, [order('film')]);
       expect((await look(sut))['film']!.problem, FetchProblem.noRoom);
       expect((await look(sut))['film']!.phase, FetchPhase.waiting);
+    });
+
+    group('of a file that was begun where files no longer go', () {
+      setUp(() => folder.files['film.1000.part'] = bytesOf(400));
+
+      test('is that where it is', () async {
+        folder
+          ..space = roomToKeep + 1000
+          ..otherSpace = 0;
+        await want(newFetcher(), [order('film')]);
+        expect(folder.files, {'film': bytesOf(1000)});
+        expect(folder.elsewhere, isEmpty);
+      });
+
+      test('is found where they go by now, with what there is of it', () async {
+        folder
+          ..space = roomToKeep + 999
+          ..otherSpace = roomToKeep + 1000;
+        await want(newFetcher(), [order('film')]);
+        expect(folder.files, {'film': bytesOf(1000)});
+        expect(folder.elsewhere, {'film'});
+        expect(source.asked, ['400 /film']);
+      });
+
+      test('is not taken where there is none for all of it', () async {
+        folder
+          ..space = roomToKeep + 999
+          ..otherSpace = roomToKeep + 999;
+        await want(newFetcher(), [order('film')]);
+        expect(reports.last.problem, FetchProblem.noRoom);
+        expect(folder.elsewhere, isEmpty);
+      });
+
+      test('is found there also when it is too large for where it is', () async {
+        folder.appendFailure = const TooLargeForPlace();
+        final sut = newFetcher();
+        await want(sut, [order('film')]);
+        expect(reports.last.problem, FetchProblem.tooLarge);
+
+        folder.otherSpace = 2 * roomToKeep;
+        await timers.run(sut.retry);
+        await pumpEventQueue();
+        expect(folder.files, {'film': bytesOf(1000)});
+        expect(folder.elsewhere, {'film'});
+      });
     });
 
     test('is left for a smaller one that comes later', () async {

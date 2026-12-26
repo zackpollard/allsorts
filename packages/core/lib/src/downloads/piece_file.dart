@@ -92,7 +92,8 @@ class PieceFile {
         boxes.where((box) => box.type == type).firstOrNull?.bytes ?? (throw FormatException('No $type'));
     final (kind, index) = (find('ftyp'), find(_index));
     final file = PieceFile._(folder, name, index, kind.length + index.length);
-    await folder.write(name, Uint8List.fromList([...kind, ...renameBox(index, _passedOver)]));
+    await folder.delete(name);
+    await folder.append(name, Uint8List.fromList([...kind, ...renameBox(index, _passedOver)]));
     return file;
   }
 

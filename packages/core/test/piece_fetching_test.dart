@@ -547,6 +547,13 @@ void main() {
     expectFilm();
   });
 
+  test('is begun where files go, and goes on where they go by now', () async {
+    folder.otherSpace = 2 * roomToKeep;
+    await want(newFetcher(), [order()]);
+    expectFilm();
+    expect(folder.elsewhere, hasLength(1));
+  });
+
   test('the server converts one thing at a time, and what is short first', () async {
     var most = 0;
     source

@@ -10,6 +10,12 @@ class MemoryFolder implements DownloadFolder {
 
   /// What there is room for on this device, with everything that is in the folder.
   int space = 100 * roomToKeep;
+
+  /// The same for another place, where files are put once somebody has chosen it. Null while nobody has.
+  int? otherSpace;
+
+  /// Which files are there.
+  final elsewhere = <String>{};
   Exception? failure;
 
   /// Whether files go to a card that is not there.
@@ -25,7 +31,9 @@ class MemoryFolder implements DownloadFolder {
   /// What was done to it, such as `append song.mp3`.
   final log = <String>[];
 
-  int get _used => files.values.fold(0, (sum, bytes) => sum + bytes.length);
+  int _countUsed({required bool isElsewhere}) => files.entries
+      .where((file) => elsewhere.contains(file.key) == isElsewhere)
+      .fold(0, (sum, file) => sum + file.value.length);
 
   void _note(String what) {
     if (failure case final Exception failure) {
@@ -48,9 +56,19 @@ class MemoryFolder implements DownloadFolder {
   }
 
   @override
-  Future<int> getRoom() async {
+  Future<int> getRoom({String? of}) async {
     _note('room');
-    return isGone ? throw const PlaceGone() : space - _used;
+    if (otherSpace case final int space when !files.containsKey(of) || elsewhere.contains(of)) {
+      return space - _countUsed(isElsewhere: true);
+    }
+
+    return isGone && !files.containsKey(of) ? throw const PlaceGone() : space - _countUsed(isElsewhere: false);
+  }
+
+  @override
+  Future<bool> move(String name) async {
+    _note('move $name');
+    return otherSpace != null && files.containsKey(name) && elsewhere.add(name);
   }
 
   @override
@@ -73,11 +91,15 @@ class MemoryFolder implements DownloadFolder {
   @override
   Future<void> append(String name, Uint8List bytes) async {
     _note('append $name');
-    if (appendFailure case final Exception failure) {
+    if (otherSpace != null && !files.containsKey(name)) {
+      elsewhere.add(name);
+    }
+    final isElsewhere = elsewhere.contains(name);
+    if (appendFailure case final Exception failure when !isElsewhere) {
       throw failure;
     }
 
-    if (_used + bytes.length > space) {
+    if (_countUsed(isElsewhere: isElsewhere) + bytes.length > (isElsewhere ? otherSpace! : space)) {
       throw const NoRoomLeft();
     }
 
@@ -99,6 +121,9 @@ class MemoryFolder implements DownloadFolder {
     _note('rename $name');
     await hold?.call('rename');
     files[to] = files.remove(name)!;
+    if (elsewhere.remove(name)) {
+      elsewhere.add(to);
+    }
   }
 
   @override
@@ -106,6 +131,7 @@ class MemoryFolder implements DownloadFolder {
     _note('delete $name');
     await hold?.call('delete');
     files.remove(name);
+    elsewhere.remove(name);
   }
 
   @override
@@ -128,7 +154,7 @@ class FolderLease implements DownloadFolder {
   Future<int?> getSize(String name) => _do(() => _folder.getSize(name));
 
   @override
-  Future<int> getRoom() => _do(_folder.getRoom);
+  Future<int> getRoom({String? of}) => _do(() => _folder.getRoom(of: of));
 
   @override
   Future<Uint8List> read(String name, int start, int end) => _do(() => _folder.read(name, start, end));
@@ -138,6 +164,9 @@ class FolderLease implements DownloadFolder {
 
   @override
   Future<void> append(String name, Uint8List bytes) => _do(() => _folder.append(name, bytes));
+
+  @override
+  Future<bool> move(String name) => _do(() => _folder.move(name));
 
   @override
   Future<void> cut(String name, int size) => _do(() => _folder.cut(name, size));

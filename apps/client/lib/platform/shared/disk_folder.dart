@@ -29,10 +29,10 @@ class DiskFolder implements DownloadFolder {
 
   static File _in(TitlePlace place, String name) => File('${place.path}/$name');
 
-  File _find(String name) {
-    final files = [for (final place in _places) _in(place, name)];
-    return files.where((file) => file.existsSync()).firstOrNull ?? files.first;
-  }
+  File _find(String name) => _in(_findPlace(name) ?? _places.first, name);
+
+  TitlePlace? _findPlace(String? name) =>
+      name == null ? null : _places.where((place) => _in(place, name).existsSync()).firstOrNull;
 
   TitlePlace get _chosen {
     final id = _findChosen();
@@ -71,7 +71,7 @@ class DiskFolder implements DownloadFolder {
   };
 
   @override
-  Future<int> getRoom() async => _measure(_chosen);
+  Future<int> getRoom({String? of}) async => _measure(_findPlace(of) ?? _chosen);
 
   @override
   Future<Uint8List> read(String name, int start, int end) async {
@@ -103,6 +103,28 @@ class DiskFolder implements DownloadFolder {
       await Directory(place.path).create(recursive: true);
       await _in(place, name).writeAsBytes(bytes, mode: FileMode.append);
     }, place: place);
+  }
+
+  @override
+  Future<bool> move(String name) async {
+    final (from, to) = (_findPlace(name), _chosen);
+    if (from == null || from.id == to.id) {
+      return false;
+    }
+
+    final fresh = File('${_in(to, name).path}.new');
+    await _guard(() async {
+      await Directory(to.path).create(recursive: true);
+      try {
+        await _in(from, name).copy(fresh.path);
+        await fresh.rename(_in(to, name).path);
+      } on FileSystemException {
+        await fresh.delete().then<void>((_) {}, onError: (_) {});
+        rethrow;
+      }
+    }, place: to);
+    await _in(from, name).delete();
+    return true;
   }
 
   static Future<void> _guard(Future<void> Function() work, {TitlePlace? place}) async {

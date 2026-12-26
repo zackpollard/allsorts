@@ -99,6 +99,19 @@ void main() {
     await home.finish();
   });
 
+  testWidgets('a film that waits for room goes on as soon as another place is chosen', (tester) async {
+    final home = DownloadsHome(tester)..have(['film1'], missing: {'film1'});
+    home.titles.folder.space = roomToKeep;
+    await home.start();
+    expect(home.titles.told.last!.detail, 'No room left');
+
+    home.titles.folder.otherSpace = 2 * roomToKeep;
+    home.ctx.services.preferences.downloadPlace.value = '1A2B';
+    await home.ctx.settle(const Duration(seconds: 2));
+    expect(home.here.titles, hasLength(1));
+    await home.finish();
+  });
+
   testWidgets('a card that goes takes titles with it', (tester) async {
     final home = DownloadsHome(tester)..have(['film1']);
     await home.start();

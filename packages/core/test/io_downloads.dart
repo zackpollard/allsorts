@@ -28,7 +28,10 @@ class IoFolder implements DownloadFolder {
 
   /// Nobody runs tests where there is less.
   @override
-  Future<int> getRoom() async => 10 * roomToKeep;
+  Future<int> getRoom({String? of}) async => 10 * roomToKeep;
+
+  @override
+  Future<bool> move(String name) async => false;
 
   @override
   Future<Uint8List> read(String name, int start, int end) async {

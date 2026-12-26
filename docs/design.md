@@ -283,6 +283,7 @@ On this PC, from a Jellyfin with 20,000 songs, 490 songs of 50 albums are here a
 
 - **Nothing comes before the first page.** What is here is read a second after the start. Only for somebody who has something here is the server looked for first, for a second at the most, and when it is not there, the folder is read at once. The store knows whether they have (`has_downloads`), because the folder would have to be read for that.
 - **Dart fetches, Android only lets it.** The same `PlainFetcher` runs everywhere, and `Titles.kt` keeps the program for it. That leaves one set of rules for breaks, for room and for copies. Android's own `DownloadManager` could not make those copies, and its files would not be ours.
+- **Room is counted where a file is.** A card is chosen just when the phone is full, with a film half on it. The room of the card says nothing about the rest of that film as long as it goes behind what is on the phone. So the folder is asked about that very file, and when there is no more room, it takes along what there is of it to the place that was chosen (`DownloadFolder.move`).
 - **How long a program may go on is another thing on each Android:**
 
 | Android | What keeps it | What brings it back |
