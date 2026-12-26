@@ -52,7 +52,7 @@ class InnerCue(val startUs: Long, val endUs: Long? = null, val text: String? = n
  * The thread that reads the file is another one than that of the player.
  */
 @OptIn(UnstableApi::class)
-class InnerSubtitles(private val tell: (place: Int, cues: List<Map<String, Any?>>) -> Unit) {
+class InnerSubtitles(private val tell: (place: Int, pieces: List<Map<String, Any?>>) -> Unit) {
     private class Piece(val timeUs: Long, val bytes: ByteArray)
 
     private class Track {
@@ -88,21 +88,14 @@ class InnerSubtitles(private val tell: (place: Int, cues: List<Map<String, Any?>
     fun overhear(extractor: Extractor): Extractor = Overheard(extractor)
 
     @Synchronized
-    fun list() = tracks.map { track ->
-        val format = track.format
-        mapOf(
-            "kind" to findKind(format),
-            "language" to format?.language,
-            // Media3 says first which fields the lines have.
-            "header" to format?.initializationData?.takeIf { findKind(format) == "styled" }?.lastOrNull()?.decodeToString(),
-        )
-    }
+    fun list() = tracks.map { mapOf("kind" to findKind(it.format), "language" to it.format?.language) }
 
     /** From now on [tell] hears of everything in this one. */
     @Synchronized
     fun turnOn(place: Int) {
         on += place
-        tracks.getOrNull(place)?.let { track -> track.describe(track.pieces).takeIf { it.isNotEmpty() }?.let { tell(place, it) } }
+        val track = tracks.getOrNull(place) ?: return
+        (listOfNotNull(readHeader(track.format)) + track.describe(track.pieces)).takeIf { it.isNotEmpty() }?.let { tell(place, it) }
     }
 
     @Synchronized
@@ -127,7 +120,7 @@ class InnerSubtitles(private val tell: (place: Int, cues: List<Map<String, Any?>
     private fun goTo(timeUs: Long) {
         tracks.forEach { it.pieces.clear() }
         size = 0
-        on.forEach { tell(it, listOf(mapOf("start" to timeUs, "isApart" to true))) }
+        on.forEach { tell(it, listOf(mapOf("jump" to timeUs))) }
     }
 
     @Synchronized
@@ -244,6 +237,12 @@ private fun findKind(format: Format?) = when (format?.sampleMimeType) {
     MimeTypes.TEXT_SSA -> "styled"
     MimeTypes.APPLICATION_PGS -> "pictures"
     else -> null
+}
+
+/** What stands before the lines of styled ones. Media3 says first which fields those have. */
+@OptIn(UnstableApi::class)
+private fun readHeader(format: Format?) = format?.takeIf { findKind(it) == "styled" }?.let {
+    mapOf("header" to it.initializationData.lastOrNull()?.decodeToString().orEmpty())
 }
 
 /** Whether it can be shown without those before it. */

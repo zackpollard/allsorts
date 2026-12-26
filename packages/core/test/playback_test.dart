@@ -37,7 +37,7 @@ class FakeSession implements PlayerSession {
   bool canSeek = true;
 
   /// The subtitles in the file that somebody listens to, by their place.
-  final inner = <int, StreamController<List<InnerCue>>>{};
+  final inner = <int, StreamController<List<InnerPiece>>>{};
 
   /// Where it was told that it will begin.
   Duration? preparedFor;
@@ -117,7 +117,7 @@ class FakeSession implements PlayerSession {
   Future<List<InnerTrack>> listSubtitles() async => _player.inside;
 
   @override
-  Stream<List<InnerCue>> readSubtitles(int place) {
+  Stream<List<InnerPiece>> readSubtitles(int place) {
     final cues = inner[place] = StreamController(sync: true, onCancel: () => log.add('leaves subtitles $place'));
     return cues.stream;
   }

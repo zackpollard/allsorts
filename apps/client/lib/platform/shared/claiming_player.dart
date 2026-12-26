@@ -185,7 +185,7 @@ class _ClaimingSession implements PlayerSession {
   Future<List<InnerTrack>> listSubtitles() => _session.listSubtitles();
 
   @override
-  Stream<List<InnerCue>> readSubtitles(int place) => _session.readSubtitles(place);
+  Stream<List<InnerPiece>> readSubtitles(int place) => _session.readSubtitles(place);
 
   @override
   Future<bool> selectAudio(int? Function(int count) find) => _session.selectAudio(find);

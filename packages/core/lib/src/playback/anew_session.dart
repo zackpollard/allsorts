@@ -120,7 +120,7 @@ abstract class AnewSession implements PlayerSession {
   Future<List<InnerTrack>> listSubtitles() async => const [];
 
   @override
-  Stream<List<InnerCue>> readSubtitles(int place) => const Stream.empty();
+  Stream<List<InnerPiece>> readSubtitles(int place) => const Stream.empty();
 
   @override
   Future<bool> selectAudio(int? Function(int count) find) async => false;

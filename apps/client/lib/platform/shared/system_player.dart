@@ -141,7 +141,7 @@ class SystemPlayerSession implements PlayerSession {
   final _calls = PlayerCalls();
 
   /// Who listens to which of the subtitles in the file.
-  final _subtitles = <int, StreamController<List<InnerCue>>>{};
+  final _subtitles = <int, StreamController<List<InnerPiece>>>{};
 
   /// Where it begins. The first jump goes there, because other players cannot begin in the middle.
   Duration? _start;
@@ -196,11 +196,7 @@ class SystemPlayerSession implements PlayerSession {
       final listed = await _ask<List<Object?>>('listSubtitles');
       return [
         for (final track in listed!.cast<Map<Object?, Object?>>())
-          (
-            kind: SubtitleKind.values.asNameMap()[track['kind']],
-            language: track['language'] as String?,
-            header: track['header'] as String?,
-          ),
+          (kind: SubtitleKind.values.asNameMap()[track['kind']], language: track['language'] as String?),
       ];
     } on PlayerException {
       return const [];
@@ -208,8 +204,8 @@ class SystemPlayerSession implements PlayerSession {
   }
 
   @override
-  Stream<List<InnerCue>> readSubtitles(int place) {
-    late final StreamController<List<InnerCue>> cues;
+  Stream<List<InnerPiece>> readSubtitles(int place) {
+    late final StreamController<List<InnerPiece>> cues;
     void tell(String what) {
       if (!_calls.isClosed) {
         _tell<void>(what, {'place': place}).ignore();
@@ -231,20 +227,19 @@ class SystemPlayerSession implements PlayerSession {
     )).stream;
   }
 
-  static InnerCue _readCue(Map<Object?, Object?> cue) {
-    final start = Duration(microseconds: cue['start']! as int);
-    return cue['isApart'] == true
-        ? InnerCue.apart(start)
-        : InnerCue(
-            start: start,
-            end: switch (cue['end']) {
-              final int end => Duration(microseconds: end),
-              _ => null,
-            },
-            text: cue['text'] as String? ?? '',
-            picture: cue['picture'] as Uint8List?,
-          );
-  }
+  static InnerPiece _readPiece(Map<Object?, Object?> piece) => switch (piece) {
+    {'header': final String header} => InnerHeader(header),
+    {'jump': final int to} => InnerJump(Duration(microseconds: to)),
+    _ => InnerCue(
+      start: Duration(microseconds: piece['start']! as int),
+      end: switch (piece['end']) {
+        final int end => Duration(microseconds: end),
+        _ => null,
+      },
+      text: piece['text'] as String? ?? '',
+      picture: piece['picture'] as Uint8List?,
+    ),
+  };
 
   @override
   Future<bool> setSpeed(double speed) async => (await _ask<bool>('setSpeed', {'speed': speed}))!;
@@ -312,8 +307,8 @@ class SystemPlayerSession implements PlayerSession {
     }
 
     switch (about) {
-      case {'place': final int place, 'cues': final List<Object?> cues}:
-        _subtitles[place]?.add([...cues.cast<Map<Object?, Object?>>().map(_readCue)]);
+      case {'place': final int place, 'pieces': final List<Object?> pieces}:
+        _subtitles[place]?.add([...pieces.cast<Map<Object?, Object?>>().map(_readPiece)]);
       case {'width': final double width, 'height': final double height}:
         _picture = displaySize(Size(width, height), aspectRatio: aspectRatio);
         if (_isPrepared) {

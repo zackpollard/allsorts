@@ -333,16 +333,16 @@ void main() {
   group('the subtitles in the file', () {
     test('are listed by what they are', () async {
       media3.answers['listSubtitles'] = () => [
-        {'kind': 'text', 'language': 'en', 'header': null},
-        {'kind': 'styled', 'language': null, 'header': '[Script Info]'},
-        {'kind': null, 'language': 'de', 'header': null},
+        {'kind': 'text', 'language': 'en'},
+        {'kind': 'styled', 'language': null},
+        {'kind': null, 'language': 'de'},
       ];
       final session = await open();
 
       expect(await session.listSubtitles(), [
-        (kind: SubtitleKind.text, language: 'en', header: null),
-        (kind: SubtitleKind.styled, language: null, header: '[Script Info]'),
-        (kind: null, language: 'de', header: null),
+        (kind: SubtitleKind.text, language: 'en'),
+        (kind: SubtitleKind.styled, language: null),
+        (kind: null, language: 'de'),
       ]);
     });
 
@@ -355,34 +355,35 @@ void main() {
 
     test('are read for as long as somebody listens', () async {
       final session = await open();
-      final cues = session.readSubtitles(2);
+      final pieces = session.readSubtitles(2);
       expect(media3.asked, isNot(contains('readSubtitles')));
 
-      final came = <InnerCue>[];
-      final listening = cues.listen(came.addAll);
+      final came = <InnerPiece>[];
+      final listening = pieces.listen(came.addAll);
       await pumpEventQueue();
       expect(media3.about('readSubtitles')['place'], 2);
       final id = media3.about('readSubtitles')['id']! as int;
       await media3.tell(id, 'subtitles', {
         'place': 2,
-        'cues': [
+        'pieces': [
+          {'header': '[Script Info]'},
           {'start': 1000000, 'end': 2500000, 'text': 'Hello', 'picture': null},
           {'start': 3000000, 'end': null, 'text': null, 'picture': Uint8List(3)},
-          {'start': 9000000, 'isApart': true},
+          {'jump': 9000000},
         ],
       });
-      await media3.tell(id, 'subtitles', {'place': 1, 'cues': const <Object?>[]});
+      await media3.tell(id, 'subtitles', {'place': 1, 'pieces': const <Object?>[]});
       await pumpEventQueue();
       await listening.cancel();
       await pumpEventQueue();
 
-      final [words, picture, apart] = came;
+      final [header as InnerHeader, words as InnerCue, picture as InnerCue, jump as InnerJump] = came;
       expect(
         (words.start, words.end, words.text),
         (const Duration(seconds: 1), const Duration(milliseconds: 2500), 'Hello'),
       );
       expect((picture.start, picture.end, picture.picture?.length), (const Duration(seconds: 3), null, 3));
-      expect((apart.isApart, apart.start), (true, const Duration(seconds: 9)));
+      expect((header.text, jump.to), ('[Script Info]', const Duration(seconds: 9)));
       expect(media3.about('leaveSubtitles')['place'], 2);
     });
 

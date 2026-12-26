@@ -55,11 +55,11 @@ void main() {
       'IsExternal': isExternal,
       'IsTextSubtitleStream': !const ['PGSSUB', 'DVDSUB'].contains(codec),
     });
-    const text = (kind: SubtitleKind.text, language: null, header: null);
-    const styled = (kind: SubtitleKind.styled, language: null, header: '');
-    const pictures = (kind: SubtitleKind.pictures, language: null, header: null);
-    const unknown = (kind: null, language: null, header: null);
-    InnerTrack inLanguage(String language) => (kind: SubtitleKind.text, language: language, header: null);
+    const text = (kind: SubtitleKind.text, language: null);
+    const styled = (kind: SubtitleKind.styled, language: null);
+    const pictures = (kind: SubtitleKind.pictures, language: null);
+    const unknown = (kind: null, language: null);
+    InnerTrack inLanguage(String language) => (kind: SubtitleKind.text, language: language);
 
     for (final (name, streams, listed, index, place) in [
       ('by its order', [newStream(2, 'subrip'), newStream(3, 'PGSSUB')], [text, pictures], 3, 1),
@@ -126,7 +126,7 @@ void main() {
     test('do not stay until those of another place', () {
       final sut = InnerWords(isStyled: false)
         ..addAll([_words(10, null, 'Before')])
-        ..addAll([InnerCue.apart(_at(900)), _words(905, null, 'After')]);
+        ..addAll([InnerJump(_at(900)), _words(905, null, 'After')]);
 
       expect([at(sut, 12), at(sut, 600), at(sut, 906)], ['Before', '', 'After']);
     });
@@ -159,14 +159,14 @@ void main() {
       final sut = InnerPictures()..addAll([_block(10, left: 1), again(11)], moment: _at(10));
       expect(at(sut, 11), 7);
 
-      sut.addAll([InnerCue.apart(_at(100)), again(101)], moment: _at(100));
+      sut.addAll([InnerJump(_at(100)), again(101)], moment: _at(100));
       expect(at(sut, 101), isNull, reason: 'the picture it speaks of was never read');
     });
 
     test('do not stay for a place that nobody has read yet', () {
       final sut = InnerPictures()..addAll([_block(10, left: 1), _block(12), _block(20, left: 2)], moment: _at(10));
 
-      sut.addAll([InnerCue.apart(_at(40))], moment: _at(40));
+      sut.addAll([InnerJump(_at(40))], moment: _at(40));
 
       expect([at(sut, 11), at(sut, 40)], [1, null]);
     });
@@ -174,7 +174,7 @@ void main() {
     test('stay known after a jump back, and are replaced as they come again', () {
       final sut = InnerPictures()..addAll([_block(10, left: 1), _block(30), _block(40, left: 2)], moment: _at(10));
 
-      sut.addAll([InnerCue.apart(_at(20))], moment: _at(20));
+      sut.addAll([InnerJump(_at(20))], moment: _at(20));
       expect(at(sut, 20), 1, reason: 'it was known to be there until 30');
       sut.addAll([_block(30), _block(40, left: 2)], moment: _at(20));
 
@@ -218,7 +218,7 @@ void main() {
 
     test('leave out what says nothing', () {
       final file = StyledFile.read(Uint8List.fromList(header.codeUnits))
-        ..add([InnerCue.apart(_at(5)), _line(1, 10, 10, 'Never'), _line(2, 10, 12, ''), _words(10, 12, 'broken')]);
+        ..add([InnerJump(_at(5)), _line(1, 10, 10, 'Never'), _line(2, 10, 12, ''), _words(10, 12, 'broken')]);
 
       expect(file.events, isEmpty);
     });

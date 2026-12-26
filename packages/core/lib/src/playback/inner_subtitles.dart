@@ -29,17 +29,32 @@ enum SubtitleKind {
   };
 }
 
-/// Subtitles that a player finds in the file it plays. The [kind] is null for those that it cannot hand out. Styled ones
-/// have a [header], which is all that stands before their lines in a file of their own.
-typedef InnerTrack = ({SubtitleKind? kind, String? language, String? header});
+/// Subtitles that a player finds in the file it plays. The [kind] is null for those that it cannot hand out.
+typedef InnerTrack = ({SubtitleKind? kind, String? language});
 
 /// A piece of the subtitles in a file, as a player hands it out while it reads on.
-class InnerCue {
-  const InnerCue({required this.start, this.end, this.text = '', this.picture}) : isApart = false;
+sealed class InnerPiece {
+  const InnerPiece();
+}
 
-  /// Nothing by itself, but the player has gone to [start]. What was read before may end long before that, and what
-  /// comes next may be known already.
-  const InnerCue.apart(this.start) : end = null, text = '', picture = null, isApart = true;
+/// All that stands before the lines of styled subtitles in a file of their own. Those begin with it, and no others have it.
+class InnerHeader extends InnerPiece {
+  const InnerHeader(this.text);
+
+  final String text;
+}
+
+/// The player has gone to another place. What was read before may end long before that, and what comes next may be known
+/// already.
+class InnerJump extends InnerPiece {
+  const InnerJump(this.to);
+
+  final Duration to;
+}
+
+/// Something to show from one moment on.
+class InnerCue extends InnerPiece {
+  const InnerCue({required this.start, this.end, this.text = '', this.picture});
 
   final Duration start;
 
@@ -52,7 +67,6 @@ class InnerCue {
 
   /// What a disc has for one moment, each part of it without the clock at its front.
   final Uint8List? picture;
-  final bool isApart;
 }
 
 /// Which of the subtitles that a player has [listed] is the one the server knows by [index]. Null when it is not among
@@ -87,12 +101,12 @@ class InnerWords extends Subtitles {
   /// The last one, while it waits to hear how long it stays.
   SubtitleCue? _open;
 
-  void addAll(List<InnerCue> cues) {
+  void addAll(List<InnerPiece> pieces) {
     final come = <SubtitleCue>[];
-    for (final cue in cues) {
+    for (final cue in pieces) {
       final open = _open;
       _open = null;
-      if (cue.isApart) {
+      if (cue is! InnerCue) {
         continue;
       }
 
@@ -130,17 +144,18 @@ class InnerPictures implements PictureSubtitles {
   Duration? changeAfter(Duration moment) => _cues.where((cue) => cue.start > moment).firstOrNull?.start;
 
   /// Of those that came long before [moment] none are kept.
-  void addAll(List<InnerCue> cues, {required Duration moment}) {
-    for (final InnerCue(:start, :picture, :isApart) in cues) {
-      if (isApart || picture == null) {
-        _startOver(start);
-        continue;
-      }
-
-      for (final cue in _reader.add(_wrap(picture, start))) {
-        _cues
-          ..removeWhere((known) => known.start >= cue.start)
-          ..add(cue);
+  void addAll(List<InnerPiece> pieces, {required Duration moment}) {
+    for (final piece in pieces) {
+      switch (piece) {
+        case InnerJump(:final to):
+          _startOver(to);
+        case InnerCue(:final start, :final Uint8List picture):
+          for (final cue in _reader.add(_wrap(picture, start))) {
+            _cues
+              ..removeWhere((known) => known.start >= cue.start)
+              ..add(cue);
+          }
+        case _:
       }
     }
     final first = _cues.lastIndexWhere((cue) => cue.start <= moment - pgsKept);

@@ -154,7 +154,7 @@ class FakeSession implements PlayerSession {
 
   /// The subtitles in its file, and those of them that somebody listens to, by their place.
   List<InnerTrack> inside = const [];
-  final inner = <int, StreamController<List<InnerCue>>>{};
+  final inner = <int, StreamController<List<InnerPiece>>>{};
 
   /// Until then it is still closing.
   Completer<void>? holdClose;
@@ -181,7 +181,7 @@ class FakeSession implements PlayerSession {
   Future<List<InnerTrack>> listSubtitles() async => inside;
 
   @override
-  Stream<List<InnerCue>> readSubtitles(int place) => (inner[place] = StreamController(sync: true)).stream;
+  Stream<List<InnerPiece>> readSubtitles(int place) => (inner[place] = StreamController(sync: true)).stream;
 
   @override
   Future<bool> selectAudio(int? Function(int count) find) async => true;

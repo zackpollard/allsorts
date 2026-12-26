@@ -300,15 +300,15 @@ void main() {
   }
 
   test('passes on the subtitles in the file', () async {
-    player.inside = [(kind: SubtitleKind.text, language: 'en', header: null)];
+    player.inside = [(kind: SubtitleKind.text, language: 'en')];
     final session = await sut.open(uri);
-    final came = <InnerCue>[];
+    final came = <InnerPiece>[];
 
     expect(await session.listSubtitles(), player.inside);
     session.readSubtitles(0).listen(came.addAll);
     player.sessions.single.inner[0]!.add([const InnerCue(start: Duration.zero, text: 'Hello')]);
 
-    expect(came.single.text, 'Hello');
+    expect((came.single as InnerCue).text, 'Hello');
   });
 
   group('where the others go on at once', () {

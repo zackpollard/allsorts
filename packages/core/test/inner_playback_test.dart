@@ -23,13 +23,13 @@ const _pgsPlace = 3;
 const _styledFile = '/Videos/item1/source1/Subtitles/$_styled/0/Stream.ass';
 const _pgsFile = '/Videos/item1/source1/Subtitles/$_pgs/Stream.pgssub';
 
-final _header = String.fromCharCodes(newStyled(const []));
+final _header = InnerHeader(String.fromCharCodes(newStyled(const [])));
 
 final List<InnerTrack> _inside = [
-  (kind: SubtitleKind.text, language: null, header: null),
-  (kind: null, language: null, header: null),
-  (kind: SubtitleKind.styled, language: 'da', header: _header),
-  (kind: SubtitleKind.pictures, language: null, header: null),
+  (kind: SubtitleKind.text, language: null),
+  (kind: null, language: null),
+  (kind: SubtitleKind.styled, language: 'da'),
+  (kind: SubtitleKind.pictures, language: null),
 ];
 
 InnerCue _words(num start, num end, String text) => InnerCue(
@@ -52,8 +52,8 @@ extension on TestContext {
   FakeSession get session => player.sessions.last;
 
   /// What the player has read of its file.
-  Future<void> read(int place, List<InnerCue> cues) async {
-    session.inner[place]!.add(cues);
+  Future<void> read(int place, List<InnerPiece> pieces) async {
+    session.inner[place]!.add(pieces);
     await settle();
   }
 
@@ -137,7 +137,7 @@ void main() {
     await ctx.settle();
 
     await ctx.read(_textPlace, [_words(59, 62, 'Yes')]);
-    await ctx.read(_styledPlace, [_line(1, 59, 62, r'{\i1}Ja')]);
+    await ctx.read(_styledPlace, [_header, _line(1, 59, 62, r'{\i1}Ja')]);
 
     expect((ctx.words, ctx.secondWords), ('Yes', 'Ja'));
     expect(ctx.askedFor, isEmpty);
@@ -202,7 +202,7 @@ void main() {
       await ctx.sut.selectSubtitle(_styled);
       await ctx.settle();
 
-      await ctx.read(_styledPlace, [_line(2, 59, 62, 'Now')]);
+      await ctx.read(_styledPlace, [_header, _line(2, 59, 62, 'Now')]);
       expect(ctx.styled, ['Now']);
       expect(ctx.words, '');
       hold.complete();
@@ -230,7 +230,7 @@ void main() {
       await ctx.sut.selectSubtitle(_styled);
       await ctx.settle();
 
-      await ctx.read(_styledPlace, [_line(1, 59, 62, 'Now')]);
+      await ctx.read(_styledPlace, [_header, _line(1, 59, 62, 'Now')]);
       final before = ctx.sut.styledSubtitles.value!;
       hold.complete();
       await ctx.settle();
@@ -245,7 +245,7 @@ void main() {
     test('go on out of the file where the server fails, without a word about it', () async {
       final ctx = await newPlaying(subtitle: _styled);
 
-      await ctx.read(_styledPlace, [_line(1, 59, 62, 'Now')]);
+      await ctx.read(_styledPlace, [_header, _line(1, 59, 62, 'Now')]);
       await ctx.read(_styledPlace, [_line(2, 61, 62, 'Next')]);
 
       expect(ctx.styled, ['Now', 'Next']);
@@ -260,7 +260,7 @@ void main() {
       await ctx.sut.selectSubtitle(_styled);
       await ctx.settle();
 
-      await ctx.read(_styledPlace, [_line(1, 59, 62, 'Now')]);
+      await ctx.read(_styledPlace, [_header, _line(1, 59, 62, 'Now')]);
 
       expect(ctx.styled, ['Now']);
       expect(ctx.notices, isEmpty);
@@ -270,7 +270,7 @@ void main() {
     test('are words in the look of the person, out of the file as well', () async {
       final ctx = await newPlaying(subtitle: _styled, look: Observable(SubtitleLook.own));
 
-      await ctx.read(_styledPlace, [_line(1, 59, 62, r'{\i1}Now')]);
+      await ctx.read(_styledPlace, [_header, _line(1, 59, 62, r'{\i1}Now')]);
 
       expect(ctx.words, 'Now');
       expect(ctx.styled, isNull);

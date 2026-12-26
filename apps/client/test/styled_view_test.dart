@@ -603,6 +603,8 @@ void main() {
       });
     }
 
+    final header = InnerHeader(String.fromCharCodes(newStyled(const [])));
+
     testWidgets('come out of the film at first, and nobody sees the change to those of the server', (tester) async {
       final whole = Completer<Uint8List>();
       const sign = r'{\an7\pos(900,80)}' + _block;
@@ -610,16 +612,14 @@ void main() {
       final ctx = await play(
         tester,
         whole: whole.future,
-        inside: [
-          (kind: SubtitleKind.styled, language: null, header: String.fromCharCodes(newStyled(const []))),
-          (kind: SubtitleKind.text, language: null, header: null),
-        ],
+        inside: [(kind: SubtitleKind.styled, language: null), (kind: SubtitleKind.text, language: null)],
       );
       expect(find.byType(StyledView), findsNothing);
 
       ctx.server.files[font] = newFont(family: 'Arial');
       final session = ctx.platform.player.sessions.last;
       session.inner[0]!.add([
+        header,
         const InnerCue(start: Duration(seconds: 1), end: Duration(seconds: 10), text: '0,0,Default,,0,0,0,,$sign'),
       ]);
       await ctx.settle();
@@ -640,10 +640,7 @@ void main() {
       final ctx = await play(
         tester,
         hasFile: false,
-        inside: [
-          (kind: SubtitleKind.styled, language: null, header: String.fromCharCodes(newStyled(const []))),
-          (kind: SubtitleKind.text, language: null, header: null),
-        ],
+        inside: [(kind: SubtitleKind.styled, language: null), (kind: SubtitleKind.text, language: null)],
       );
       InnerCue at(int second, String text) => InnerCue(
         start: Duration(seconds: second),
@@ -651,7 +648,7 @@ void main() {
         text: '$second,0,Default,,0,0,0,,$text',
       );
       final session = ctx.platform.player.sessions.last;
-      session.inner[0]!.add([at(100, 'Later')]);
+      session.inner[0]!.add([header, at(100, 'Later')]);
       await ctx.press([LogicalKeyboardKey.mediaPause]);
       await ctx.settle();
       expect((await ctx.brightestIn(const Rect.fromLTWH(910, 90, 80, 80))).a, 0);

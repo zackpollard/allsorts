@@ -146,7 +146,7 @@ class Video(
     private val watch = PictureWatch { choosePatienceMs(wish.frameRate, isSecondTry) }
     private val losses = LossWatch()
     private val received = Received(SystemClock::elapsedRealtime)
-    private val subtitles = InnerSubtitles { place, cues -> tell("subtitles", mapOf("place" to place, "cues" to cues)) }
+    private val subtitles = InnerSubtitles { place, pieces -> tell("subtitles", mapOf("place" to place, "pieces" to pieces)) }
     private val decoderWait = DecoderWait(chip, SystemClock.elapsedRealtime(), wish.isGrowing)
 
     /** How often it was tried to get a picture, each time with a player of its own. */

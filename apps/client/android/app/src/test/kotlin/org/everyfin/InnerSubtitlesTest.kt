@@ -112,7 +112,7 @@ class InnerSubtitlesTest {
     private fun newPicture(isEntry: Boolean = true) = ByteArray(20).also { it[10] = if (isEntry) 0x80.toByte() else 0 }
 
     @Test
-    fun `lists what is in the file, with the head of styled ones`() {
+    fun `lists what is in the file`() {
         open(
             newFormat(MimeTypes.APPLICATION_SUBRIP),
             newFormat(MimeTypes.APPLICATION_VOBSUB),
@@ -121,7 +121,18 @@ class InnerSubtitlesTest {
         )
 
         assertEquals(listOf("text", null, "styled", "pictures"), sut.list().map { it["kind"] })
-        assertEquals(listOf(null, null, "[Script Info]", null), sut.list().map { it["header"] })
+    }
+
+    @Test
+    fun `begins styled ones with what stands before their lines`() {
+        open(newFormat(MimeTypes.TEXT_SSA, "Format: Start, End", "[Script Info]"))
+        read(0, 1, "One")
+
+        sut.turnOn(0)
+
+        val pieces = told.single().second
+        assertEquals(mapOf("header" to "[Script Info]"), pieces.first())
+        assertEquals("One", pieces.last()["text"])
     }
 
     @Test
@@ -191,7 +202,7 @@ class InnerSubtitlesTest {
         heard.seek(0, 0)
 
         assertEquals(listOf("After", null), texts)
-        assertEquals(mapOf("start" to 0L, "isApart" to true), told.last().second.single())
+        assertEquals(mapOf("jump" to 0L), told.last().second.single())
     }
 
     @Test

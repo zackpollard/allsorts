@@ -148,9 +148,9 @@ class StyledSubtitles {
       };
 
   /// Takes in lines, and completes once the fonts that they ask for are there or nobody should wait for them any longer.
-  Future<void> add(List<InnerCue> cues, {Duration fontPatience = styledFontPatience}) async {
+  Future<void> add(List<InnerPiece> pieces, {Duration fontPatience = styledFontPatience}) async {
     final known = file.families.length;
-    file.add(cues);
+    file.add(pieces);
     if (file.families.length > known) {
       await _awaitFonts(fontPatience);
     }

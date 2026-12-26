@@ -79,10 +79,10 @@ class StyledFile {
 
   /// Takes in lines that come out of a video while it plays, as [InnerCue] has them. Those that are there already stay
   /// once. When they become more than a TV has room for, only those around the new ones stay.
-  void add(Iterable<InnerCue> cues) {
+  void add(Iterable<InnerPiece> pieces) {
     final last = events.lastOrNull;
     final come = [
-      for (final cue in cues)
+      for (final cue in pieces.whereType<InnerCue>())
         if (_Reader.readInner(cue) case final StyledEvent event when _added.add((event.start, event.order))) event,
     ]..sort(_compare);
     if (come.isEmpty) {
