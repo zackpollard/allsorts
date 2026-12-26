@@ -554,6 +554,16 @@ void main() {
       expect(events, isEmpty);
 
       films.events[FilmCall.seek] = [
+        {
+          'error': {'errorCode': 700, 'errorText': 'Not in $uri'},
+        },
+      ];
+      await expectLater(
+        session.seek(const Duration(hours: 1)),
+        fails(reason: allOf(contains('stream.mkv'), isNot(contains('secret')))),
+      );
+
+      films.events[FilmCall.seek] = [
         {'seekDone': <String, Object?>{}},
       ];
       await session.seek(const Duration(minutes: 1));

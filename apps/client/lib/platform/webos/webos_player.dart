@@ -494,23 +494,24 @@ class WebosPlayerSession implements PlayerSession {
   }
 
   void _onProblem(FilmProblem problem) {
+    final reason = withoutSecrets(problem.reason);
     switch (problem.trouble) {
       case FilmTrouble.none:
         break;
       case FilmTrouble.jump:
         final jump = _jump;
         if (jump != null && !jump.isCompleted) {
-          jump.completeError(PlayerException(problem.reason));
+          jump.completeError(PlayerException(reason));
         }
       case FilmTrouble.speed:
         _finish(_refusedSpeed);
       case final trouble:
-        _fail(problem.reason, trouble);
+        _fail(reason, trouble);
     }
   }
 
-  void _fail(String text, FilmTrouble trouble) {
-    final (reason, isRefusal) = (withoutSecrets(text), trouble == FilmTrouble.refusal);
+  void _fail(String reason, FilmTrouble trouble) {
+    final isRefusal = trouble == FilmTrouble.refusal;
     if (!_loaded.isCompleted) {
       return _loaded.completeError(PlayerException(reason, isRefusal: isRefusal));
     }
