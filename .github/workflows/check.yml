@@ -3,7 +3,7 @@ name: check
 # Pull requests of strangers run this too. So it knows no secrets, may only read, and leaves nothing behind for others.
 on:
   push:
-    branches: [main]
+    branches: [main, 'release-*']
   pull_request:
 
 permissions:
