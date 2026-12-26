@@ -399,6 +399,24 @@ void main() {
     }
   });
 
+  test('the server is asked beforehand for the subtitles of a version that is not here', () async {
+    (home.items['film']!['MediaSources']! as List<Object?>).add({
+      'Id': 'larger',
+      'Container': 'mkv',
+      'Size': 9000,
+      'MediaStreams': [
+        {'Type': 'Video', 'Codec': 'h264', 'Index': 0},
+        {'Type': 'Subtitle', 'Codec': 'subrip', 'Index': 1, 'IsTextSubtitleStream': true},
+      ],
+    });
+    await sut.play('film', tracks: const TrackChoice(sourceId: 'larger'));
+    home.requests.clear();
+
+    await ctx.run(sut.player.playback.expectSubtitles);
+
+    expect(home.requests, contains('GET /Sessions'));
+  });
+
   group('subtitles that only the server can draw', () {
     setUp(() async {
       home.items['film']!['MediaSources'] = [

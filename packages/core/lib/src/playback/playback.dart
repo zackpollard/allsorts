@@ -3020,7 +3020,7 @@ class Playback {
   /// somebody turns them on. With [isUsual] that is only done for those who usually read some that nobody else hands out.
   Future<void> expectSubtitles({bool Function(MediaStream stream)? isUsual}) async {
     final PlaybackState(:item, :source, :isGrowing, :subtitleIndex, :secondSubtitleIndex) = state.value;
-    if (item == null || source == null || isGrowing || _planner.isHere(item.id!)) {
+    if (item == null || source == null || isGrowing || _planner.isHere(item.id!, version: source)) {
       return;
     }
 
@@ -3083,12 +3083,13 @@ class Playback {
     }
   }
 
-  /// Which of these come out of the file as it plays. The server is not asked for them. A title that is on this device
+  /// Which of these come out of the file as it plays. The server is not asked for them. A version that is on this device
   /// has its subtitles beside it.
   Future<Map<int?, _Inner>> _findInner(List<int> wanted) async {
     final session = _session;
     final PlaybackState(:item, :source) = state.value;
-    if (wanted.isEmpty || session == null || session == _silent || !_hasAllTracks || _planner.isHere(item!.id!)) {
+    final isUnread = wanted.isEmpty || session == null || session == _silent || !_hasAllTracks;
+    if (isUnread || _planner.isHere(item!.id!, version: source)) {
       return const {};
     }
 
