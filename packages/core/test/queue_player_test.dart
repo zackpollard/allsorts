@@ -140,6 +140,24 @@ void main() {
     });
   });
 
+  test('the next title is loading for as long as the player of the last one is slow to close', () async {
+    final timers = HeldTimers();
+    await timers.run(() async {
+      final ctx = TestContext();
+      unawaited(ctx.sut.play(BaseItemDto(newItem('e1'))));
+      await timers.elapse(Duration.zero);
+      final hold = ctx.player.current.holdClose = Completer();
+
+      unawaited(ctx.sut.next());
+      await timers.elapse(closingLimit * 5);
+      expect((ctx.phase, ctx.player.sessions.length), (QueuePhase.loading, 1));
+      hold.complete();
+      await timers.elapse(Duration.zero);
+
+      expect((ctx.phase, ctx.playing, ctx.player.sessions.length), (QueuePhase.open, 'e2', 2));
+    });
+  });
+
   group('tracks that someone picked on the page', () {
     for (final (what, tracks, isTold) in [
       ('a sound', const TrackChoice(audioIndex: 2), true),

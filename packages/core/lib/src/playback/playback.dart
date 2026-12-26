@@ -1476,8 +1476,11 @@ class Playback {
     _dropStyled();
     // The last report has the place by now.
     position.value = reach.value = Duration.zero;
-    await closing;
+    await closing.timeout(closingLimit, onTimeout: () {});
   }
+
+  /// Completes when the player of whatever was on is closed, which can take longer than [stop] waits.
+  Future<void> get closed => _turns.take(() async {});
 
   /// Completes when the server knows all there is to tell so far.
   Future<void> get reported => _reporter.isDone;
@@ -1505,16 +1508,16 @@ class Playback {
         unawaited(seekTo(reach.value));
       }
     }
+    if (isSeeking.value && session is AnewSession && session.isLeaving) {
+      // The jump itself has not begun yet.
+      _movedAt = _now();
+    }
     if (isSeeking.value && _now().difference(_movedAt!) >= _seekLimit) {
       _logger.debug('Seek got stuck');
       return _isBetterRepackaged ? _repackage(_isLost) : _open(isSecondTry: true, from: _furtherBack);
     }
 
     if (phase == PlaybackPhase.paused) {
-    if (isSeeking.value && session is AnewSession && session.isLeaving) {
-      // The jump itself has not begun yet.
-      _movedAt = _now();
-    }
       _reportProgressWhenDue();
       return;
     }
@@ -2223,6 +2226,7 @@ class Playback {
               list: list,
               offer: (start) => relay.offer(() async => _write(list, from: start)),
               open: open,
+              hangUp: relay.hangUp,
             );
     }
 
@@ -2231,7 +2235,6 @@ class Playback {
       player: _player,
       relay: relay,
       canPlayerSeek: _planner.canSeekGrowing,
-              hangUp: relay.hangUp,
       piecesAhead: _planner.piecesAhead,
       picture: picture,
       isSoundAlone: _isSoundAlone,
@@ -2556,18 +2559,33 @@ class Playback {
     _earlyFailure = null;
     _clearSubtitles();
     unawaited(events?.cancel());
+    final closing = _turns.take(() async {
+      if (session != null) {
+        _relay?.hangUp();
+        await session.close();
+      }
+    });
     Future<void>? report;
     if (plan != null) {
+      final isMade = plan.method != PlayMethod.directPlay && !plan.isChannel;
+      final closed = isMade ? _limitClosing(closing, plan) : null;
       report = wasStarted
-          ? _reporter.stop(_snapshot(plan, isLeftEarly: !isAtEnd && _isEarly(session)))
-          : _reporter.abandon(plan);
+          ? _reporter.stop(_snapshot(plan, isLeftEarly: !isAtEnd && _isEarly(session)), closed: closed)
+          : _reporter.abandon(plan, closed: closed);
     }
-    await _turns.take(() async => session?.close());
+    await closing;
     // This report is what gives the tuner back, and the server may have no other for the next channel.
     if (plan?.isChannel ?? false) {
       _streams.add(_client, report!);
       await report.timeout(returnLimit, onTimeout: () {});
     }
+  }
+
+  /// Completes when nothing reads what the server makes any more, or after [closingLimit]. A player that takes longer may
+  /// have asked for more meanwhile, and the server would go on with that for a minute.
+  Future<void> _limitClosing(Future<void> closing, PlaybackPlan plan) async {
+    final closed = closing.onError<Exception>((_, _) {});
+    await closed.timeout(closingLimit, onTimeout: () => unawaited(closed.then((_) => _reporter.endLate(plan))));
   }
 
   /// What a channel offers is only known once the server has tuned in. A recording may have ended meanwhile.

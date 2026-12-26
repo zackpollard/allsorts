@@ -1170,6 +1170,7 @@ class QueuePlayer {
       final limit = await limits;
       final leadingUp = await intros;
       await stopped;
+      await playback.closed;
       final isMusicExpected = await _hidden?.future ?? true;
       if (attempt != _attempt) {
         return;

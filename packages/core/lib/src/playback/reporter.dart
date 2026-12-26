@@ -102,7 +102,8 @@ class PlaybackReporter {
     },
   );
 
-  Future<void> stop(PlaybackSnapshot snapshot) => _enqueue(
+  /// A film's conversion ends once it is [closed], because the player would only ask for more of it.
+  Future<void> stop(PlaybackSnapshot snapshot, {Future<void>? closed}) => _enqueue(
     noted: () async {
       _isTold = false;
       final PlaybackSnapshot(:plan) = snapshot;
@@ -119,6 +120,7 @@ class PlaybackReporter {
       } finally {
         // The place in a film goes first, because the app may be about to disappear.
         if (!plan.isChannel) {
+          await closed;
           await _endConversion(plan);
         }
       }
@@ -127,6 +129,7 @@ class PlaybackReporter {
       try {
         await _withdraw();
       } finally {
+        await closed;
         await _giveBack(snapshot.plan);
       }
     },
@@ -159,10 +162,13 @@ class PlaybackReporter {
   }
 
   /// For a video that never started, so that there is nothing to note.
-  Future<void> abandon(PlaybackPlan plan) => _add(() => _giveBack(plan));
+  Future<void> abandon(PlaybackPlan plan, {Future<void>? closed}) => _add(() async {
+    await closed;
+    await _giveBack(plan);
+  });
 
-  /// For a video that was given back before the server had begun to convert it. The channel is not given back again,
-  /// because the server counts that, and would take it away from someone else.
+  /// For a video that was given back before the server had begun to convert it, or before the player was closed. The
+  /// channel is not given back again, because the server counts that, and would take it away from someone else.
   Future<void> endLate(PlaybackPlan plan) => _add(() => _endConversion(plan));
 
   /// Leaves the server as if this had never been played. Without the numbers of the stream it goes on handing it out.
