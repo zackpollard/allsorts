@@ -12,6 +12,7 @@ import '../../../dev/timing.dart';
 import '../../../picture_area.dart';
 import '../player_calls.dart';
 import 'mpv.dart';
+import 'mpv_subtitles.dart';
 import 'sound_output.dart';
 
 /// Where mpv shows its picture. Each platform has its own.
@@ -161,7 +162,15 @@ class MpvSession implements PlayerSession {
     _ready.future.ignore();
   }
 
-  static const _watched = ['video-params', 'vid', 'seekable', 'cache-speed', 'demuxer-cache-time', 'duration'];
+  static final _watched = [
+    'video-params',
+    'vid',
+    'seekable',
+    'cache-speed',
+    'demuxer-cache-time',
+    'duration',
+    ...MpvSubtitles.watched,
+  ];
 
   /// What FFmpeg begins with when it is about the way to the server, and not about what is in the file.
   static final _aboutConnection = RegExp('(https?|tcp|tls|hls): ');
@@ -190,6 +199,7 @@ class MpvSession implements PlayerSession {
   final _events = StreamController<PlayerEvent>.broadcast();
   final _calls = PlayerCalls();
   final _ready = Completer<void>();
+  late final _subtitles = MpvSubtitles(_mpv, findTracks: () => _findTracks('sub'));
 
   /// Of the file. Null until mpv knows of it.
   int? _number;
@@ -244,6 +254,7 @@ class MpvSession implements PlayerSession {
         'speed': '1',
         'volume': '100',
         'aid': 'auto',
+        ...MpvSubtitles.none,
         // To begin at the beginning, mpv would first read the end of the file, where most say what is where.
         if (_start! > Duration.zero) 'start': _toSeconds(_start!),
         // Of a list that still grows, FFmpeg would begin near the end.
@@ -304,10 +315,16 @@ class MpvSession implements PlayerSession {
   }
 
   @override
-  Future<List<InnerTrack>> listSubtitles() async => const [];
+  Future<List<InnerTrack>> listSubtitles() async {
+    try {
+      return await _run(_subtitles.list);
+    } on PlayerException {
+      return const [];
+    }
+  }
 
   @override
-  Stream<List<InnerCue>> readSubtitles(int place) => const Stream.empty();
+  Stream<List<InnerPiece>> readSubtitles(int place) => _subtitles.read(place);
 
   @override
   Future<bool> selectAudio(int? Function(int count) find) async {
@@ -401,6 +418,7 @@ class MpvSession implements PlayerSession {
     }
 
     _calls.close();
+    _subtitles.close();
     _jump = null;
     unawaited(_events.close());
     _player._close(this);
@@ -443,6 +461,8 @@ class MpvSession implements PlayerSession {
         _loaded = _readDuration(value);
       case MpvChanged(name: 'duration', :final value):
         _length = _readDuration(value);
+      case MpvChanged(:final name, :final value) when MpvSubtitles.watched.contains(name):
+        _subtitles.onChange(name, value);
       case _:
     }
   }

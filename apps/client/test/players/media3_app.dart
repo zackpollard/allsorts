@@ -17,7 +17,7 @@ Future<void> main() async {
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 
-  describePlayer(() async => sut, videos: videos);
+  describePlayer(() async => sut, videos: videos, handsOutSubtitles: true);
 
   group('Media3', () {
     late VideoServer server;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:core/core.dart';
@@ -11,7 +12,8 @@ import 'video_server.dart';
 /// `tool/make_test_videos.sh`, in files of the [kind] that it was told to make.
 ///
 /// Some players leave something to the device: whether it says what the screen shows of an ordinary film ([knowsSdr]) and
-/// of one in HDR ([knowsHdr]), and whether it counts what comes from the device itself ([countsOwn]).
+/// of one in HDR ([knowsHdr]), and whether it counts what comes from the device itself ([countsOwn]). Not all of them hand
+/// out the subtitles in a file ([handsOutSubtitles]).
 void describePlayer(
   Future<VideoPlayer> Function() create, {
   required Directory videos,
@@ -19,6 +21,7 @@ void describePlayer(
   bool knowsSdr = true,
   bool knowsHdr = true,
   bool countsOwn = true,
+  bool handsOutSubtitles = false,
 }) {
   /// How far apart two pictures are, and what is lost by asking.
   const near = Duration(milliseconds: 60);
@@ -309,6 +312,89 @@ void describePlayer(
       await expectLater(session.getPosition(), throwsA(isA<PlayerException>()));
     });
   });
+
+  if (handsOutSubtitles) {
+    group('A player that hands out subtitles', () {
+      const english = 0;
+      const danish = 1;
+      const inFirst = Duration(seconds: 3);
+      const inSecond = Duration(seconds: 10);
+
+      /// What is read of those at a [place] from now on.
+      InnerWords listen(PlayerSession session, int place, {List<InnerPiece>? into}) {
+        final words = InnerWords(isStyled: place == danish);
+        final listening = session.readSubtitles(place).listen((pieces) {
+          words.addAll(pieces);
+          into?.addAll(pieces);
+        });
+        addTearDown(listening.cancel);
+        return words;
+      }
+
+      test('says which are in the file', () async {
+        final session = await open('subtitles.mkv');
+
+        expect(await session.listSubtitles(), [
+          (kind: SubtitleKind.text, language: 'eng'),
+          (kind: SubtitleKind.styled, language: 'dan'),
+        ]);
+      });
+
+      test('has the line of this moment while it stands still, and that of another place after a jump', () async {
+        final session = await open('subtitles.mkv', start: inFirst);
+        final words = listen(session, english);
+        await waitUntil(() => words.at(inFirst).main.isNotEmpty);
+        expect(words.at(inFirst).main.runs, [
+          (text: 'Good ', style: (isItalic: false, isBold: false, color: null)),
+          (text: 'morning', style: (isItalic: true, isBold: false, color: null)),
+        ]);
+        expect(words.changeAfter(inFirst), const Duration(seconds: 6));
+
+        await session.seek(inSecond);
+
+        await waitUntil(() => words.at(inSecond).main.isNotEmpty);
+        expect(words.at(inSecond).main.runs, [
+          (text: 'Good & ', style: (isItalic: false, isBold: false, color: 0xff8000)),
+          (text: 'bright', style: (isItalic: false, isBold: true, color: 0xff8000)),
+          (text: ' evening', style: (isItalic: false, isBold: false, color: null)),
+        ]);
+      });
+
+      test('has two at once, and says how styled ones look before their first line', () async {
+        final session = await open('subtitles.mkv');
+        final pieces = <InnerPiece>[];
+        final styled = listen(session, danish, into: pieces);
+        final words = listen(session, english);
+        await session.play();
+
+        await waitUntil(() => styled.at(inFirst).main.isNotEmpty && words.at(inFirst).main.isNotEmpty);
+
+        expect(styled.at(inFirst).main.text, 'Bakery, open\nCome in');
+        final file = StyledFile.read(utf8.encode((pieces.first as InnerHeader).text))..add(pieces);
+        expect(file.events.map((event) => (event.style, event.layer, event.text)), [
+          ('Sign', 3, 'Bakery, open'),
+          ('Sign', 3, r'{\i1}Come in'),
+        ]);
+        expect(file.findStyle('Sign')?.family, 'Arial');
+      });
+
+      test('goes on as it did when they are turned on and off, and with the next video none are on', () async {
+        final session = await open('subtitles.mkv');
+        await session.play();
+        final pieces = <InnerPiece>[];
+        final listening = session.readSubtitles(danish).listen(pieces.addAll);
+        await waitUntil(() => pieces.isNotEmpty);
+        await listening.cancel();
+        final read = pieces.length;
+        expect(await measure(session), isNear(const Duration(seconds: 1)));
+
+        await open('subtitles.mkv', start: inFirst);
+        await Future<void>.delayed(instant);
+
+        expect(pieces, hasLength(read));
+      });
+    });
+  }
 
   group('A video that is still being made', () {
     test('starts at its beginning, goes on as it grows, and ends when all of it is there', () async {

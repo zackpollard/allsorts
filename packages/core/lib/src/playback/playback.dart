@@ -394,6 +394,9 @@ class Playback {
   StyledSubtitles? _innerStyled;
   bool _isWholeAsked = false;
 
+  /// One that turned out not to hand out what it had listed.
+  PlayerSession? _silent;
+
   /// Those last shown as the file has them, in case they come on again, and which ones of a video they are.
   ({MediaSourceInfo source, int index, StyledSubtitles subtitles})? _keptStyled;
 
@@ -3042,7 +3045,7 @@ class Playback {
   Future<Map<int?, _Inner>> _findInner(List<int> wanted) async {
     final session = _session;
     final PlaybackState(:item, :source) = state.value;
-    if (wanted.isEmpty || session == null || !_hasAllTracks || _planner.isHere(item!.id!)) {
+    if (wanted.isEmpty || session == null || session == _silent || !_hasAllTracks || _planner.isHere(item!.id!)) {
       return const {};
     }
 
@@ -3086,7 +3089,7 @@ class Playback {
         if (isWanted() && styled == _innerStyled && (styled?.file.events.isNotEmpty ?? false)) {
           styledSubtitles.value = styled;
         }
-      }),
+      }, onError: _onInnerLost),
     );
   }
 
@@ -3096,8 +3099,16 @@ class Playback {
     inner.pieces.listen((pieces) {
       take(pieces);
       _showSubtitleAt(clock.position);
-    }),
+    }, onError: _onInnerLost),
   );
+
+  /// The server has to do it then, for as long as this plays.
+  void _onInnerLost(Object error) {
+    _logger.debug('Subtitles do not come out of the file: $error');
+    _silent = _session;
+    _leaveInner();
+    unawaited(_loadSubtitles());
+  }
 
   /// Has those of the server take the place of what comes out of the file, once they are there. Then nothing is missing
   /// that began before a jump, or that a shift asks for before the player has read it.

@@ -48,6 +48,7 @@ void main() {
   describePlayer(
     () async => MpvPlayer(await open(), screen: NoScreen(), logger: MemoryLogger()),
     videos: videos,
+    handsOutSubtitles: true,
   );
 
   test('mpv plays nothing where it has nothing to draw on, however the server sends it', () async {

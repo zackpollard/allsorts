@@ -79,6 +79,13 @@ void main() {
       ),
       ('beside some that nobody can hand out', [newStream(2, 'DVDSUB'), newStream(3, 'ass')], [unknown, styled], 3, 1),
       ('where the player leaves those out', [newStream(2, 'DVDSUB'), newStream(3, 'ass')], [styled], 3, 0),
+      (
+        'beside pictures that the player has no words for',
+        [newStream(2, 'PGSSUB'), newStream(3, 'ass')],
+        [unknown, styled],
+        3,
+        1,
+      ),
       ('not when it is one of those', [newStream(2, 'DVDSUB'), newStream(3, 'ass')], [unknown, styled], 2, null),
       ('not when the player finds more', [newStream(2, 'subrip')], [text, text], 2, null),
       ('not when the player finds none', [newStream(2, 'subrip')], <InnerTrack>[], 2, null),

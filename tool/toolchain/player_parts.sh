@@ -9,10 +9,12 @@ video+=,theora,mjpeg,dvvideo,prores,rv40,rv30
 sound=aac,aac_latm,ac3,eac3,dca,truehd,mlp,flac,alac,opus,vorbis,mp3float,mp2float,mp1float,wmav1,wmav2,wmapro
 sound+=,wmalossless,ape,wavpack,tta,cook,pcm_s16le,pcm_s24le,pcm_s32le,pcm_s16be,pcm_s24be,pcm_f32le,pcm_u8,pcm_bluray
 sound+=,pcm_dvd,pcm_alaw,pcm_mulaw
+# Words that a file has inside, which the app draws. mpv itself reads styled ones.
+words=subrip,text,movtext,webvtt
 ffmpeg_options=(
   --enable-shared --disable-static --disable-autodetect --disable-programs --disable-doc --disable-debug
   --disable-avdevice --disable-encoders --disable-muxers --disable-demuxers --enable-demuxer="$files"
-  --disable-decoders --enable-decoder="$video,$sound" --disable-filters --enable-filter=bwdif
+  --disable-decoders --enable-decoder="$video,$sound,$words" --disable-filters --enable-filter=bwdif
   --disable-protocols --enable-protocol=file,http,https,tcp,tls --enable-libdav1d --enable-zlib
 )
 

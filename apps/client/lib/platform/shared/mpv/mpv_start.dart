@@ -27,9 +27,11 @@ const mpvOptions = {
   // A name for the sound settings of the desktop, which would otherwise show the address with the key in it.
   'audio-client-name': appName,
   'title': appName,
-  // The app draws them itself.
+  // The app draws them itself, also those that are on so that mpv reads them out.
   'sid': 'no',
   'sub-auto': 'no',
+  'sub-visibility': 'no',
+  'secondary-sub-visibility': 'no',
   'audio-display': 'no',
   'cover-art-auto': 'no',
   'audio-file-auto': 'no',

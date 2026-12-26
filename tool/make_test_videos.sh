@@ -16,6 +16,33 @@ x264=(-c:v libx264 -preset ultrafast -pix_fmt yuv420p)
 make -f lavfi -i "$(picture 20)" -f lavfi -i "$(tone 440 20)" -f lavfi -i "$(tone 880 20)" \
   -map 0 -map 1 -map 2 "${x264[@]}" -g 250 -c:a aac -movflags +faststart "film.$kind"
 make -i "film.$kind" -t 2 -c copy "short.$kind"
+if [ "$kind" = mkv ]; then
+  # Two subtitles, one without a look and one with.
+  cat >words.srt <<'WORDS'
+1
+00:00:02,000 --> 00:00:06,000
+Good <i>morning</i>
+
+2
+00:00:09,000 --> 00:00:12,000
+<font color="#ff8000">Good & <b>bright</b></font> evening
+WORDS
+  cat >words.ass <<'WORDS'
+[Script Info]
+ScriptType: v4.00+
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, Alignment
+Style: Sign,Arial,40,8
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 3,0:00:02.00,0:00:06.00,Sign,,0,0,0,,Bakery, open
+Dialogue: 3,0:00:02.00,0:00:06.00,Sign,,0,0,0,,{\i1}Come in
+WORDS
+  make -i film.mkv -i words.srt -i words.ass -map 0 -map 1 -map 2 -c copy \
+    -metadata:s:s:0 language=eng -metadata:s:s:1 language=dan subtitles.mkv
+fi
 # What says that it is in HDR, whatever it looks like.
 make -f lavfi -i "$(picture 2)" "${x264[@]}" \
   -x264-params colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc "hdr.$kind"

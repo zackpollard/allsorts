@@ -75,7 +75,8 @@ int? findInner(List<InnerTrack> listed, MediaSourceInfo source, int index) {
   final inside = source.subtitleStreams.where((stream) => !(stream.isExternal ?? false)).toList();
   bool isSame(MediaStream stream, InnerTrack track) {
     final (known, found) = (shortLanguage(stream.language), shortLanguage(track.language));
-    return SubtitleKind.of(stream) == track.kind && (known == null || found == null || known == found);
+    final isKind = track.kind == null || SubtitleKind.of(stream) == track.kind;
+    return isKind && (known == null || found == null || known == found);
   }
 
   // Some players leave out what they do not know.

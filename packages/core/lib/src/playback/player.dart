@@ -130,7 +130,7 @@ abstract interface class PlayerSession {
 
   /// Hands out one of [listSubtitles] by its place there, without drawing it: at once what it has of it from now on, and
   /// more as it reads on. After a jump some may come again. That goes on until nobody listens any more, and changes
-  /// nothing of what plays.
+  /// nothing of what plays. An error says that nothing comes after all.
   Stream<List<InnerPiece>> readSubtitles(int place);
 
   /// Plays faster or slower than normal, which is 1. Returns false when it cannot.

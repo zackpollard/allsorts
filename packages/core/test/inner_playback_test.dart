@@ -169,6 +169,22 @@ void main() {
       });
     }
 
+    test('where the player cannot do it after all, and it is not asked again', () async {
+      final ctx = await newPlaying(subtitle: _text);
+
+      ctx.session.inner[_textPlace]!.addError(const PlayerException('No decoder'));
+      await ctx.settle();
+      expect(ctx.words, 'Hello');
+      expect(ctx.session.log, contains('leaves subtitles $_textPlace'));
+      ctx.session.inner.clear();
+      await ctx.sut.selectSubtitle(null);
+      await ctx.sut.selectSubtitle(_text);
+      await ctx.settle();
+
+      expect(ctx.words, 'Hello');
+      expect(ctx.session.inner, isEmpty);
+    });
+
     test('where one of two languages is in a file of its own', () async {
       final ctx = TestContext();
       ctx.player.inside = [..._inside]..removeAt(_styledPlace);
