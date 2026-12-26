@@ -2,16 +2,19 @@ import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 
 abstract final class Palette {
-  static const background = Color(0xFF0A0D13);
+  /// What is behind everything, without how much of it is seen. Black, because the pixels of many TVs are off there. A
+  /// shade over a page is `Color(0x99000000 | Palette.ground)`, so that it ends in the page and not in a colour beside it.
+  static const ground = 0x000000;
+  static const background = Color(0xFF000000 | ground);
   static const surface = Color(0xFF171C26);
   static const surfaceRaised = Color(0xFF232A38);
   static const text = Color(0xFFF1F4F9);
   static const textMuted = Color(0xFF9BA6B8);
   static const accent = Color(0xFF6FE0CF);
   static const focus = Color(0xFFFFFFFF);
-  static const onFocus = Color(0xFF0A0D13);
-  static const scrim = Color(0xD90A0D13);
-  static const clear = Color(0x000A0D13);
+  static const onFocus = background;
+  static const scrim = Color(0xD9000000 | ground);
+  static const clear = Color(ground);
 
   /// Behind text that someone has marked.
   static const marked = Color(0x596FE0CF);

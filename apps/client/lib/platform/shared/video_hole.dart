@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../picture_area.dart';
+import '../../theme.dart';
 
 /// For players that show the video on a layer behind the app. This leaves a hole for it, and paints the bars.
 class VideoHole extends StatelessWidget {
@@ -53,7 +54,7 @@ class _HolePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final screen = Offset.zero & size;
-    canvas.drawRect(screen, Paint()..color = const Color(0xFF000000));
+    canvas.drawRect(screen, Paint()..color = Palette.background);
     if (picture case final Size picture) {
       final area = pictureArea(picture: picture, screen: size, shape: shape);
       canvas.drawRect(area.intersect(screen), Paint()..blendMode = BlendMode.clear);

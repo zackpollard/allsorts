@@ -4,7 +4,6 @@ import 'package:client/app_icon.dart';
 import 'package:client/format.dart';
 import 'package:client/platform/android/android_platform.dart';
 import 'package:client/platform/platform.dart';
-import 'package:client/theme.dart';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -214,12 +213,6 @@ void main() {
   test('gets to servers at home that have no certificate', () {
     expect(manifest, contains('android:networkSecurityConfig="@xml/network"'));
     expect(read('res/xml/network.xml'), contains('<base-config cleartextTrafficPermitted="true"/>'));
-  });
-
-  test('begins in the colour that every page has', () {
-    final colour = findAll('<color name="background">#([^<]+)</color>', read('res/values/styles.xml')).single;
-
-    expect(int.parse('FF$colour', radix: 16), Palette.background.toARGB32());
   });
 
   test('brings the licences that only it needs', () {

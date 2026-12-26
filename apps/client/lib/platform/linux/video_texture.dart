@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../picture_area.dart';
+import '../../theme.dart';
 import '../shared/mpv/mpv.dart';
 import '../shared/mpv/mpv_player.dart';
 
@@ -50,7 +51,7 @@ class VideoPicture extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: const Color(0xFF000000),
+    color: Palette.background,
     child: ListenableBuilder(
       listenable: Listenable.merge([texture, picture, shape]),
       builder: (context, _) => switch ((texture.value, picture.value)) {

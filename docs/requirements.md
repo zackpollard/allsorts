@@ -1022,6 +1022,15 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 
 **Check:** put the app on the home screen, choose Settings > Display > App icon and another one: the app stays open on that page, and the home screen has the new one. Start it from there. Do it again while music plays: nothing is heard of it. Install the same version once more: the icon is still the chosen one, and "opens again after an update" (VER-2) still holds. On a phone switch on icons in one colour: three fins can be told apart. On Windows look at the window, the taskbar and the Start menu, start the app anew and look again. On a Mac quit the app: the Dock has the first one again, and `codesign --verify` finds nothing wrong. Go through the six with a remote, a mouse, a finger and a screen reader. Choose Bright, make the window as low as it goes and open the page again: Bright and its name are in sight.
 
+### ENV-9: black is black
+
+- The background of every page is black (#000000), on every device and without a setting, because the pixels of many screens are off there. Any other colour is a grey that can be seen in a dark room.
+- What fades into the page ends in the same black: pictures behind words, the shade under a dialog, and what is around a video.
+- From the press on the icon of the app until the first page there is no step in the colour, wherever the app itself says what is shown until then.
+- Cards, panels, dialogs and menus stand out from it without a line around them.
+
+**Check:** in a dark room, on a TV with OLED, start the app and look at the page for choosing a server: the screen is as dark around the words as when it is off. Go through the home screen, the page of a film, the guide, the settings and a dialog: no edge shows where a picture ends, and every panel can be told from the page. In a picture taken of the app itself, an empty corner is #000000 on each kind of device. Start it once more and watch for a flash or a change of the dark.
+
 ## Several devices
 
 ### DEV-1: being controlled from a phone

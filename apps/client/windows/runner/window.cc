@@ -22,7 +22,7 @@ constexpr int kSmallestHeight = 360;
 constexpr UINT kGraphicsLostMessage = WM_APP + 3;
 
 // The same as `Palette.background`, so that nobody sees an empty window before the first picture.
-constexpr COLORREF kBackground = RGB(0x0A, 0x0D, 0x13);
+constexpr COLORREF kBackground = RGB(0x00, 0x00, 0x00);
 
 // What versions of Windows before 20H1 call DWMWA_USE_IMMERSIVE_DARK_MODE.
 constexpr DWORD kEarlierDarkMode = 19;

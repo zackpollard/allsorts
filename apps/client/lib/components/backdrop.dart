@@ -155,7 +155,7 @@ class _FadeBesideWords extends StatelessWidget {
       gradient: LinearGradient(
         begin: AlignmentDirectional.centerStart,
         end: AlignmentDirectional.centerEnd,
-        colors: [Palette.background, Color(0xB30A0D13), Color(0x260A0D13)],
+        colors: [Palette.background, Color(0xB3000000 | Palette.ground), Color(0x26000000 | Palette.ground)],
         stops: [0, 0.4, 1],
       ),
     ),
@@ -164,7 +164,7 @@ class _FadeBesideWords extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x990A0D13), Palette.clear, Palette.background],
+          colors: [Color(0x99000000 | Palette.ground), Palette.clear, Palette.background],
           stops: [0, 0.3, 1],
         ),
       ),
@@ -182,7 +182,12 @@ class _FadeBelowWords extends StatelessWidget {
       gradient: LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [Color(0x660A0D13), Palette.clear, Color(0xCC0A0D13), Palette.background],
+        colors: [
+          Color(0x66000000 | Palette.ground),
+          Palette.clear,
+          Color(0xCC000000 | Palette.ground),
+          Palette.background,
+        ],
         stops: [0, 0.25, 0.5, 0.96],
       ),
     ),

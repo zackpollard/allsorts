@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../constants.dart';
+import '../../theme.dart';
 import '../platform.dart';
 import '../shared/computer.dart';
 import '../shared/computer_platform.dart';
@@ -105,7 +106,7 @@ class WindowsPlatform extends ComputerPlatform {
     valueListenable: player.loaded,
     builder: (context, player, _) => switch (player) {
       MpvPlayer(:final pictureSize, :final shape) => LayeredVideo(layer: _layer, picture: pictureSize, shape: shape),
-      null => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand()),
+      null => const ColoredBox(color: Palette.background, child: SizedBox.expand()),
     },
   );
 }

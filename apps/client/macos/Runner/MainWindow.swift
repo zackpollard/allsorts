@@ -2,7 +2,7 @@ import Cocoa
 import FlutterMacOS
 
 /// The same as `Palette.background`, so that nobody sees an empty window before the first picture.
-private let background = NSColor(srgbRed: 0x0A / 255, green: 0x0D / 255, blue: 0x13 / 255, alpha: 1)
+private let background = NSColor(srgbRed: 0x00 / 255, green: 0x00 / 255, blue: 0x00 / 255, alpha: 1)
 private let usualWidth: CGFloat = 1280
 private let smallestSize = NSSize(width: 640, height: 360)
 
