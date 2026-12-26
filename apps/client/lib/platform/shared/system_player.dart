@@ -196,6 +196,7 @@ class SystemPlayerSession implements PlayerSession {
       name: facts['decoder'] as String?,
       dropped: facts['dropped'] as int?,
       screenRate: facts['screenRate'] as double?,
+      tries: facts['tries'] as int?,
     ),
     _ => null,
   };
@@ -253,6 +254,8 @@ class SystemPlayerSession implements PlayerSession {
       case {'reason': final String reason, 'isRefusal': final bool isRefusal}:
         final isDecoderLost = about['isDecoderLost'] == true;
         _events.add(PlayerFailed(withoutSecrets(reason), isRefusal: isRefusal, isDecoderLost: isDecoderLost));
+      case {'reason': final String reason, 'wait': final int wait} when name == 'again':
+        _player._logger.error('${_player.name} got no picture, and tries again in $wait ms', withoutSecrets(reason));
       case _ when name == 'ended':
         _events.add(const PlayerEnded());
     }

@@ -254,6 +254,7 @@ List<(String label, String value)> describePlayback(
         },
         if (work?.dropped case final int count) t('info_dropped', {'count': count}),
         work?.name,
+        if (work?.tries case final int count when count > 1) t('info_tries', {'count': count}),
       ],
     ),
     (

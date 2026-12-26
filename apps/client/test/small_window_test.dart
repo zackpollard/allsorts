@@ -262,7 +262,7 @@ void main() {
       await ctx.choose('Playback information');
       ctx.platform.player.sessions.last
         ..shown = (range: VideoRangeType.sdr, isConverted: true)
-        ..work = (decoder: PictureDecoder.graphicsChip, name: 'vaapi', dropped: 3, screenRate: 60)
+        ..work = (decoder: PictureDecoder.graphicsChip, name: 'vaapi', dropped: 3, screenRate: 60, tries: 1)
         ..arrival = const Arrival(received: 1000000, buffered: Duration(seconds: 8));
       await ctx.settle(infoRefresh);
       await mouse.moveTo(const Offset(400, 300));

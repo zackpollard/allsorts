@@ -365,7 +365,7 @@ class MpvSession implements PlayerSession {
     }
 
     final dropped = leftOut.nonNulls.fold(0, (sum, count) => sum + int.parse(count));
-    return (decoder: decoder, name: null, dropped: dropped, screenRate: null);
+    return (decoder: decoder, name: null, dropped: dropped, screenRate: null, tries: null);
   }
 
   @override

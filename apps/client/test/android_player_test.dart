@@ -48,9 +48,10 @@ void main() {
   final uri = Uri.parse('http://server/Videos/a/stream.mkv?ApiKey=secret');
   late _FakeMedia3 media3;
   late AndroidPlayer sut;
+  late MemoryLogger logger;
   setUp(() {
     media3 = _FakeMedia3(messenger);
-    sut = AndroidPlayer(MemoryLogger());
+    sut = AndroidPlayer(logger = MemoryLogger());
   });
 
   Future<PlayerSession> open({bool isGrowing = false, Duration? start, double? aspectRatio}) async {
@@ -136,6 +137,24 @@ void main() {
 
       media3.answers['prepare'] = () => throw PlatformException(code: 'failed', message: 'It is gone');
       await expectLater(open(), fails(isRefusal: false, reason: 'It is gone'));
+    });
+
+    test('and notes when the player begins again by itself, which is no failure', () async {
+      final answer = Completer<void>();
+      media3.answers['prepare'] = () => answer.future;
+      final session = await sut.open(uri);
+      final events = <PlayerEvent>[];
+      session.events.listen(events.add);
+      final preparing = session.prepare();
+
+      await media3.tell(1, 'again', {'reason': 'The chip refused $uri', 'wait': 1000});
+      answer.complete();
+      await preparing;
+
+      expect(logger.errors, [
+        allOf(contains('Media3'), contains('1000 ms'), contains('The chip refused'), isNot(contains('secret'))),
+      ]);
+      expect(events, isEmpty);
     });
 
     test('and is closed at once, whatever the player waits for', () async {
@@ -298,12 +317,14 @@ void main() {
           'decoder': 'c2.maker.hevc.decoder',
           'dropped': 2,
           'screenRate': 24.0,
+          'tries': 2,
         };
         expect(await session.getPictureWork(), (
           decoder: decoder,
           name: 'c2.maker.hevc.decoder',
           dropped: 2,
           screenRate: 24.0,
+          tries: 2,
         ));
       }
     });

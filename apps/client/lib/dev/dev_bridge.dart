@@ -280,6 +280,7 @@ class DevBridge {
       'isConverted': shown?.isConverted,
       'decoder': work?.decoder.name,
       'dropped': work?.dropped,
+      'tries': work?.tries,
       ..._describePlace(),
     };
   }

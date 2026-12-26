@@ -609,6 +609,7 @@
   "info_shown": "On screen",
   "info_size": "Size",
   "info_title": "Name",
+  "info_tries": "picture on try {count}",
   "install": "Install",
   "instant_mix": "Instant mix",
   "items_one": "{count} item",

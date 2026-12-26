@@ -48,9 +48,9 @@ typedef ShownRange = ({VideoRangeType range, bool isConverted});
 enum PictureDecoder { graphicsChip, processor }
 
 /// How the pictures of a video get on the screen. The [name] of what decodes them tells more to people who know it.
-/// [dropped] is how many came too late to be shown, and [screenRate] how many the screen shows a second. Null for what the
-/// device does not say.
-typedef PictureWork = ({PictureDecoder decoder, String? name, int? dropped, double? screenRate});
+/// [dropped] is how many came too late to be shown, and [screenRate] how many the screen shows a second. [tries] is how
+/// often the player began until the first of them came. Null for what the device does not say.
+typedef PictureWork = ({PictureDecoder decoder, String? name, int? dropped, double? screenRate, int? tries});
 
 class PlayerException implements Exception {
   const PlayerException(this.reason, {this.isRefusal = false});
