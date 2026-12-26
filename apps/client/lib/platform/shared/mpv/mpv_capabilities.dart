@@ -132,6 +132,8 @@ PlaybackCapabilities mpvCapabilities(MpvAbilities abilities, {List<VideoRangeTyp
     hdr: hdr,
     audioContainers: readable(_soundFiles),
     canSeekGrowing: true,
+    // It forgets what it has read ahead, and reads the video again from there.
+    stopsForSubtitles: true,
     speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
     pictureShapes: PictureShape.values,
   );

@@ -381,6 +381,9 @@ const busyServerDelay = Duration(seconds: 20);
 /// Whoever turns subtitles on hears after this what the server still has to do for them.
 const subtitlePatience = Duration(seconds: 2);
 
+/// How long a player that stands still to read subtitles waits for those of the server, which can have them already.
+const subtitleHeadStart = Duration(seconds: 1);
+
 /// How long a video has to run without a hitch before the server is asked for its subtitles as well. Just after its start
 /// all that the server and the line can give goes into the picture.
 const subtitleRestraint = Duration(seconds: 15);

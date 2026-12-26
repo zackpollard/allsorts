@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 import 'fakes.dart';
 import 'inner_subtitles_test.dart' show newPicture;
 import 'pgs_file.dart';
-import 'playback_test.dart' show FakeSession, TestContext;
+import 'playback_test.dart' show FakeSession, TestContext, testCapabilities;
 import 'styled_file.dart';
 
 const _minute = Duration(minutes: 1);
@@ -77,8 +77,9 @@ void main() {
     bool isDirect = true,
     List<InnerTrack>? inside,
     Observable<SubtitleLook>? look,
+    PlaybackCapabilities capabilities = testCapabilities,
   }) async {
-    final ctx = TestContext(isDirect: isDirect, subtitleLook: look);
+    final ctx = TestContext(isDirect: isDirect, subtitleLook: look, capabilities: capabilities);
     ctx.player.inside = inside ?? _inside;
     await ctx.sut.start(ctx.item, from: from);
     if (subtitle != null) {
@@ -198,6 +199,51 @@ void main() {
 
       expect((ctx.words, ctx.secondWords), ('Yes', 'Hej'));
       expect(ctx.askedFor, ['/Videos/item1/source1/Subtitles/$_styled/0/Stream.js']);
+    });
+  });
+
+  group('a player that stands still as it begins to read them', () {
+    const stopping = PlaybackCapabilities(
+      containers: ['mp4'],
+      video: [VideoSupport(codec: 'h264')],
+      audioCodecs: ['aac'],
+      segmentFormat: SegmentFormat.ts,
+      segmentVideoCodecs: ['h264'],
+      segmentAudioCodecs: ['aac'],
+      stopsForSubtitles: true,
+    );
+
+    test('is left alone when the server has them already', () async {
+      final ctx = await newPlaying(subtitle: _text, capabilities: stopping);
+
+      expect(ctx.words, 'Hello');
+      expect(ctx.session.inner[_textPlace]!.hasListener, isFalse);
+    });
+
+    test('reads them until the server has them, without a word about it', () async {
+      final ctx = await newPlaying(capabilities: stopping);
+      const path = 'GET /Videos/item1/source1/Subtitles/$_text/0/Stream.js';
+      final ready = ctx.server.answers[path];
+      final late = ctx.server.answers[path] = Completer<Object?>();
+
+      await ctx.sut.selectSubtitle(_text);
+      await ctx.read(_textPlace, [_words(59, 62, 'Now')]);
+      expect((ctx.words, ctx.sut.subtitleWait.value), ('Now', null));
+      late.complete(ready);
+      await ctx.settle();
+
+      expect(ctx.words, 'Hello');
+      expect(ctx.session.log, contains('leaves subtitles $_textPlace'));
+    });
+
+    test('reads them at once when the server has none', () async {
+      final ctx = await newPlaying(capabilities: stopping);
+      ctx.server.answers.remove('GET /Videos/item1/source1/Subtitles/$_text/0/Stream.js');
+
+      await ctx.sut.selectSubtitle(_text);
+      await ctx.read(_textPlace, [_words(59, 62, 'Now')]);
+
+      expect((ctx.words, ctx.notices.length), ('Now', 0));
     });
   });
 

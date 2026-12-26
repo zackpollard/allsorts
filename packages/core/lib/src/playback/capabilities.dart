@@ -121,6 +121,7 @@ class PlaybackCapabilities {
     this.opensPieceLists = false,
     this.hasQualities = false,
     this.beginsAnywhere = true,
+    this.stopsForSubtitles = false,
     this.piecesAhead,
     this.room,
     this.maxStreams,
@@ -179,6 +180,9 @@ class PlaybackCapabilities {
   /// Whether the player begins where it is told to in a video that comes in pieces. If not, it loads the first piece before
   /// it goes there.
   final bool beginsAnywhere;
+
+  /// Whether the picture stands still for a moment as the player begins to hand out subtitles of its file.
+  final bool stopsForSubtitles;
 
   /// How many pieces of a video that is still being made the player loads ahead before it rests, counting them as long
   /// as the longest. Lets us work out how much it has when it does not say so.

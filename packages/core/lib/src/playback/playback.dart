@@ -2978,7 +2978,9 @@ class Playback {
     final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
     final isWanted = _watchSubtitles();
     final inside = await _findInner([if (first != null && !_isDrawnIn(first) && !_isStyledKept(first)) first, ?second]);
-    if (!isWanted()) {
+    final isStopping = inside.isNotEmpty && _planner.stopsForSubtitles;
+    final hasWhole = isStopping && await _fetchWhole().timeout(subtitleHeadStart, onTimeout: () => false);
+    if (hasWhole || !isWanted()) {
       return;
     }
 
@@ -3154,10 +3156,13 @@ class Playback {
   /// Has those of the server take the place of what comes out of the file, once they are there. Then nothing is missing
   /// that began before a jump, or that a shift asks for before the player has read it.
   Future<void> _replaceInner() async {
-    if (_isWholeAsked || _inner.isEmpty) {
-      return;
+    if (!_isWholeAsked && _inner.isNotEmpty) {
+      await _fetchWhole();
     }
+  }
 
+  /// Returns whether they are on now. Until the server has them that takes minutes, or for ever.
+  Future<bool> _fetchWhole() async {
     _isWholeAsked = true;
     final isWanted = _watchSubtitles();
     final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
@@ -3165,17 +3170,19 @@ class Playback {
       final hasCome = await Future.wait([
         if (_showsStyled(first))
           _loadStyled(first!, isWanted: isWanted)
-        else if (!_isDrawnIn(first))
-          _loadFirst(first!, isWanted: isWanted).then((_) => true),
+        else if (first != null && !_isDrawnIn(first))
+          _loadFirst(first, isWanted: isWanted).then((_) => true),
         if (second != null) _loadSecond(second, isWanted: isWanted).then((_) => true),
       ]);
       if (isWanted() && !hasCome.contains(false)) {
         _leaveInner();
         _showSubtitleAt(clock.position);
+        return true;
       }
     } on Exception catch (error) {
       _logger.debug('Subtitles go on coming out of the file: $error');
     }
+    return false;
   }
 
   void _leaveInner() {
