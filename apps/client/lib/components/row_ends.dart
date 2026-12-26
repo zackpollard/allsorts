@@ -8,6 +8,7 @@ import '../constants.dart';
 import '../icons.dart';
 import '../input/hands.dart';
 import '../theme.dart';
+import 'observe.dart';
 
 /// Arrows at the ends of a row that is longer than the screen, which fingers pull instead. The mouse has to be over it,
 /// unless they are [isLasting].
@@ -122,11 +123,16 @@ class _RowEndsState extends State<RowEnds> {
 
   @override
   Widget build(BuildContext context) {
-    if (Hands.of(context) == null) {
-      return widget.child;
-    }
+    return switch (Hands.of(context)) {
+      null => widget.child,
+      final hands => Observe(hands.inUse, builder: _build),
+    };
+  }
 
-    final hasArrows = !Hands.areFingers(context) && (_isOver || widget.isLasting);
+  Widget _build(BuildContext context, Hand hand) {
+    // Across the room the arrows are only there while somebody points.
+    final isForKeys = hand == Hand.keys && Hands.near(context) == null;
+    final hasArrows = hand != Hand.finger && !isForKeys && (_isOver || widget.isLasting);
     final row = KeyedSubtree(key: _row, child: widget.child);
     return Listener(
       onPointerSignal: _onSignal,
@@ -139,7 +145,9 @@ class _RowEndsState extends State<RowEnds> {
           children: [
             NotificationListener(
               onNotification: _onNotification,
-              child: widget.isLasting && (_hasBefore || _hasAfter) ? _fadeEnds(row, besideArrows: hasArrows) : row,
+              child: widget.isLasting && !isForKeys && (_hasBefore || _hasAfter)
+                  ? _fadeEnds(row, besideArrows: hasArrows)
+                  : row,
             ),
             if (hasArrows && _hasBefore) _arrow(-1),
             if (hasArrows && _hasAfter) _arrow(1),

@@ -1,5 +1,6 @@
 import 'package:client/components/item_card.dart';
 import 'package:client/components/option_menu.dart';
+import 'package:client/components/row_ends.dart';
 import 'package:client/components/tv_keyboard.dart';
 import 'package:client/components/way_back.dart';
 import 'package:client/constants.dart';
@@ -15,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
+import 'home_rows_test.dart' show newLibraries;
 import 'home_view_test.dart' show highlighted;
 import 'live_tv_server.dart' show LiveTvServer;
 import 'test_mouse.dart';
@@ -134,6 +136,23 @@ void main() {
     await ctx.settle(controlsTimeout);
     expect((hasControls(), pointer.isShown), (false, false));
     expect(pointer.cursor, SystemMouseCursors.none);
+    await ctx.finish();
+  });
+
+  testWidgets('a row that goes on has an arrow at its end only while somebody points', (tester) async {
+    final ctx = TestContext(tester, newLibraries(12));
+    ctx.platform.isPointedAt = true;
+    await ctx.start();
+    final pointer = TestMouse(ctx);
+    final arrow = find.descendant(of: find.byType(RowEnds), matching: find.byIcon(AppIcons.arrowRight));
+    expect(arrow, findsNothing);
+
+    await pointer.pointAt(find.text('Home'));
+    await pointer.click(arrow);
+    expect(find.text('Library 12').hitTestable(), findsOneWidget);
+
+    await ctx.press([down]);
+    expect(find.byIcon(AppIcons.arrowLeft), findsNothing);
     await ctx.finish();
   });
 
