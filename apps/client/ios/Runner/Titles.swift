@@ -51,6 +51,9 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
     channel?.setMethodCallHandler { [unowned self] call, result in answer(call, result) }
   }
 
+  /// The program only sleeps, and has some time now.
+  func wake() { channel?.invokeMethod("wake", arguments: nil) }
+
   /// iOS has nothing left to load for one of the sessions, and says so with the next words of that.
   func wake(for session: String, _ ending: @escaping () -> Void) {
     endings[session] = ending
@@ -66,6 +69,10 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
       case ("busy", let isBusy as Bool):
         self.isBusy = isBusy
         isBusy ? overtime.take() : overtime.giveBack()
+        Refresh.shared.note(isBusy: isBusy)
+        result(nil)
+      case ("waiting", let isWaiting as Bool):
+        Refresh.shared.note(isWaiting: isWaiting)
         result(nil)
       case ("recall", _):
         try recall(result)
@@ -223,7 +230,10 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   }
 
   func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-    session.configuration.identifier.flatMap { endings.removeValue(forKey: $0) }?()
+    guard let ending = session.configuration.identifier.flatMap({ endings.removeValue(forKey: $0) }) else { return }
+
+    // Where iOS had ended the app, nobody has ordered what comes after all this.
+    Program.current == nil ? Refresh.shared.wake { _ in ending() } : ending()
   }
 
   private func tell(_ report: [String: Any]) { channel?.invokeMethod("load", arguments: report) }

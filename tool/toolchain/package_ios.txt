@@ -51,4 +51,4 @@ Everyfin.app/Info.plist
 Everyfin.app/PkgInfo
 NSCameraUsageDescription
 NSLocalNetworkUsageDescription
-UIBackgroundModes ["audio"]
+UIBackgroundModes ["audio","fetch"]

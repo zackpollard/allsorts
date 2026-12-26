@@ -14,6 +14,7 @@ import 'components/broken_view.dart';
 import 'constants.dart';
 import 'dev/dev_bridge.dart';
 import 'dev/timing.dart';
+import 'download_keeper.dart';
 import 'i18n.dart';
 import 'licences.dart';
 import 'logger.dart';
@@ -45,6 +46,20 @@ void runClient(PlatformLoader loadPlatform, {required DeviceKind on, Map<String,
     }
 
     unawaited(startApp(() => _load(logger, loadPlatform), logger: logger));
+  }, (error, stack) => logger.error('Unhandled error', error, stack));
+}
+
+/// Only does what titles need: tells servers what they have not heard yet, and orders more. For a device that starts the app just
+/// for that, with nobody in front of it.
+void runUnseen(PlatformLoader loadPlatform, {required DeviceKind on}) {
+  thisDevice = on;
+  final logger = ClientLogger();
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    final services = await _load(logger, loadPlatform);
+    if ((services.downloads, services.platform.titles) case (final Downloads downloads, final TitleKeeping keeping)) {
+      DownloadKeeper(services, downloads: downloads, keeping: keeping, session: Observable(null), isSeen: () => false);
+    }
   }, (error, stack) => logger.error('Unhandled error', error, stack));
 }
 

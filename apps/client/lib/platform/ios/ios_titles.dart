@@ -15,10 +15,19 @@ const _channel = MethodChannel('client/titles');
 /// for one that sleeps or that it has ended. What the server makes piece by piece comes while the app runs, and for the half
 /// minute that it has once it is out of sight.
 class IosTitles implements TitleKeeping {
-  const IosTitles(this._logger, {required bool Function() isLineCostly}) : _isLineCostly = isLineCostly;
+  IosTitles(this._logger, {required bool Function() isLineCostly}) : _isLineCostly = isLineCostly {
+    _channel.setMethodCallHandler(
+      (call) async => switch (call.method) {
+        'wake' => _wakes.add(null),
+        _ => _loader.hear((call.arguments as Map).cast()),
+      },
+    );
+  }
 
   final Logger _logger;
   final bool Function() _isLineCostly;
+  final _wakes = StreamController<void>.broadcast();
+  late final _loader = IosLoader(_logger);
 
   @override
   Stream<void> get placeChanges => const Stream.empty();
@@ -27,7 +36,7 @@ class IosTitles implements TitleKeeping {
   Stream<void> get pauses => const Stream.empty();
 
   @override
-  Stream<void> get wakes => const Stream.empty();
+  Stream<void> get wakes => _wakes.stream;
 
   @override
   Observable<bool> get isAskedFor => Observable(false);
@@ -54,7 +63,7 @@ class IosTitles implements TitleKeeping {
   Fetcher openFetcher(DownloadFolder folder, {required DateTime Function() now}) => SystemFetcher(
     folder: folder,
     source: HttpFileSource(),
-    loader: IosLoader(_logger),
+    loader: _loader,
     logger: _logger,
     now: now,
     isLineCostly: _isLineCostly,
@@ -66,16 +75,14 @@ class IosTitles implements TitleKeeping {
   @override
   Future<void> askToShow() async {}
 
-  /// The server hears it as soon as somebody opens the app.
+  /// iOS decides when that is. See `Refresh.swift`.
   @override
-  Future<void> tellWaiting({required bool isWaiting}) async {}
+  Future<void> tellWaiting({required bool isWaiting}) => _channel.invokeMethod('waiting', isWaiting);
 }
 
 /// What iOS loads by itself. It lies in a folder of its own until the app has put it together.
 class IosLoader implements SystemLoader {
-  IosLoader(this._logger) {
-    _channel.setMethodCallHandler((call) async => _onReport((call.arguments as Map).cast()));
-  }
+  IosLoader(this._logger);
 
   final Logger _logger;
   final _reports = StreamController<LoadReport>.broadcast();
@@ -86,7 +93,7 @@ class IosLoader implements SystemLoader {
   @override
   Stream<LoadReport> get reports => _reports.stream;
 
-  void _onReport(Map<String, Object?> said) {
+  void hear(Map<String, Object?> said) {
     if (said['reason'] case final String reason) {
       _logger.debug('iOS gave up on a file: $reason');
     }

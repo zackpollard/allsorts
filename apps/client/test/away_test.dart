@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/load_view.dart';
 import 'package:client/components/places_bar.dart';
 import 'package:client/components/row_list.dart';
@@ -168,10 +170,17 @@ void main() {
       expect(home.titles.waiting, [true]);
       expect(heard, isEmpty);
 
+      home.titles.waiting.clear();
+      final written = Completer<void>();
+      home.ctx.platform.store.writing = written.future;
       home.ctx.server.isAway = false;
       home.titles.wake();
       await home.ctx.settle(const Duration(seconds: 2));
       expect(heard, hasLength(1));
+      expect(home.titles.waiting, isEmpty, reason: 'the device may end the program right after that');
+
+      written.complete();
+      await home.ctx.settle();
       expect(home.titles.waiting.last, isFalse);
       showApp(tester);
       await home.finish();

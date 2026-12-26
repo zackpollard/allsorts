@@ -81,6 +81,12 @@ void main() {
     );
   });
 
+  test('the program without a window begins where the app has a beginning for it', () {
+    final [entry] = [...findNames(r'Program\(entry: "(\w+)"\)', 'ios/Runner/Refresh.swift')];
+
+    expect(File('lib/main_ios.dart').readAsStringSync(), contains("@pragma('vm:entry-point')\nvoid $entry("));
+  });
+
   test('the program around the app speaks of the sound as the app does', () {
     final swift = File('ios/Runner/Sound.swift').readAsStringSync();
     final names = {

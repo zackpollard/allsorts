@@ -149,7 +149,13 @@ class DownloadKeeper {
     _tellWaiting();
   });
 
-  void _tellWaiting() => unawaited(_try(() => _keeping.tellWaiting(isWaiting: _downloads.hasUntold.value)));
+  /// The device may end the program as soon as it hears that all is told.
+  void _tellWaiting() => unawaited(
+    _try(() async {
+      await _services.platform.store.flush();
+      await _keeping.tellWaiting(isWaiting: _downloads.hasUntold.value);
+    }),
+  );
 
   Future<void> _try(Future<void> Function() work) async {
     try {

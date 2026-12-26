@@ -65,6 +65,7 @@ void main() {
     final swift = File('ios/Runner/Titles.swift').readAsStringSync();
     Set<String?> find(String pattern, String text) => {for (final match in RegExp(pattern).allMatches(text)) match[1]};
 
+    expect(swift, contains('invokeMethod("wake"'));
     expect(find(r'case \("(\w+)"', swift), find(r"_channel\s*\.invoke\w+(?:<.+>)?\('(\w+)'", dart));
     expect(find(r'"phase": "(\w+)"', swift), {for (final phase in LoadPhase.values) phase.name});
     expect(find(r'wish\["(\w+)"\]', swift), {'id', 'facts', 'lane', 'uri', 'authorization', 'range', 'mayCost'});
@@ -126,7 +127,7 @@ void main() {
     final sut = IosLoader(logger);
     final report = sut.reports.first;
 
-    await say({'id': 'a', 'phase': 'lost', 'reason': 'No server'});
+    sut.hear({'id': 'a', 'phase': 'lost', 'reason': 'No server'});
 
     expect((await report).phase, LoadPhase.lost);
     expect(sut.read('a', start: 0), emitsError(isA<ServerUnreachable>()));
@@ -140,6 +141,22 @@ void main() {
     await titles.tell(null);
 
     expect(calls.map((call) => call.arguments), [true, false]);
+  });
+
+  test('iOS is asked for some time while a server waits, and says when the app has it', () async {
+    final titles = newTitles();
+    final wakes = expectLater(titles.wakes, emits(null));
+
+    await titles.tellWaiting(isWaiting: true);
+    await titles.tellWaiting(isWaiting: false);
+    await messenger.handlePlatformMessage(
+      _channel.name,
+      _channel.codec.encodeMethodCall(const MethodCall('wake')),
+      (_) {},
+    );
+
+    expect(calls.map((call) => (call.method, call.arguments)), [('waiting', true), ('waiting', false)]);
+    await wakes;
   });
 
   test('has one place, which has room', () async {

@@ -10,6 +10,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
 
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+    Refresh.shared.end()
     let window = UIWindow(windowScene: scene as! UIWindowScene)
     window.rootViewController = AppController(isComingBack: session.stateRestorationActivity != nil)
     session.stateRestorationActivity = nil
