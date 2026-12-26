@@ -96,6 +96,7 @@ run without-google bash -c "! grep -rnE 'com\.google\.(android\.(gms|datatranspo
 run icons python3 "$root/tool/make_icons.py" --check
 run test-icons python3 "$root/tool/make_icons_test.py"
 run test-release python3 "$root/tool/describe_release_test.py"
+run test-package-lists python3 "$root/tool/package_lists_test.py"
 run test-site "$root/tool/test_site.sh"
 run test-tour python3 "$root/tool/device/tour_test.py"
 run test-measure-android python3 "$root/tool/device/measure_android_test.py"

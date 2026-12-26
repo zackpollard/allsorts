@@ -16,6 +16,7 @@ Everyfin.app/Frameworks/App.framework/flutter_assets/assets/i18n/languages.json
 Everyfin.app/Frameworks/App.framework/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
 Everyfin.app/Frameworks/App.framework/flutter_assets/assets/licences/figtree.txt
 Everyfin.app/Frameworks/App.framework/flutter_assets/assets/licences/flutter_tizen.txt
+Everyfin.app/Frameworks/App.framework/flutter_assets/assets/licences/flutter_webos.txt
 Everyfin.app/Frameworks/App.framework/flutter_assets/assets/licences/material_icons.txt
 Everyfin.app/Frameworks/App.framework/flutter_assets/assets/licences/nlohmann_json.txt
 Everyfin.app/Frameworks/App.framework/flutter_assets/fonts/MaterialIcons-Regular.otf

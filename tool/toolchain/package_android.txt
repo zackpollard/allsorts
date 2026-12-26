@@ -27,6 +27,7 @@ assets/flutter_assets/assets/licences/apache_2.txt
 assets/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
 assets/flutter_assets/assets/licences/figtree.txt
 assets/flutter_assets/assets/licences/flutter_tizen.txt
+assets/flutter_assets/assets/licences/flutter_webos.txt
 assets/flutter_assets/assets/licences/material_icons.txt
 assets/flutter_assets/assets/licences/nlohmann_json.txt
 assets/flutter_assets/fonts/MaterialIcons-Regular.otf

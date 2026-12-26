@@ -20,6 +20,7 @@ res/flutter_assets/assets/i18n/languages.json
 res/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
 res/flutter_assets/assets/licences/figtree.txt
 res/flutter_assets/assets/licences/flutter_tizen.txt
+res/flutter_assets/assets/licences/flutter_webos.txt
 res/flutter_assets/assets/licences/material_icons.txt
 res/flutter_assets/assets/licences/nlohmann_json.txt
 res/flutter_assets/fonts/MaterialIcons-Regular.otf

@@ -13,6 +13,7 @@ usr/data/flutter_assets/assets/i18n/languages.json
 usr/data/flutter_assets/assets/licences/atkinson_hyperlegible_next.txt
 usr/data/flutter_assets/assets/licences/figtree.txt
 usr/data/flutter_assets/assets/licences/flutter_tizen.txt
+usr/data/flutter_assets/assets/licences/flutter_webos.txt
 usr/data/flutter_assets/assets/licences/material_icons.txt
 usr/data/flutter_assets/assets/licences/nlohmann_json.txt
 usr/data/flutter_assets/fonts/MaterialIcons-Regular.otf
