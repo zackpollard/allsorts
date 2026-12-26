@@ -1,0 +1,30 @@
+name: check for apple
+
+# Swift is only read in full by Apple's own tools. Apart from the other checks, because GitHub is often short of Macs, and
+# those would wait for one as well. The same as in check.yml goes for strangers.
+on:
+  push:
+    branches: [main, 'release-*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-apple-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apple:
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos, ios]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tool/setup.sh ${{ matrix.system }}
+      - run: tool/build_${{ matrix.system }}.sh
