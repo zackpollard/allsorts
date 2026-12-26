@@ -40,7 +40,8 @@ PlaybackCapabilities webosCapabilities(WebosFacts facts) {
   final hasDolbyVision = hasHdr && (facts.hasDolbyVision ?? false);
   final size = isFullHd ? _fullHd : _uhd;
   // Of the 8K ones, some do not decode VP9 that large.
-  final largest = width >= _uhd8.width ? _uhd8 : size;
+  final is8k = width >= _uhd8.width;
+  final largest = is8k ? _uhd8 : size;
   VideoSupport describe(
     String codec, {
     required ({int width, int height}) size,
@@ -70,7 +71,15 @@ PlaybackCapabilities webosCapabilities(WebosFacts facts) {
         bits: 8,
         rates: [(above: 0, perSecond: 60), if (!isFullHd) (above: _fullHd.width, perSecond: 30)],
       ),
-      describe('hevc', size: largest, level: isFullHd ? 123 : 183),
+      describe(
+        'hevc',
+        size: largest,
+        level: isFullHd
+            ? 123
+            : is8k
+            ? 183
+            : 153,
+      ),
       describe('av1', size: largest),
       describe('vp9', size: size),
       for (final codec in const ['vp8', 'mpeg2video', 'mpeg1video', 'mpeg4']) describe(codec, size: _fullHd, bits: 8),

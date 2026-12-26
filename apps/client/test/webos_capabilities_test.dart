@@ -130,6 +130,12 @@ void main() {
       expect(find(sut, 'h264').maxWidth, 3840);
     });
 
+    test('takes no higher level of HEVC than LG promises for the size of the screen', () {
+      int? findLevel(int width) => find(webosCapabilities(WebosFacts(panelWidth: width)), 'hevc').maxLevel;
+
+      expect([1920, 3840, 7680].map(findLevel), [123, 153, 183]);
+    });
+
     test('takes HDR for granted on a 4K screen, and nothing else', () {
       expect(webosCapabilities(const WebosFacts(panelWidth: 3840)).hdr, [VideoRangeType.hdr10, VideoRangeType.hlg]);
       expect(webosCapabilities(const WebosFacts()).hdr, isEmpty);
