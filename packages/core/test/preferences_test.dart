@@ -1,4 +1,5 @@
 import 'package:core/core.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
@@ -85,6 +86,42 @@ void main() {
 
     expect(PersonPreferences(store, 's1/u1').isCinemaModeOn.value, isFalse);
     expect(PersonPreferences(store, 's1/u2').isCinemaModeOn.value, isTrue);
+  });
+
+  group('what somebody takes along', () {
+    late MemoryStore store;
+    late PersonPreferences sut;
+
+    setUp(() {
+      store = MemoryStore();
+      sut = PersonPreferences(store, 'srv/ann');
+    });
+
+    test('comes as it is until they say otherwise', () {
+      expect((sut.downloadQuality.value, sut.musicDownloadQuality.value), (Quality.best, Quality.best));
+      expect(sut.customDownloadQuality.value, isNull);
+    });
+
+    for (final quality in [
+      null,
+      const Quality.upTo(4000000),
+      const Quality.custom(CustomQuality(codec: 'av1', lines: 720)),
+    ]) {
+      test('has the quality ${quality ?? 'that they are asked for every time'}, also after a restart', () {
+        sut.downloadQuality.value = quality;
+        expect(PersonPreferences(store, 'srv/ann').downloadQuality.value, quality);
+        expect(PersonPreferences(store, 'srv/ben').downloadQuality.value, Quality.best);
+      });
+    }
+
+    test('has one quality for music and one for everything else', () {
+      expect(sut.downloadQualityOf(const BaseItemDto({'Type': 'MusicAlbum'})), same(sut.musicDownloadQuality));
+      expect(
+        sut.downloadQualityOf(const BaseItemDto({'Type': 'Playlist', 'MediaType': 'Audio'})),
+        same(sut.musicDownloadQuality),
+      );
+      expect(sut.downloadQualityOf(const BaseItemDto({'Type': 'Season'})), same(sut.downloadQuality));
+    });
   });
 
   group('the tracks chosen for a series', () {

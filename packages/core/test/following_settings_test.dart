@@ -245,6 +245,9 @@ void main() {
     const staying = {
       'channel_filter',
       'custom_quality',
+      'download_quality',
+      'music_download_quality',
+      'custom_download_quality',
       'hdr_brightness',
       'playback_info',
       'searches',

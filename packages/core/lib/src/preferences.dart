@@ -13,6 +13,7 @@ import 'library/home_suggestions.dart';
 import 'library/item_filters.dart';
 import 'live_tv/programme_query.dart';
 import 'music/loudness.dart';
+import 'music/music_facts.dart';
 import 'observable.dart';
 import 'playback/custom_quality.dart';
 import 'playback/player.dart';
@@ -49,6 +50,10 @@ class Setting<T> extends Observable<T> {
 
   static Setting<Quality> quality(KeyValueStore store, String key, {required Quality initial}) =>
       Setting._(store, key, initial, (stored) => Quality.read(stored) ?? initial, (value) => value.write());
+
+  /// The same, with null for somebody who wants to be asked every time.
+  static Setting<Quality?> qualityOrAsk(KeyValueStore store, String key) =>
+      Setting._(store, key, Quality.best, Quality.read, (value) => value?.write() ?? 'ask');
 
   /// The parts that somebody last put together.
   static Setting<CustomQuality?> custom(KeyValueStore store, String key) =>
@@ -258,6 +263,9 @@ class PersonPreferences {
       isShowingLyrics = Setting.flag(store, '$accountId/lyrics', initial: true),
       isInfoShown = Setting.flag(store, '$accountId/playback_info', initial: false),
       customQuality = Setting.custom(store, '$accountId/custom_quality'),
+      downloadQuality = Setting.qualityOrAsk(store, '$accountId/download_quality'),
+      musicDownloadQuality = Setting.qualityOrAsk(store, '$accountId/music_download_quality'),
+      customDownloadQuality = Setting.custom(store, '$accountId/custom_download_quality'),
       zoom = Setting.zoom(store, '$accountId/display_size'),
       typeface = Setting.choice(store, '$accountId/typeface', Typeface.values, initial: Typeface.ordinary),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
@@ -389,6 +397,15 @@ class PersonPreferences {
   /// [DevicePreferences.quality] of where they are.
   final Setting<CustomQuality?> customQuality;
 
+  /// In what quality this person takes videos along on this device. Null for somebody who wants to be asked every time.
+  final Setting<Quality?> downloadQuality;
+
+  /// The same for songs, for which nobody puts a quality together.
+  final Setting<Quality?> musicDownloadQuality;
+
+  /// What this person last put together for videos to take along. Null until they do.
+  final Setting<CustomQuality?> customDownloadQuality;
+
   /// How large everything is drawn where the screen is across the room, for people who sit far away or see less well.
   final Setting<int> zoom;
   final Setting<Typeface> typeface;
@@ -458,6 +475,9 @@ class PersonPreferences {
 
   /// What was searched for, the last one first.
   final Setting<List<String>> searches;
+
+  /// The one that holds for [item] when somebody takes it along.
+  Setting<Quality?> downloadQualityOf(BaseItemDto item) => item.isMusic ? musicDownloadQuality : downloadQuality;
 
   void rememberSearch(String term) =>
       searches.value = [term, ...searches.value.where((other) => other != term)].take(searchHistoryLimit).toList();
