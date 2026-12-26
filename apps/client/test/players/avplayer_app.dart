@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:client/platform/ios/ios_player.dart';
+import 'package:client/platform/shared/apple_player.dart';
 import 'package:client/platform/shared/video_hole.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
@@ -31,7 +31,7 @@ void main() {
 
 Future<void> _try() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final sut = IosPlayer(MemoryLogger());
+  final sut = ApplePlayer(MemoryLogger());
   runApp(VideoHole(picture: sut.pictureSize, shape: sut.shape, onFrame: sut.moveTo));
   final videos = await fetchVideos();
 

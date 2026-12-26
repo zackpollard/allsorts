@@ -68,13 +68,13 @@ const _hdr = [
 ];
 
 /// What this device plays as things are now. `Abilities.swift` says so again when another screen comes or goes.
-class IosAbilities {
-  IosAbilities._(this._logger);
+class AppleAbilities {
+  AppleAbilities._(this._logger);
 
   static const channel = MethodChannel('client/abilities');
 
-  static Future<IosAbilities> ask(Logger logger) async {
-    final abilities = IosAbilities._(logger);
+  static Future<AppleAbilities> ask(Logger logger) async {
+    final abilities = AppleAbilities._(logger);
     channel.setMethodCallHandler((call) async => abilities._ask());
     await abilities._ask();
     return abilities;

@@ -30,7 +30,7 @@ void main() {
 
     expect(line.split(' '), others.map((name) => 'AppIcon-$name'));
     for (final name in others) {
-      expect(File('apple/AppIcon-$name.icon/icon.json').existsSync(), isTrue, reason: name);
+      expect(File('apple/icons/AppIcon-$name.icon/icon.json').existsSync(), isTrue, reason: name);
     }
   });
 

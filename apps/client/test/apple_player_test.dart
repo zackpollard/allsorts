@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:client/platform/ios/ios_player.dart';
+import 'package:client/platform/shared/apple_player.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,14 +12,14 @@ const _channel = MethodChannel('client/video');
 void main() {
   final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
   late List<MethodCall> calls;
-  late IosPlayer sut;
+  late ApplePlayer sut;
   setUp(() {
     calls = [];
     messenger.setMockMethodCallHandler(_channel, (call) async {
       calls.add(call);
       return null;
     });
-    sut = IosPlayer(MemoryLogger());
+    sut = ApplePlayer(MemoryLogger());
   });
   tearDown(() => messenger.setMockMethodCallHandler(_channel, null));
 
@@ -30,9 +30,9 @@ void main() {
     };
     final asked = find(r"(?:_ask|_tell|invokeMethod)(?:<[^(]+>)?\('(\w+)'", [
       'lib/platform/shared/system_player.dart',
-      'lib/platform/ios/ios_player.dart',
+      'lib/platform/shared/apple_player.dart',
     ]);
-    final answered = find(r'(?:case|method ==) "(\w+)"', ['ios/Runner/Videos.swift']);
+    final answered = find(r'(?:case|method ==) "(\w+)"', ['apple/uikit/Videos.swift']);
 
     expect(asked, contains('chooseSound'));
     // Only a player that has several qualities at once is asked for another one, and this one is opened again. It does not

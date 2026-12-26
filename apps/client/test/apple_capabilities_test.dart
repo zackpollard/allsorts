@@ -1,4 +1,4 @@
-import 'package:client/platform/ios/ios_capabilities.dart';
+import 'package:client/platform/shared/apple_capabilities.dart';
 import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,24 +100,24 @@ void main() {
     expect(find(readCapabilities(_today), 'hevc')!.refusedTags, ['hev1', 'dvhe']);
   });
 
-  group('IosAbilities', () {
-    tearDown(() => messenger.setMockMethodCallHandler(IosAbilities.channel, null));
+  group('AppleAbilities', () {
+    tearDown(() => messenger.setMockMethodCallHandler(AppleAbilities.channel, null));
 
     test('asks again when another screen comes', () async {
       var facts = _today;
       Object? asked;
-      messenger.setMockMethodCallHandler(IosAbilities.channel, (call) async {
+      messenger.setMockMethodCallHandler(AppleAbilities.channel, (call) async {
         asked = call.arguments;
         return facts;
       });
-      final sut = await IosAbilities.ask(MemoryLogger());
+      final sut = await AppleAbilities.ask(MemoryLogger());
       expect(asked, containsAll(_named));
       expect(sut.capabilities.hdr, hasLength(3));
 
       facts = {..._today, 'hdr': const <String>[]};
       await messenger.handlePlatformMessage(
-        IosAbilities.channel.name,
-        IosAbilities.channel.codec.encodeMethodCall(const MethodCall('changed')),
+        AppleAbilities.channel.name,
+        AppleAbilities.channel.codec.encodeMethodCall(const MethodCall('changed')),
         (_) {},
       );
 
@@ -126,9 +126,9 @@ void main() {
 
     test('goes by what every device plays when iOS does not say', () async {
       final logger = MemoryLogger();
-      messenger.setMockMethodCallHandler(IosAbilities.channel, (_) async => throw PlatformException(code: 'failed'));
+      messenger.setMockMethodCallHandler(AppleAbilities.channel, (_) async => throw PlatformException(code: 'failed'));
 
-      final sut = await IosAbilities.ask(logger);
+      final sut = await AppleAbilities.ask(logger);
 
       expect((sut.capabilities, sut.capabilities.isReported), (publishedCapabilities, false));
     });

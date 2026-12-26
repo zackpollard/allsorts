@@ -22,10 +22,28 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A70000000000000000000002 /* apple */ = {
+		A70000000000000000000002 /* icons */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			name = apple;
-			path = ../apple;
+			name = icons;
+			path = ../apple/icons;
+			sourceTree = "<group>";
+		};
+		A70000000000000000000003 /* neighbours */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = neighbours;
+			path = ../apple/neighbours;
+			sourceTree = "<group>";
+		};
+		A70000000000000000000004 /* uikit */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = uikit;
+			path = ../apple/uikit;
+			sourceTree = "<group>";
+		};
+		A70000000000000000000005 /* shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = shared;
+			path = ../apple/shared;
 			sourceTree = "<group>";
 		};
 		A70000000000000000000001 /* Runner */ = {
@@ -43,7 +61,10 @@
 			isa = PBXGroup;
 			children = (
 				A70000000000000000000001 /* Runner */,
-				A70000000000000000000002 /* apple */,
+				A70000000000000000000002 /* icons */,
+				A70000000000000000000003 /* neighbours */,
+				A70000000000000000000004 /* uikit */,
+				A70000000000000000000005 /* shared */,
 				A50000000000000000000002 /* App.xcconfig */,
 				A80000000000000000000002 /* Products */,
 			);
@@ -75,7 +96,10 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A70000000000000000000001 /* Runner */,
-				A70000000000000000000002 /* apple */,
+				A70000000000000000000002 /* icons */,
+				A70000000000000000000003 /* neighbours */,
+				A70000000000000000000004 /* uikit */,
+				A70000000000000000000005 /* shared */,
 			);
 			name = Runner;
 			productName = Runner;

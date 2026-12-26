@@ -4,13 +4,15 @@
   import UIKit
   import os
 
-  /// What only `lib/dev/this_device.dart` asks. `tool/build_ios.sh` leaves all of this out of the app that everybody gets, and
-  /// looks for the name of this channel to make sure of it.
+  /// What only `lib/dev/this_device.dart` asks. The scripts that build the app leave all of this out of what everybody
+  /// gets, and look for the name of this channel to make sure of it.
   final class Development {
     private let channel: FlutterMethodChannel
 
     init(_ messenger: FlutterBinaryMessenger) {
-      UIDevice.current.isBatteryMonitoringEnabled = true
+      #if os(iOS)
+        UIDevice.current.isBatteryMonitoringEnabled = true
+      #endif
       // From before anything plays.
       try? AVAudioSession.sharedInstance().setCategory(.playback, options: soundOptions)
       channel = FlutterMethodChannel(name: "client/development", binaryMessenger: messenger)
@@ -36,11 +38,16 @@
         "kind": UIDevice.current.model, "system": "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)",
         "isSilent": isSilent, "volume": Double(session.outputVolume), "othersPlay": session.isOtherAudioPlaying,
         "heat": Self.name(process.thermalState), "savesPower": process.isLowPowerModeEnabled,
-        "battery": Int((UIDevice.current.batteryLevel * 100).rounded()), "memoryMb": findMemory() >> 20,
+        "memoryMb": findMemory() >> 20,
         "memoryLeftMb": os_proc_available_memory() >> 20, "screenRate": screen.maximumFramesPerSecond,
-        "isApart": Folders.isApart, "mayForget": Folders.isApart || Self.isSimulated,
+        "mayForget": Self.isSimulated,
       ]
-      if #available(iOS 16, *) {
+      #if os(iOS)
+        facts["battery"] = Int((UIDevice.current.batteryLevel * 100).rounded())
+        facts["isApart"] = Folders.isApart
+        facts["mayForget"] = Folders.isApart || Self.isSimulated
+      #endif
+      if #available(iOS 16, tvOS 16, *) {
         // How much brighter than white anything may be, now and at most. More than 1 while HDR is shown.
         facts["headroom"] = Double(screen.currentEDRHeadroom)
         facts["mostHeadroom"] = Double(screen.potentialEDRHeadroom)

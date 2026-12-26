@@ -83,13 +83,7 @@ final class Sound {
   /// any other reason, such as headphones that are gone, it may not.
   private func onInterruption(_ facts: [AnyHashable: Any]) {
     if facts.number(AVAudioSessionInterruptionTypeKey) == AVAudioSession.InterruptionType.began.rawValue {
-      let number = facts.number(AVAudioSessionInterruptionReasonKey) ?? AVAudioSession.InterruptionReason.default.rawValue
-      return switch AVAudioSession.InterruptionReason(rawValue: number) {
-      // iOS 15 tells an app that runs again why it was stopped while nothing played.
-      case .appWasSuspended: ()
-      case .default: say("lent")
-      default: say("lost")
-      }
+      return onBegan(facts)
     }
 
     guard isLent else { return }
@@ -97,6 +91,21 @@ final class Sound {
     let options = AVAudioSession.InterruptionOptions(rawValue: facts.number(AVAudioSessionInterruptionOptionKey) ?? 0)
     say(options.contains(.shouldResume) ? "ours" : "lost")
   }
+
+  #if os(iOS)
+    private func onBegan(_ facts: [AnyHashable: Any]) {
+      let number = facts.number(AVAudioSessionInterruptionReasonKey) ?? AVAudioSession.InterruptionReason.default.rawValue
+      switch AVAudioSession.InterruptionReason(rawValue: number) {
+      // iOS 15 tells an app that runs again why it was stopped while nothing played.
+      case .appWasSuspended: ()
+      case .default: say("lent")
+      default: say("lost")
+      }
+    }
+  #else
+    /// tvOS gives no reason.
+    private func onBegan(_ facts: [AnyHashable: Any]) { say("lent") }
+  #endif
 
   /// The headphones are gone, or whatever else it was heard with.
   private func onRouteChange(_ facts: [AnyHashable: Any]) {

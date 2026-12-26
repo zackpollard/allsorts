@@ -409,7 +409,7 @@ def find_texts():
     for name, text in make_android():
         yield RESOURCES / name, text
     for name, text in make_apple():
-        yield CLIENT / "apple" / name, text
+        yield CLIENT / "apple/icons" / name, text
     yield CLIENT / "lib/app_icon.dart", write_dart()
 
 
@@ -425,7 +425,7 @@ def find_pictures():
 
 def find_leftovers(files):
     """What a colour left behind that is no longer there."""
-    kinds = ["android/app/src/main/res/*/icon_*.xml", "android/app/src/main/res/*/banner_*.xml", "apple/*.icon/**/*.*", "linux/icons/*", "macos/Runner/Icons/*", "windows/runner/icons/*"]
+    kinds = ["android/app/src/main/res/*/icon_*.xml", "android/app/src/main/res/*/banner_*.xml", "apple/icons/*.icon/**/*.*", "linux/icons/*", "macos/Runner/Icons/*", "windows/runner/icons/*"]
     return [file for kind in kinds for file in CLIENT.glob(kind) if file.is_file() and file not in files]
 
 

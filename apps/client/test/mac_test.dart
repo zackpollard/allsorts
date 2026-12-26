@@ -45,7 +45,7 @@ void main() {
   test('the app knows all that is pressed in the media controls of Apple', () async {
     final names = RegExp(
       r'(?:Command,|as:) "(\w+)"',
-    ).allMatches(File('apple/MediaControls.swift').readAsStringSync()).map((match) => match[1]!).toSet();
+    ).allMatches(File('apple/shared/MediaControls.swift').readAsStringSync()).map((match) => match[1]!).toSet();
     final requests = <ControlRequest>[];
     HostControls().requests.listen(requests.add);
 

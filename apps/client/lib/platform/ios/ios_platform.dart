@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
 import '../platform.dart';
+import '../shared/apple_capabilities.dart';
 import '../shared/apple_clock.dart';
+import '../shared/apple_player.dart';
 import '../shared/claiming_player.dart';
 import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
@@ -23,9 +25,7 @@ import '../shared/surroundings.dart';
 import '../shared/system_icon.dart';
 import '../shared/system_cast_search.dart';
 import '../shared/video_hole.dart';
-import 'ios_capabilities.dart';
 import 'ios_device.dart';
-import 'ios_player.dart';
 import 'ios_titles.dart';
 
 class IosPlatform implements ClientPlatform {
@@ -33,8 +33,8 @@ class IosPlatform implements ClientPlatform {
     required this.store,
     required IosDevice device,
     required IosFacts facts,
-    required IosAbilities abilities,
-    required IosPlayer videos,
+    required AppleAbilities abilities,
+    required ApplePlayer videos,
     required Surroundings surroundings,
     required this.network,
     required this.screenCare,
@@ -51,7 +51,7 @@ class IosPlatform implements ClientPlatform {
     final device = IosDevice(logger);
     final (facts, abilities, surroundings, network, screenCare) = await (
       device.describe(),
-      IosAbilities.ask(logger),
+      AppleAbilities.ask(logger),
       Surroundings.look(),
       HostNetwork.look(),
       HostScreenCare.look(),
@@ -61,7 +61,7 @@ class IosPlatform implements ClientPlatform {
       device: device,
       facts: facts,
       abilities: abilities,
-      videos: IosPlayer(logger),
+      videos: ApplePlayer(logger),
       surroundings: surroundings,
       network: network,
       screenCare: screenCare,
@@ -71,8 +71,8 @@ class IosPlatform implements ClientPlatform {
 
   final IosDevice _device;
   final IosFacts _facts;
-  final IosAbilities _abilities;
-  final IosPlayer _videos;
+  final AppleAbilities _abilities;
+  final ApplePlayer _videos;
   final Surroundings _surroundings;
   final HttpClient _http;
 

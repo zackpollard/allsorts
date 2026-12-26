@@ -221,7 +221,7 @@ void main() {
 
   for (final (host, pattern) in [
     ('android/app/src/main/kotlin/org/everyfin/CastSearch.kt', r'"(\w+)" to it\.'),
-    ('apple/CastSearch.swift', r'"(\w+)": \$0\.'),
+    ('apple/neighbours/CastSearch.swift', r'"(\w+)": \$0\.'),
   ]) {
     test('${host.split('/').last} has the names that are read here', () {
       String read(String file) => File(file).readAsStringSync();
@@ -235,7 +235,7 @@ void main() {
   // Apple finds nothing for an app that does not name it, and says nothing of that.
   for (final info in ['ios/Runner/Info.plist', 'macos/Info.plist']) {
     test('$info names what is looked for', () {
-      final kind = RegExp(r'for: "(\S+)"').firstMatch(File('apple/CastSearch.swift').readAsStringSync())![1];
+      final kind = RegExp(r'for: "(\S+)"').firstMatch(File('apple/neighbours/CastSearch.swift').readAsStringSync())![1];
 
       expect(File(info).readAsStringSync(), contains('<string>$kind</string>'));
     });

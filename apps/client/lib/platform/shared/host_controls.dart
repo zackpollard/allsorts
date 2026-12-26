@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../../constants.dart';
 
 /// The media controls of a computer or an iPhone, which the program around the app talks to: `media_controls.cc` of
-/// `linux/runner` and of `windows/runner`, and `apple/MediaControls.swift`.
+/// `linux/runner` and of `windows/runner`, and `apple/shared/MediaControls.swift`.
 class HostControls implements MediaControls {
   HostControls() {
     _channel.setMethodCallHandler(_onAsked);

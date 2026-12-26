@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:client/app_icon.dart';
-import 'package:client/platform/ios/ios_capabilities.dart';
+import 'package:client/platform/shared/apple_capabilities.dart';
 import 'package:client/platform/ios/ios_platform.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/computer.dart';
@@ -88,7 +88,7 @@ void main() {
   });
 
   test('the program around the app speaks of the sound as the app does', () {
-    final swift = File('ios/Runner/Sound.swift').readAsStringSync();
+    final swift = File('apple/uikit/Sound.swift').readAsStringSync();
     final names = {
       for (final match in RegExp(r'\? "(\w+)" : "(\w+)"').allMatches(swift)) ...[match[1], match[2]],
       for (final match in RegExp(r'say\("(\w+)"\)').allMatches(swift)) match[1],
@@ -152,7 +152,7 @@ void main() {
               : {'titles': '${home.path}/titles', 'loads': '${home.path}/loads', 'free': 5 * roomToKeep, 'total': 0},
         )
         ..setMockMethodCallHandler(
-          IosAbilities.channel,
+          AppleAbilities.channel,
           (_) async => {'plays': <String>[], 'chips': <String>[], 'hdr': <String>[]},
         );
       addTearDown(() {
@@ -162,7 +162,7 @@ void main() {
           ..setMockMethodCallHandler(_network, null)
           ..setMockMethodCallHandler(_screen, null)
           ..setMockMethodCallHandler(_titles, null)
-          ..setMockMethodCallHandler(IosAbilities.channel, null);
+          ..setMockMethodCallHandler(AppleAbilities.channel, null);
         home.deleteSync(recursive: true);
       });
     });

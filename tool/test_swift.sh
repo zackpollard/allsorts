@@ -12,7 +12,7 @@ fi
 
 client=$root/apps/client
 tests=$root/.toolchain/swift-tests
-parts=("$client"/{apple/PictureArea,ios/Runner/{Light,Portion,Watch},ios/Tests/main}.swift)
-if [ "$(uname)" = Darwin ]; then parts+=("$client/apple/ServiceSearch.swift"); fi
+parts=("$client"/{apple/shared/PictureArea,apple/uikit/Watch,ios/Runner/{Light,Portion},ios/Tests/main}.swift)
+if [ "$(uname)" = Darwin ]; then parts+=("$client/apple/neighbours/ServiceSearch.swift"); fi
 "$swiftc" -o "$tests" "${parts[@]}"
 "$tests" "$client/test/picture_areas.json"

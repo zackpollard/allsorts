@@ -2,7 +2,7 @@ import AVFoundation
 import Flutter
 import VideoToolbox
 
-/// What the device can play, for `lib/platform/ios/ios_capabilities.dart`. The names are the server's.
+/// What the device can play, for `lib/platform/shared/apple_capabilities.dart`. The names are the server's.
 final class Abilities {
   private let channel: FlutterMethodChannel
   private var observer: NSObjectProtocol?

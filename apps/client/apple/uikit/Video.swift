@@ -98,7 +98,7 @@ final class Video {
 
   /// The server goes by this name to tell who fetches a video from who asks for its list, and makes it twice for two.
   private static func sign(as agent: String) -> [String: Any] {
-    guard #available(iOS 16, *) else { return ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": agent]] }
+    guard #available(iOS 16, tvOS 16, *) else { return ["AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": agent]] }
 
     return [AVURLAssetHTTPUserAgentKey: agent]
   }
