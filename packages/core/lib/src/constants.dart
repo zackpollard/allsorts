@@ -176,6 +176,10 @@ const furtherBack = Duration(seconds: 5);
 /// How far the clock of a player may be before the moment at which it says that a piece begins.
 const clockSlack = Duration(milliseconds: 500);
 
+/// How far from where it was sent a player ends up, which begins with the next piece. Only when another clock explains it
+/// better by more than this, that is the one it goes by. Close to the beginning of a video both would do.
+const landingSlack = Duration(seconds: 5);
+
 /// How long a jump waits for the server to say where the pieces of a stream begin.
 const pieceListLimit = Duration(seconds: 3);
 
