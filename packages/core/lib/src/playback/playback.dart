@@ -2025,7 +2025,8 @@ class Playback {
       _judge?.noteOpening();
       _events = session.events.listen(_onEvent);
       // A channel starts now. A recording starts where the viewer is, which at first is its beginning.
-      await session.prepare(start: state.value.isLive ? null : _openedAt);
+      final told = state.value.isLive ? null : _openedAt;
+      await session.prepare(start: told);
       if (isStale()) {
         return;
       }
@@ -2051,7 +2052,7 @@ class Playback {
       }
 
       final isStillWanted = position.value == wanted;
-      final beginning = _begin(session, isStale, from: isStillWanted ? from : null);
+      final beginning = _begin(session, isStale, told: told, from: isStillWanted ? from : null);
       // A video that is still being made plays on from somewhere else in the end.
       final isPatient = isSecondTry && current.isGrowing;
       final hasBegun = await (isPatient ? beginning.then((_) => true) : _isInTime(beginning, session));
@@ -2175,7 +2176,8 @@ class Playback {
     return isUnaided || isMadeOnTheWay ? convertedSeekLimit : seekLimit;
   }
 
-  Future<void> _begin(PlayerSession session, bool Function() isStale, {Duration? from}) async {
+  /// [told] is where the player was told that it will begin, and may have.
+  Future<void> _begin(PlayerSession session, bool Function() isStale, {Duration? told, Duration? from}) async {
     if (session is! GrowingSession) {
       final wanted = _backTo = position.value;
       _openedAt = from ?? await _findStart(wanted);
@@ -2186,7 +2188,7 @@ class Playback {
       if (position.value == wanted) {
         position.value = _openedAt;
       }
-      if (_openedAt > Duration.zero) {
+      if (_openedAt > Duration.zero || (told ?? Duration.zero) > Duration.zero) {
         _noteJump(session, to: _openedAt);
         await session.seek(_openedAt);
       }

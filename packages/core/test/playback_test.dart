@@ -1887,6 +1887,20 @@ void main() {
 
       expect(ctx.player.current.log, contains('seek 60'));
     });
+
+    test('goes back to the beginning, too, while a player opens that begins where the viewer was', () async {
+      final ctx = TestContext()..player.holdPrepare = Completer();
+      unawaited(ctx.sut.start(ctx.item, from: _minute));
+      await ctx.settle();
+
+      await ctx.sut.seekTo(Duration.zero);
+      ctx.player.holdPrepare!.complete();
+      await ctx.settle();
+
+      expect(ctx.player.current.preparedFor, _minute);
+      expect(ctx.player.current.log, ['prepare', 'audio 0', 'seek 0', 'play']);
+      expect(ctx.sut.position.value, Duration.zero);
+    });
   });
 
   group('tracks', () {

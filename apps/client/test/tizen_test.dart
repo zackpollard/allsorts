@@ -252,6 +252,21 @@ Inter-|   Receive                                                |  Transmit
     expect(player.log, ['track 2']);
   });
 
+  test('is at the beginning already when it is sent there before it has played', () async {
+    await sut.seek(Duration.zero);
+    expect(player.log, isEmpty);
+
+    await sut.play();
+    await sut.seek(Duration.zero);
+    expect(player.log, ['play', 'seek 0']);
+  });
+
+  test('goes back to the beginning after another jump', () async {
+    await sut.seek(const Duration(minutes: 1));
+    await sut.seek(Duration.zero);
+    expect(player.log, ['seek 60', 'seek 0']);
+  });
+
   group('the speed', () {
     test('is normal for every pause and seek, which the player refuses otherwise', () async {
       await sut.play();

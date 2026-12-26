@@ -123,6 +123,9 @@ class TizenPlayerSession implements PlayerSession {
   double _playerSpeed = 1;
   bool _isPlaying = false;
 
+  /// Whether it is still at its beginning, as nothing has moved it.
+  bool _isNew = true;
+
   /// The jump the player is busy with. Until that has answered, it refuses to play and to pause.
   Completer<void>? _jump;
 
@@ -141,6 +144,7 @@ class TizenPlayerSession implements PlayerSession {
 
   @override
   Future<void> play() {
+    _isNew = false;
     _isPlaying = true;
     return _followPlaying();
   }
@@ -172,6 +176,11 @@ class TizenPlayerSession implements PlayerSession {
 
   @override
   Future<void> seek(Duration position) async {
+    if (_isNew && position == Duration.zero) {
+      return;
+    }
+
+    _isNew = false;
     final jump = _jump = Completer();
     try {
       await _tellSpeed(1);
