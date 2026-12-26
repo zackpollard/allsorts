@@ -346,6 +346,48 @@ void main() {
     await sut.ctx.finish();
   });
 
+  testWidgets('stays where it is under a finger while the words below change', (tester) async {
+    final sut = await open(
+      tester,
+      phone: _phone,
+      foretell: (quality) async => [
+        'What comes of this',
+        if (quality.custom?.codec == 'h264') ...[
+          'Why it is something else, in many words' * 2,
+          'What to do about that',
+        ],
+      ],
+    );
+    final more = sut.arrow('Codec', isMore: true);
+    final place = tester.getCenter(more);
+    await sut.ctx.fingers.tap(place);
+    await tester.pump();
+    expect(find.text('Asking your server…'), findsOneWidget);
+    expect(tester.getCenter(more), place);
+
+    await sut.ctx.settle();
+    expect(find.text('What to do about that'), findsOneWidget);
+    await sut.ctx.fingers.tap(place);
+    await sut.ctx.settle();
+    expect(find.text('What to do about that'), findsNothing);
+    expect((sut.valueOf('Codec'), tester.getCenter(more)), ('HEVC', place));
+    await sut.ctx.finish();
+  });
+
+  testWidgets('stays where it is once it said more than usual', (tester) async {
+    final sut = await open(
+      tester,
+      phone: _phone,
+      foretell: (quality) async => [for (var i = 0; i < (quality.custom?.codec == null ? 9 : 1); i++) 'Reason $i'],
+    );
+    final more = sut.arrow('Codec', isMore: true);
+    final place = tester.getCenter(more);
+    await sut.ctx.fingers.tap(place);
+    await sut.ctx.settle();
+    expect((sut.valueOf('Codec'), tester.getCenter(more)), ('H.264', place));
+    await sut.ctx.finish();
+  });
+
   testWidgets('is set with clicks, and has the highlight where the mouse is', (tester) async {
     final sut = await open(tester, window: const Size(1280, 800));
     final mouse = TestMouse(sut.ctx);

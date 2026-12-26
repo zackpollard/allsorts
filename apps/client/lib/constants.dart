@@ -44,6 +44,10 @@ const restDelay = Duration(milliseconds: 250);
 /// How long after the last change to a quality the server is asked what it makes of that.
 const forecastPause = Duration(milliseconds: 400);
 
+/// What the page of a quality keeps free on a phone for what comes of it, why that is something else, and what to do about
+/// that, each in two lines.
+const forecastHeight = 154.0;
+
 /// How long someone rests on a name that is too long before it runs past.
 const runDelay = Duration(seconds: 1);
 

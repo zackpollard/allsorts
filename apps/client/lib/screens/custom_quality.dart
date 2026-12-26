@@ -6,9 +6,12 @@ import 'package:flutter/widgets.dart';
 import '../components/button_tiles.dart';
 import '../components/option_menu.dart';
 import '../components/panel.dart';
+import '../components/room.dart';
+import '../components/room_text.dart';
 import '../components/section_column.dart';
 import '../components/sheet.dart';
 import '../components/single_stop.dart';
+import '../components/steady_height.dart';
 import '../components/step_row.dart';
 import '../constants.dart';
 import '../format.dart';
@@ -299,15 +302,21 @@ class _CustomPageState extends State<_CustomPage> {
     };
     return Semantics(
       liveRegion: true,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(OptionRow.inset, 14, OptionRow.inset, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            Text(main, style: TextStyles.body.copyWith(color: _forecast == null ? Palette.textMuted : Palette.text)),
-            for (final other in others) Text(other, style: TextStyles.small),
-          ],
+      // On a phone the page is as high as what it says, and the arrows would run away from under a finger.
+      child: SteadyHeight(
+        child: Container(
+          constraints: BoxConstraints(
+            minHeight: Room.of(context).isNarrow ? forecastHeight * RoomText.growthOf(context) : 0,
+          ),
+          padding: const EdgeInsets.fromLTRB(OptionRow.inset, 14, OptionRow.inset, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Text(main, style: TextStyles.body.copyWith(color: _forecast == null ? Palette.textMuted : Palette.text)),
+              for (final other in others) Text(other, style: TextStyles.small),
+            ],
+          ),
         ),
       ),
     );
