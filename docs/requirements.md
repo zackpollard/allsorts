@@ -682,7 +682,7 @@ OFF-3 and OFF-4 hold here too, with what iOS makes different: it has no line for
 - What loads or changes behind another page, a menu or a question never takes the highlight from it.
 - Whatever failed to load says why, and OK tries again. Rows, lists and pictures try again by themselves while the server cannot be reached, each on its own, also when the others are there.
 - OK pressed twice in a row opens a page once. The second press does not count for the page it has opened, such as for its button to play. That goes for the person chosen in "Who's watching?" as well. Whoever goes on pressing means it, and typing with the keys on the screen is never taken for a double press.
-- On a Samsung TV, Back never closes the client by itself. Where there is nothing left to go back to, it asks first. On Android TV it leaves there without asking, as every other app does (ATV-1), and on a computer it does nothing there (DSK-1).
+- On a TV from Samsung or LG, Back never closes the client by itself. Where there is nothing left to go back to, it asks first. On Android TV it leaves there without asking, as every other app does (ATV-1), and on a computer it does nothing there (DSK-1).
 
 **Check:** open an empty library, one with filters that match nothing, and one while the server is off. Turn the server on again. In each case go down, up and back. Unplug the server while a long list and its pictures load, plug it in again, and wait. On a Samsung TV, press back on every screen until it asks, also on "Who's watching?". Open a series whose next episode is the eleventh: the row of episodes starts there. Go on to the fourteenth, down until the row is gone, and back up. Look at another season and come back. Press OK twice quickly on a film: its page opens and nothing plays.
 
@@ -1069,7 +1069,7 @@ With Seerr, which whoever runs the server sets up beside it, people ask for film
 | Windows | On the window, on the taskbar and in the Start menu, for good. An app that was pinned to the taskbar keeps the icon it had then, until somebody pins it again. The page says so. The program itself keeps the one that it came with |
 | Linux, on X11 | On the window and wherever the desktop shows that, while the app is open. A desktop that has the app in its menu may go on showing the first one, on the taskbar or everywhere, and the page says so |
 | Linux, in GNOME and on Wayland | Nowhere. The desktop takes the icon from what is installed, so the settings have no such page |
-| Samsung TV | Nowhere, for the same reason |
+| TVs from Samsung and LG | Nowhere, for the same reason |
 
 **Check:** put the app on the home screen, choose Settings > Display > App icon and another one: the app stays open on that page, and the home screen has the new one. Start it from there. Do it again while music plays: nothing is heard of it. Install the same version once more: the icon is still the chosen one, and "opens again after an update" (VER-2) still holds. On a phone switch on icons in one colour: three fins can be told apart. On Windows look at the window, the taskbar and the Start menu, start the app anew and look again. On a Mac quit the app: the Dock has the first one again, and `codesign --verify` finds nothing wrong. Go through the six with a remote, a mouse, a finger and a screen reader. Choose Bright, make the window as low as it goes and open the page again: Bright and its name are in sight.
 
@@ -1273,10 +1273,12 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 ### LGT-1: starting and leaving
 
 - The app is among the apps of the TV with its name and its icon. It is for TVs with webOS 26 or later.
+- From the press on that icon until the first page, the icon stands on the dark background of the app. Nothing flashes in between.
 - Back goes back or closes what is open. On the first page the app asks whether to close it. The TV never asks that by itself.
 - Started again while it runs, the app is as it was left.
+- Who is signed in, and everything that was set, is still there after the TV was off, after its plug was pulled, and after a newer version was put over the older one.
 
-**Check:** open a film's page, and press Back until the app asks. Choose to stay, press Home, and start it again: the same page is there. Press Back and close it: the TV shows its own home page, and the next start begins anew.
+**Check:** open a film's page, and press Back until the app asks. Choose to stay, press Home, and start it again: the same page is there. Press Back and close it: the TV shows its own home page, and the next start begins anew. Put a newer version over it: whoever was signed in still is.
 
 ### LGT-2: the remote
 
@@ -1288,6 +1290,23 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - Play, pause, stop, forward, rewind, the channel buttons and the digits do what they do on other TVs, where the remote has them. The coloured buttons do nothing, as on other TVs.
 
 **Check:** sign in with the arrows, OK and Back alone, and once more by pointing. Turn the wheel over a long page. Point at a film in the second row, and hold OK: its menu opens. Play it, wait until the controls are gone, and move the remote: they are back, with the pointer.
+
+### LGT-3: away and off
+
+- With another app in front, or while the TV is off, nothing plays, nothing goes on, and the client has no line to the server. That counts as well while a TV only looks as if it was off, so that it is there at once the next time.
+- Whoever comes back is where they were, and what they see is loaded again by itself.
+- When the network goes away and comes back, each page goes on by itself within half a minute. Nobody has to press "Try again".
+
+**Check:** open a library, switch the TV off for a minute and on again: the library is there. In the dashboard of the server the TV was gone meanwhile. Do it during a film: it stands where it was, or a little before. Pull the network cable, open another library, and put the cable back: the titles come.
+
+### LGT-4: what belongs to the TV
+
+- The language, the clock and the time are those of the TV. In the lists of the server it is called "LG TV" and its model.
+- A running video keeps the screensaver of the TV away. Paused, it comes as set there.
+- What the TV can play is found out from the TV and from what LG says for its size of screen, never by its model: 4K, 8K, HDR, Dolby Vision and DTS only where it has them. A TV that answers nothing gets what every one of them plays, and nothing fails because of that.
+- A TV with little memory keeps fewer pictures, and loads them again more often.
+
+**Check:** set the TV to another language and time zone, and start the app: both are right. Play a film in Dolby Vision, on a TV that has it and on one that only has HDR10: each shows its own sign for it. Pause a film, and wait for the screensaver. Scroll through a library of thousands for minutes: the app stays open.
 
 ### LGT-3: what plays
 
@@ -2132,7 +2151,7 @@ What someone has taken along to where the server cannot be reached.
 - It asks for one small file beside the newest release, without a sign-in, and in the same words from every device: nothing tells one device or person from another, not even the version that runs. Nothing is asked and nothing goes ahead over a way without encryption.
 - That costs nothing at the start. The first question goes out once the home screen has been there for a while, and never while something plays. When nobody answers, nothing is said, and the next question is a day later.
 - A new version is offered once, with what is new in it. "Later" holds until the next version, or for a week. The offer comes on the home screen alone, while nobody presses anything: never over a video, music, another page or the question who is watching. While nobody can see the client, such as behind another app or in standby, it neither asks nor offers, and whoever comes back to it has a few seconds to themselves first.
-- Where the device takes the app only from a computer or a shop, as an iPhone and a Samsung TV do, nothing comes up. A line beside the version in the settings says which one is out.
+- Where the device takes the app only from a computer or a shop, as an iPhone and the TVs of Samsung and LG do, nothing comes up. A line beside the version in the settings says which one is out.
 - "About Everyfin" says which version runs, when the client last looked and what it found, and has "Look for a new version now".
 - A version for development never asks, and neither does one that a shop has installed.
 
