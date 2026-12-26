@@ -10,18 +10,24 @@ import 'package:video_player_videohole/video_player_platform_interface.dart';
 /// Players that take as long over a call as the test wants: until it takes the file away that is named after the call.
 /// They are asked in isolates of their own, which share nothing but the disk with the test.
 class _BusyPlayers extends NativePlayers {
-  const _BusyPlayers(this._folder);
+  const _BusyPlayers(this._folder, this._ends);
 
   /// A test that waits for itself has to end as well.
   static const _limit = Duration(seconds: 6);
 
   final String _folder;
 
+  /// Hears when an isolate is gone that was to make a player.
+  final SendPort _ends;
+
   File get _log => File('$_folder/log');
   List<String> get log => _log.existsSync() ? _log.readAsLinesSync() : const [];
 
   /// Has the next player come to nothing.
   void refuse() => File('$_folder/refuse').createSync();
+
+  /// Has the next call for a player fail before it gets to the TV.
+  void fail() => File('$_folder/fail').createSync();
   void hold(String call) => File('$_folder/$call').createSync();
   void letGo(String call) => File('$_folder/$call').deleteSync();
 
@@ -41,10 +47,17 @@ class _BusyPlayers extends NativePlayers {
   @override
   void listen(RawReceivePort port) => events = port.sendPort;
 
-  /// A player is called by the number at the end of its address.
+  /// A player is called by the number at the end of its address. Without one it fails wherever it is made.
   @override
   int create(CreateMessage message) {
+    Isolate.current.addOnExitListener(_ends);
     final id = int.parse(message.uri!.split('/').last);
+    final failure = File('$_folder/fail');
+    if (failure.existsSync()) {
+      failure.deleteSync();
+      throw const FormatException('no');
+    }
+
     final refusal = File('$_folder/refuse');
     if (refusal.existsSync()) {
       refusal.deleteSync();
@@ -81,6 +94,7 @@ void main() {
   setUpAll(() => PlayerLine().close());
 
   late _BusyPlayers players;
+  late ReceivePort ends;
   late VideoPlayerTizen sut;
   late Timer beat;
   late Stopwatch sinceBeat;
@@ -91,7 +105,8 @@ void main() {
 
   setUp(() {
     final folder = Directory.systemTemp.createTempSync('busy_players');
-    players = _BusyPlayers(folder.path);
+    ends = ReceivePort();
+    players = _BusyPlayers(folder.path, ends.sendPort);
     sut = VideoPlayerTizen(native: players);
     standstill = Duration.zero;
     sinceBeat = Stopwatch()..start();
@@ -101,11 +116,13 @@ void main() {
     });
     addTearDown(() {
       beat.cancel();
+      ends.close();
       folder.deleteSync(recursive: true);
     });
   });
 
-  Future<int?> create(int id) => sut.create(DataSource(sourceType: DataSourceType.network, uri: 'http://server/$id'));
+  Future<int?> create(Object id) =>
+      sut.create(DataSource(sourceType: DataSourceType.network, uri: 'http://server/$id'));
 
   Future<void> until(String line) async {
     while (!players.log.contains(line)) {
@@ -159,6 +176,22 @@ void main() {
 
     expect(players.log.where((line) => line.endsWith('over')), hasLength(3));
   });
+
+  test('a TV that cannot be asked from anywhere else is asked by the drawing thread', () async {
+    players.fail();
+    expect(await create(1), 1);
+    expect(await create(2), 2);
+
+    expect(players.log.where((line) => line.endsWith('over')), hasLength(2));
+  });
+
+  for (final (what, id) in [('is refused', -1), ('fails', 'none')]) {
+    test('a player that $what everywhere leaves no isolate behind', () async {
+      await expectLater(create(id), throwsA(isA<PlatformException>()));
+
+      await ends.first.timeout(aWhile);
+    });
+  }
 
   test('a player that nobody can make is said to be missing, and the next one is tried again beside the app', () async {
     players.refuse();

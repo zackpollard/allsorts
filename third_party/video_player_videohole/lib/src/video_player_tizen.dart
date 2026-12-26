@@ -159,25 +159,35 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
       await Future.wait(_disposals.toList());
     }
 
-    final int playerId = await _make(line, message);
-    if (playerId < 0) {
-      unawaited(line.close());
-      throw PlatformException(
-        code: 'FFI_CREATE_FAILED',
-        message: 'FFI create failed with code: $playerId',
-      );
-    }
+    try {
+      final int playerId = await _make(line, message);
+      if (playerId < 0) {
+        throw PlatformException(
+          code: 'FFI_CREATE_FAILED',
+          message: 'FFI create failed with code: $playerId',
+        );
+      }
 
-    _lines[playerId] = line;
-    return playerId;
+      _lines[playerId] = line;
+      return playerId;
+    } on Object catch (error) {
+      line.close().ignore();
+      throw error is PlatformException
+          ? error
+          : PlatformException(code: 'FFI_CREATE_FAILED', message: 'FFI create failed: $error');
+    }
   }
 
   /// Makes a dozen calls to the TV, so the thread that draws leaves it to [line].
   Future<int> _make(PlayerLine line, CreateMessage message) async {
     if (!_needsThisThread) {
-      final int playerId = await line.run('create', _Calls.create(_native, message));
-      if (playerId >= 0) {
-        return playerId;
+      try {
+        final int playerId = await line.run('create', _Calls.create(_native, message));
+        if (playerId >= 0) {
+          return playerId;
+        }
+      } on PlatformException {
+        // The thread that draws may have more luck.
       }
     }
 
