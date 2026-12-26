@@ -23,11 +23,16 @@ class TvBus {
     });
   }
 
+  static const _configService = 'com.webos.service.config/getConfigs';
   static const _requests = MethodChannel('webOS/luna-service2/request', JSONMethodCodec());
   static const _subscriptions = EventChannel('webOS/luna-service2/subscribe', JSONMethodCodec());
 
   /// What each service says. Without an answer here the TV refuses the question, as it does where an app lacks a permission.
   final answers = <String, Map<String, Object?>>{};
+
+  /// What the TV is made of, by name. A question with one of the [secrets] in it is refused as a whole.
+  final configs = <String, Object?>{};
+  final secrets = <String>{};
 
   /// Services that never say anything.
   final silent = <String>{};
@@ -56,7 +61,9 @@ class TvBus {
       return Completer<Object?>().future;
     }
 
-    final answer = answers[address] ?? {'returnValue': false, 'errorCode': -1, 'errorText': 'Denied method call'};
+    final answer =
+        (address == _configService ? _describe(question) : answers[address]) ??
+        {'returnValue': false, 'errorCode': -1, 'errorText': 'Denied method call'};
     if (call.method == 'callOneReply') {
       return answer;
     }
@@ -64,5 +71,19 @@ class TvBus {
     _followers[address] = asks['hashCode']! as int;
     scheduleMicrotask(() => say(address, answer));
     return null;
+  }
+
+  Map<String, Object?>? _describe(Map<String, Object?> question) {
+    final names = (question['configNames']! as List<Object?>).cast<String>();
+    return configs.isEmpty || names.any(secrets.contains)
+        ? null
+        : {
+            'returnValue': true,
+            'configs': {
+              for (final name in names)
+                if (configs.containsKey(name)) name: configs[name],
+            },
+            'missingConfigs': names.where((name) => !configs.containsKey(name)).toList(),
+          };
   }
 }

@@ -7,26 +7,28 @@ import 'package:flutter/widgets.dart';
 import 'tv_services.dart';
 
 /// What the app might want to know from the TV one day. Which of it an app may ask is only known once one has.
-const _questions = <(String, TvAnswer)>[
-  (
-    'com.webos.service.config/getConfigs',
-    {
-      'configNames': [
-        'tv.model.modelname',
-        'tv.model.supportHDR',
-        'tv.model.edidType',
-        'tv.model.soundModeType',
-        'tv.config.supportDolbyHDRContents',
-        'tv.config.supportDolbyTVATMOS',
-        'tv.hw.panelResolution',
-        'tv.hw.displayType',
-        'tv.hw.ddrSize',
-        'tv.hw.SoCOutputFrameRate',
-        'tv.nyx.platformVersion',
-        'tv.nyx.firmwareVersion',
-      ],
-    },
-  ),
+final _questions = <(String, TvAnswer)>[
+  // One by one, because the TV refuses a question for one name in it.
+  for (final name in const [
+    'tv.model.modelname',
+    'tv.model.supportHDR',
+    'tv.model.edidType',
+    'tv.model.soundModeType',
+    'tv.config.supportDolbyHDRContents',
+    'tv.config.supportDolbyTVATMOS',
+    'tv.hw.panelResolution',
+    'tv.hw.displayType',
+    'tv.hw.ddrSize',
+    'tv.hw.SoCOutputFrameRate',
+    'tv.nyx.platformVersion',
+    'tv.nyx.firmwareVersion',
+  ])
+    (
+      'com.webos.service.config/getConfigs',
+      {
+        'configNames': [name],
+      },
+    ),
   (
     'com.webos.service.tv.systemproperty/getSystemInfo',
     {

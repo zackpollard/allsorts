@@ -1,6 +1,6 @@
 // The bus of the TV, on which programs ask its services. This writes down every question, says that every service is
-// there and that the app is known, and otherwise answers with what answers.txt has for the method, and with what comes on the
-// pipe /run/luna: "<method> <json>". What a TV would refuse, it refuses in those words.
+// there and that the app is known, and otherwise answers with what answers.txt has for the end of the address, and with what comes
+// on the pipe /run/luna: "<method> <json>". What a TV with webOS 11.2.0 refused to an app, it refuses in those words.
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -78,17 +78,56 @@ static void answer(unsigned long call, const char* payload) {
   g_source_unref(source);
 }
 
-// What a TV says to this method right away. Whoever has subscribed hears more of it later, from the pipe.
-static void answer_from_file(unsigned long call) {
+// With one of these words in it, a question is refused as a whole.
+static const struct {
+  const char* method;
+  const char* word;
+  const char* reason;
+} refusals[] = {
+    {"getConfigs", "tv.model.edidType", "Access denied error"},
+    {"getConfigs", "tv.hw.SoCOutputFrameRate", "Access denied error"},
+    {"getSystemSettings", "\"picture\"", "Access denied"},
+    {"getPowerState", "", "Denied method call \\\"getPowerState\\\" for category \\\"/power\\\""},
+    {"getARCState", "", "Denied method call \\\"getARCState\\\" for category \\\"/\\\""},
+};
+
+static bool refuse(unsigned long call, const char* payload) {
+  for (size_t at = 0; at < sizeof refusals / sizeof *refusals; at++) {
+    if (!strcmp(calls[call].method, refusals[at].method) && strstr(payload, refusals[at].word)) {
+      char text[512];
+      snprintf(text, sizeof text, "{\"returnValue\":false,\"errorCode\":-1,\"errorText\":\"%s\"}", refusals[at].reason);
+      answer(call, text);
+      return true;
+    }
+  }
+  return false;
+}
+
+// What a TV says right away. Whoever has subscribed hears more of it later, from the pipe. $APP stands for who asks.
+static void answer_from_file(unsigned long call, const char* address) {
   char line[4096];
   FILE* file = fopen("/code/answers.txt", "r");
-  size_t length = strlen(calls[call].method);
+  size_t length = strlen(address);
   while (file && fgets(line, sizeof line, file)) {
     line[strcspn(line, "\n")] = 0;
-    if (!strncmp(line, calls[call].method, length) && line[length] == ' ') {
-      answer(call, line + length + 1);
-      break;
+    char* payload = strchr(line, ' ');
+    if (!payload) {
+      continue;
     }
+
+    *payload++ = 0;
+    size_t end = strlen(line);
+    if (end >= length || strcmp(address + length - end, line) || !strchr("/.", address[length - end - 1])) {
+      continue;
+    }
+
+    char text[sizeof line + 256];
+    char* name = strstr(payload, "$APP");
+    const char* app = getenv("FLUTTER_APP_ID");
+    snprintf(text, sizeof text, "%.*s%s%s", (int)(name ? name - payload : (long)strlen(payload)), payload, name && app ? app : "",
+             name ? name + strlen("$APP") : "");
+    answer(call, text);
+    break;
   }
   if (file) {
     fclose(file);
@@ -185,7 +224,9 @@ bool LSCallFromApplication(LSHandle* handle, const char* address, const char* pa
   if (!strcmp(calls[call].method, "registerNativeApp")) {
     answer(call, "{\"returnValue\":true,\"subscribed\":true,\"event\":\"registered\",\"message\":\"registered\"}");
   }
-  answer_from_file(call);
+  if (!refuse(call, payload)) {
+    answer_from_file(call, address);
+  }
   return true;
 }
 bool LSCallFromApplicationOneReply(LSHandle* handle, const char* address, const char* payload, const char* app,

@@ -8,8 +8,16 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'harness.dart';
 import 'tv_bus.dart';
 
-const _configs = 'com.webos.service.config/getConfigs';
 const _properties = 'com.webos.service.tv.systemproperty/getSystemInfo';
+const _oled = {
+  'tv.model.modelname': 'OLED55C5ELB',
+  'tv.nyx.platformVersion': '11.2.0',
+  'tv.nyx.firmwareVersion': '33.20.71',
+  'tv.hw.panelResolution': 'UD',
+  'tv.model.supportHDR': true,
+  'tv.config.supportDolbyHDRContents': true,
+  'tv.model.edidType': 'dts',
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -22,23 +30,20 @@ void main() {
     Future<WebosFacts> ask() => WebosFacts.ask(TvServices(MemoryLogger()));
 
     test('reads what the TV is made of', () async {
-      bus.answers[_configs] = {
-        'returnValue': true,
-        'configs': {
-          'tv.model.modelname': 'OLED55C5ELB',
-          'tv.nyx.platformVersion': '11.2.0',
-          'tv.nyx.firmwareVersion': '33.20.71',
-          'tv.hw.panelResolution': 'UD',
-          'tv.model.supportHDR': true,
-          'tv.config.supportDolbyHDRContents': true,
-          'tv.model.edidType': 'dts',
-        },
-        'missingConfigs': <Object?>[],
-      };
+      bus.configs.addAll(_oled);
       final facts = await ask();
 
       expect((facts.model, facts.system, facts.firmware), ('OLED55C5ELB', '11.2.0', '33.20.71'));
       expect((facts.panelWidth, facts.hasHdr, facts.hasDolbyVision, facts.hasDts), (3840, true, true, true));
+      expect(facts.isReported, isTrue);
+    });
+
+    test('loses nothing but what the TV refuses to say', () async {
+      bus.configs.addAll(_oled);
+      bus.secrets.add('tv.model.edidType');
+      final facts = await ask();
+
+      expect((facts.panelWidth, facts.hasHdr, facts.hasDolbyVision, facts.hasDts), (3840, true, true, null));
       expect(facts.isReported, isTrue);
     });
 

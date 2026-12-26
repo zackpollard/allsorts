@@ -42,13 +42,24 @@ class WebosFacts {
 
   static Future<WebosFacts> ask(TvServices services) async {
     final (config, properties) = await (
-      services.ask('com.webos.service.config/getConfigs', {'configNames': _config}),
+      _askConfig(services),
       services.ask('com.webos.service.tv.systemproperty/getSystemInfo', {'keys': _properties}),
     ).wait;
-    return WebosFacts.of(
-      config: (config?['configs'] as Map<Object?, Object?>? ?? const {}).cast(),
-      properties: properties ?? const {},
-    );
+    return WebosFacts.of(config: config, properties: properties ?? const {});
+  }
+
+  /// A question for each, side by side: with one name in it that no app may know, the TV refuses all of it.
+  static Future<TvAnswer> _askConfig(TvServices services) async {
+    final answers = await [
+      for (final name in _config)
+        services.ask('com.webos.service.config/getConfigs', {
+          'configNames': [name],
+        }),
+    ].wait;
+    return {
+      for (final answer in answers)
+        if (answer?['configs'] case final Map<Object?, Object?> config) ...config.cast(),
+    };
   }
 
   final String? model;
