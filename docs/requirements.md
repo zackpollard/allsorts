@@ -1670,7 +1670,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - Whoever comes back finds the app as they left it, at once, whatever had opened it, and also when Android has taken its page in the meantime. When it has ended the whole app, that is as on a TV (ATV-1). After somebody has swiped it away it starts from the beginning.
 - Nothing about the device starts it anew: turning, folding, half of the screen, a keyboard, another language, larger texts, day and night.
 - A video never makes the screen flicker by changing its rate. Everything else moves as smoothly as the screen can.
-- It asks for no permission.
+- It asks for no permission until somebody wants what needs one: the camera (PHN-33), and the line that shows how far a download is (OFF-3).
 
 **Check:** start the app from the home screen, with the phone set to light and to dark. Pull at the left edge on the first page, hold, and go back again; then let go further in. Install a new version, press "Open" there, go to a library and back, leave with Back on the first page, and come back: nothing starts anew. Open a film, leave with a swipe up, and come back. In the developer settings switch on "Don't keep activities" and do that again. Turn the phone during a film, and put the app beside another one. Swipe it away and start it.
 
