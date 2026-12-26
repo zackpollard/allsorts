@@ -39,9 +39,35 @@ enum QualityGap {
   fileHasFewerBits,
 }
 
+/// What comes of one file.
+typedef FileForecast = ({QualityForecast forecast, MediaSourceInfo file});
+
 /// What comes of a quality that somebody chose for a title. Nothing has begun for that.
 class QualityForecast {
   const QualityForecast({required this.delivery, this.facts, this.size, this.gaps = const {}});
+
+  /// Of several files together. One converted picture makes it a conversion, and what is not the same of all of them is not
+  /// said. Why something else comes is a matter of each file.
+  factory QualityForecast.sumUp(List<FileForecast> all) {
+    if (all case [(:final forecast, file: _)]) {
+      return forecast;
+    }
+
+    final facts = [for (final (:forecast, file: _) in all) ?forecast.facts];
+    final isCodecSame = {for (final it in facts) it.codec}.length == 1;
+    final isSizeSame = {for (final it in facts) it.lines}.length == 1;
+    final sizes = [for (final (:forecast, :file) in all) forecast.size ?? file.size];
+    return QualityForecast(
+      delivery: all.map((it) => it.forecast.delivery).reduce((most, other) => other.index > most.index ? other : most),
+      facts: StreamFacts(
+        codec: isCodecSame ? facts.first.codec : null,
+        width: isSizeSame ? facts.first.width : null,
+        height: isSizeSame ? facts.first.height : null,
+      ),
+      size: sizes.contains(null) ? null : sizes.nonNulls.fold<int>(0, (sum, size) => sum + size),
+      gaps: {for (final (:forecast, file: _) in all) ...forecast.gaps},
+    );
+  }
 
   /// Whether the file comes as it is, with its picture in other packaging, or with a new picture.
   final Delivery delivery;

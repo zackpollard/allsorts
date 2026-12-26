@@ -308,7 +308,7 @@ void main() {
   group('whoever thinks about a quality of their own', () {
     test('hears what would come, and nothing changes until they take it', () async {
       final sut = await ask(['film', 'song']);
-      final (:forecast, :file) = (await ctx.run(() => sut.foretell(_hevc)))!;
+      final (:forecast, :file) = (await ctx.run(() => sut.foretell(_hevc))).single;
       expect((forecast.delivery, forecast.facts?.codec, file.id), (Delivery.converted, 'hevc', 'film'));
       expect((sut.qualityOf(OfferPart.videos), sut.size), (Quality.best, 9001000));
 
@@ -321,12 +321,27 @@ void main() {
     test('hears of several at once what is the same of all, and how large they are together', () async {
       addFilm('large', files: [fileOf('large', bytes: 18000000, bitrate: 8000000)]);
       final sut = await ask(['film', 'large']);
-      final (:forecast, file: _) = (await ctx.run(() => sut.foretell(const Quality.upTo(4000000))))!;
+      Future<QualityForecast> foretell(Quality quality) async =>
+          QualityForecast.sumUp(await ctx.run(() => sut.foretell(quality)));
+      final forecast = await foretell(const Quality.upTo(4000000));
       expect((forecast.delivery, forecast.facts?.codec, forecast.facts?.bitrate), (Delivery.converted, 'h264', null));
       expect(forecast.size, inInclusiveRange(9000001, 18000000));
 
-      final (forecast: asTheyAre, file: _) = (await ctx.run(() => sut.foretell(Quality.best)))!;
+      final asTheyAre = await foretell(Quality.best);
       expect((asTheyAre.delivery, asTheyAre.size), (Delivery.original, 27000000));
+    });
+
+    test('hears of each of several why something else comes', () async {
+      home.switchedOff.add('hevc');
+      final own = fileOf('own');
+      (own['MediaStreams']! as List<Map<String, Object?>>).first['Codec'] = 'hevc';
+      addFilm('own', files: [own]);
+      final sut = await ask(['own', 'film']);
+      final all = await ctx.run(() => sut.foretell(_hevc));
+      expect(
+        [for (final (:forecast, :file) in all) (file.id, forecast.facts?.codec, forecast.gaps.singleOrNull)],
+        [('own', 'hevc', null), ('film', 'h264', QualityGap.codecSwitchedOff)],
+      );
     });
 
     test('hears it only where not too many would have to be asked about', () async {
@@ -338,7 +353,8 @@ void main() {
 
     test('hears nothing of songs', () async {
       final sut = await ask(['album']);
-      expect(await ctx.run(() => sut.foretell(_hevc)), isNull);
+      expect(await ctx.run(() => sut.foretell(_hevc)), isEmpty);
+      expect(sut.forecastIn(_hevc), isNull);
     });
 
     test('is told again after the server could not be asked', () async {
@@ -346,7 +362,7 @@ void main() {
       home.isAway = true;
       await expectLater(ctx.run(() => sut.foretell(_hevc)), throwsA(isA<ServerUnreachable>()));
       home.isAway = false;
-      expect((await ctx.run(() => sut.foretell(_hevc)))?.forecast.facts?.codec, 'hevc');
+      expect((await ctx.run(() => sut.foretell(_hevc))).single.forecast.facts?.codec, 'hevc');
     });
 
     test('knows which codecs are switched off, with one look', () async {

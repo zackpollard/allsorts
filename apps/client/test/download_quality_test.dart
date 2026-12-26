@@ -389,6 +389,30 @@ void main() {
       await home.finish();
     });
 
+    testWidgets('says of several videos what comes of the one that it is about', (tester) async {
+      final own = newFilm(id: 'own');
+      final [file as Map<String, Object?>] = own['MediaSources']! as List<Object?>;
+      final [video, sound] = file['MediaStreams']! as List<Object?>;
+      file
+        ..['Bitrate'] = 2000000
+        ..['MediaStreams'] = [
+          {...video! as Map<String, Object?>, 'Codec': 'hevc'},
+          sound,
+        ];
+      final films = [own, newFilm()];
+      final home = DownloadsHome.converting(tester, films: films);
+      home.switchedOff.add('hevc');
+      await home.start();
+      home.ctx.session.preferences.customDownloadQuality.value = _hevc.custom;
+      unawaited(takeAlong(around(home), [...films.map(BaseItemDto.new)], isAsked: true));
+      await home.ctx.settle(const Duration(seconds: 2));
+      await tap(home, find.text('Custom…'));
+      await home.ctx.settle();
+      expect(find.textContaining('Your server will make: 1080p · '), findsOneWidget);
+      expect(find.text('HEVC is switched off on your server, so it sends H.264.'), findsOneWidget);
+      await home.finish();
+    });
+
     testWidgets('has the codec that is switched off, and says so', (tester) async {
       final home = await start(tester, policy: {'IsAdministrator': true});
       home.switchedOff.add('hevc');

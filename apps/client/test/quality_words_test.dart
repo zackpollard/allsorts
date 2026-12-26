@@ -73,14 +73,18 @@ void main() {
       bool isAdministrator = false,
     }) => [
       for (final sentence in describeForecast(
-        forecast,
+        [
+          (
+            forecast: forecast,
+            file: MediaSourceInfo({
+              'IsInfiniteStream': isChannel,
+              'MediaStreams': [
+                {'Type': 'Video', 'VideoRange': isHdr ? 'HDR' : 'SDR'},
+              ],
+            }),
+          ),
+        ],
         chosen: chosen,
-        file: MediaSourceInfo({
-          'IsInfiniteStream': isChannel,
-          'MediaStreams': [
-            {'Type': 'Video', 'VideoRange': isHdr ? 'HDR' : 'SDR'},
-          ],
-        }),
         isAdministrator: isAdministrator,
       ))
         sentence.replaceAll('\u00a0', ' '),
@@ -158,6 +162,79 @@ void main() {
         "Channels don't come in AV1, so your server picks another format.",
       ]);
     });
+  });
+
+  group('what comes of several', () {
+    const chosen = Quality.custom(CustomQuality(codec: 'av1', lines: 2160, most: 3000000));
+
+    FileForecast of(
+      int lines, {
+      required int made,
+      String codec = 'av1',
+      Set<QualityGap> gaps = const {},
+      String range = 'SDR',
+    }) => (
+      forecast: QualityForecast(
+        delivery: Delivery.converted,
+        facts: StreamFacts(codec: codec, width: made * 16 ~/ 9, height: made),
+        size: 1000000000,
+        gaps: gaps,
+      ),
+      file: MediaSourceInfo({
+        'MediaStreams': [
+          {'Type': 'Video', 'Codec': 'h264', 'Width': lines * 16 ~/ 9, 'Height': lines, 'VideoRange': range},
+        ],
+      }),
+    );
+
+    for (final (name, all, sentences) in [
+      (
+        'has fewer lines only for the one that gets them',
+        [
+          of(1080, made: 1080),
+          of(2160, made: 720, gaps: {QualityGap.fewerLines}),
+        ],
+        ['Your server will make: AV1 · about 2 GB', '3 Mbps is too little for 4K, so your server makes 720p.'],
+      ),
+      (
+        'has the codec of the one that gets another',
+        [
+          of(1080, made: 1080, gaps: {QualityGap.codecSwitchedOff}, codec: 'hevc'),
+          of(1080, made: 1080),
+        ],
+        ['Your server will make: 1080p · about 2 GB', 'AV1 is switched off on your server, so it sends HEVC.'],
+      ),
+      (
+        'has each reason with the one that has it',
+        [
+          of(1080, made: 1080, gaps: {QualityGap.codecSwitchedOff}, codec: 'hevc'),
+          of(2160, made: 1080, gaps: {QualityGap.fewerLines}, codec: 'h264'),
+        ],
+        [
+          'Your server will make: 1080p · about 2 GB',
+          'AV1 is switched off on your server, so it sends HEVC.',
+          '3 Mbps is too little for 4K, so your server makes 1080p.',
+        ],
+      ),
+      (
+        'says nothing of one file that has less than the others',
+        [
+          of(720, made: 720, gaps: {QualityGap.fileIsSmaller}),
+          of(2160, made: 720),
+        ],
+        ['Your server will make: AV1 · 720p · about 2 GB'],
+      ),
+      (
+        'has no HDR where any of them had it',
+        [of(1080, made: 1080), of(1080, made: 1080, range: 'HDR')],
+        ['Your server will make: AV1 · 1080p · about 2 GB', 'HDR is lost.'],
+      ),
+    ]) {
+      test(name, () {
+        final said = describeForecast(all, chosen: chosen, isAdministrator: false);
+        expect([for (final sentence in said) sentence.replaceAll('\u00a0', ' ')], sentences);
+      });
+    }
   });
 
   test('a bitrate is said in what an hour takes', () => expect(describeHour(4000000), '1.8 GB an hour'));

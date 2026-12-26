@@ -129,7 +129,11 @@ Future<CustomQuality?> _putTogetherFor(BuildContext context) {
     foretell: (chosen) async {
       final forecast = await forecaster.ask(item!, source!, quality: chosen, audioIndex: audioIndex);
       return [
-        ...describeForecast(forecast, chosen: chosen, file: source, isAdministrator: profile.isAdministrator),
+        ...describeForecast(
+          [(forecast: forecast, file: source)],
+          chosen: chosen,
+          isAdministrator: profile.isAdministrator,
+        ),
         if (isCodecSkipped && chosen.custom?.codec == custom?.codec)
           t('forecast_slow', {'codec': formatCodec(custom!.codec!)}),
       ];

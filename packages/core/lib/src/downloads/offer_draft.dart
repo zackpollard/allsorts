@@ -29,9 +29,6 @@ enum OfferPart {
 /// Where something else comes than somebody chose, and the file that shows it.
 typedef OfferGap = ({QualityGap gap, TitleFile file});
 
-/// What comes of all videos of an offer together, and the file that says the most about it.
-typedef OfferForecast = ({QualityForecast forecast, MediaSourceInfo file});
-
 /// What somebody wants on this device and has not said yes to yet: in which quality, which version, and with what sound.
 class OfferDraft {
   OfferDraft({
@@ -168,57 +165,26 @@ class OfferDraft {
   /// Whether there are few enough videos to [foretell] what comes of them.
   bool get canForetell => _of(OfferPart.videos).fold(0, (sum, it) => sum + it.$2.titles.length) <= mostForetold;
 
-  /// What would come of the videos in a [quality] that somebody only thinks about. Null where there are none. Throws as
-  /// [PersonDownloads.lookAgain] does.
-  Future<OfferForecast?> foretell(Quality quality) async => _foresee(await _find(videos: quality));
+  /// What would come of each video in a [quality] that somebody only thinks about. Throws as [PersonDownloads.lookAgain]
+  /// does.
+  Future<List<FileForecast>> foretell(Quality quality) async => _foresee(await _find(videos: quality));
 
-  /// The same as far as the server has said it already.
-  QualityForecast? forecastIn(Quality quality) => switch (_said[_keyOf(quality)]) {
-    final List<DownloadOffer> offers => _foresee(offers)?.forecast,
-    null => null,
+  /// The same of all of them together, as far as the server has said it already.
+  QualityForecast? forecastIn(Quality quality) => switch (_foresee(_said[_keyOf(quality)] ?? const [])) {
+    [] => null,
+    final all => QualityForecast.sumUp(all),
   };
 
-  OfferForecast? _foresee(List<DownloadOffer> offers) {
-    final files = [
-      for (final (index, offer) in offers.indexed)
-        if (OfferPart.of(items[index]) == OfferPart.videos)
-          for (final title in offer.titles)
-            ?_findOwn(title.files) ?? chooseFile(title.files) ?? title.files.firstOrNull,
-    ];
-    final known = [
-      for (final file in files)
-        if (file.forecast case final QualityForecast forecast) (forecast: forecast, file: file.source),
-    ];
-    return switch (known) {
-      [] => null,
-      [final only] => only,
-      _ => _sumUpForecasts(known),
-    };
-  }
-
-  /// One converted video makes it a conversion, and what is not the same of all of them is not said.
-  static OfferForecast _sumUpForecasts(List<OfferForecast> known) {
-    final facts = [for (final (:forecast, file: _) in known) ?forecast.facts];
-    final isCodecSame = {for (final it in facts) it.codec}.length == 1;
-    final isSizeSame = {for (final it in facts) it.lines}.length == 1;
-    final sizes = [for (final (:forecast, :file) in known) forecast.size ?? file.size];
-    final telling = known.where((it) => it.forecast.gaps.isNotEmpty).firstOrNull ?? known.first;
-    return (
-      forecast: QualityForecast(
-        delivery: known
-            .map((it) => it.forecast.delivery)
-            .reduce((most, other) => other.index > most.index ? other : most),
-        facts: StreamFacts(
-          codec: isCodecSame ? facts.first.codec : null,
-          width: isSizeSame ? facts.first.width : null,
-          height: isSizeSame ? facts.first.height : null,
-        ),
-        size: sizes.contains(null) ? null : sizes.nonNulls.fold<int>(0, (sum, size) => sum + size),
-        gaps: {for (final (:forecast, file: _) in known) ...forecast.gaps},
-      ),
-      file: telling.file,
-    );
-  }
+  List<FileForecast> _foresee(List<DownloadOffer> offers) => [
+    for (final (index, offer) in offers.indexed)
+      if (OfferPart.of(items[index]) == OfferPart.videos)
+        for (final title in offer.titles)
+          if (_findOwn(title.files) ?? chooseFile(title.files) ?? title.files.firstOrNull case TitleFile(
+            :final forecast?,
+            :final source,
+          ))
+            (forecast: forecast, file: source),
+  ];
 
   /// See [PersonDownloads.findSwitchedOff]. Empty where there are no videos.
   Future<Set<String>> findSwitchedOff() async {

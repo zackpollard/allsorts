@@ -77,22 +77,20 @@ String? describeHere(MediaSourceInfo file) => switch (findFacts(file)) {
   _ => null,
 };
 
-/// What a file has less of than somebody allows. Nobody needs to hear that of one that comes as it is.
+/// What a file has less of than somebody allows. Nobody needs to hear that of one that comes as it is, nor of one among
+/// others.
 const _ofFile = {QualityGap.fileIsSmaller, QualityGap.fileHasFewerBits};
 
-/// What comes of the [chosen] quality for [file], one sentence each: first what it will be, and then why that is something
-/// else.
-List<String> describeForecast(
-  QualityForecast forecast, {
-  required Quality chosen,
-  required MediaSourceInfo file,
-  required bool isAdministrator,
-}) {
+/// What comes of the [chosen] quality for [all] of these files, one sentence each: first what it will be, and then why that
+/// is something else. Each of these is about the first file that it is true of.
+List<String> describeForecast(List<FileForecast> all, {required Quality chosen, required bool isAdministrator}) {
+  final forecast = QualityForecast.sumUp(all);
   final QualityForecast(:facts, :delivery, :gaps, :isAsItIs) = forecast;
+  final isOfFileSaid = all.length == 1 && !isAsItIs;
   final isRefused = gaps.contains(QualityGap.notAllowed) || gaps.contains(QualityGap.impossible);
   final words = facts == null ? null : {'facts': _describeForeseen(forecast, facts)};
   return [
-    if (file.isInfiniteStream ?? false)
+    if (all.first.file.isInfiniteStream ?? false)
       t('forecast_channel')
     else if (words != null)
       switch (delivery) {
@@ -103,12 +101,18 @@ List<String> describeForecast(
     else
       t('custom_silent'),
     for (final gap in QualityGap.values)
-      if (gaps.contains(gap) && !(isAsItIs && _ofFile.contains(gap)))
-        describeGap(gap, chosen: chosen, file: file, facts: facts),
+      if (all.where((it) => it.forecast.gaps.contains(gap)).firstOrNull case (
+        :final forecast,
+        :final file,
+      ) when isOfFileSaid || !_ofFile.contains(gap))
+        describeGap(gap, chosen: chosen, file: file, facts: forecast.facts),
     if (gaps.contains(QualityGap.codecSwitchedOff) && isAdministrator) t('gap_codec_where'),
-    if (delivery == Delivery.converted && file.videoStream?.videoRange == VideoRange.hdr) t('forecast_no_hdr'),
+    if (all.any(_losesHdr)) t('forecast_no_hdr'),
   ];
 }
+
+bool _losesHdr(FileForecast it) =>
+    it.forecast.delivery == Delivery.converted && it.file.videoStream?.videoRange == VideoRange.hdr;
 
 /// The numbers are guesses, unless they are those of the file. Each of them stays in one line with its unit.
 String _describeForeseen(QualityForecast forecast, StreamFacts facts) => [
