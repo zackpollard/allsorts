@@ -338,6 +338,24 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('trying again leaves only what that did to be undone', (tester) async {
+    final answers = <String, Object?>{'POST /UserFavoriteItems/m2': 403};
+    final ctx = await open(tester, answers: answers);
+    await begin(ctx, 1);
+    await tap(ctx, film(2));
+    await tap(ctx, find.text('Favourite'));
+    ctx.server.answers['POST /UserFavoriteItems/m2'] = films.answers['POST /UserFavoriteItems/m2'];
+
+    await ctx.settle(undoDuration ~/ 2);
+    await tap(ctx, find.text('Favourite'));
+    await ctx.settle(undoDuration ~/ 2 + const Duration(seconds: 1));
+
+    expect(find.text('1 added to your favourites'), findsOneWidget);
+    await tap(ctx, find.text('Undo'));
+    expect(films.favorites, {'m1'});
+    await ctx.finish();
+  });
+
   testWidgets('without the server all stay chosen, and it says why', (tester) async {
     final ctx = await open(tester, answers: {'POST /UserPlayedItems/m1': const ServerUnreachable('')});
     await begin(ctx, 1);
@@ -672,6 +690,28 @@ void main() {
       await ctx.settle();
 
       expect(marked(tester), ['m1', 'm2']);
+      await ctx.finish();
+    });
+
+    testWidgets('each word to undo has its own time, however people chose', (tester) async {
+      final ctx = await open(tester, window: window);
+      Future<void> like(int index) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.tap(film(index), kind: PointerDeviceKind.mouse);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await ctx.settle();
+        await tester.tap(find.text('Favourite'), kind: PointerDeviceKind.mouse);
+        await ctx.settle();
+      }
+
+      await like(1);
+      await ctx.settle(undoDuration * 0.6);
+      await like(2);
+      await ctx.settle(undoDuration * 0.6);
+      await tester.tap(find.text('Undo'), kind: PointerDeviceKind.mouse);
+      await ctx.settle();
+
+      expect(films.favorites, {'m1'});
       await ctx.finish();
     });
   });

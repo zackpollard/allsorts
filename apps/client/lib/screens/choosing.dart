@@ -77,6 +77,9 @@ class ChoosingState extends State<Choosing> {
       return open(title);
     }
 
+    if (!_isOn) {
+      _forget();
+    }
     if (_work == null) {
       _chosen!.toggle(title);
     }
@@ -180,6 +183,7 @@ class ChoosingState extends State<Choosing> {
       return;
     }
 
+    _forget();
     final work = BatchWork();
     setState(() => _work = work);
     _clock = Timer(spinnerDelay, () => setState(() => _isSlow = true));
