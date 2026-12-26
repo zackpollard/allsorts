@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../library/item_facts.dart';
 import '../playback/capabilities.dart';
+import '../playback/conversion_address.dart';
 import '../playback/device_profile.dart';
 import '../playback/title_copy.dart';
 import '../playback/untouched.dart';
@@ -65,12 +66,14 @@ class CopyMaker {
       return (copy: null, sounds: sounds, refusal: CopyRefusal.notAllowed);
     }
 
-    final recipe = await _askRecipe(item, file, capabilities, sound: sound);
-    if (recipe == null) {
+    final address = await _askAddress(item, file, capabilities, sound: sound);
+    if (address == null) {
       return _impossible;
     }
 
-    final isPictureKept = _isPictureKept(file, capabilities, recipe);
+    final isPictureKept = address.isPictureKept(file, capabilities, choices: _choices);
+    final largest = isPictureKept ? null : address.findLargest(file, choices: _choices);
+    final recipe = _writeRecipe(address, largest: largest);
     return (
       copy: TitleCopy(
         recipe: recipe,
@@ -78,8 +81,8 @@ class CopyMaker {
           item,
           file,
           isPictureKept: isPictureKept,
-          pictureRate: _readRate(recipe, 'VideoBitrate'),
-          soundRate: isSoundKept ? sound?.bitRate : _readRate(recipe, 'AudioBitrate'),
+          pictureRate: address.videoBitrate,
+          soundRate: isSoundKept ? sound?.bitRate : address.audioBitrate,
         ),
         isPictureKept: isPictureKept,
       ),
@@ -102,19 +105,7 @@ class CopyMaker {
     if (!isSoundKept) _policy?.enableAudioPlaybackTranscoding,
   ].contains(false);
 
-  /// The server converts a picture whose bitrate it does not know, and one with more than it hands out to someone who is
-  /// not at home.
-  bool _isPictureKept(MediaSourceInfo file, PlaybackCapabilities capabilities, String recipe) {
-    final video = file.videoStream;
-    final rate = video?.bitRate;
-    return video == null ||
-        (rate != null &&
-            rate <= (_readRate(recipe, 'VideoBitrate') ?? copyBitrate) &&
-            capabilities.segmentVideoCodecs.contains(video.codec?.toLowerCase()) &&
-            canPlayPicture(file, capabilities, choices: _choices));
-  }
-
-  Future<String?> _askRecipe(
+  Future<ConversionAddress?> _askAddress(
     BaseItemDto item,
     MediaSourceInfo file,
     PlaybackCapabilities capabilities, {
@@ -152,21 +143,24 @@ class CopyMaker {
     }
 
     final address = answer.mediaSources.firstOrNull?.transcodingUrl;
-    return address != null && Uri.parse(address).path.endsWith('/$_list') ? _strip(address) : null;
+    return address != null && Uri.parse(address).path.endsWith('/$_list') ? ConversionAddress(address) : null;
   }
 
   static const _list = 'master.m3u8';
 
   /// Of one person, or of this answer. The tag is another one as soon as the server has looked at the file again.
   static const _passing = {'deviceid', 'playsessionid', 'apikey', 'api_key', 'tag'};
+  static const _size = {'maxwidth', 'maxheight'};
 
-  static String _strip(String address) {
-    final [path, query] = address.split('?');
+  static String _writeRecipe(ConversionAddress address, {required ScreenSize? largest}) {
+    final [path, query] = address.text.split('?');
+    final left = {..._passing, if (largest != null) ..._size};
     final parts = query.split('&').where((part) => part.isNotEmpty);
-    return '$path?${parts.where((part) => !_passing.contains(part.split('=').first.toLowerCase())).join('&')}';
+    return '$path?${[
+      ...parts.where((part) => !left.contains(part.split('=').first.toLowerCase())),
+      if (largest != null) ...['MaxWidth=${largest.width}', 'MaxHeight=${largest.height}'],
+    ].join('&')}';
   }
-
-  static int? _readRate(String recipe, String name) => int.tryParse(Uri.parse(recipe).queryParameters[name] ?? '');
 
   static int _estimateSize(
     BaseItemDto item,

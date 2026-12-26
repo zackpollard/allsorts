@@ -8,6 +8,7 @@ import '../constants.dart';
 import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
+import 'conversion_address.dart';
 import 'device_profile.dart';
 import 'growing_list.dart';
 import 'title_copy.dart';
@@ -469,8 +470,12 @@ class PlaybackPlanner {
       throw NoPlayableStream(answer.errorCode);
     }
 
+    final address = ConversionAddress(transcodingUrl);
+    final isPictureKept = isCopyAllowed && address.isPictureKept(source, _capabilities, choices: _choices);
+    final largest = isPictureKept ? null : address.findLargest(source, choices: _choices);
     final isUnseen = request.isSoundAlone && !isCopyAllowed && source.videoStream != null;
     final uri = _client.resolveWithToken(transcodingUrl, {
+      if (largest != null) ...{'MaxWidth': largest.width, 'MaxHeight': largest.height},
       if (isUnseen) ...{'VideoBitrate': unseenPictureBitrate, 'MaxWidth': unseenPictureWidth},
       // While tuning in, the server ignores that copying was ruled out, and would send the same stream again.
       if (source.liveStreamId != null && !isCopyAllowed) ...{

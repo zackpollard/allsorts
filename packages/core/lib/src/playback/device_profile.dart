@@ -46,6 +46,8 @@ class ConversionChoices {
 
   /// Whether sound with more channels is converted as well, instead of only keeping converted sound below the limit.
   final bool areChannelsForAll;
+
+  /// Of the screen that a picture has to fit onto, see [fitScreen].
   final int? maxWidth;
 
   /// Whether wider files are converted as well, instead of only keeping converted ones below the limit.
@@ -97,6 +99,18 @@ String? _findSoundToConvertTo(
 bool isKnownSound(MediaStream audio, PlaybackCapabilities capabilities) =>
     capabilities.soundCodecs.contains(audio.codec?.toLowerCase());
 
+typedef ScreenSize = ({int width, int height});
+
+/// The largest picture on a screen of 16 to 9 that is as wide as [maxWidth]. For one that stands on its side, so does the
+/// screen. Turning what a phone has filmed is up to the player, or to the server before it makes the picture smaller.
+ScreenSize fitScreen(int maxWidth, {required MediaStream? video}) {
+  final MediaStream(:width, :height, :rotation) = video ?? const MediaStream({});
+  final isTall = (height ?? 0) > (width ?? 0);
+  final isUpright = (rotation ?? 0) % 180 == 0 ? isTall : !isTall;
+  final other = maxWidth * 9 ~/ 16;
+  return isUpright ? (width: other, height: maxWidth) : (width: maxWidth, height: other);
+}
+
 /// Whether the picture of a version is shown without converting it. Packaging it anew leaves it as it is.
 bool canPlayPicture(
   MediaSourceInfo version,
@@ -106,7 +120,8 @@ bool canPlayPicture(
   final video = version.videoStream;
   final maxWidth = choices.isWidthForAll ? choices.maxWidth : null;
   return video == null ||
-      (_canPlayPicture(video, capabilities) && (maxWidth == null || (video.width ?? 0) <= maxWidth));
+      (_canPlayPicture(video, capabilities) &&
+          (maxWidth == null || max(video.width ?? 0, video.height ?? 0) <= maxWidth));
 }
 
 /// Whether the device plays a video as it is, by the same rules as in the profile below. What the video does not
@@ -186,6 +201,8 @@ DeviceProfile mapDeviceProfile(
   final maxAudioChannels = findMaxChannels(capabilities, choices);
   final maxStreams = capabilities.maxStreams;
   final maxWidth = choices.maxWidth;
+  final maxForAll = choices.isWidthForAll ? maxWidth : null;
+  final isTall = (video?.height ?? 0) > (video?.width ?? 0);
   final drawnIn = areSubtitlesDrawnIn ? DrawnInSubtitles.all : choices.drawnIn;
   final codecsToConvertTo = preferring(choices.videoCodec, capabilities.segmentVideoCodecs);
   final isSurround = min(audio?.channels ?? 0, maxAudioChannels) > stereoChannels;
@@ -262,9 +279,12 @@ DeviceProfile mapDeviceProfile(
             conditions: [
               atMost(
                 ProfileConditionValue.width,
-                _least(isTurned ? support.maxHeight : support.maxWidth, choices.isWidthForAll ? maxWidth : null),
+                _least(isTurned ? support.maxHeight : support.maxWidth, isTall ? null : maxForAll),
               ),
-              atMost(ProfileConditionValue.height, isTurned ? support.maxWidth : support.maxHeight),
+              atMost(
+                ProfileConditionValue.height,
+                _least(isTurned ? support.maxWidth : support.maxHeight, isTall ? maxForAll : null),
+              ),
               atMost(ProfileConditionValue.videoBitDepth, support.maxBitDepth),
               if (support.maxLevel case final int level) atMost(ProfileConditionValue.videoLevel, level),
               condition(

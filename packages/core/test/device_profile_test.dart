@@ -177,15 +177,22 @@ void main() {
       expect(rules.skip(1).map((rule) => rule.applyConditions.map(describe).single), ['Height 1', 'Height 1281']);
     });
 
-    test('is no wider than someone wants all of them to be', () {
-      final rules = mapDeviceProfile(
-        newDevice(isUprightShown: true),
-        maxBitrate: 8000000,
-        video: newVideo(1080, 1920),
-        choices: const ConversionChoices(maxWidth: 720, isWidthForAll: true),
-      ).codecProfiles.first.conditions;
+    test('is no longer than someone wants all of them to be', () {
+      List<String?> limits(MediaStream video) {
+        final rules = mapDeviceProfile(
+          newDevice(isUprightShown: true),
+          maxBitrate: 8000000,
+          video: video,
+          choices: const ConversionChoices(maxWidth: 1280, isWidthForAll: true),
+        ).codecProfiles.first.conditions;
+        return [
+          for (final side in [ProfileConditionValue.width, ProfileConditionValue.height])
+            rules.firstWhere((rule) => rule.property == side).value,
+        ];
+      }
 
-      expect(rules.firstWhere((rule) => rule.property == ProfileConditionValue.width).value, '720');
+      expect(limits(newVideo(1080, 1920)), ['1080', '1280']);
+      expect(limits(newVideo(1920, 1080)), ['1280', '1080']);
     });
   });
 
