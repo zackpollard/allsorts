@@ -1,6 +1,7 @@
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../../constants.dart';
 import 'webos_facts.dart';
 
 const _files = ['mkv', 'mp4', 'm4v', 'mov', 'ts', 'mpegts', 'm2ts', 'webm', 'avi', 'mpeg', 'mpg', 'vob'];
@@ -82,8 +83,8 @@ PlaybackCapabilities webosCapabilities(WebosFacts facts) {
     surroundCodec: _surroundCodec,
     opensPieceLists: true,
     speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
-    // LG's own player only shows a picture whole, and nobody has tried yet to have one out of shape.
-    pictureShapes: const [PictureShape.fit, PictureShape.zoom],
+    // Of the others nobody has seen yet what a TV makes of them, so only whoever tries that has them.
+    pictureShapes: devBridgeUrl.isEmpty ? const [PictureShape.fit] : PictureShape.values,
     hdr: [
       if (hasHdr) ...[VideoRangeType.hdr10, VideoRangeType.hlg, if (hasDolbyVision) VideoRangeType.dovi],
     ],
