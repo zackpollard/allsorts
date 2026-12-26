@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/screens/music/song_list.dart';
 import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/player_controls.dart';
@@ -260,6 +262,25 @@ void main() {
       await open(ctx, 1);
 
       expect(ctx.server.to('/Sessions'), hasLength(1));
+      await ctx.finish();
+    });
+
+    testWidgets('say that the server is at the subtitles until they are there', (tester) async {
+      const path = 'GET /Videos/e1/e1/Subtitles/3/0/Stream.js';
+      const words = 'Your server is getting the subtitles out of the video';
+      final held = Completer<Object?>();
+      final ctx = await play(tester, answers: {path: held});
+      await open(ctx, 1);
+      await ctx.press([down, select]);
+
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.getCenter(find.text(words)).dx, tester.getCenter(find.byType(PlayerScreen)).dx);
+      await ctx.shoot('subtitle_wait');
+      held.complete(newSubtitleLines('Goddag'));
+      await jump(ctx, const Duration(seconds: 2));
+
+      expect(find.text(words), findsNothing);
+      expect(find.text('Goddag'), findsOneWidget);
       await ctx.finish();
     });
 

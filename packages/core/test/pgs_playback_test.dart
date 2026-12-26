@@ -143,7 +143,7 @@ void main() {
       await ctx.settle();
 
       expect(_shown(ctx), 6);
-      expect(ctx.notices, [PlaybackNotice.subtitlesSlow]);
+      expect(ctx.notices, isEmpty);
       expect(ctx.sut.canDrawInSubtitles, isFalse);
     });
 

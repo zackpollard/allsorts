@@ -378,6 +378,9 @@ const shortestNextOffer = Duration(seconds: 20);
 /// A request that took this long was given up on, while the server may still be at it.
 const busyServerDelay = Duration(seconds: 20);
 
+/// Whoever turns subtitles on hears after this what the server still has to do for them.
+const subtitlePatience = Duration(seconds: 2);
+
 /// How long a video has to run without a hitch before the server is asked for its subtitles as well. Just after its start
 /// all that the server and the line can give goes into the picture.
 const subtitleRestraint = Duration(seconds: 15);

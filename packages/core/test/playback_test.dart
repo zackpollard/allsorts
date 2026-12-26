@@ -2207,7 +2207,34 @@ void main() {
       await ctx.sut.selectSubtitle(3);
 
       expect(ctx.sut.subtitle.value.main.text, 'Hello');
-      expect(ctx.notices, [PlaybackNotice.subtitlesSlow]);
+      expect(ctx.notices, isEmpty);
+    });
+
+    test('that the server gets out of the file are waited for until they are there, or nobody wants them', () async {
+      final ctx = TestContext();
+      const path = 'GET /Videos/item1/source1/Subtitles/3/0/Stream.js';
+      final ready = ctx.server.answers[path];
+      await ctx.sut.start(ctx.item, from: _minute);
+      expect(ctx.sut.subtitleWait.value, isNull);
+
+      Future<Completer<Object?>> ask() async {
+        final answer = ctx.server.answers[path] = Completer<Object?>();
+        unawaited(ctx.sut.selectSubtitle(3));
+        await ctx.settle();
+        expect(ctx.sut.subtitleWait.value, ctx.now);
+        return answer;
+      }
+
+      await ask();
+      await ctx.sut.selectSubtitle(null);
+      expect(ctx.sut.subtitleWait.value, isNull);
+
+      final answer = await ask();
+      ctx.now = ctx.now.add(const Duration(seconds: 4));
+      expect(ctx.sut.subtitlesWaited, const Duration(seconds: 4));
+      answer.complete(ready);
+      await ctx.settle();
+      expect((ctx.sut.subtitleWait.value, ctx.sut.subtitle.value.main.text), (null, 'Hello'));
     });
 
     test('are known to others before they have come', () async {

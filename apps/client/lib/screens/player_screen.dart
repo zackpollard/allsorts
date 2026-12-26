@@ -43,6 +43,7 @@ import 'player/player_menu.dart';
 import 'player/screen_hold.dart';
 import 'player/seek_bubble.dart';
 import 'player/small_picture.dart';
+import 'player/subtitle_wait.dart';
 import 'player/video_clicks.dart';
 import 'player/video_hand.dart';
 import 'player/video_lock.dart';
@@ -449,7 +450,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     PlaybackNotice.codecTooSlow => t('player_notice_codec', {
       'codec': formatCodec(_playback.state.value.custom?.codec ?? ''),
     }),
-    PlaybackNotice.subtitlesSlow => _withWayOut(t('player_notice_subtitles_slow')),
     PlaybackNotice.subtitlesFailed => _withWayOut(t('player_notice_subtitles')),
     PlaybackNotice.speedRefused => t('player_notice_speed'),
     PlaybackNotice.startMissed => t('player_notice_start'),
@@ -900,7 +900,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       if (Hands.near(context) case final Hands hands when !hasHandControls) _buildArrow(hands),
       _onPicture([
-        if (_isReady && !_isCovered && !_isElsewhere && !_isScrubbing) _buildSubtitles(),
+        if (_isReady && !_isCovered && !_isElsewhere && !_isScrubbing) ...[_buildSubtitles(), _buildSubtitleWait()],
         if (_isOfferShown)
           Positioned(
             left: stage.isBelow ? _offerMargin : Room.sidesOf(context).left,
@@ -916,6 +916,18 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Presses on the words are for the picture behind them.
   Widget _buildSubtitles() => IgnorePointer(
     child: VideoSubtitles(playback: _playback, insets: _subtitleInsets, isSmallerWithPicture: !_stage.isBar),
+  );
+
+  Widget _buildSubtitleWait() => Observe(
+    _playback.subtitleWait,
+    builder: (context, since) => since == null
+        ? const SizedBox.shrink()
+        : SubtitleWait(
+            measure: () => _playback.subtitlesWaited,
+            insets: _subtitleInsets,
+            hasControls: _areControlsOut,
+            canDrawIn: _menu.canDrawInSubtitles,
+          ),
   );
 
   /// All that has room in the [SmallWindow].

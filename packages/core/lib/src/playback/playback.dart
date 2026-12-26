@@ -49,7 +49,6 @@ enum PlaybackNotice {
 
   /// The server does not convert to the codec of [PlaybackState.custom] as fast as that is watched, so another one comes.
   codecTooSlow,
-  subtitlesSlow,
   subtitlesFailed,
   speedRefused,
   startMissed,
@@ -249,6 +248,14 @@ class Playback {
 
   /// Subtitles that are shown as the file has them. They say by themselves what is on screen at any moment.
   final styledSubtitles = Observable<StyledSubtitles?>(null);
+
+  /// Since when somebody waits for the server to get their subtitles out of the file. Null while nobody does.
+  final subtitleWait = Observable<DateTime?>(null);
+
+  Duration get subtitlesWaited => switch (subtitleWait.value) {
+    final since? => _now().difference(since),
+    null => Duration.zero,
+  };
 
   /// Knows the position more exactly than [position].
   late final clock = PositionClock(_now);
@@ -2959,6 +2966,7 @@ class Playback {
     subtitle.value = const SubtitleText();
     subtitlePictures.value = null;
     styledSubtitles.value = null;
+    subtitleWait.value = null;
   }
 
   Future<void> _loadSubtitles() async {
@@ -2984,10 +2992,15 @@ class Playback {
       unawaited(_replaceInner());
     }
 
+    final served = [
+      if (!_isDrawnIn(first) && !inside.containsKey(first)) ?first,
+      if (!inside.containsKey(second)) ?second,
+    ];
+    subtitleWait.value = served.any((index) => _isSubtitle(index, EarlySubtitles.areInside)) ? _now() : null;
     try {
       await Future.wait([
-        if (first != null && !_isDrawnIn(first) && !inside.containsKey(first)) _loadFirst(first, isWanted: isWanted),
-        if (second != null && !inside.containsKey(second)) _loadSecond(second, isWanted: isWanted),
+        for (final index in served)
+          index == first ? _loadFirst(index, isWanted: isWanted) : _loadSecond(index, isWanted: isWanted),
       ]);
     } on Exception catch (error, stack) {
       _logger.error('Subtitles failed', error, stack);
@@ -2996,6 +3009,7 @@ class Playback {
       }
     }
     if (isWanted()) {
+      subtitleWait.value = null;
       _showSubtitle();
     }
   }
@@ -3256,10 +3270,6 @@ class Playback {
         final isBusy = _now().difference(askedAt) >= busyServerDelay;
         if (!isBusy || !isWanted() || tries >= subtitleTries) {
           rethrow;
-        }
-
-        if (tries == 1 && _inner.isEmpty) {
-          _notices.add(PlaybackNotice.subtitlesSlow);
         }
       }
     }

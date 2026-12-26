@@ -216,7 +216,8 @@ class PlayerMenu {
     );
     switch (choice?.value) {
       case final int index:
-        await _player.selectSubtitle(index == noSubtitles ? null : index);
+        // The menu is over by now, while the server may take minutes.
+        unawaited(_player.selectSubtitle(index == noSubtitles ? null : index));
       case _SubtitleStep.second when context.mounted:
         await _chooseSecondSubtitles(context);
       case _SubtitleStep.search when context.mounted:
@@ -247,7 +248,7 @@ class PlayerMenu {
       ],
     );
     if (choice != null) {
-      await _player.selectSecondSubtitle(choice.value == noSubtitles ? null : choice.value);
+      unawaited(_player.selectSecondSubtitle(choice.value == noSubtitles ? null : choice.value));
     }
   }
 
