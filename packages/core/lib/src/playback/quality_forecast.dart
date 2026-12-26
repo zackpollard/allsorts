@@ -247,7 +247,11 @@ class QualityForecaster {
 }
 
 /// What a server says that it would make at [versions]. Null when it does not say.
+///
+/// Where nothing was converted yet, two questions at once are too many for Jellyfin 12.4, which then fails at one of them.
+/// So that one is asked again.
 Future<StreamFacts?> readVersions(Uri versions, {required FileReader files, required String authorization}) async {
-  final list = await files.read(versions, authorization: authorization, start: 0, end: wholeFileLimit);
+  Future<FilePart> read() => files.read(versions, authorization: authorization, start: 0, end: wholeFileLimit);
+  final list = await read().onError<RequestRejected>((_, _) => read(), test: (error) => error.statusCode >= 500);
   return StreamFacts.read(utf8.decode(list.bytes, allowMalformed: true));
 }

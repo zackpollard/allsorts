@@ -71,6 +71,9 @@ class _Server extends FakeServer implements FileReader {
   bool canPlay = true;
   bool hasAnswer = true;
   Completer<void>? hold;
+
+  /// What it says to the next questions for a list of versions instead of an answer.
+  final failures = <int>[];
   final lists = <Uri>[];
 
   @override
@@ -86,6 +89,10 @@ class _Server extends FakeServer implements FileReader {
   }) async {
     lists.add(uri);
     await hold?.future;
+    if (failures.isNotEmpty) {
+      throw RequestRejected(failures.removeAt(0), uri.path);
+    }
+
     final asked = uri.queryParameters;
     final codec = asked['VideoCodec']!.split(',').firstWhere((codec) => !switchedOff.contains(codec));
     final most = int.parse(asked['MaxWidth'] ?? '${file.videoStream!.width}');
@@ -290,6 +297,27 @@ void main() {
       server.answers['POST /Items/film/PlaybackInfo'] = answer;
 
       expect((await ask(custom)).facts?.codec, 'hevc');
+    });
+
+    test('is asked once more when it trips over two questions at once', () async {
+      server.failures.add(500);
+
+      expect((await ask(custom)).facts?.codec, 'hevc');
+      expect(server.lists, hasLength(2));
+    });
+
+    test('is left alone when it fails for good', () async {
+      server.failures.addAll([500, 500]);
+
+      await expectLater(ask(custom), throwsA(isA<RequestRejected>()));
+      expect(server.lists, hasLength(2));
+    });
+
+    test('is not asked again for what it does not give', () async {
+      server.failures.add(404);
+
+      await expectLater(ask(custom), throwsA(isA<RequestRejected>()));
+      expect(server.lists, hasLength(1));
     });
 
     test('counts as away when it says nothing for a while', () async {
