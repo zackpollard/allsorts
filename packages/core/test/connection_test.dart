@@ -54,6 +54,7 @@ void main() {
     expect(listQualities(), qualitySteps);
     expect(listQualities(fileBitrate: 3000000), [1500000, 720000, 420000]);
     expect(listQualities(fileBitrate: 100000), isEmpty);
+    expect(listQualities(fileBitrate: 100000, steps: musicQualitySteps), [96000, 64000]);
     expect(listQualities(fileBitrate: 100000, chosen: qualitySteps.first), [qualitySteps.first]);
   });
 

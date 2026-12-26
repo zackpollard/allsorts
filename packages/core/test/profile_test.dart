@@ -42,6 +42,27 @@ void main() {
     expect(sut.configured('SubtitleMode', initial: 'Default').value, 'Smart');
   });
 
+  group('smaller copies are made', () {
+    for (final (policy, expected) in const [
+      (<String, Object?>{}, [true, true, false]),
+      ({'EnableVideoPlaybackTranscoding': false}, [false, true, false]),
+      ({'EnableAudioPlaybackTranscoding': false}, [true, false, false]),
+      ({'EnablePlaybackRemuxing': false}, [false, false, false]),
+    ]) {
+      test('of films, albums and books for someone with $policy: $expected', () async {
+        final server = FakeServer({
+          'GET /Users/Me': {'Id': 'u1', 'Name': 'Zed', 'Policy': policy},
+          'GET $_preferences': {'Id': 'usersettings'},
+        });
+        final sut = Profile(client: server.client(), logger: MemoryLogger());
+        const items = [BaseItemKind.movie, BaseItemKind.musicAlbum, BaseItemKind.audioBook];
+        expect(items.map((type) => sut.canShrink(BaseItemDto.of(type: type))).last, isFalse);
+        await sut.load();
+        expect(items.map((type) => sut.canShrink(BaseItemDto.of(type: type))), expected);
+      });
+    }
+  });
+
   test('a change made while loading survives the older answer', () async {
     final (sut, server, _) = newSut();
     final held = Completer<Object?>();

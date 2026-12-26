@@ -20,8 +20,8 @@ typedef BitrateLimit = ({int? chosen, int? measured, int? automatic, CustomQuali
 typedef LinePlace = ({Uri address, NetworkWay? way});
 
 /// The limits worth offering, best first: those below what the file itself has, and the one in force.
-List<int> listQualities({int? chosen, int? fileBitrate}) => [
-  for (final step in qualitySteps)
+List<int> listQualities({int? chosen, int? fileBitrate, List<int> steps = qualitySteps}) => [
+  for (final step in steps)
     if (fileBitrate == null || step < fileBitrate || step == chosen) step,
 ];
 

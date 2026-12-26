@@ -81,7 +81,9 @@ class DownloadWish {
   BaseItemDto get item => holder ?? titles.first;
 
   /// The same thing is wanted once.
-  String get key => '${kind.name}-${item.id}';
+  String get key => keyOf(kind, item);
+
+  static String keyOf(DownloadKind kind, BaseItemDto item) => '${kind.name}-${item.id}';
 
   DownloadWish copyWith({
     List<BaseItemDto>? titles,

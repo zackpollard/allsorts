@@ -482,7 +482,22 @@ void main() {
     test('says how large it is at most with so many bits', () async {
       final offer = await look('film', Quality.best);
       expect((offer.sizeUpTo(100000), offer.sizeUpTo(10000000)), (100000 * 18 ~/ 8, 900000));
+      expect(offer.sizeUpTo(null), 900000);
+      // Of a file without a length nobody can say less than that it is no larger.
+      final other = MediaSourceInfo.of(size: 5000, runTimeTicks: 0);
+      expect((offer.sizeUpTo(null, file: other), offer.sizeUpTo(1000, file: other)), (5000, 5000));
     });
+  });
+
+  test('what is here or coming has the quality it was taken in, by itself or with its season', () async {
+    addEpisodes(1);
+    final [film, season, episode] = [
+      for (final id in ['film', 'season1', 's1e1']) BaseItemDto(home.items[id]!),
+    ];
+    expect(ctx.of().qualityOf(film), isNull);
+    await ctx.take('film');
+    await ctx.take('season1', kind: DownloadKind.whole, quality: _small);
+    expect([film, season, episode].map(ctx.of().qualityOf), [Quality.best, _small, _small]);
   });
 
   test('what comes as it is is written down as ever', () async {

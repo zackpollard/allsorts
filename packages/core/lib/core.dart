@@ -38,6 +38,7 @@ export 'src/downloads/download_wish.dart';
 export 'src/downloads/downloads.dart';
 export 'src/downloads/here_client.dart';
 export 'src/downloads/here_groups.dart';
+export 'src/downloads/offer_draft.dart';
 export 'src/downloads/person_downloads.dart';
 export 'src/downloads/plain_fetcher.dart';
 export 'src/downloads/system_fetcher.dart';

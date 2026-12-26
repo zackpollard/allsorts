@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../books/reading_facts.dart';
+import '../music/music_facts.dart';
 import '../observable.dart';
 import '../ports.dart';
 
@@ -52,6 +54,12 @@ class Profile {
 
   /// Whether they may take titles along on their devices. As long as nobody knows, the server says it when it is asked.
   bool get canDownload => policy?.enableContentDownloading ?? true;
+
+  /// Whether the server makes smaller copies of [item] for them. A book only comes as it is.
+  bool canShrink(BaseItemDto item) =>
+      !item.isBook &&
+      (policy?.enablePlaybackRemuxing ?? true) &&
+      ((item.isMusic ? policy?.enableAudioPlaybackTranscoding : policy?.enableVideoPlaybackTranscoding) ?? true);
 
   bool get canManageSubtitles => isAdministrator || (policy?.enableSubtitleManagement ?? false);
 

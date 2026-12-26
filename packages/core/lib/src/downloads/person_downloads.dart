@@ -72,6 +72,12 @@ class DownloadOffer {
   /// What somebody chose. What comes of it is a matter of each file, see [TitleFile.forecast].
   final Quality quality;
 
+  /// See [DownloadWish.key]. Null when there is nothing.
+  String? get key => switch (holder ?? titles.firstOrNull?.item) {
+    final BaseItemDto item => DownloadWish.keyOf(kind, item),
+    null => null,
+  };
+
   /// Whether the server lets this person have any of it.
   bool get isAllowed => titles.isEmpty || titles.any((title) => title.item.canDownload ?? true);
 
@@ -100,11 +106,17 @@ class DownloadOffer {
   ].fold(0, (sum, size) => sum + size);
 
   /// No more than so many bytes would come with [most] bits a second, for someone who has not asked the server for that yet.
-  int sizeUpTo(int most) => [
+  /// Null is for the files as they are. [file] is the version that somebody chose.
+  int sizeUpTo(int? most, {MediaSourceInfo? file}) => [
     for (final OfferedTitle(:item, :files) in titles)
-      if (chooseFile(files)?.source case final MediaSourceInfo source)
-        min(source.size ?? 0, most * (source.runTimeTicks ?? item.runTimeTicks ?? 0).ticks.inSeconds ~/ 8),
+      if (file ?? chooseFile(files)?.source case final MediaSourceInfo source)
+        _sizeUpTo(most, source, length: (source.runTimeTicks ?? item.runTimeTicks ?? 0).ticks),
   ].fold(0, (sum, size) => sum + size);
+
+  static int _sizeUpTo(int? most, MediaSourceInfo file, {required Duration length}) {
+    final size = file.size ?? 0;
+    return most == null || length == Duration.zero ? size : min(size, most * length.inSeconds ~/ 8);
+  }
 }
 
 /// How far something is that someone wants: titles that are here, and bytes.
@@ -296,6 +308,14 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       problem: problem,
     );
   }
+
+  /// The quality in which [item] is here or on its way, by itself or with what it was chosen with. Null when it is neither.
+  Quality? qualityOf(BaseItemDto item) =>
+      wishes.where((wish) => wish.item.id == item.id).firstOrNull?.quality ??
+      switch (_known.titles[item.id]?.mediaSources.first) {
+        final MediaSourceInfo file => TitleCopy.of(file)?.quality ?? Quality.best,
+        null => null,
+      };
 
   /// How long the rest of [wish] takes, or null while nobody can tell.
   Duration? getTimeLeft(DownloadWish wish) {
