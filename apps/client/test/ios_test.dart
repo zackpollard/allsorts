@@ -143,11 +143,13 @@ void main() {
       expect((await load()).store.read('device_id'), 'abc');
     });
 
-    test('gives pictures a part of what the device has', () {
-      expect(IosPlatform.choosePictureMemory(1 << 30), 64 << 20);
-      expect(IosPlatform.choosePictureMemory(3 << 30), 128 << 20);
-      expect(IosPlatform.choosePictureMemory(16 << 30), 256 << 20);
-    });
+    for (final (memory, share) in [(1, 64), (3, 128), (16, 256)]) {
+      test('has $share MB for pictures where there are $memory GB', () async {
+        facts['memory'] = memory << 30;
+
+        expect((await load()).pictureMemory >> 20, share);
+      });
+    }
 
     test('tells what is at hand, also after that has changed', () async {
       final sut = await load();

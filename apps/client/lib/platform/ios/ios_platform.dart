@@ -14,6 +14,7 @@ import '../shared/host_controls.dart';
 import '../shared/host_network.dart';
 import '../shared/host_picture_chooser.dart';
 import '../shared/neighbour_search.dart';
+import '../shared/picture_memory.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/surroundings.dart';
 import '../shared/system_icon.dart';
@@ -61,10 +62,6 @@ class IosPlatform implements ClientPlatform {
       http: http,
     );
   }
-
-  /// A part of what the device has: 85 MB of the 2 GB of the oldest ones, and as much as a computer from 6 GB on. iOS ends
-  /// apps that take too much, and has these given up before it does.
-  static int choosePictureMemory(int memory) => (memory ~/ 24).clamp(64 << 20, 256 << 20);
 
   final IosDevice _device;
   final IosFacts _facts;
@@ -139,8 +136,9 @@ class IosPlatform implements ClientPlatform {
   @override
   late final IconChoice iconChoice = SystemIcon(_device.logger, find: _device.findIcon, show: _device.showIcon);
 
+  /// As much as a computer from 6 GB on. iOS ends apps that take too much, and has these given up before it does.
   @override
-  int get pictureMemory => choosePictureMemory(_facts.memory);
+  int get pictureMemory => choosePictureMemory(_facts.memory, least: 64 << 20, most: 256 << 20);
 
   @override
   PlaybackCapabilities get capabilities => _abilities.capabilities;

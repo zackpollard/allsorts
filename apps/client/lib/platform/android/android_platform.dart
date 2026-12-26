@@ -15,6 +15,7 @@ import '../shared/host_links.dart';
 import '../shared/host_picture_chooser.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
+import '../shared/picture_memory.dart';
 import '../shared/playlist_relay.dart';
 import '../shared/system_icon.dart';
 import '../shared/video_hole.dart';
@@ -69,11 +70,6 @@ class AndroidPlatform implements ClientPlatform {
       http: http,
     );
   }
-
-  /// A part of what the device has: 40 MB of 1 GB, 80 MB of 2 GB as on a Samsung TV. The least is enough for a picture
-  /// as large as the screen and the cards of a few rows. More than the most would hold what nobody goes back to. The
-  /// graphics chip needs a third more than this, because Flutter keeps smaller copies of each picture to draw it small.
-  static int choosePictureMemory(int memory) => (memory ~/ 24).clamp(40 << 20, 128 << 20);
 
   final Logger _logger;
   final AndroidFacts _facts;
@@ -166,8 +162,10 @@ class AndroidPlatform implements ClientPlatform {
   @override
   late final IconChoice iconChoice = SystemIcon(_logger, find: _device.findIcon, show: _device.showIcon);
 
+  /// The least is enough for a picture as large as the screen and the cards of a few rows. The graphics chip needs a third more
+  /// than this, because Flutter keeps smaller copies of each picture to draw it small.
   @override
-  int get pictureMemory => choosePictureMemory(_facts.memory);
+  int get pictureMemory => choosePictureMemory(_facts.memory, least: 40 << 20, most: 128 << 20);
 
   @override
   PlaybackCapabilities get capabilities => _abilities.capabilities;
