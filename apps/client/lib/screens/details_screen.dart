@@ -673,6 +673,21 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
     );
   }
 
+  /// What it is on this device, and what the server does not know of it yet.
+  Widget? _buildNote() {
+    final notes = [
+      ?takenNote,
+      // What was done here without the server is there again once somebody has told it.
+      if (_session.here?.isUntold(_item.id!) ?? false) t('download_told_later'),
+    ];
+    return notes.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [for (final note in notes) Text(note, style: TextStyles.small)],
+          );
+  }
+
   @override
   Widget build(BuildContext context) {
     final seasonId = _shownSeason.id;
@@ -712,10 +727,7 @@ class _DetailsViewState extends State<_DetailsView> with FollowsDownloads {
             heading: (node) =>
                 DetailsHeading(item: _item, version: _version, keepsTagline: widget.keepsTagline, focusNode: node),
             canOpenHeading: hasAbout(_item),
-            // What was done here without the server is there again once somebody has told it.
-            note: (_session.here?.isUntold(_item.id!) ?? false)
-                ? Text(t('download_told_later'), style: TextStyles.small)
-                : null,
+            note: _buildNote(),
             onPlay: _onPlayKey,
             actions: _actions(special: actions),
             choices: _choices(),

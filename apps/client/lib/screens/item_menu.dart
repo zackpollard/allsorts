@@ -9,6 +9,7 @@ import '../components/option_menu.dart';
 import '../components/room.dart';
 import '../components/toasts.dart';
 import '../constants.dart';
+import '../download_words.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/back.dart';
@@ -88,6 +89,7 @@ List<ItemAction> itemActions(
     if (item.canFavorite) favoriteAction(context, item),
     ?downloadAction(context, item),
   ],
+  ?downloadAsAction(context, item),
   if (canPlayItem(context, item))
     ItemAction(label: t('play_on'), icon: AppIcons.cast, onSelect: () => playOnDevice(context, item)),
   ..._listActions(context, item),
@@ -222,6 +224,19 @@ ItemAction? downloadAction(BuildContext context, BaseItemDto item) {
     isOn: true,
     onSelect: () => removeFromHere(context, item),
   );
+}
+
+/// The same in a quality that is chosen for this once, also for what is here in another one. Null where there is only one.
+ItemAction? downloadAsAction(BuildContext context, BaseItemDto item) {
+  final session = SessionScope.of(context);
+  return mayTakeAlong(session, item) && session.profile.canShrink(item)
+      ? ItemAction(
+          label: t('download_as'),
+          detail: describeTaken(session.here!, item),
+          icon: AppIcons.quality,
+          onSelect: () => takeAlong(context, [item], isAsked: true),
+        )
+      : null;
 }
 
 List<ItemAction> _listActions(BuildContext context, BaseItemDto item) {

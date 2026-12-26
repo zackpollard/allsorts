@@ -38,7 +38,7 @@ class FakeServer implements ApiTransport, FileReader {
 
   final Map<String, Object?> answers;
 
-  /// Files by their path. A file that is an [Exception] cannot be fetched.
+  /// Files by their path. A file that is an [Exception] cannot be fetched, and one that is another reader comes from there.
   final files = <String, Object>{};
   final requests = <ApiRequest>[];
 
@@ -95,6 +95,7 @@ class FakeServer implements ApiTransport, FileReader {
     int wholeLimit = wholeFileLimit,
   }) async => switch (files[uri.path]) {
     final Exception error => throw error,
+    final FileReader other => await other.read(uri, authorization: authorization, start: start, end: end),
     final Uint8List bytes => FilePart(
       bytes: Uint8List.sublistView(bytes, min(start, bytes.length), min(end, bytes.length)),
       start: start,
@@ -375,8 +376,10 @@ class FakeTreeHost implements MediaTreeHost {
 class FakeTitles implements TitleKeeping {
   static const ownPlace = TitlePlace(id: '', path: '/kept', free: 61000000000, total: 128000000000);
 
+  FakeTitles({FakeSource? source}) : source = source ?? FakeSource({});
+
   final folder = MemoryFolder()..space = ownPlace.free;
-  final source = FakeSource({});
+  final FakeSource source;
   var places = const [ownPlace];
   bool isLineCostly = false;
 
@@ -784,10 +787,13 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   List<VideoRangeType> hdr = const [];
   bool hasScreenRates = false;
 
+  List<String> containers = const ['mkv'];
+  List<String> videoCodecs = const ['h264'];
+
   @override
   PlaybackCapabilities get capabilities => PlaybackCapabilities(
-    containers: const ['mkv'],
-    video: const [VideoSupport(codec: 'h264')],
+    containers: containers,
+    video: [for (final codec in videoCodecs) VideoSupport(codec: codec)],
     audioCodecs: const ['aac'],
     segmentFormat: SegmentFormat.ts,
     segmentVideoCodecs: const ['h264'],

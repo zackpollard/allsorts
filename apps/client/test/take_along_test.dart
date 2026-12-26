@@ -67,6 +67,7 @@ void main() {
       expect(sheet(home).rows, {
         '1080p': '4 MB · English · as it is on your server',
         '4K': '9 MB · English · as it is on your server',
+        'Quality': 'As it is on your server · H.264 · 1080p',
       });
       expect(sheet(home).button, 'Download 4 MB');
       expect(find.textContaining('Subtitles come along.'), findsOneWidget);
@@ -85,7 +86,7 @@ void main() {
       await home.start();
       await open(home, 'twice');
       await tap(home, tile('Download'));
-      await home.ctx.press([up, up, down, down, select]);
+      await home.ctx.press([up, up, down, down, down, select]);
       await home.ctx.settle(const Duration(seconds: 2));
       expect(home.here.hasTitle('twice'), isTrue);
       await home.finish();
@@ -105,7 +106,7 @@ void main() {
 
     testWidgets('nothing comes before somebody has said so', (tester) async {
       final home = await start(tester);
-      expect(sheet(home).rows, {'Only over Wi-Fi': 'On'});
+      expect(sheet(home).rows, {'Quality': 'As it is on your server · H.264 · 1080p', 'Only over Wi-Fi': 'On'});
       expect(find.text('It waits until you are on Wi-Fi.'), findsOneWidget);
 
       await tap(home, find.text('Download 4 MB'));
@@ -138,7 +139,7 @@ void main() {
     testWidgets('it does once somebody has', (tester) async {
       final home = await start(tester);
       await tap(home, find.text('Only over Wi-Fi'));
-      expect(sheet(home).rows, {'Only over Wi-Fi': 'Off'});
+      expect(sheet(home).rows['Only over Wi-Fi'], 'Off');
       expect(find.text('It waits until you are on Wi-Fi.'), findsNothing);
 
       await tap(home, find.text('Download 4 MB'));

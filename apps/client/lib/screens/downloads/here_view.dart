@@ -64,6 +64,7 @@ class _HereViewState extends State<HereView> {
   static const _square = Size.square(80);
   static const _tightSquare = Size.square(61);
   static const _aboveTitle = 14.0;
+  static const _textHeight = 18.0;
 
   late final Session _session = SessionScope.of(context);
   late final Services _services = ServicesScope.of(context);
@@ -131,10 +132,16 @@ class _HereViewState extends State<HereView> {
           if (_session.isWithoutServer.value) awayLine(context),
           _buildRoom(),
           if (_here.wishes.isEmpty) _buildEmpty(),
-          if (coming.isNotEmpty) ...[_title(t('download_coming_title')), for (final wish in coming) _buildComing(wish)],
+          if (coming.isNotEmpty) ...[
+            _title(t('download_coming_title')),
+            for (final wish in coming) ...[
+              _buildComing(wish),
+              ?_buildInstead('coming-${wish.key}', [wish]),
+            ],
+          ],
           if (seen.isNotEmpty) ...[
             _title(t('download_films')),
-            for (final group in seen) _buildGroup(group),
+            for (final group in seen) ...[_buildGroup(group), ?_buildInsteadOf(group, coming)],
             if (watched.isNotEmpty)
               linkSection(
                 context,
@@ -220,6 +227,57 @@ class _HereViewState extends State<HereView> {
     );
   }
 
+  /// The offer for what is all here. What is still [coming] has its own.
+  Section? _buildInsteadOf(HereGroup group, List<DownloadWish> coming) => _buildInstead('here-${group.item.id}', [
+    for (final wish in _here.wishes)
+      if (!coming.contains(wish) && wish.titles.any((title) => group.titles.any((own) => own.id == title.id))) wish,
+  ]);
+
+  /// What the server has made in the place of what was chosen, and the way to the files as they are there. Null where all
+  /// of [wishes] is as somebody was told.
+  Section? _buildInstead(String id, List<DownloadWish> wishes) {
+    final others = [
+      for (final wish in wishes)
+        if (wish.titles.map(describeInstead).nonNulls.firstOrNull case final String words) (wish: wish, words: words),
+    ];
+    if (others.isEmpty) {
+      return null;
+    }
+
+    final size = [
+      for (final (:wish, words: _) in others)
+        for (final title in wish.titles) title.mediaSources.first.size ?? 0,
+    ].fold(0, (sum, size) => sum + size);
+    return Section(
+      id: 'instead-$id',
+      height: 66 * RoomText.growthOf(context),
+      isRow: true,
+      builder: (node, {required isAutofocused}) => SingleStop(
+        focusNode: node,
+        onSelect: () => unawaited(takeOriginal(context, [for (final (:wish, words: _) in others) wish.item])),
+        builder: (context, {required isFocused}) => Container(
+          padding: Room.marginsOf(context).add(const EdgeInsets.only(bottom: 12)),
+          alignment: AlignmentDirectional.centerStart,
+          color: isFocused ? Palette.focus : Palette.clear,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FittedLine(
+                others.first.words,
+                style: TextStyles.small.copyWith(color: isFocused ? Palette.onFocus : null),
+              ),
+              FittedLine(
+                t('download_take_original', {'size': formatSize(size)}),
+                style: TextStyles.label.copyWith(color: isFocused ? Palette.onFocus : Palette.accent),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   String _describe(HereGroup group) => [
     if (group.isHolder)
       plural(switch (group.titles.first.type) {
@@ -231,6 +289,7 @@ class _HereViewState extends State<HereView> {
       formatLeft(left),
     if (group.isWatched && !group.isHeard) t('watched'),
     if (group.size > 0) formatSize(group.size),
+    ?describeMade(group.titles),
   ].join(' · ');
 
   Section _buildComing(DownloadWish wish) {
@@ -251,6 +310,7 @@ class _HereViewState extends State<HereView> {
               isGuess: wish.titles.any(isCopied),
             ),
       ].join(' · '),
+      text: describeMade(wish.titles),
       onSelect: () => unawaited(_openComing(wish)),
       onMore: () => unawaited(_openComing(wish)),
       tool: _toolOf(wish, progress),
@@ -298,6 +358,7 @@ class _HereViewState extends State<HereView> {
             icon: AppIcons.phone,
             onSelect: () => _here.allowCost(wish, isAllowed: !mayCost),
           ),
+        ?downloadAsAction(context, wish.item),
         ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openItem(context, wish.item)),
         ItemAction(
           label: t('download_remove'),
@@ -313,6 +374,7 @@ class _HereViewState extends State<HereView> {
     required BaseItemDto item,
     String? name,
     required String detail,
+    String? text,
     required VoidCallback onSelect,
     required VoidCallback onMore,
     bool Function()? onPlay,
@@ -322,9 +384,11 @@ class _HereViewState extends State<HereView> {
   }) {
     final size = _pictureOf(item);
     final hasFingers = Hands.canTouch(context);
+    // On a narrow page what is beside the words stands below them.
+    final textHeight = text != null && beside != null && Room.of(context).isNarrow ? _textHeight : 0;
     return Section(
       id: id,
-      height: PictureRow.extentOf(context, size) * RoomText.growthOf(context),
+      height: (PictureRow.extentOf(context, size) + textHeight) * RoomText.growthOf(context),
       isRow: true,
       builder: (node, {required isAutofocused}) => Padding(
         padding: Room.marginsOf(context, inset: PictureRow.inset),
@@ -341,6 +405,7 @@ class _HereViewState extends State<HereView> {
                   pictureSize: size,
                   title: name ?? item.name ?? '',
                   detail: detail,
+                  text: text,
                   onPlay: onPicture,
                   beside: beside,
                   isFocused: isFocused,

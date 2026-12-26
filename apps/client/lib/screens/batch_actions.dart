@@ -37,7 +37,7 @@ List<BatchAction> batchActions(BuildContext context, List<BaseItemDto> titles) =
   ?_favoriteAction(context, [...titles.where((title) => title.canFavorite)]),
   ?_playlistAction(context, [...titles.where((title) => title.canJoinPlaylist)]),
   ?_collectionAction(context, [...titles.where((title) => title.canJoinCollection)]),
-  ?_downloadAction(context, [...titles.where((title) => mayTakeAlong(SessionScope.of(context), title))]),
+  ..._downloadActions(context, [...titles.where((title) => mayTakeAlong(SessionScope.of(context), title))]),
   ..._keeperActions(context, titles),
   if (titles.isNotEmpty && titles.every((title) => title.canDelete ?? false)) _deleteAction(context, titles),
 ];
@@ -148,14 +148,17 @@ BatchTask? _addingTo(
         describe: (_) => t('added_to', {'name': list.name}),
       );
 
-BatchAction? _downloadAction(BuildContext context, List<BaseItemDto> titles) => titles.isEmpty
-    ? null
-    : BatchAction(
-        label: t('download'),
-        icon: AppIcons.download,
-        ask: () async =>
-            await takeAlong(context, titles) ? (run: (_) async => const BatchResult(), describe: (_) => null) : null,
-      );
+List<BatchAction> _downloadActions(BuildContext context, List<BaseItemDto> titles) {
+  Future<BatchTask?> ask({required bool isAsked}) async => await takeAlong(context, titles, isAsked: isAsked)
+      ? (run: (_) async => const BatchResult(), describe: (_) => null)
+      : null;
+
+  return [
+    if (titles.isNotEmpty) BatchAction(label: t('download'), icon: AppIcons.download, ask: () => ask(isAsked: false)),
+    if (titles.any(SessionScope.of(context).profile.canShrink))
+      BatchAction(label: t('download_as'), icon: AppIcons.quality, ask: () => ask(isAsked: true)),
+  ];
+}
 
 /// What only somebody who looks after the server may do.
 List<BatchAction> _keeperActions(BuildContext context, List<BaseItemDto> titles) {

@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
+import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/dialog.dart';
 import '../../components/setting_list.dart';
+import '../../download_words.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -33,8 +35,16 @@ Future<void> openDownloadSettings(BuildContext context) async {
 /// With several [places] one of them can be chosen.
 List<SettingRow> downloadRows(BuildContext context, {List<TitlePlace> places = const []}) {
   final Services(:preferences) = ServicesScope.of(context);
+  final Session(:profile, preferences: person) = SessionScope.of(context);
   final chosen = preferences.downloadPlace;
+  // Whoever gets everything as it is has nothing to choose, unless they chose something before.
+  bool isShown(Setting<Quality?> quality, BaseItemKind type) =>
+      profile.canShrink(BaseItemDto.of(type: type)) || quality.value != Quality.best;
   return [
+    if (isShown(person.downloadQuality, BaseItemKind.movie))
+      _qualityRow(person.downloadQuality, label: t('download_quality'), steps: qualitySteps),
+    if (isShown(person.musicDownloadQuality, BaseItemKind.audio))
+      _qualityRow(person.musicDownloadQuality, label: t('music_quality'), steps: musicQualitySteps),
     SettingRow.flag(
       preferences.downloadsMayCost,
       label: t('download_over_mobile'),
@@ -64,6 +74,20 @@ List<SettingRow> downloadRows(BuildContext context, {List<TitlePlace> places = c
     SettingRow(label: t('download_remove_all'), icon: AppIcons.delete, onSelect: (context) => _removeAll(context)),
   ];
 }
+
+/// In what quality things come unless somebody says otherwise, and what an hour of that takes.
+SettingRow _qualityRow(Setting<Quality?> setting, {required String label, required List<int> steps}) =>
+    SettingRow.choice(
+      setting,
+      label: label,
+      icon: AppIcons.quality,
+      choices: [Quality.best, ...steps.map(Quality.upTo), null],
+      describe: (quality) => quality == null ? t('download_ask') : describeDownloadQuality(quality),
+      explain: (quality) => switch (quality?.most) {
+        final int most => t('data_an_hour', {'size': formatSize(most * Duration.secondsPerHour ~/ 8)}),
+        null => null,
+      },
+    );
 
 Future<void> _removeAll(BuildContext context) async {
   final PersonDownloads? here = SessionScope.of(context).here;

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/core/test/fake_folder.dart';
+import '../../../packages/core/test/fake_pieces.dart';
 import 'harness.dart';
 
 /// Someone with a phone, and a server whose titles they can take along.
@@ -14,12 +15,13 @@ class DownloadsHome {
     WidgetTester tester, {
     Map<String, Object?> answers = const {},
     List<Map<String, Object?>> films = const [],
-  }) : this._(tester, {
+    FakeTitles? titles,
+  }) : this._(tester, titles ?? FakeTitles(), {
          for (final item in [...films, for (var i = 0; i < 3; i++) newTitle('film$i'), ..._series(), ..._album()])
            item['Id']! as String: item,
        }, answers);
 
-  DownloadsHome._(WidgetTester tester, this.items, Map<String, Object?> answers)
+  DownloadsHome._(WidgetTester tester, this.titles, this.items, Map<String, Object?> answers)
     : ctx = TestContext(tester, {
         for (final MapEntry(key: id, value: item) in items.entries) 'GET /Items/$id': item,
         'GET /Items/Latest': [...items.values.where((item) => item['Type'] == 'Movie')],
@@ -37,12 +39,73 @@ class DownloadsHome {
     }
   }
 
+  /// The same with a server that also makes others of its videos, and a phone that plays those.
+  factory DownloadsHome.converting(
+    WidgetTester tester, {
+    List<Map<String, Object?>> films = const [],
+    Map<String, Object?> policy = const {},
+  }) {
+    final conversions = FakeConversions();
+    final home = DownloadsHome(
+      tester,
+      films: films,
+      titles: FakeTitles(source: conversions),
+      answers: {
+        'GET /Users/Me': {'Id': 'u1', 'Name': 'Zed', 'Policy': policy},
+      },
+    );
+    final versions = _Versions(home.switchedOff);
+    for (final MapEntry(key: id, value: item) in home.items.entries) {
+      home.ctx.server
+        ..answers['POST /Items/$id/PlaybackInfo'] = ((ApiRequest request) => _convert(item, request.body))
+        ..files['/videos/$id/master.m3u8'] = versions;
+    }
+    home.ctx.platform
+      ..containers = const ['mkv', 'mp4']
+      ..videoCodecs = const ['h264', 'hevc', 'av1'];
+    return home;
+  }
+
+  /// What it says to a question for something that it has to make.
+  static Object _convert(Map<String, Object?> item, Object? question) {
+    final {'MediaSourceId': version, 'MaxStreamingBitrate': most as int, 'AudioStreamIndex': sound} =
+        question! as Map<String, Object?>;
+    final profile = (question as Map<String, Object?>)['DeviceProfile']! as Map<String, Object?>;
+    final wish = (profile['TranscodingProfiles']! as List<Object?>).first! as Map<String, Object?>;
+    final file = (item['MediaSources']! as List<Object?>).cast<Map<String, Object?>>().firstWhere(
+      (file) => file['Id'] == version,
+    );
+    final address = Uri(
+      path: '/videos/${item['Id']}/master.m3u8',
+      queryParameters: {
+        'MediaSourceId': version,
+        'VideoCodec': wish['VideoCodec'],
+        'AudioCodec': 'aac',
+        if (most < 100000000) 'VideoBitrate': '${most - 8000}',
+        'AudioBitrate': '8000',
+        'AudioStreamIndex': '$sound',
+        if (question['AllowVideoStreamCopy'] == false) 'AllowVideoStreamCopy': 'false',
+      },
+    );
+    return {
+      'MediaSources': [
+        {...file, 'TranscodingUrl': '$address'},
+      ],
+    };
+  }
+
+  /// Codecs to which it converts nothing, by the will of its owner.
+  final switchedOff = <String>{};
+
+  /// What it makes, in the codec that [FakeFilm] says.
+  FakeConversions get conversions => titles.source as FakeConversions;
+
   static const phone = Size(390, 844);
   static const edges = EdgeInsets.only(top: 47, bottom: 34);
 
   final Map<String, Map<String, Object?>> items;
   final TestContext ctx;
-  final titles = FakeTitles();
+  final FakeTitles titles;
 
   PersonDownloads get here => ctx.session.here!;
 
@@ -163,3 +226,31 @@ Map<String, Object?> newFile(
     {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'DisplayTitle': 'English'},
   ],
 };
+
+/// What a server says that it would make of a video: one version, in the first codec that is not switched off.
+class _Versions implements FileReader {
+  const _Versions(this.switchedOff);
+
+  final Set<String> switchedOff;
+
+  @override
+  bool isHere(Uri uri) => false;
+
+  @override
+  Future<FilePart> read(
+    Uri uri, {
+    required String authorization,
+    required int start,
+    required int end,
+    int wholeLimit = wholeFileLimit,
+  }) async {
+    final asked = uri.queryParameters;
+    final codec = asked['VideoCodec']!.split(',').firstWhere((codec) => !switchedOff.contains(codec));
+    final width = int.parse(asked['MaxWidth'] ?? '1920');
+    final text =
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=${asked['VideoBitrate'] ?? 1},'
+        'CODECS="${const {'h264': 'avc1.64', 'hevc': 'hvc1.1', 'av1': 'av01.0'}[codec]},mp4a.40.2",'
+        'RESOLUTION=${width}x${width * 9 ~/ 16}\nmain.m3u8\n';
+    return FilePart(bytes: utf8.encode(text), start: 0, total: text.length);
+  }
+}

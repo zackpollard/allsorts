@@ -48,9 +48,9 @@ void main() {
     expect(rows(home), {
       'The Film2': 'Paused',
       'Harbour Lights · Season 1': '1 of 2 · Paused',
-      'Harbour Lights': '1 episode · 4 MB',
-      'The Film1': '4 MB',
-      'Small Rooms': '2 songs · 8 MB',
+      'Harbour Lights': '1 episode · 4 MB · H.264 · 1080p',
+      'The Film1': '4 MB · H.264 · 1080p',
+      'Small Rooms': '2 songs · 8 MB · AAC',
     });
     expectTargets(tester);
     await home.finish();
@@ -121,7 +121,7 @@ void main() {
     await home.start();
     await home.ctx.session.library.setPlayed('film1', isPlayed: true);
     await openPage(home);
-    expect(rows(home)['The Film1'], 'Watched · 4 MB');
+    expect(rows(home)['The Film1'], 'Watched · 4 MB · H.264 · 1080p');
 
     await tap(home, find.textContaining("Remove what you've watched"));
     await tap(home, find.text('Remove'));
@@ -230,7 +230,7 @@ void main() {
     final home = DownloadsHome(tester)..have(['film1']);
     await home.start(phone: const Size(820, 1180));
     await home.ctx.openPlace('On this tablet');
-    expect(rows(home), {'The Film1': '4 MB'});
+    expect(rows(home), {'The Film1': '4 MB · H.264 · 1080p'});
     await home.finish();
   });
 

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/observe.dart';
+import '../../download_words.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
@@ -41,20 +42,32 @@ class HereSign extends StatelessWidget {
 /// A page with a button for taking along what it is about, which is another one once that is here or on its way.
 mixin FollowsDownloads<T extends StatefulWidget> on State<T> {
   late final void Function()? _stopFollowing;
-  FetchPhase? _phase;
+  (FetchPhase, String?)? _state;
 
   BaseItemDto get followed;
 
-  FetchPhase? _read() => SessionScope.of(context).here?.progressOf(followed)?.phase;
+  /// How it stands with that, and what it is made of, which the first of it says.
+  (FetchPhase, String?)? _read() {
+    final here = SessionScope.of(context).here;
+    final progress = here?.progressOf(followed);
+    return progress == null ? null : (progress.phase, describeTaken(here!, followed));
+  }
+
+  /// What is said of it on the page: `On this phone: AV1 · 1080p · 3 Mbps`. Null while it is not here and not on its way.
+  String? get takenNote => switch (_state) {
+    (FetchPhase.done, final String facts) => t('download_here_as', {'facts': facts}),
+    (_, final String facts) => t('download_coming_as', {'facts': facts}),
+    _ => null,
+  };
 
   @override
   void initState() {
     super.initState();
-    _phase = _read();
+    _state = _read();
     _stopFollowing = ServicesScope.of(context).downloads?.revision.listen((_) {
-      final phase = _read();
-      if (phase != _phase) {
-        setState(() => _phase = phase);
+      final state = _read();
+      if (state != _state) {
+        setState(() => _state = state);
       }
     });
   }
