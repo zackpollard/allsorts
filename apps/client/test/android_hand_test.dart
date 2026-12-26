@@ -96,8 +96,8 @@ void main() {
 
   for (final (dart, kotlin) in [
     ('shared/surroundings', 'Surroundings'),
-    ('android/android_screen_care', 'ScreenCare'),
-    ('android/android_small_window', 'SmallWindow'),
+    ('shared/host_screen_care', 'ScreenCare'),
+    ('shared/host_small_window', 'SmallWindow'),
     ('shared/host_network', 'Network'),
     ('shared/host_code_reader', 'CodeReader'),
     ('shared/host_picture_chooser', 'PictureChooser'),

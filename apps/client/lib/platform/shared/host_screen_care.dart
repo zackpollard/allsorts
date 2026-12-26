@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import '../platform.dart';
 
 /// The screen of a phone or tablet, reached through `ScreenCare.kt`.
-class AndroidScreenCare implements ScreenCare {
-  AndroidScreenCare._(Map<Object?, Object?> description)
+class HostScreenCare implements ScreenCare {
+  HostScreenCare._(Map<Object?, Object?> description)
     : canTurn = Observable(description['canTurn']! as bool),
       volume = description['hasVolume']! as bool ? const _Volume() : null {
     _channel.setMethodCallHandler(
@@ -15,8 +15,8 @@ class AndroidScreenCare implements ScreenCare {
 
   static const _channel = MethodChannel('client/screen');
 
-  static Future<AndroidScreenCare> look() async =>
-      AndroidScreenCare._((await _channel.invokeMapMethod<Object?, Object?>('describe'))!);
+  static Future<HostScreenCare> look() async =>
+      HostScreenCare._((await _channel.invokeMapMethod<Object?, Object?>('describe'))!);
 
   @override
   final Observable<bool> canTurn;
@@ -41,10 +41,10 @@ class _Volume implements DeviceVolume {
   const _Volume();
 
   @override
-  Future<double> get() async => (await AndroidScreenCare._channel.invokeMethod<double>('getVolume'))!;
+  Future<double> get() async => (await HostScreenCare._channel.invokeMethod<double>('getVolume'))!;
 
   @override
-  Future<void> set(double volume) => AndroidScreenCare._channel.invokeMethod('setVolume', volume);
+  Future<void> set(double volume) => HostScreenCare._channel.invokeMethod('setVolume', volume);
 
   @override
   bool get lendsKeys => true;

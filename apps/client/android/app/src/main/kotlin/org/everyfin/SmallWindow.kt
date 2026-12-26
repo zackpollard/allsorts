@@ -25,7 +25,7 @@ fun hasSmallWindow(app: Context) = Build.VERSION.SDK_INT >= 26 &&
     app.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
     !isInCar(app)
 
-/** The video in a small window in front of other apps. The names are those of `android_small_window.dart`. */
+/** The video in a small window in front of other apps. The names are those of `host_small_window.dart`. */
 @RequiresApi(26)
 class SmallWindow(private val front: Front, private val picture: Picture, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "client/small_window")
@@ -43,6 +43,8 @@ class SmallWindow(private val front: Front, private val picture: Picture, messen
                     result.success(null)
                 }
                 "enter" -> result.success(front.page?.takeUnless { front.isInCar }?.let(::enter) ?: false)
+                // Only the system ends it here: the app is itself in that window.
+                "leave" -> result.success(null)
                 else -> result.notImplemented()
             }
         }

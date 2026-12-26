@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import '../platform.dart';
 
 /// What Android calls picture-in-picture, reached through `SmallWindow.kt`.
-class AndroidSmallWindow implements SmallWindow {
-  AndroidSmallWindow() {
+class HostSmallWindow implements SmallWindow {
+  HostSmallWindow() {
     _channel.setMethodCallHandler((call) async => isOn.value = call.arguments as bool);
   }
 

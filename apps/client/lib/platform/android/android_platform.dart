@@ -13,6 +13,7 @@ import '../shared/file_store.dart';
 import '../shared/host_code_reader.dart';
 import '../shared/host_links.dart';
 import '../shared/host_picture_chooser.dart';
+import '../shared/host_small_window.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
 import '../shared/picture_memory.dart';
@@ -26,7 +27,6 @@ import 'android_device.dart';
 import 'android_hand.dart';
 import 'android_installer.dart';
 import 'android_player.dart';
-import 'android_small_window.dart';
 import 'android_titles.dart';
 
 class AndroidPlatform implements ClientPlatform {
@@ -144,7 +144,7 @@ class AndroidPlatform implements ClientPlatform {
   ScreenCare? get screenCare => _hand?.screenCare;
 
   @override
-  late final SmallWindow? smallWindow = _hand != null && _facts.hasSmallWindow ? AndroidSmallWindow() : null;
+  late final SmallWindow? smallWindow = _hand != null && _facts.hasSmallWindow ? HostSmallWindow() : null;
 
   @override
   late final CodeReader? codeReader = _hand != null && _facts.hasCamera ? HostCodeReader() : null;

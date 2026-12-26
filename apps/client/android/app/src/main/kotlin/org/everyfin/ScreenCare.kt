@@ -38,7 +38,7 @@ fun seenOf(light: Float) = sqrt(light.toDouble()).coerceIn(0.0, 1.0)
 /** Whether Android turns the app when it asks. From 16 on it does not on what it takes for a tablet, and in a window never. */
 fun canTurn(isInWindow: Boolean, width: Int, android: Int) = !isInWindow && (android < 36 || width < TABLET_WIDTH)
 
-/** The screen of a device that somebody holds. The names are those of `android_screen_care.dart`. */
+/** The screen of a device that somebody holds. The names are those of `host_screen_care.dart`. */
 class ScreenCare(private val app: Context, private val front: Front, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "client/screen").also { it.setMethodCallHandler(this) }
