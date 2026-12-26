@@ -160,6 +160,19 @@ def write_svg(colours, margin=0):
 """
 
 
+# The pages of the app, as apps/client/lib/theme.dart has it.
+BACKGROUND = "#0A0D13"
+
+
+def write_start(colours, width=1920, height=1080, icon=270):
+    """What an LG TV shows until the app has drawn its first page."""
+    shape = write_svg(colours).replace("<svg ", f'<svg x="{(width - icon) // 2}" y="{(height - icon) // 2}" width="{icon}" height="{icon}" ')
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}">
+<rect width="{width}" height="{height}" fill="{BACKGROUND}"/>
+{shape}</svg>
+"""
+
+
 # Android.
 RESOURCES = CLIENT / "android/app/src/main/res"
 SPACE = 'xmlns:android="http://schemas.android.com/apk/res/android"'
@@ -404,6 +417,7 @@ def find_pictures():
     yield CLIENT / "tizen/shared/res/ic_launcher.png", write_svg(COLOURS[FIRST]), [512], lambda svg: draw(svg, 512)
     yield CLIENT / "webos/meta/icon.png", write_svg(COLOURS[FIRST]), [80], lambda svg: draw(svg, 80)
     yield CLIENT / "webos/meta/largeIcon.png", write_svg(COLOURS[FIRST]), [130], lambda svg: draw(svg, 130)
+    yield CLIENT / "webos/meta/start.png", write_start(COLOURS[FIRST]), [1920], lambda svg: draw(svg, 1920)
     for name, colours in COLOURS.items():
         yield CLIENT / f"windows/runner/icons/{name}.ico", write_svg(colours), WINDOWS_SIZES, make_windows_icon
 

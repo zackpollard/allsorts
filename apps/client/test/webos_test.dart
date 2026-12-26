@@ -94,4 +94,13 @@ void main() {
     // Otherwise the TV keeps Back for itself and offers to end the app on every page.
     expect(info['disableBackHistoryAPI'], isTrue);
   });
+
+  for (final (field, width, height) in [('icon', 80, 80), ('largeIcon', 130, 130), ('splashBackground', 1920, 1080)]) {
+    test('has the picture for "$field" in the size that LG wants', () {
+      final info = jsonDecode(File('webos/meta/appinfo.json').readAsStringSync()) as Map<String, Object?>;
+      final picture = File('webos/meta/${info[field]}').readAsBytesSync().buffer.asByteData();
+
+      expect((picture.getUint32(16), picture.getUint32(20)), (width, height));
+    });
+  }
 }

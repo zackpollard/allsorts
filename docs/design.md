@@ -309,7 +309,7 @@ For somebody with nothing on the phone nothing changed, before and after in turn
 
 ### The icon of the app
 
-`tool/icon.json` has its shape, its six sets of colours and the name as a path, and nothing else has them. `tool/make_icons.py` makes every file from that: the drawings of Android, the layers for Apple, the pictures for Windows, Linux, macOS and Samsung, `docs/icon.svg`, and `app_icon.dart` for the app itself. `tool/check.sh` compares them all. Pictures are not drawn again for that, because two versions of a program never draw exactly the same. Each has a line in it instead with the checksum of what it was made from.
+`tool/icon.json` has its shape, its six sets of colours and the name as a path, and nothing else has them. `tool/make_icons.py` makes every file from that: the drawings of Android, the layers for Apple, the pictures for Windows, Linux, macOS, Samsung and LG, `docs/icon.svg`, and `app_icon.dart` for the app itself. `tool/check.sh` compares them all. Pictures are not drawn again for that, because two versions of a program never draw exactly the same. Each has a line in it instead with the checksum of what it was made from.
 
 Shared code asks a small port, `IconChoice`, which is null where the icon is part of what is installed. Whether the choice lasts is one of its facts, because the page says so. The page itself is the grid that also shows people (`FaceGrid`).
 
