@@ -37,6 +37,12 @@ void main() {
     },
   );
 
+  test('Android compiles our own code first, whatever its folder is called', () {
+    final own = findAll(r'HSPL(org/.+)/\*\*;', read('baseline-prof.txt'));
+
+    expect(Directory('android/app/src/main/kotlin/${own.single}').existsSync(), isTrue);
+  });
+
   test('CodeLookTest.kt reads what a TV shows', () {
     const server = 'http://192.168.178.20:8096';
     final request = DeviceRequest.of(

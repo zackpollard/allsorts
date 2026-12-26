@@ -1,0 +1,5 @@
+# What Android compiles as soon as the device rests, however little the app was used until then: the player, and what stands between
+# Android and Flutter. Until that is done, a film costs the processor clearly more.
+HSPLorg/everyfin/**;->**(**)**
+HSPLandroidx/media3/**;->**(**)**
+HSPLio/flutter/**;->**(**)**
