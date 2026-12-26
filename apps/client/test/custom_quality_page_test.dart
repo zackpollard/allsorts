@@ -45,6 +45,7 @@ void main() {
     WidgetTester tester, {
     CustomQuality start = const CustomQuality(most: 4000000),
     Set<String> switchedOff = const {},
+    Future<Set<String>> Function()? findSwitchedOff,
     Future<List<String>> Function(Quality quality)? foretell,
     bool isGeneral = false,
     bool isReady = false,
@@ -67,7 +68,7 @@ void main() {
         tester.element(find.byType(HomeShell)),
         start: start,
         codecs: _codecs,
-        findSwitchedOff: () async => switchedOff,
+        findSwitchedOff: findSwitchedOff ?? () async => switchedOff,
         foretell: isGeneral
             ? null
             : (quality) {
@@ -208,6 +209,22 @@ void main() {
 
       await sut.ctx.press([down, down, down, select]);
       expect(sut.chosen.single, isNotNull);
+      await sut.ctx.finish();
+    });
+
+    testWidgets('no longer matters once somebody has left, also when the server fails after that', (tester) async {
+      final forecast = Completer<List<String>>();
+      final switches = Completer<Set<String>>();
+      final sut = await open(tester, foretell: (_) => forecast.future, findSwitchedOff: () => switches.future);
+      await sut.ctx.back();
+      expect(sut.isOpen, isFalse);
+
+      forecast.completeError(const ServerUnreachable('away'));
+      switches.completeError(const ServerUnreachable('away'));
+      await sut.ctx.settle();
+
+      expect(tester.takeException(), isNull);
+      expect(sut.ctx.logger.lines.where((line) => line.contains('away')), hasLength(2));
       await sut.ctx.finish();
     });
 

@@ -74,7 +74,7 @@ class _CustomPage extends StatefulWidget {
 class _CustomPageState extends State<_CustomPage> {
   final _rows = FocusNode();
   final _button = FocusNode();
-  late final Logger _logger = ServicesScope.of(context).logger;
+  late final Logger _logger;
   late CustomQuality _custom = widget.start;
   Set<String> _switchedOff = const {};
 
@@ -94,6 +94,8 @@ class _CustomPageState extends State<_CustomPage> {
   @override
   void initState() {
     super.initState();
+    // The server can still fail once the page is gone.
+    _logger = ServicesScope.of(context).logger;
     unawaited(_findSwitchedOff());
     unawaited(_foretell());
   }
