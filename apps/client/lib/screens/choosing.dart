@@ -108,6 +108,14 @@ class ChoosingState extends State<Choosing> {
     _chosen!.begin(title);
   }
 
+  /// The list is narrowed down in another way. Nobody does something to titles that are no longer in it, so whoever was
+  /// choosing goes on with none.
+  void beginAnew() {
+    if (_isOn && _work == null) {
+      begin();
+    }
+  }
+
   void _end() {
     _work?.stop();
     _chosen?.end();
@@ -223,7 +231,12 @@ class ChoosingState extends State<Choosing> {
   Widget build(BuildContext context) => switch (_chosen) {
     final ChosenTitles chosen => Observe(
       chosen.titles,
-      builder: (context, titles) => EndedByBack(isBegun: titles != null, onEnd: _end, child: _build(context, titles)),
+      builder: (context, titles) => EndedByBack(
+        isBegun: titles != null,
+        onEnd: _end,
+        // Only once it has loaded does a list say how many there are to choose.
+        child: Observe(widget.items.revision, builder: (context, _) => _build(context, titles)),
+      ),
     ),
     null => widget.child,
   };

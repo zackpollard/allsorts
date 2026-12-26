@@ -155,11 +155,16 @@ class _MusicListViewState extends State<MusicListView> {
     }
   }
 
-  void _show(MusicQuery query) => setState(() {
-    _query = query;
-    _items = _session.musicLibrary.list(query);
-    _here.value = null;
-  });
+  void _show(MusicQuery query) {
+    if (query.choices != _query.choices || query.startsWith != _query.startsWith) {
+      _choosing.currentState?.beginAnew();
+    }
+    setState(() {
+      _query = query;
+      _items = _session.musicLibrary.list(query);
+      _here.value = null;
+    });
+  }
 
   Future<void> _chooseSort() async {
     final chosen = await chooseMusicSort(context, _query);

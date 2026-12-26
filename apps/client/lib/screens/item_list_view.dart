@@ -177,6 +177,9 @@ class _ItemListViewState extends State<ItemListView> {
   }
 
   void _show(ItemQuery query) {
+    if (query.choices != _query.choices || query.startsWith != _query.startsWith) {
+      _choosing.currentState?.beginAnew();
+    }
     _stopItems();
     setState(() {
       _query = query;

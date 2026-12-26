@@ -58,7 +58,7 @@ class FilmKeeper {
 
     final all = [
       for (var i = 0; i < total; i++)
-        if (!deleted.contains('m$i')) _film(i),
+        if (!deleted.contains('m$i') && !(asked['filters'] != null && played.contains('m$i'))) _film(i),
     ];
     final start = int.parse(asked['startIndex']?.single ?? '0');
     final limit = int.parse(asked['limit']?.single ?? '60');
@@ -268,6 +268,29 @@ void main() {
     await tap(ctx, film(int.parse(far.substring(1))));
 
     expect(marked(tester), [far]);
+    await ctx.finish();
+  });
+
+  testWidgets('nothing is chosen that a filter has taken away, and another order changes nothing', (tester) async {
+    final ctx = await open(tester);
+    await begin(ctx, 1);
+    await tap(ctx, find.text('Select all'));
+
+    await tap(ctx, find.text('Name'));
+    await tap(ctx, find.text('Recently added'));
+    expect(find.text('12 selected'), findsOneWidget);
+    expect(find.text('Select none'), findsOneWidget);
+
+    await tap(ctx, find.byIcon(AppIcons.filter));
+    await tap(ctx, find.text('Watched and favourites'));
+    await tap(ctx, find.text('Unwatched'));
+    await ctx.back();
+    await ctx.back();
+
+    expect(find.text('0 selected'), findsOneWidget);
+    await tap(ctx, find.text('Select all'));
+    expect(find.text('8 selected'), findsOneWidget);
+    expect(marked(tester), isNot(contains('m0')));
     await ctx.finish();
   });
 
