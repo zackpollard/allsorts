@@ -72,14 +72,18 @@ class DownloadKeeper {
   void show() {
     unawaited(_isOpen ? _refresh() : _open());
     unawaited(_removeWatched());
-    _findServer();
+    unawaited(_findServer());
     _look();
   }
 
-  /// Someone who has something here hears within a second that the server is away.
-  void _findServer() {
-    if (_session.value case Session(client: final HereClient client, :final here?) when here.hasAny && _isSeen()) {
-      unawaited(client.look());
+  /// Someone who has something here hears within a second that the server is away. When it is there, nothing waits for it
+  /// any longer.
+  Future<void> _findServer() async {
+    final session = _session.value;
+    if (session case Session(client: final HereClient client, :final here?) when here.hasAny && _isSeen()) {
+      if (await client.look()) {
+        await _try(_downloads.retryAway);
+      }
     }
   }
 
@@ -101,6 +105,7 @@ class DownloadKeeper {
           _follow(session);
           if (!isAway && _isOpen) {
             unawaited(_refresh());
+            unawaited(_try(_downloads.retryAway));
           }
         }),
         _downloads.revision.listen((_) => _follow(session)),
@@ -108,7 +113,8 @@ class DownloadKeeper {
         here.changes.listen(session.changes.add).cancel,
       ];
       if (_isOpen) {
-        return _follow(session);
+        _follow(session);
+        return;
       }
 
       // Whoever has something here sees it within a second without the server, and with it nothing comes before the page.
@@ -131,7 +137,7 @@ class DownloadKeeper {
       _follow(session);
     }
     if (!_hasLooked) {
-      _findServer();
+      unawaited(_findServer());
     }
     await _refresh();
   }

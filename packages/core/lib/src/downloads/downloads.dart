@@ -152,6 +152,14 @@ class Downloads {
   /// Tries again at once, such as when someone asks for it or there is another network. See [Fetcher.retry].
   Future<void> retry({Set<String>? names}) => _fetcher.retry(names: names);
 
+  /// The same for what waits for its server, once that is there. What it refused it would refuse again.
+  Future<void> retryAway() => retry(
+    names: {
+      for (final report in _reports.values)
+        if (report.problem == FetchProblem.serverAway) report.name,
+    },
+  );
+
   /// Puts [wish] in the place of the same one, or at the end. Files that are [outdated] with that are fetched again. Throws
   /// [NoRoomLeft] when it cannot be kept.
   Future<void> put(String accountId, DownloadWish wish, {Set<String> outdated = const {}}) => _add(() async {

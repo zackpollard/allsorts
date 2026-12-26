@@ -181,6 +181,85 @@ void main() {
     });
   });
 
+  testWidgets('a part of the server that is broken has nothing else loaded again', (tester) async {
+    final home = DownloadsHome(tester)..have(['film1']);
+    const moment = Duration(milliseconds: 50);
+    home.ctx.server.answers.addAll({
+      'GET /Shows/NextUp': (_) => Future<Object?>.delayed(moment, () => throw const ServerUnreachable('504')),
+      'GET /GetUtcTime': (_) => Future<Object?>.delayed(moment, () => const <String, Object?>{}),
+    });
+    await home.start();
+    await home.ctx.openPlace('Home');
+    final asked = home.ctx.server.requests.length;
+    final changes = <bool>[];
+    home.ctx.session.isWithoutServer.listen(changes.add);
+    for (var i = 0; i < 20; i++) {
+      await home.ctx.settle();
+    }
+    expect(changes, isEmpty);
+    expect(home.ctx.server.requests.length - asked, lessThan(10));
+    await home.finish();
+  });
+
+  group('a film that waits for its server', () {
+    Future<DownloadsHome> wait(WidgetTester tester) async {
+      final home = DownloadsHome(tester)..have(['film1', 'film2'], missing: {'film2'});
+      home.ctx.server.isAway = true;
+      home.titles.source.isAway = true;
+      await home.start();
+      // By then it is tried once an hour.
+      for (var i = 0; i < 125; i++) {
+        await tester.pump(const Duration(minutes: 1));
+      }
+      expect(home.titles.told.last!.detail, 'Waits for your server');
+      return home;
+    }
+
+    void comeBack(DownloadsHome home) {
+      home.ctx.server.isAway = false;
+      home.titles.source.isAway = false;
+    }
+
+    testWidgets('goes on as soon as the app sees that it is back', (tester) async {
+      final home = await wait(tester);
+      comeBack(home);
+      await home.ctx.settle(hereLookInterval + const Duration(seconds: 2));
+      expect(home.here.titles, hasLength(2));
+      await home.finish();
+    });
+
+    testWidgets('goes on when somebody comes back to an app that never saw it gone', (tester) async {
+      final home = DownloadsHome(tester)..have(['film1', 'film2'], missing: {'film2'});
+      home.titles.source.isAway = true;
+      await home.start();
+      await home.ctx.settle();
+      hideApp(tester);
+      for (var i = 0; i < 125; i++) {
+        await tester.pump(const Duration(minutes: 1));
+      }
+      expect((home.ctx.session.isWithoutServer.value, home.here.titles.length), (false, 1));
+
+      comeBack(home);
+      showApp(tester);
+      await home.ctx.settle(const Duration(seconds: 2));
+      expect(home.here.titles, hasLength(2));
+      await home.finish();
+    });
+
+    testWidgets('has nothing asked for again that the server refused', (tester) async {
+      final home = DownloadsHome(tester)..have(['film1', 'film2'], missing: {'film2'});
+      home.titles.source.statuses['/Items/film2/Download'] = 403;
+      await home.start();
+      final asked = home.titles.source.asked.length;
+      hideApp(tester);
+      await home.ctx.settle();
+      showApp(tester);
+      await home.ctx.settle(const Duration(seconds: 2));
+      expect(home.titles.source.asked, hasLength(asked));
+      await home.finish();
+    });
+  });
+
   testWidgets('a TV reads nothing', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
