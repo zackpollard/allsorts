@@ -199,6 +199,9 @@ class PictureFailure implements Exception {
 /// One of the pictures that somebody has on the device. They choose it with what the device has for that, so the app sees
 /// no other and needs nobody's permission.
 abstract interface class PictureChooser {
+  /// Whether they do that in another app, with this one out of sight.
+  bool get hidesApp;
+
   /// The whole file, as it is there. Null when they left without one. Throws a [PictureFailure].
   Future<Uint8List?> choose();
 

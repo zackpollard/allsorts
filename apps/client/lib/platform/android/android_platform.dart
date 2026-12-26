@@ -152,7 +152,7 @@ class AndroidPlatform implements ClientPlatform {
 
   /// Not on the screen of a car either, see [otherApps].
   @override
-  PictureChooser? get pictureChooser => isNear && !_isInCar ? const HostPictureChooser() : null;
+  PictureChooser? get pictureChooser => isNear && !_isInCar ? const HostPictureChooser(hidesApp: true) : null;
 
   @override
   late final AppLinks? links = _hand == null ? null : HostLinks();

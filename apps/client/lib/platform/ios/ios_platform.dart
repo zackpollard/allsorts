@@ -164,7 +164,7 @@ class IosPlatform implements ClientPlatform {
   CodeReader? get codeReader => null;
 
   @override
-  final PictureChooser pictureChooser = const HostPictureChooser();
+  final PictureChooser pictureChooser = const HostPictureChooser(hidesApp: false);
 
   /// Apple lets an address open an app only with a paid membership.
   @override

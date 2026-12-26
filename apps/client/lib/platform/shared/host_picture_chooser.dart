@@ -4,7 +4,10 @@ import '../platform.dart';
 
 /// Has the device ask for it, see `PictureChooser.kt` and `PictureChooser.swift`.
 class HostPictureChooser implements PictureChooser {
-  const HostPictureChooser();
+  const HostPictureChooser({required this.hidesApp});
+
+  @override
+  final bool hidesApp;
 
   static const _channel = MethodChannel('client/chooser');
 

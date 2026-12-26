@@ -546,6 +546,9 @@ class FakePictureChooser implements PictureChooser {
   Future<Uint8List?>? later;
   bool isBroken = false;
 
+  @override
+  bool hidesApp = true;
+
   /// How often somebody was asked, and what was made into files.
   int questions = 0;
   final packed = <Uint8List>[];

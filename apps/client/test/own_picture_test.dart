@@ -207,6 +207,26 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('whoever goes elsewhere after choosing in this app is asked who they are', (tester) async {
+    chooser
+      ..hidesApp = false
+      ..file = null;
+    final ctx = await open(tester);
+    await ctx.services.accounts.update(
+      ctx.session.account,
+      (known) => known.copyWith(pin: () => '1234', isPinAlwaysAsked: true),
+    );
+
+    await ctx.tapRow('Add a picture of yourself');
+    hideApp(tester);
+    await tester.pump(lockedReturnLimit * 2);
+    showApp(tester);
+    await wait(ctx);
+
+    expect(ctx.services.accounts.question.value, WatcherQuestion.pin);
+    await ctx.finish();
+  });
+
   testWidgets('a picture that comes before the app is in front again is there once it is', (tester) async {
     final chosen = Completer<Uint8List?>();
     chooser.later = chosen.future;
