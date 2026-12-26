@@ -212,6 +212,8 @@ void main() {
           addTearDown(server.close);
           final isLeft = Completer<void>();
           server.listen((socket) {
+            // Whoever is hung up on in the middle of a word finds that out here as well.
+            socket.done.ignore();
             socket.listen(
               (_) => isSilent ? null : socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'),
               onError: (_) {},
