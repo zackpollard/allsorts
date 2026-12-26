@@ -1,5 +1,6 @@
 #include <flutter_window.h>
 
+#include <csignal>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -46,6 +47,9 @@ class App : public FlutterWindow {
 
 int main(int argc, char** argv) {
   StartDevelopmentLog();
+  // Writing to somebody who has hung up is an error for whoever writes, and no reason to end the app. LG's kit for 11.2 leaves
+  // that to us.
+  std::signal(SIGPIPE, SIG_IGN);
   App app;
   return app.Run(argc, argv);
 }
