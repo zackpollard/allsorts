@@ -350,6 +350,32 @@ void main() {
         expect(asked, 1);
       });
 
+      test('is known to be read until that is over', () async {
+        final rest = Completer<void>();
+        answer = (response) async {
+          response
+            ..bufferOutput = false
+            ..write('1' * 2000);
+          await response.flush();
+          await rest.future;
+          await response.close();
+        };
+        final over = <String>[];
+        final relay = LoopbackRelay()..onAnswered = (answer) => over.add('$answer');
+        final sut = await relay.fetch(piece);
+
+        final reading = await get(sut.address);
+        await reading.first;
+
+        expect('${relay.answers.single}', allOf(startsWith('piece for '), endsWith(' s (2 kB)')));
+        expect(over, isEmpty);
+        relay.hangUp();
+        rest.complete();
+        await pumpEventQueue();
+        expect(relay.answers, isEmpty);
+        expect(over.single, endsWith('(2 kB, hung up)'));
+      });
+
       test('that the server has not begun with is not waited for either', () async {
         final begin = Completer<void>();
         answer = (response) async {

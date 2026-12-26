@@ -23,12 +23,15 @@ abstract final class _Calls {
 void main() {
   const long = Duration(milliseconds: 400);
   late PlayerLine sut;
-  late List<String> slow;
+  late List<String> calls;
   setUp(() {
-    slow = [];
-    PlayerLine.onSlowCall = (name, time) => slow.add(name);
+    calls = [];
+    PlayerLine.onCall = (name, time) {
+      calls.add(name);
+      time.then((time) => calls.add('$name ${time >= long ? 'took long' : 'was quick'}'));
+    };
     sut = PlayerLine();
-    addTearDown(() => PlayerLine.onSlowCall = null);
+    addTearDown(() => PlayerLine.onCall = null);
   });
 
   test('leaves the one who asks alone while a call takes long', () async {
@@ -53,11 +56,13 @@ void main() {
     await sut.close();
   });
 
-  test('tells of the calls that take long, and of no others', () async {
-    await sut.run('jump', _Calls.wait(long));
+  test('tells of a call when it is asked for, and how long it took', () async {
+    final jump = sut.run('jump', _Calls.wait(long));
+    expect(calls, ['jump']);
+    await jump;
     await sut.run('count', _Calls.count());
 
-    expect(slow, ['jump']);
+    expect(calls, ['jump', 'jump took long', 'count', 'count was quick']);
     await sut.close();
   });
 

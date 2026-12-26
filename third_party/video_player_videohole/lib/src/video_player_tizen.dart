@@ -41,6 +41,9 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
   /// take what the next one needs.
   static const Duration _disposalLimit = Duration(seconds: 40);
 
+  /// How often players have said something by themselves.
+  static int eventCount = 0;
+
   /// Whether this TV takes the window only from the thread that draws. Nobody could try that on every version of Tizen.
   bool _needsThisThread = false;
 
@@ -178,7 +181,9 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
       }
     }
 
+    final watch = Stopwatch()..start();
     final int playerId = _native.create(message);
+    PlayerLine.onCall?.call('create on the thread that draws', Future.value(watch.elapsed));
     _needsThisThread = playerId >= 0;
     return playerId;
   }
@@ -204,6 +209,7 @@ class VideoPlayerTizen extends VideoPlayerPlatform {
       _eventPort = RawReceivePort();
 
       _eventPort!.handler = (dynamic message) {
+        eventCount++;
         try {
           if (message is List && message.length == 2) {
             final receivingPlayerId = message[0] as int;

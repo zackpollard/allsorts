@@ -108,20 +108,20 @@ void main() {
     });
 
     test('mentions pictures that were slow', () {
-      FrameTiming newFrame(int milliseconds) => FrameTiming(
+      FrameTiming newFrame(int milliseconds, {int waited = 0, int built = 0}) => FrameTiming(
         vsyncStart: 0,
-        buildStart: 0,
-        buildFinish: 0,
-        rasterStart: 0,
+        buildStart: waited * 1000,
+        buildFinish: (waited + built) * 1000,
+        rasterStart: (waited + built) * 1000,
         rasterFinish: milliseconds * 1000,
         rasterFinishWallTime: 0,
       );
       final sut = ClientLogger()..noteFrames([newFrame(16), newFrame(99)]);
       expect('${sut.journal}', isEmpty);
 
-      sut.noteFrames([newFrame(120), newFrame(16), newFrame(240)]);
+      sut.noteFrames([newFrame(120), newFrame(16), newFrame(240, waited: 200, built: 10), newFrame(110)]);
 
-      expect('${sut.journal}', endsWith(' 2 of 3 pictures were slow, up to 240 ms'));
+      expect('${sut.journal}', endsWith(' 3 of 4 pictures were slow, up to 240 ms (waited 200, built 10, drawn 30)'));
     });
   });
 }

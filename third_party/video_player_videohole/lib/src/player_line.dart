@@ -16,9 +16,8 @@ class PlayerLine {
   late final Future<SendPort> _calls;
   bool _isClosed = false;
 
-  /// Told of every call that took longer than [slowCallLimit].
-  static void Function(String name, Duration time)? onSlowCall;
-  static const Duration slowCallLimit = Duration(milliseconds: 250);
+  /// Told of every call as soon as it is asked for, and then how long the player took over it.
+  static void Function(String name, Future<Duration> time)? onCall;
 
   PlayerLine() {
     _calls = _open();
@@ -35,17 +34,20 @@ class PlayerLine {
       throw PlatformException(code: 'FFI_CLOSED', message: '$name after the player was closed');
     }
 
-    final SendPort calls = await _calls;
-    final answers = ReceivePort();
-    calls.send((call, answers.sendPort));
-    final (Object? value, String? error, Duration time) = await answers.first as (Object?, String?, Duration);
-    if (time > slowCallLimit) {
-      onSlowCall?.call(name, time);
-    }
+    final Future<(Object?, String?, Duration)> answer = _ask(call);
+    onCall?.call(name, answer.then((answer) => answer.$3));
+    final (Object? value, String? error, _) = await answer;
     if (error != null) {
       throw PlatformException(code: 'FFI_CALL_FAILED', message: '$name: $error');
     }
     return value as T;
+  }
+
+  Future<(Object?, String?, Duration)> _ask(Object? Function() call) async {
+    final SendPort calls = await _calls;
+    final answers = ReceivePort();
+    calls.send((call, answers.sendPort));
+    return await answers.first as (Object?, String?, Duration);
   }
 
   /// Ends the isolate once everything that was asked for before is over.

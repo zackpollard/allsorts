@@ -13,6 +13,16 @@ const startLimit = Duration(seconds: 30);
 /// Longer than this between two pictures shows.
 const slowFrame = Duration(milliseconds: 100);
 
+/// A player that takes longer over a question is mentioned in the log, and after a [longCall] also what else goes on.
+const slowCall = Duration(milliseconds: 250);
+const longCall = Duration(seconds: 1);
+
+/// How often a development build looks whether its threads get to do anything, how long is too long, and when it stops
+/// after the last question to the player.
+const pulse = Duration(milliseconds: 100);
+const longPulse = Duration(milliseconds: 300);
+const pulseRest = Duration(seconds: 10);
+
 const focusDuration = Duration(milliseconds: 130);
 const scrollDuration = Duration(milliseconds: 220);
 const routeDuration = Duration(milliseconds: 180);
