@@ -48,6 +48,14 @@ const _questions = <(String, TvAnswer)>[
       'keys': ['soundOutput', 'soundOutputDigital'],
     },
   ),
+  (
+    // What its owner calls the TV.
+    'com.webos.settingsservice/getSystemSettings',
+    {
+      'category': 'network',
+      'keys': ['deviceName'],
+    },
+  ),
   ('com.palm.systemservice/time/getSystemTime', {}),
   ('com.webos.service.tvpower/power/getPowerState', {}),
   ('com.webos.service.videooutput/getStatus', {}),
@@ -59,6 +67,13 @@ const _codecs = '/etc/umediaserver/device_codec_capability_config.json';
 
 /// How much the app has fetched, if it may read it. No more than that, because the second names who it speaks with.
 const _traffic = ['/proc/net/dev', '/proc/net/tcp'];
+
+/// Whom the TV trusts. Dart goes by that alone where there is anything, and by a list of its own where there is nothing.
+const _certificates = '/etc/ssl/certs';
+
+/// Where the data of the app could go if a new version did away with the folder it is in now. That is one line in
+/// `webos/meta/flutter-conf.json`.
+const _otherPlaces = ['/media/internal', '/media/developer'];
 
 /// A longer line would be cut on its way.
 const _longest = 1000;
@@ -73,14 +88,19 @@ Future<void> reportTv(TvServices services, Logger logger) async {
     '${Platform.operatingSystemVersion}, Dart ${Platform.version}',
   );
   for (final (address, question) in _questions) {
-    if (await services.ask(address, question) case final TvAnswer answer) {
-      logger.debug('This TV: $address says $answer');
-    }
+    logger.debug('This TV: $address $question says ${await services.ask(address, question)}');
   }
   logger.debug('This TV: ${_read('/proc/meminfo').take(3).join(', ')}');
   for (final file in _traffic) {
     logger.debug('This TV: $file has ${_read(file).length} lines');
   }
+  for (final place in _otherPlaces) {
+    logger.debug('This TV: $place ${_tryToWrite(place)}');
+  }
+  final certificates = Directory(_certificates);
+  logger.debug(
+    'This TV: $_certificates has ${certificates.existsSync() ? certificates.listSync().length : 'no'} files',
+  );
   final codecs = _read(_codecs).map((line) => line.trim()).join();
   for (var i = 0; i < codecs.length; i += _longest) {
     logger.debug('This TV: $_codecs ${codecs.substring(i, min(i + _longest, codecs.length))}');
@@ -93,5 +113,14 @@ List<String> _read(String file) {
     return File(file).readAsLinesSync();
   } on FileSystemException catch (error) {
     return ['cannot be read: ${error.osError?.message}'];
+  }
+}
+
+String _tryToWrite(String folder) {
+  try {
+    Directory(folder).createTempSync('everyfin').deleteSync();
+    return 'can hold data';
+  } on FileSystemException catch (error) {
+    return 'takes no data: ${error.osError?.message}';
   }
 }

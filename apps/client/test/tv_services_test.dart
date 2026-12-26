@@ -197,9 +197,10 @@ void main() {
 
     expect(
       logger.lines,
-      contains('This TV: com.webos.service.tv.systemproperty/getSystemInfo says {sdkVersion: 11.2.0}'),
+      contains(allOf(contains('systemproperty/getSystemInfo {keys: ['), endsWith(' says {sdkVersion: 11.2.0}'))),
     );
     expect(logger.lines, contains('The TV refused com.webos.service.config/getConfigs: Denied method call'));
+    expect(logger.lines, contains(startsWith('This TV: /media/internal takes no data')));
     expect(logger.lines, contains(startsWith('This TV: /etc/umediaserver/device_codec_capability_config.json cannot')));
   });
 
