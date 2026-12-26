@@ -285,6 +285,7 @@ class DownloadsContext {
   final MemoryStore store;
   final FakeTime time;
   final logger = MemoryLogger();
+  final device = DevicePreferences(MemoryStore());
 
   /// How far the clock of the device is off.
   Duration off = Duration.zero;
@@ -313,7 +314,7 @@ class DownloadsContext {
     fetcher: fetcher,
     store: store,
     findCapabilities: () => capabilities,
-    device: DevicePreferences(MemoryStore()),
+    device: device,
     logger: logger,
     now: now,
     findSound: (account, item, file) => findSound?.call(account, item, file),
@@ -356,7 +357,7 @@ class DownloadsContext {
     return result;
   }
 
-  Future<void> take(String id, {DownloadKind kind = DownloadKind.title, String by = 'ann', bool mayCost = false}) =>
+  Future<void> take(String id, {DownloadKind kind = DownloadKind.title, String by = 'ann', bool? mayCost}) =>
       run(() async {
         final person = of(by);
         await person.add(await person.look(BaseItemDto(home.items[id]!), kind), mayCost: mayCost);

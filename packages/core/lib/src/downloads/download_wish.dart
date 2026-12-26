@@ -27,7 +27,7 @@ class DownloadWish {
     this.holder,
     this.parents = const [],
     this.refused = const {},
-    this.mayCost = false,
+    this.mayCost,
     this.isPaused = false,
   });
 
@@ -41,7 +41,7 @@ class DownloadWish {
     },
     parents: _readItems(json['parents']),
     refused: {...(json['refused']! as List<Object?>).cast()},
-    mayCost: json['mayCost']! as bool,
+    mayCost: json['mayCost'] as bool?,
     isPaused: json['isPaused'] as bool? ?? false,
   );
 
@@ -60,8 +60,9 @@ class DownloadWish {
   /// Those of the next episodes that were taken away again, and should not come back.
   final Set<String> refused;
 
-  /// Whether it may be fetched where every byte costs something.
-  final bool mayCost;
+  /// Whether it may be fetched where every byte costs something, if somebody has said so for this alone. Null for what holds
+  /// for all of them, see `DevicePreferences.downloadsMayCost`.
+  final bool? mayCost;
 
   /// Whether what is still missing waits until this person has it go on.
   final bool isPaused;
@@ -95,7 +96,7 @@ class DownloadWish {
     'holder': ?holder?.json,
     'parents': [for (final parent in parents) parent.json],
     'refused': [...refused],
-    'mayCost': mayCost,
+    'mayCost': ?mayCost,
     'isPaused': isPaused,
   };
 }

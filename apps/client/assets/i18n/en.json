@@ -328,6 +328,7 @@
   "download_nothing_next": "You have seen every episode. New ones come by themselves.",
   "download_only_wifi": "Only over Wi-Fi",
   "download_over_mobile": "Download over mobile data",
+  "download_over_mobile_about": "Everything on its way, unless you chose otherwise for it",
   "download_paused": "Paused",
   "download_place": "Save to",
   "download_remove": "Remove from this {device}",

@@ -278,6 +278,35 @@ void main() {
       expect(orders.last.first.authorization, contains('ann'));
     });
 
+    test('follows what holds for all, also when it is on its way already, unless somebody chose for one', () async {
+      for (final id in ['film', 'other', 'third']) {
+        home.add({'Id': id, 'Type': 'Movie'}, bytes: 100);
+      }
+      final orders = <List<FetchOrder>>[];
+      ctx
+        ..fetcher = _Recorder(orders)
+        ..downloads = ctx.newDownloads();
+      await ctx.open();
+      await ctx.take('film');
+      await ctx.take('other', mayCost: true);
+      await ctx.take('third');
+      await ctx.run(() => ctx.of().allowCost(wishOf('third'), isAllowed: false));
+      Map<String, bool> list() => {
+        for (final order in orders.last)
+          if (order.lane == FetchLane.videos) order.name: order.mayCost,
+      };
+      expect(list(), {'srv-film.mkv': false, 'srv-other.mkv': true, 'srv-third.mkv': false});
+
+      ctx.device.downloadsMayCost.value = true;
+      await ctx.time.settle();
+      expect(list(), {'srv-film.mkv': true, 'srv-other.mkv': true, 'srv-third.mkv': false});
+      expect(ctx.of().wishes.map(ctx.downloads.mayCost), [true, true, false]);
+
+      ctx.device.downloadsMayCost.value = false;
+      await ctx.time.settle();
+      expect(list(), {'srv-film.mkv': false, 'srv-other.mkv': true, 'srv-third.mkv': false});
+    });
+
     test('knows no less of a title once a costly network is allowed', () async {
       home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
       await ctx.take('film');

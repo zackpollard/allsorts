@@ -264,7 +264,7 @@ class DownloadKeeper {
       pause: t('pause'),
       share: total == 0 ? null : received / total,
       isRunning: isRunning,
-      mayCost: missing.any((one) => one.wish.mayCost),
+      mayCost: missing.any((one) => _downloads.mayCost(one.wish)),
     );
   }
 }

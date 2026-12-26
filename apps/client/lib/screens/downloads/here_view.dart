@@ -280,6 +280,7 @@ class _HereViewState extends State<HereView> {
   Future<void> _openComing(DownloadWish wish) async {
     final progress = _here.sumUp(wish);
     final hasNetwork = _services.platform.network != null;
+    final mayCost = _services.downloads!.mayCost(wish);
     await showActionMenu(
       context,
       title: nameDownload(wish.item),
@@ -293,9 +294,9 @@ class _HereViewState extends State<HereView> {
           ItemAction(label: t('try_again'), icon: AppIcons.replay, onSelect: _services.downloads!.retry),
         if (hasNetwork)
           ItemAction(
-            label: t(wish.mayCost ? 'download_only_wifi' : 'download_over_mobile'),
+            label: t(mayCost ? 'download_only_wifi' : 'download_over_mobile'),
             icon: AppIcons.phone,
-            onSelect: () => _here.allowCost(wish, isAllowed: !wish.mayCost),
+            onSelect: () => _here.allowCost(wish, isAllowed: !mayCost),
           ),
         ItemAction(label: t('open_details'), icon: AppIcons.info, onSelect: () => openItem(context, wish.item)),
         ItemAction(

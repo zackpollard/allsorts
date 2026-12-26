@@ -350,9 +350,9 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   }
 
   /// Has [offer] brought here. [file] is for a title with several of them. Without one it is the first that plays here, or
-  /// a copy of one. [audioIndex] is the track that a copy is to have. Throws [NoRoomLeft] when there is not even room to
-  /// write that down, and [ApiException].
-  Future<void> add(DownloadOffer offer, {MediaSourceInfo? file, int? audioIndex, bool mayCost = false}) async {
+  /// a copy of one. [audioIndex] is the track that a copy is to have. [mayCost] is what somebody chose for this alone, see
+  /// [DownloadWish.mayCost]. Throws [NoRoomLeft] when there is not even room to write that down, and [ApiException].
+  Future<void> add(DownloadOffer offer, {MediaSourceInfo? file, int? audioIndex, bool? mayCost}) async {
     final titles = await _choose(offer.titles, wanted: file, audioIndex: audioIndex);
     if (titles.isEmpty && offer.kind != DownloadKind.next) {
       return;

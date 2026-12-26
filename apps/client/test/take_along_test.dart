@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/button_tiles.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/screens/downloads/take_along.dart';
@@ -108,6 +110,26 @@ void main() {
       await home.ctx.settle(const Duration(seconds: 2));
       expect(home.titles.source.asked, isEmpty);
       expect(home.here.sumUp(home.here.wishes.single).problem, FetchProblem.costlyNetwork);
+      await home.finish();
+    });
+
+    testWidgets('it does once that holds for all, and stops when it does not any more', (tester) async {
+      final home = await start(tester);
+      await tap(home, find.text('Download 4 MB'));
+      await home.ctx.settle(const Duration(seconds: 2));
+      expect(home.titles.source.asked, isEmpty);
+
+      final held = Completer<void>();
+      home.titles.source.hold = () => held.future;
+      home.ctx.services.preferences.downloadsMayCost.value = true;
+      await home.ctx.settle(const Duration(seconds: 2));
+      expect((home.titles.told.last!.isRunning, home.titles.told.last!.mayCost), (true, true));
+
+      home.ctx.services.preferences.downloadsMayCost.value = false;
+      held.complete();
+      await home.ctx.settle(const Duration(seconds: 2));
+      expect((home.titles.told.last!.detail, home.titles.told.last!.mayCost), ('Waits for Wi-Fi', false));
+      expect(home.here.titles, isEmpty);
       await home.finish();
     });
 

@@ -109,6 +109,7 @@ class Downloads {
     _fetcher.reports.listen(_onReport);
     (await _fetcher.recall()).forEach(_note);
     _accounts.all.listen((_) => settle().ignore());
+    _device.downloadsMayCost.listen((_) => settle().ignore());
     await _settle();
   }
 
@@ -134,6 +135,9 @@ class Downloads {
   Future<int> getRoom() async => await _folder.getRoom() - roomToKeep;
 
   List<DownloadWish> wishesOf(String accountId) => List.unmodifiable(_wishes[accountId] ?? const []);
+
+  /// Whether [wish] may be fetched where every byte costs something.
+  bool mayCost(DownloadWish wish) => wish.mayCost ?? _device.downloadsMayCost.value;
 
   /// Whether the file is here as a whole.
   bool isHere(String name) => _present.containsKey(name);
@@ -278,7 +282,7 @@ class Downloads {
                 authorization: known?.authorization ?? client.authorization,
                 lane: lane,
                 size: known?.size ?? size,
-                mayCost: wish.mayCost || (known?.mayCost ?? false),
+                mayCost: mayCost(wish) || (known?.mayCost ?? false),
                 isPaused: wish.isPaused && (known?.isPaused ?? true),
                 isInPieces: copy != null,
                 about: known?.about ?? copy?.size,

@@ -183,12 +183,7 @@ Future<bool> _add(
   };
   try {
     for (final offer in offers) {
-      await session.here!.add(
-        offer,
-        file: file?.source,
-        audioIndex: audioIndex,
-        mayCost: mayCost ?? services.preferences.downloadsMayCost.value,
-      );
+      await session.here!.add(offer, file: file?.source, audioIndex: audioIndex, mayCost: mayCost);
     }
     services.toasts.show(Toast(name, title: t('download_begins'), icon: AppIcons.download, subject: 'download'));
     unawaited(services.platform.titles?.askToShow());
@@ -217,7 +212,9 @@ class _OfferSheetState extends State<_OfferSheet> {
   final _button = FocusNode();
   late final Session _session = SessionScope.of(context);
   late final Services _services = ServicesScope.of(context);
-  late bool _mayCost = _services.preferences.downloadsMayCost.value;
+
+  /// Null for as long as nobody has chosen that for this alone.
+  bool? _ownMayCost;
   var _offers = const <DownloadOffer>[];
 
   /// All of them as one. Null until the server has said what there is.
@@ -274,6 +271,8 @@ class _OfferSheetState extends State<_OfferSheet> {
 
   int get _size => _file?.size ?? _offer!.size;
 
+  bool get _mayCost => _ownMayCost ?? _services.preferences.downloadsMayCost.value;
+
   /// Whether there is anything to fetch as things stand.
   bool get _canCome {
     final offer = _offer!;
@@ -292,7 +291,7 @@ class _OfferSheetState extends State<_OfferSheet> {
     try {
       final isComing = await holdWhile(
         context,
-        _add(_services, _session, _offers, file: _file, audioIndex: _audioIndex, mayCost: _mayCost),
+        _add(_services, _session, _offers, file: _file, audioIndex: _audioIndex, mayCost: _ownMayCost),
       );
       if (mounted) {
         Navigator.of(context).pop(isComing);
@@ -402,7 +401,7 @@ class _OfferSheetState extends State<_OfferSheet> {
             Option(value: null, label: t('download_only_wifi'), detail: t(_mayCost ? 'off' : 'on')),
             id: 'wifi',
             isTicked: !_mayCost,
-            onSelect: () => setState(() => _mayCost = !_mayCost),
+            onSelect: () => setState(() => _ownMayCost = !_mayCost),
           ),
         Section.flowing(
           id: 'notes',

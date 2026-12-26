@@ -35,7 +35,12 @@ List<SettingRow> downloadRows(BuildContext context, {List<TitlePlace> places = c
   final Services(:preferences) = ServicesScope.of(context);
   final chosen = preferences.downloadPlace;
   return [
-    SettingRow.flag(preferences.downloadsMayCost, label: t('download_over_mobile'), icon: AppIcons.phone),
+    SettingRow.flag(
+      preferences.downloadsMayCost,
+      label: t('download_over_mobile'),
+      icon: AppIcons.phone,
+      about: t('download_over_mobile_about'),
+    ),
     if (places.length > 1 || chosen.value.isNotEmpty)
       SettingRow.choice(
         chosen,
