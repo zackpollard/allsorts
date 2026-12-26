@@ -15,27 +15,26 @@ class NoteTeller {
   final Logger _logger;
   final DateTime Function() _now;
 
-  /// Returns what the server knows in the end of each title it was told of. Null for one that it no longer has. What is
-  /// missing could not be told, and still has to be.
-  Future<Map<String, UserItemDataDto?>> tell(Map<String, WatchNote> notes) async {
+  /// Says one after the other what the server knows in the end of each title it was told of. Null for one that it no longer
+  /// has. What is missing could not be told, and still has to be.
+  Stream<MapEntry<String, UserItemDataDto?>> tell(Map<String, WatchNote> notes) async* {
     if (notes.isEmpty) {
-      return const {};
+      return;
     }
 
     final clock = (await _client.system.getUtcTime()).responseTransmissionTime ?? _now();
     // The clock of this device may be wrong, and then it was wrong by as much when the note was taken.
     final shift = clock.difference(_now());
-    final told = <String, UserItemDataDto?>{};
     for (final MapEntry(key: id, value: note) in notes.entries) {
       try {
         final at = note.at?.add(shift);
-        told[id] = await _tell(id, note, at: at != null && at.isAfter(clock) ? clock : at);
+        yield MapEntry(id, await _tell(id, note, at: at != null && at.isAfter(clock) ? clock : at));
       } on RequestRejected catch (error) {
         if (error.isUnauthorized) {
           break;
         }
         if (error.statusCode == 404) {
-          told[id] = null;
+          yield MapEntry(id, null);
           continue;
         }
         _logger.error('A place was not taken', error);
@@ -44,7 +43,6 @@ class NoteTeller {
         break;
       }
     }
-    return told;
   }
 
   Future<UserItemDataDto> _tell(String id, WatchNote note, {required DateTime? at}) async {

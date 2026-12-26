@@ -844,6 +844,75 @@ void main() {
     });
   });
 
+  group('a device that lets the app work for a moment only', () {
+    /// Ends the app after 25 seconds, in which the server answers one question a second.
+    Future<void> wake() async {
+      await ctx.restart();
+      var isOver = false;
+      home.hold = (request) async {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (isOver) {
+          await Completer<void>().future;
+        }
+      };
+      unawaited(ctx.run(ctx.downloads.refresh));
+      await ctx.time.pass(const Duration(seconds: 25));
+      isOver = true;
+    }
+
+    Future<void> watch(String id, {String by = 'ann'}) =>
+        ctx.run(() => ctx.of(by).note(id, (note) => note.mark(isPlayed: true, now: ctx.now()), isTold: false));
+
+    test('goes on where it was with a long list of what was watched', () async {
+      final ids = [for (var i = 0; i < 40; i++) 'film$i'];
+      for (final id in ids) {
+        home.add({'Id': id, 'Type': 'Movie'});
+        await watch(id);
+      }
+      for (var wakes = 0; wakes < 6; wakes++) {
+        await wake();
+      }
+      expect(home.marks.keys, {for (final id in ids) 'ann/$id'});
+      expect(ctx.downloads.hasUntold.value, isFalse);
+    });
+
+    test('tells of everyone, although a server hangs', () async {
+      await begin(people: ['ann', 'ben']);
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      await watch('film');
+      await watch('film', by: 'ben');
+      home.hold = (request) =>
+          request.headers['Authorization']!.contains('Token="ann"') ? Completer<void>().future : null;
+      unawaited(ctx.run(ctx.downloads.refresh));
+      await ctx.time.pass(const Duration(seconds: 25));
+      expect(home.marks['ben/film'], containsPair('Played', true));
+    });
+
+    test('tells of everyone before it asks for anything new', () async {
+      await begin(people: ['ann', 'ben']);
+      home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
+      await ctx.take('film');
+      await watch('film', by: 'ben');
+      home.requests.clear();
+      await ctx.run(ctx.downloads.refresh);
+      expect(
+        home.requests.map((request) => request.split('?').first),
+        containsAllInOrder(['POST /UserItems/film/UserData', 'GET /Items']),
+      );
+    });
+
+    test('asks a server that is away only once', () async {
+      await watch('film');
+      home
+        ..requests.clear()
+        ..isAway = true;
+      await ctx.run(ctx.downloads.refresh);
+      expect(home.requests, ['GET /GetUtcTime']);
+      expect(ctx.downloads.hasUntold.value, isTrue);
+    });
+  });
+
   test('what was said of a title does not count any more when it is taken along again', () async {
     home.add({'Id': 'film', 'Type': 'Movie'}, bytes: 100);
     await ctx.take('film');

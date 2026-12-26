@@ -918,6 +918,9 @@ const mediaRecentsRest = Duration(seconds: 30);
 /// How often the place in what plays is written down, for the case that the device ends the app.
 const mediaPlaceInterval = Duration(seconds: 30);
 
+/// How often to write down what a server has been told by then, for the same case.
+const toldInterval = Duration(seconds: 5);
+
 /// How many bytes always stay free on a device that things are taken along on. Below that, phones begin to complain.
 const roomToKeep = 1000 * 1000 * 1000;
 

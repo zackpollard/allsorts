@@ -190,7 +190,8 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
   final DateTime Function() _now;
   final WatchNotes _notes;
   final _changes = StreamController<LibraryChange>.broadcast(sync: true);
-  Future<void>? _refreshing;
+  Future<bool>? _telling;
+  Future<bool>? _comparing;
 
   /// Everything known by its ID, for as long as [Downloads.revision] stays the same.
   ({int revision, _Known known})? _index;
@@ -660,37 +661,66 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// Tells the server what it has missed, asks what has changed there, and finds the next episodes. To be done whenever
   /// the app comes into view and when the server is back.
-  Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  Future<void> refresh() async {
+    if (await tell()) {
+      await compare();
+    }
+  }
 
-  Future<void> _refresh() async {
+  /// Tells the server what it has missed, also about titles that were taken away since. Returns false when it did not
+  /// listen.
+  Future<bool> tell() => _telling ??= _ask(_tell).whenComplete(() => _telling = null);
+
+  /// Asks what has changed there, and finds the next episodes.
+  Future<void> compare() => _comparing ??= _ask(() async {
+    if (wishes.isNotEmpty) {
+      await _renew();
+      await _findNext();
+    }
+  }).whenComplete(() => _comparing = null);
+
+  /// Returns whether the server was there for [work].
+  Future<bool> _ask(Future<void> Function() work) async {
     if (_newClient()?.token == null) {
-      return;
+      return false;
     }
 
     try {
-      // Also what has happened to titles that were taken away since.
-      await _tell();
-      if (wishes.isEmpty) {
-        return;
-      }
-
-      await _renew();
-      await _findNext();
+      await work();
+      return true;
     } on ServerUnreachable catch (error) {
       _logger.debug('What is here was not compared: $error');
     } on Exception catch (error, stack) {
       _logger.error('Could not compare what is here', error, stack);
     }
+    return false;
   }
 
+  /// A device that has woken the app may end it at any moment, so what was told by then is written down on the way.
   Future<void> _tell() async {
     final untold = _notes.untold;
-    final all = await NoteTeller(client: _newClient()!, logger: _logger, now: _now).tell(untold);
-    final told = {
-      for (final MapEntry(key: id, value: marks) in all.entries)
-        // One that is gone there but still here keeps its note. Nothing else knows it, and the title may come back.
-        if (marks != null || !hasTitle(id)) id: marks,
-    };
+    final told = <String, UserItemDataDto?>{};
+    var writtenAt = _now();
+    await for (final MapEntry(key: id, value: marks) in NoteTeller(
+      client: _newClient()!,
+      logger: _logger,
+      now: _now,
+    ).tell(untold)) {
+      // One that is gone there but still here keeps its note. Nothing else knows it, and the title may come back.
+      if (marks != null || !hasTitle(id)) {
+        told[id] = marks;
+      }
+      final now = _now();
+      if (now.difference(writtenAt).abs() >= toldInterval) {
+        await _forgetTold(told, untold);
+        told.clear();
+        writtenAt = now;
+      }
+    }
+    await _forgetTold(told, untold);
+  }
+
+  Future<void> _forgetTold(Map<String, UserItemDataDto?> told, Map<String, WatchNote> untold) async {
     if (told.isEmpty) {
       return;
     }

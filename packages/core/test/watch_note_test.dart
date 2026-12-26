@@ -235,16 +235,18 @@ void main() {
       deviceNow = _now;
     });
 
-    Future<Map<String, UserItemDataDto?>> tell(Map<String, WatchNote> notes) => NoteTeller(
-      client: JellyfinClient(
-        route: OneAddress(homeAddress),
-        identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
-        transport: home,
-        token: 'ann',
-      ),
-      logger: logger,
-      now: () => deviceNow,
-    ).tell(notes);
+    Future<Map<String, UserItemDataDto?>> tell(Map<String, WatchNote> notes) async => Map.fromEntries(
+      await NoteTeller(
+        client: JellyfinClient(
+          route: OneAddress(homeAddress),
+          identity: const ClientIdentity(client: 'test', version: '1', device: 'test', deviceId: 'test'),
+          transport: home,
+          token: 'ann',
+        ),
+        logger: logger,
+        now: () => deviceNow,
+      ).tell(notes).toList(),
+    );
 
     WatchNote watched({Duration ago = const Duration(hours: 1)}) =>
         WatchNote(at: deviceNow.subtract(ago), position: 700, isPlayed: false, plays: 1);

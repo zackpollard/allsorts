@@ -516,10 +516,16 @@ class Downloads {
   }
 
   /// See [PersonDownloads.refresh]. For everyone, because nobody else tells the server what they have watched, and that
-  /// may be of something that is not here any more.
+  /// may be of something that is not here any more. That comes first: a device may give the app no more than a moment.
   Future<void> refresh() async {
-    for (final account in _accounts.all.value) {
-      await of(account).refresh();
+    final people = await Future.wait([
+      for (final person in _accounts.all.value.map(of).toList())
+        person.tell().then((isHeard) => (person, isHeard: isHeard)),
+    ]);
+    for (final (person, :isHeard) in people) {
+      if (isHeard) {
+        await person.compare();
+      }
     }
   }
 
