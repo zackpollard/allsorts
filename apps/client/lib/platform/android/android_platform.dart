@@ -118,6 +118,9 @@ class AndroidPlatform implements ClientPlatform {
   bool get isNear => _hand != null;
 
   @override
+  bool get isPointedAt => false;
+
+  @override
   bool get hasTextInput => _hand != null;
 
   @override

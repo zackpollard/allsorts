@@ -26,7 +26,7 @@ import 'batch_actions.dart';
 import 'item_menu.dart';
 
 /// For a list in which people can choose several titles. Null across the room, where a remote goes to one thing at a time.
-ChosenTitles? newChosenTitles(BuildContext context) => Hands.of(context) == null ? null : ChosenTitles();
+ChosenTitles? newChosenTitles(BuildContext context) => Hands.near(context) == null ? null : ChosenTitles();
 
 /// Around such a list. While somebody chooses, what can be done with all of the titles stands at its foot, and afterwards
 /// a word to undo it. The list itself marks those that are [chosen], and hands what is pressed to [ChoosingState].

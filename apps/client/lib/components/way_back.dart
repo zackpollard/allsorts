@@ -192,7 +192,7 @@ class PassingArrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hands = Hands.of(context);
+    final hands = Hands.near(context);
     if (hands == null) {
       return const SizedBox.shrink();
     }

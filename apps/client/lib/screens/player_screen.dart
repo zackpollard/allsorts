@@ -871,7 +871,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             child: cover,
           ),
         ),
-      if (_hands case final Hands hands when !hasHandControls) _buildArrow(hands),
+      if (Hands.near(context) case final Hands hands when !hasHandControls) _buildArrow(hands),
       _onPicture([
         if (_isReady && !_isCovered && !_isScrubbing) _buildSubtitles(),
         if (_isOfferShown)

@@ -104,7 +104,7 @@ class Services {
   late final PictureStore pictures = _openPictures();
   final playerTurns = PlayerTurns();
   late final screen = ScreenKeeper(platform);
-  late final Hands? hands = platform.isNear ? Hands(platform.atHand.value) : null;
+  late final Hands? hands = platform.isNear || platform.isPointedAt ? Hands(platform.atHand.value) : null;
   final openStreams = OpenStreams();
   final _checking = <String>{};
 

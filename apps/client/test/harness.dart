@@ -742,6 +742,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   bool isNear = false;
 
   @override
+  bool isPointedAt = false;
+
+  @override
   bool hasTextInput = false;
 
   @override
@@ -1050,7 +1053,8 @@ class TestContext {
   /// Where the server of whoever is signed in is taken to be.
   String get serverAddress => '${services.accounts.addressesOf('s1')?.address}';
 
-  /// With a [window] it is a computer on a desk, with a [phone] one in a hand, or a tablet, and otherwise a TV. Of that,
+  /// With a [window] it is a computer on a desk, with a [phone] one in a hand, or a tablet, and otherwise a TV, whose
+  /// remote may point at it, see [FakePlatform.isPointedAt]. Of the device,
   /// [edges] is what the system has in front of the app, and [textScale] how much larger it wants its texts.
   Future<void> start({
     bool isSignedIn = true,

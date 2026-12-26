@@ -36,7 +36,7 @@ class _MarkableState extends State<Markable> {
   /// Otherwise a click on the text would take the keys away from the page.
   final _noFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
   final _region = GlobalKey<SelectableRegionState>();
-  late final Hands? _hands = Hands.of(context);
+  late final Hands? _hands = Hands.near(context);
 
   /// What is in place of something broken may stand where nothing can open over it.
   late final bool _isOn = _hands != null && Overlay.maybeOf(context) != null;

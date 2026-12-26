@@ -131,6 +131,9 @@ class WebosPlatform implements ClientPlatform {
   bool get isNear => false;
 
   @override
+  bool get isPointedAt => true;
+
+  @override
   bool get hasTextInput => false;
 
   @override
@@ -139,7 +142,6 @@ class WebosPlatform implements ClientPlatform {
   @override
   bool get needsScreensaver => true;
 
-  /// LG's remote points, and the app gets clicks and the wheel from that.
   @override
   final Observable<AtHand> atHand = Observable(const (touch: false, pointer: false, keyboard: false));
 

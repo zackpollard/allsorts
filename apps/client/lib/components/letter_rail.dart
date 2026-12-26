@@ -186,7 +186,7 @@ class _LetterRailState extends State<LetterRail> {
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: SizedBox(
       width: LetterRail.widthIn(context),
-      child: Hands.of(context) == null
+      child: Hands.near(context) == null
           ? _buildLetters(every: 1)
           : FingerKept(
               child: Listener(

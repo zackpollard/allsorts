@@ -56,6 +56,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   bool get isNear => true;
 
   @override
+  bool get isPointedAt => false;
+
+  @override
   bool get hasTextInput => true;
 
   @override

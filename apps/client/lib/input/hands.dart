@@ -26,7 +26,7 @@ const fingers = {
 /// What someone uses the app with.
 enum Hand { keys, mouse, finger }
 
-/// What people do an arm away from the screen besides pressing keys, for everything there that goes along with it.
+/// What people do besides pressing keys, for everything on the screen that goes along with it.
 class Hands {
   Hands(AtHand atHand)
     : inUse = Observable(switch (atHand) {
@@ -56,8 +56,15 @@ class Hands {
   /// What someone marked on the page. There is one place at most.
   final marked = Observable<Marked?>(null);
 
-  /// Null across the room, where there are only keys. See [ClientPlatform.isNear].
+  /// Null where there are only keys. That is across the room, unless the remote points, see [ClientPlatform.isPointedAt].
   static Hands? of(BuildContext context) => ServicesScope.maybeOf(context)?.hands;
+
+  /// Those an arm away from the screen. Across the room a pointer is only another way to press what the keys press: nothing
+  /// is marked, collected or pulled with it, and no part of the page is there for it alone.
+  static Hands? near(BuildContext context) {
+    final services = ServicesScope.maybeOf(context);
+    return services != null && services.platform.isNear ? services.hands : null;
+  }
 
   /// What a highlight does after its list was scrolled by hand, see [ListScroll.onHand]. Nothing where that cannot be.
   static VoidCallback? follow(BuildContext context, VoidCallback onHand) => of(context) == null ? null : onHand;

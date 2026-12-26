@@ -7,6 +7,7 @@ import 'hands.dart';
 /// How lists scroll. An arm away each has a bar while anything but a finger moves it, and while the mouse is where that is.
 /// Rows have arrows at their ends instead.
 class ListBehavior extends ScrollBehavior {
+  /// With the [hands] that are near, see [Hands.near].
   const ListBehavior({required this.hands, this.isPulled = false});
 
   /// Between a list and what lies over its edge.

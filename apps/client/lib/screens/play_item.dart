@@ -52,10 +52,10 @@ bool playWithKey(BuildContext context, BaseItemDto item) {
 }
 
 /// What pressing the picture of [item] does, on a card where the name opens the page. Null when there is nothing to play,
-/// and across the room, where keys press the whole card.
+/// and across the room, where a remote presses the whole card.
 VoidCallback? pressToPlay(BuildContext context, BaseItemDto item) {
   final canPlay = canPlayItem(context, item) || isBroadcastOn(context, item);
-  return Hands.of(context) != null && canPlay ? () => _play(context, item) : null;
+  return Hands.near(context) != null && canPlay ? () => _play(context, item) : null;
 }
 
 bool _play(BuildContext context, BaseItemDto item) {

@@ -132,7 +132,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
         builder: (context, _) => RepaintBoundary(
           key: rootBoundary,
           child: ScrollConfiguration(
-            behavior: ListBehavior(hands: _services.hands),
+            behavior: ListBehavior(hands: _services.platform.isNear ? _services.hands : null),
             child: Directionality(
               textDirection: _language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
               child: HdrShade(

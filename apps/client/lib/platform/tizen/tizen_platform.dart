@@ -121,6 +121,9 @@ class TizenPlatform implements ClientPlatform {
   bool get isNear => false;
 
   @override
+  bool get isPointedAt => false;
+
+  @override
   bool get hasTextInput => false;
 
   @override

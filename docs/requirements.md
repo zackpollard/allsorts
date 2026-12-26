@@ -1280,10 +1280,14 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 ### LGT-2: the remote
 
-- Everything can be done with the arrows, OK and Back, and also by pointing, clicking and with the wheel (DSK-4).
-- Play, pause, stop, forward, rewind, the channel buttons and the digits do what they do on other TVs, where the remote has them.
+- Everything can be done with the arrows, OK and Back, and also by pointing, pressing OK there and with the wheel. No remote of LG needs any other button.
+- The highlight goes along with the pointer, and nothing scrolls or opens because of it. OK does there what it does with the arrows: it opens the page of a title, wherever on its card the pointer is, and held down it opens its menu.
+- An arrow hides the pointer and goes on from what it was on. Moving the remote brings it back.
+- The wheel moves the page, the channels of the guide, and the pages of a book. A row that goes on has an arrow at its end while the pointer is on it, and the guide has arrows for earlier and later while somebody points. With the arrows alone every page looks as on other TVs.
+- Over a film the pointer brings the controls, and goes with them. OK on the picture pauses and goes on, and on the line it goes there.
+- Play, pause, stop, forward, rewind, the channel buttons and the digits do what they do on other TVs, where the remote has them. The coloured buttons do nothing, as on other TVs.
 
-**Check:** sign in with the arrows, OK and Back alone, and once more by pointing. Turn the wheel over a long page.
+**Check:** sign in with the arrows, OK and Back alone, and once more by pointing. Turn the wheel over a long page. Point at a film in the second row, and hold OK: its menu opens. Play it, wait until the controls are gone, and move the remote: they are back, with the pointer.
 
 ### LGT-3: what plays
 
@@ -1335,7 +1339,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - Moving the mouse over a page builds the two things that it goes between, and never a row or the page.
 - The lines of music and audiobooks, of a book, and of another device that is being controlled take the mouse as the one over a video does (DSK-10): pointing says what is there, a click goes there, a drag goes there once it ends, and Escape in between leaves everything as it was.
 - In a book and among photos, a click at a side turns there, the wheel turns too, and a click in the middle shows the buttons. The pointer goes when it rests.
-- A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote.
+- A TV that has a pointer or a mouse takes clicks and the wheel, and the rest stays as it is with a remote. One whose own remote points does more (LGT-2).
 
 **Check:** go over the home page, a library, a list of songs, the settings and the menu of a title with the mouse, and look at the highlight. Click with the other button on a title. Turn the wheel a few screens down in each, and press Down. Go to the end of a row with its arrow, and to the end of a library with the bar at its side. Leave the mouse in the middle of the screen, and open a library with the keys. Read a few pages of a book with the mouse alone, and drag along its line to another chapter. Do the same with a song, an audiobook and a film on another device. Turn the wheel over the page about a title, and over the words of a song, and press Down.
 

@@ -76,7 +76,8 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   late final Guide _guide = _session.guide;
   late final GuideCursor _cursor = GuideCursor(guide: _guide, now: _liveTv.now);
   late final ClientPlatform _platform = ServicesScope.of(context).platform;
-  late final bool _hasMouse = Hands.of(context) != null;
+  late final Hands? _hands = Hands.of(context);
+  late final bool _isInHand = Hands.near(context) != null;
   late final AnimationController _motion;
 
   /// Runs once from 0 to 1 while the guide goes on after a finger has thrown it.
@@ -92,7 +93,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
   final _boxesKey = GlobalKey();
 
   /// Null across the room. See [GuidePainter.voice].
-  late final GuideVoice? _voice = _hasMouse
+  late final GuideVoice? _voice = _isInHand
       ? GuideVoice(describe: _describe, onPress: _pressAt, onHold: _holdAt)
       : null;
 
@@ -295,8 +296,8 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
 
   GuideScene _newScene() {
     final to = _view.rest;
-    // A key moves the view once, and what nobody sees would only take time. A hand moves it a little at a time.
-    final (rows, time) = _hasMouse ? (_margin, _sideMargin * guideStep.inMilliseconds) : (0, 0);
+    // A remote moves the view once, and what nobody sees would only take time. A hand moves it a little at a time.
+    final (rows, time) = _isInHand ? (_margin, _sideMargin * guideStep.inMilliseconds) : (0, 0);
     final first = (row: min(_from.row, to.row) - rows, time: min(_from.time, to.time) - time);
     final last = (row: max(_from.row, to.row) + rows, time: max(_from.time, to.time) + time);
     final end = min((last.row + _cursor.rows + _rowsBelow).ceil(), _total);
@@ -817,7 +818,14 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
       children: [
         SizedBox(
           height: GuideMetrics.headerHeight,
-          child: _hours(hasArrows: _hasMouse && !Hands.areFingers(context)),
+          child: switch (_hands) {
+            null => _hours(hasArrows: false),
+            // Across the room only while somebody points.
+            final hands => Observe(
+              hands.inUse,
+              builder: (_, hand) => _hours(hasArrows: hand == Hand.mouse || hand == Hand.keys && _isInHand),
+            ),
+          },
         ),
         Expanded(
           child: LayoutBuilder(

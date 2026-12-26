@@ -45,7 +45,7 @@ class PullToLoad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hands = Hands.of(context);
+    final hands = Hands.near(context);
     final isOnPage = hands != null && (ModalRoute.of(context)?.opaque ?? true);
     return isOnPage ? _Pull(hands: hands, onLoad: onLoad, goToStart: goToStart, child: child) : child;
   }

@@ -433,6 +433,9 @@ abstract interface class ClientPlatform {
   /// Whether people look at it from an arm away, and not from across the room.
   bool get isNear;
 
+  /// Whether its own remote points at the screen, so that there is a pointer from across the room too.
+  bool get isPointedAt;
+
   /// Whether texts are typed with keys, or with a keyboard that the system shows. Otherwise the app has one of its own.
   bool get hasTextInput;
 
