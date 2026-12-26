@@ -336,8 +336,12 @@ class GuidePainter extends CustomPainter {
     }
 
     var room = width;
+    double? edge;
     if (programme.plan != RecordingPlan.none) {
-      room -= _paintMark(canvas, programme.plan, Offset(min(box.right, size.width) - _inset, box.top + 17));
+      final right = min(box.right, size.width) - _inset;
+      final markWidth = _paintMark(canvas, programme.plan, Offset(right, box.top + 17));
+      room -= markWidth;
+      edge = box.right > size.width ? right - markWidth : null;
     }
     final isOver = !cell.end.isAfter(scene.now);
     final name = texts._get(
@@ -348,12 +352,24 @@ class GuidePainter extends CustomPainter {
     final badge = badgeOf(programme, scene.settings);
     final hd = programme.isHd && scene.settings.isHdShown.value ? 'HD' : null;
     final episode = episodeOf(programme);
-    if (badge == null && hd == null && episode == null) {
-      name.paint(canvas, Offset(left, box.center.dy - name.height / 2));
-      return;
+    void paintName(double top) {
+      if (edge == null || left + name.width <= edge) {
+        return name.paint(canvas, Offset(left, top));
+      }
+
+      // It goes on past the edge of the screen, and the mark stands before that.
+      canvas
+        ..save()
+        ..clipRect(Rect.fromLTRB(box.left, box.top, edge, box.bottom));
+      name.paint(canvas, Offset(left, top));
+      canvas.restore();
     }
 
-    name.paint(canvas, Offset(left, box.top + 7));
+    if (badge == null && hd == null && episode == null) {
+      return paintName(box.center.dy - name.height / 2);
+    }
+
+    paintName(box.top + 7);
     var at = left;
     for (final mark in [?badge, ?hd]) {
       final text = texts._get(mark, isFocused ? _Ink.focusedBadge : _Ink.badge, room);

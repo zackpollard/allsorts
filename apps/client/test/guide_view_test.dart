@@ -379,6 +379,27 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('the dot of one that goes on past the edge stands beside its name', (tester) async {
+    final server = LiveTvServer(tester);
+    final starts = '${server.start.toUtc().add(guideSpan - const Duration(minutes: 20))}';
+    for (final (channel, name) in [(2, 'A'), (3, 'A name that is longer than what is in sight')]) {
+      server.changed['$channel-2'] = {'EndDate': starts};
+      server.changed['$channel-3'] = {'StartDate': starts, 'Name': name, 'TimerId': 't'};
+    }
+    final ctx = await server.open();
+
+    final grid = tester.getRect(
+      find.byWidgetPredicate((widget) => widget is CustomPaint && widget.painter is GuidePainter),
+    );
+    Future<Color> dotOf(int channel) {
+      final top = grid.top + (channel - 1) * GuideMetrics.rowHeight;
+      return ctx.brightestIn(Rect.fromLTRB(grid.right - 24, top + 10, grid.right - 8, top + 24));
+    }
+
+    expect(await dotOf(3), await dotOf(2));
+    await ctx.finish();
+  });
+
   testWidgets('the channel keys turn the page', (tester) async {
     final ctx = await LiveTvServer(tester, channels: 200).open();
 
