@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../scope.dart';
+import '../theme.dart';
 import 'observe.dart';
 
 /// Plays the song or video that belongs to [item] while its page is in front, for those who want that.
@@ -63,7 +64,11 @@ class _ThemeMediaState extends State<ThemeMedia> {
                   gradient: LinearGradient(
                     begin: AlignmentDirectional.centerStart,
                     end: AlignmentDirectional.centerEnd,
-                    colors: [Color(0xF20A0D13), Color(0x990A0D13), Color(0x330A0D13)],
+                    colors: [
+                      Color(0xF2000000 | Palette.ground),
+                      Color(0x99000000 | Palette.ground),
+                      Color(0x33000000 | Palette.ground),
+                    ],
                     stops: [0, 0.5, 1],
                   ),
                 ),

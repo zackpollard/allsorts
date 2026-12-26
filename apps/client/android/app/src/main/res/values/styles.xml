@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Palette.background, for as long as there is no picture yet. -->
-    <color name="background">#0A0D13</color>
+    <color name="background">#000000</color>
 
     <!-- A phone has bars along its edges, with the time in one and the way out in another. -->
     <bool name="fills_screen">false</bool>

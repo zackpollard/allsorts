@@ -160,8 +160,8 @@ def write_svg(colours, margin=0):
 """
 
 
-# The pages of the app, as apps/client/lib/theme.dart has it.
-BACKGROUND = "#0A0D13"
+# The pages of the app.
+BACKGROUND = "#" + re.search(r"ground = 0x(\w{6});", (CLIENT / "lib/theme.dart").read_text())[1]
 
 
 def write_start(colours, width=1920, height=1080, icon=270):

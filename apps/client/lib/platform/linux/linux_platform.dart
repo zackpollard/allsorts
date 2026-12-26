@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../constants.dart';
+import '../../theme.dart';
 import '../platform.dart';
 import '../shared/computer.dart';
 import '../shared/computer_platform.dart';
@@ -88,6 +89,6 @@ class LinuxPlatform extends ComputerPlatform {
       picture: pictureSize,
       shape: shape,
     ),
-    null => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand()),
+    null => const ColoredBox(color: Palette.background, child: SizedBox.expand()),
   };
 }
