@@ -348,7 +348,8 @@ void describePlayer(
           (text: 'Good ', style: (isItalic: false, isBold: false, color: null)),
           (text: 'morning', style: (isItalic: true, isBold: false, color: null)),
         ]);
-        expect(words.changeAfter(inFirst), const Duration(seconds: 6));
+        // Some versions of mpv end a line a little early.
+        expect(words.changeAfter(inFirst)!.inMilliseconds, closeTo(6000, 50));
 
         await session.seek(inSecond);
 
