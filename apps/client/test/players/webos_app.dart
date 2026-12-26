@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:client/constants.dart';
 import 'package:client/logger.dart';
 import 'package:client/platform/shared/video_hole.dart';
+import 'package:client/platform/webos/development_log.dart';
 import 'package:client/platform/webos/player_library.dart';
 import 'package:client/platform/webos/player_services.dart';
 import 'package:client/platform/webos/player_window.dart';
@@ -16,7 +17,9 @@ import 'video_server.dart';
 
 /// Tries the player of an LG TV on such a TV, as an app of its own that `tool/test_webos_player.sh` makes. The videos lie
 /// beside the program. How it goes is in the log of the app, with all that the TV was asked and said.
-void main() {
+void main() => withDevelopmentLog(_try);
+
+void _try() {
   WidgetsFlutterBinding.ensureInitialized();
   final logger = ClientLogger();
   final services = PlayerServices(TvServices(logger), logger: logger);

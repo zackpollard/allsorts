@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:client/constants.dart';
+import 'package:client/platform/webos/development_log.dart';
 import 'package:client/platform/webos/webos_platform.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -11,6 +12,17 @@ import 'harness.dart';
 import 'tv_bus.dart';
 
 void main() {
+  test('A development build writes down what it prints, now and later', () async {
+    final log = StringBuffer();
+    await withDevelopmentLog(() async {
+      debugPrint('at once');
+      await Future<void>.delayed(Duration.zero);
+      debugPrint('later');
+    }, sink: log);
+
+    expect(log.toString(), 'flutter: at once\nflutter: later\n');
+  });
+
   late Directory home;
   late TvBus bus;
 

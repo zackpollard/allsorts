@@ -1,4 +1,4 @@
-// The log of the TV. Here it goes to the terminal.
+// The log of the TV. Here it goes to the terminal, or nowhere with TV_KEEPS_LOG=yes, as on a TV from a shop.
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,13 +31,23 @@ const Context* PmLogGetContextInline(const char* name) {
 
 const Context* PmLogGetLibContext(void) { return &library; }
 
+static int is_kept(void) { return getenv("TV_KEEPS_LOG") != NULL; }
+
 static void say(const Context* context, const char* id, const char* format, va_list values) {
+  if (is_kept()) {
+    return;
+  }
+
   char text[4096];
   vsnprintf(text, sizeof text, format, values);
   fprintf(stderr, "[%s %s] %s\n", context ? context->name : "", id ? id : "", text);
 }
 
 int PmLogString_(const Context* context, int level, const char* text) {
+  if (is_kept()) {
+    return 0;
+  }
+
   fprintf(stderr, "[%s] %s\n", context ? context->name : "", text);
   return 0;
 }

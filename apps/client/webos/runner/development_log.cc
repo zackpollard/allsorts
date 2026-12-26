@@ -18,8 +18,9 @@ namespace {
 constexpr char kRealApp[] = "org.everyfin";
 constexpr int kMostCalls = 64;
 
-// LG's engine and the program around it, and what the app prints, speak to the log of the TV, and nobody can read that on a TV
-// from a shop. The library for it passes everything on to the system's log, and that can say it a second time.
+// LG's engine and the program around it speak to the log of the TV, and nobody can read that on a TV from a shop. The library for it
+// can pass everything on to the system's log, and that can say it a second time. A TV with webOS 11.2.0 did not, so what the app
+// prints takes a way of its own (development_log.dart).
 void RepeatSystemLog() {
   // It opens the log the first time somebody asks for this, so ours has to come after.
   PmLogContext context;

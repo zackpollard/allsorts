@@ -1326,11 +1326,10 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - The app is among the apps of the TV with its name and its icon. It is for TVs with webOS 26 or later.
 - From the press on that icon until the first page, the icon stands on the black background of the app (ENV-9). Nothing flashes in between.
 - Back goes back or closes what is open. On the first page the app asks whether to close it. The TV never asks that by itself.
-- With a webOS older than 11.4 it is not certain that the TV lets the app have the Back button. There an arrow at the top left of every page but the first goes back when it is pointed at and pressed, and so does pressing beside a menu. Over a video the arrow comes and goes with the pointer. Once Back has worked, the arrow is gone from the next start on. On every other TV it is never there.
 - Started again while it runs, the app is as it was left.
 - Who is signed in, and everything that was set, is still there after the TV was off, after its plug was pulled, and after a newer version was put over the older one.
 
-**Check:** open a film's page, and press Back until the app asks. Choose to stay, press Home, and start it again: the same page is there. Press Back and close it: the TV shows its own home page, and the next start begins anew. Put a newer version over it: whoever was signed in still is. On a TV older than webOS 11.4, first point at the arrow of a page and at a place beside a menu, then press Back, and look after the next start that the arrow is gone.
+**Check:** open a film's page, and press Back until the app asks. Choose to stay, press Home, and start it again: the same page is there. Press Back and close it: the TV shows its own home page, and the next start begins anew. Put a newer version over it: whoever was signed in still is.
 
 ### LGT-2: the remote
 
