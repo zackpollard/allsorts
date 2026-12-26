@@ -5,6 +5,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
 
 import 'fakes.dart';
+import 'growing_session_test.dart' show FakeRelay;
 
 const _hdr10 = (range: VideoRangeType.hdr10, isConverted: false);
 const _sdr = (range: VideoRangeType.sdr, isConverted: false);
@@ -1432,6 +1433,34 @@ void main() {
           expect(ctx.player.current.log, contains('seek 60'));
           expect(ctx.player.current.isConverted, isFalse);
           expect(ctx.notices, isEmpty);
+        }),
+      );
+
+      test(
+        'open the list of a converted one where they stopped, so that the server does not begin twice again',
+        () => timers.run(() async {
+          final relay = FakeRelay()..seconds = List.filled(40, 3);
+          ctx = TestContext(
+            isDirect: false,
+            relay: relay,
+            capabilities: const PlaybackCapabilities(
+              containers: ['mkv'],
+              video: [VideoSupport(codec: 'h264', maxLevel: 51)],
+              audioCodecs: ['aac'],
+              segmentFormat: SegmentFormat.ts,
+              segmentVideoCodecs: ['h264'],
+              segmentAudioCodecs: ['aac'],
+              beginsAnywhere: false,
+            ),
+          )..player.stuckSeeks = 1;
+          unawaited(ctx.sut.start(ctx.item, from: _minute));
+          await timers.elapse(convertedSeekLimit);
+
+          expect(ctx.phase, PlaybackPhase.playing);
+          expect(ctx.player.sessions, hasLength(2));
+          expect(ctx.player.current.log, isNot(contains(startsWith('seek'))));
+          expect(RegExp(r'x\d+\.ts').firstMatch(await relay.offered!())![0], 'x20.ts');
+          expect(ctx.sut.position.value, _minute);
         }),
       );
 

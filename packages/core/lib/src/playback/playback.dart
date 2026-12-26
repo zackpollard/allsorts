@@ -2006,7 +2006,7 @@ class Playback {
           return null;
         }
 
-        final opened = await _openPlayer(plan);
+        final opened = await _openPlayer(plan, isSecondTry: isSecondTry);
         if (!isStale()) {
           return opened;
         }
@@ -2196,7 +2196,9 @@ class Playback {
     }
   }
 
-  Future<PlayerSession> _openPlayer(PlaybackPlan plan) async {
+  /// Sent elsewhere right after it has begun, a player makes the server begin twice. [isSecondTry] waits for the list of
+  /// pieces instead, and has it begin there.
+  Future<PlayerSession> _openPlayer(PlaybackPlan plan, {bool isSecondTry = false}) async {
     _openedAt = position.value;
     _isOpenForSound = _isSoundAlone;
     if (plan.isOneWay) {
@@ -2213,7 +2215,8 @@ class Playback {
         hasSound: _hasSound(plan),
         isSoundAlone: _isSoundAlone,
       );
-      final list = _planner.beginsAnywhere || _openedAt == Duration.zero ? null : await _findListHere(plan);
+      final isWhole = _planner.beginsAnywhere || _openedAt == Duration.zero;
+      final list = isWhole ? null : await (isSecondTry ? _findList(plan) : _findListHere(plan));
       return relay == null || list == null
           ? open(await _offerQualities(plan) ?? await _offerList(plan) ?? plan.uri)
           : PieceSession(
