@@ -29,17 +29,12 @@ class HereGroup {
 List<HereGroup> groupTitles(PersonDownloads here) {
   final groups = <String, HereGroup>{};
   for (final wish in here.wishes.reversed) {
-    for (final own in wish.titles) {
-      final title = here.findHere(own);
-      if (title == null) {
-        continue;
-      }
-
+    for (final title in here.listHere(wish)) {
       final item = _findHolder(here, wish, title);
       final group = groups[item.id!] ??= HereGroup(item);
       if (group.titles.every((other) => other.id != title.id)) {
         group.titles.add(title);
-        group.size += here.reportOf(own).received;
+        group.size += here.reportOf(title).received;
       }
     }
   }

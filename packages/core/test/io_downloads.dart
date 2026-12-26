@@ -80,6 +80,35 @@ class IoFolder implements DownloadFolder {
   Uri locate(String name) => _file(name).absolute.uri;
 }
 
+/// Reads small files whole.
+class IoReader implements FileReader {
+  IoReader(this._source);
+
+  final FileSource _source;
+
+  @override
+  bool isHere(Uri uri) => false;
+
+  @override
+  Future<FilePart> read(
+    Uri uri, {
+    required String authorization,
+    required int start,
+    required int end,
+    int wholeLimit = wholeFileLimit,
+  }) async {
+    final answer = await _source.open(uri, authorization: authorization, start: 0);
+    final bytes = await answer.bytes
+        .fold(BytesBuilder(), (all, block) => all..add(block))
+        .then((all) => all.takeBytes());
+    if (answer.statusCode != HttpStatus.ok) {
+      throw RequestRejected(answer.statusCode, uri.path);
+    }
+
+    return FilePart(bytes: bytes, start: 0, total: bytes.length);
+  }
+}
+
 class IoSource implements FileSource {
   final _http = HttpClient();
 

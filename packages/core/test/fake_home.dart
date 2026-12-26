@@ -28,7 +28,7 @@ Map<String, Object?> wmvOf(String id, int bytes, {Map<String, Object?> picture =
 };
 
 /// A server with a small library, whose files are as long as it says.
-class FakeHome implements ApiTransport {
+class FakeHome implements ApiTransport, FileReader {
   final items = <String, Map<String, Object?>>{};
 
   /// What each person has watched or marked, by `token/item`.
@@ -48,6 +48,12 @@ class FakeHome implements ApiTransport {
   final statuses = <String, int>{};
   Map<String, Object?> policy = {};
   DateTime Function() clock = () => DateTime.utc(2026);
+
+  /// Codecs to which it converts nothing, by the will of its owner.
+  final switchedOff = <String>{};
+
+  /// What somebody asked the versions of.
+  final lists = <Uri>[];
 
   int _sessions = 0;
 
@@ -179,6 +185,29 @@ class FakeHome implements ApiTransport {
     return answer == null ? const ApiResponse(404) : ApiResponse(answer is int ? answer : 200, answer);
   }
 
+  @override
+  bool isHere(Uri uri) => false;
+
+  /// The versions of a film, of which there is one: in the first codec that is not switched off.
+  @override
+  Future<FilePart> read(
+    Uri uri, {
+    required String authorization,
+    required int start,
+    required int end,
+    int wholeLimit = wholeFileLimit,
+  }) async {
+    lists.add(uri);
+    final asked = uri.queryParameters;
+    final codec = asked['VideoCodec']!.split(',').firstWhere((codec) => !switchedOff.contains(codec));
+    final width = int.parse(asked['MaxWidth'] ?? '1920');
+    final text =
+        '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=${asked['VideoBitrate'] ?? 1},'
+        'CODECS="${const {'h264': 'avc1.64', 'hevc': 'hvc1.1', 'av1': 'av01.0'}[codec]},mp4a.40.2",'
+        'RESOLUTION=${width}x${width * 9 ~/ 16}\nmain.m3u8\n';
+    return FilePart(bytes: utf8.encode(text), start: 0, total: text.length);
+  }
+
   Object? _answer(String method, Uri uri, Object? body, String token) {
     final query = uri.queryParameters;
     final all = uri.queryParametersAll;
@@ -224,7 +253,7 @@ class FakeHome implements ApiTransport {
                   'SupportsTranscoding': true,
                   if (!isWanted)
                     'TranscodingUrl':
-                        '/videos/$id/master.m3u8?DeviceId=test&MediaSourceId=$mediaSourceId&VideoCodec=h264,hevc'
+                        '/videos/$id/master.m3u8?DeviceId=test&MediaSourceId=$mediaSourceId${_readWish(question)}'
                         '&AudioStreamIndex=$audioIndex&AudioBitrate=8000&PlaySessionId=${++_sessions}&ApiKey=$token&Tag=t',
                 },
           ],
@@ -260,6 +289,20 @@ class FakeHome implements ApiTransport {
         return null;
     }
   }
+}
+
+/// What a question says of the picture. The codecs are in the order in which they are wished for.
+String _readWish(Map<String, Object?> question) {
+  final most = question['MaxStreamingBitrate']! as int;
+  final profile = question['DeviceProfile']! as Map<String, Object?>;
+  final wish = (profile['TranscodingProfiles']! as List<Object?>).first! as Map<String, Object?>;
+  final isNew = question['AllowVideoStreamCopy'] == false;
+  return [
+    '',
+    'VideoCodec=${isNew ? wish['VideoCodec'] : 'h264,hevc'}',
+    if (most < copyBitrate) 'VideoBitrate=${most - 8000}',
+    if (isNew) 'AllowVideoStreamCopy=false',
+  ].join('&');
 }
 
 final homeAddress = Uri.parse('http://home');
@@ -312,6 +355,7 @@ class DownloadsContext {
     newClient: newClient,
     folder: _lease,
     fetcher: fetcher,
+    files: home,
     store: store,
     findCapabilities: () => capabilities,
     device: device,
@@ -357,11 +401,16 @@ class DownloadsContext {
     return result;
   }
 
-  Future<void> take(String id, {DownloadKind kind = DownloadKind.title, String by = 'ann', bool? mayCost}) =>
-      run(() async {
-        final person = of(by);
-        await person.add(await person.look(BaseItemDto(home.items[id]!), kind), mayCost: mayCost);
-      });
+  Future<void> take(
+    String id, {
+    DownloadKind kind = DownloadKind.title,
+    String by = 'ann',
+    bool? mayCost,
+    Quality quality = Quality.best,
+  }) => run(() async {
+    final person = of(by);
+    await person.add(await person.look(BaseItemDto(home.items[id]!), kind, quality: quality), mayCost: mayCost);
+  });
 
   /// The files that are whole, without what else belongs to a title.
   Set<String> get files => {

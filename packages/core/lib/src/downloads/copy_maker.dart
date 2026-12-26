@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
@@ -5,7 +7,10 @@ import '../library/item_facts.dart';
 import '../playback/capabilities.dart';
 import '../playback/conversion_address.dart';
 import '../playback/device_profile.dart';
+import '../playback/quality.dart';
+import '../playback/quality_forecast.dart';
 import '../playback/size_guess.dart';
+import '../playback/stream_facts.dart';
 import '../playback/title_copy.dart';
 import '../playback/untouched.dart';
 import '../ports.dart';
@@ -20,25 +25,30 @@ enum CopyRefusal {
 }
 
 /// The sounds are the tracks of which one can be inside, by their index. Those that this person may not have converted are
-/// not among them. There can be some without a copy, when the wanted one is none of them.
-typedef CopyAnswer = ({TitleCopy? copy, List<int> sounds, CopyRefusal? refusal});
+/// not among them. There can be some without a copy, when the wanted one is none of them. The gaps are between what comes
+/// and the quality that was asked for.
+typedef CopyAnswer = ({TitleCopy? copy, List<int> sounds, CopyRefusal? refusal, Set<QualityGap> gaps});
 
-/// Asks a server what it would make of files that this device does not play. It decides as it does for playing: the picture
-/// is taken over whenever this device can show it, and sound that it plays stays as it is.
+/// Asks a server what it would make of files that this device does not play, or that are more than somebody wants. It
+/// decides as it does for playing: the picture is taken over whenever this device can show it, and sound that it plays
+/// stays as it is.
 class CopyMaker {
   const CopyMaker({
     required JellyfinClient client,
+    required FileReader files,
     required PlaybackCapabilities capabilities,
     required ConversionChoices choices,
     required UserPolicy? policy,
     required Logger logger,
   }) : _client = client,
+       _files = files,
        _capabilities = capabilities,
        _choices = choices,
        _policy = policy,
        _logger = logger;
 
   final JellyfinClient _client;
+  final FileReader _files;
   final PlaybackCapabilities _capabilities;
   final ConversionChoices _choices;
 
@@ -46,51 +56,109 @@ class CopyMaker {
   final UserPolicy? _policy;
   final Logger _logger;
 
-  /// [audioIndex] is the track whose sound is wanted. The server converts nothing before somebody fetches it. Throws
-  /// [ServerUnreachable].
-  Future<CopyAnswer> ask(BaseItemDto item, MediaSourceInfo file, {int? audioIndex}) async {
+  /// [audioIndex] is the track whose sound is wanted, and [quality] is one that [fitQuality] has made fit. The server
+  /// converts nothing before somebody fetches it. Throws [ServerUnreachable].
+  Future<CopyAnswer> ask(
+    BaseItemDto item,
+    MediaSourceInfo file, {
+    int? audioIndex,
+    Quality quality = Quality.best,
+  }) async {
     final capabilities = mapCopyCapabilities(_capabilities);
     if (capabilities == null) {
-      return _impossible;
+      return _refuse(CopyRefusal.impossible);
     }
 
+    final codec = quality.custom?.codec;
+    final isPlayed = codec == null || capabilities.listCodecs().contains(codec);
+    final possible = isPlayed ? quality : Quality.custom(quality.custom!.withoutCodec());
+    final custom = possible.custom;
+    final isCopyAllowed = custom == null || custom.isMetBy(file);
+    final choices = custom == null ? _choices : _choices.withCustom(custom);
     final isVideo = file.videoStream != null;
-    final sound = findFirstSound(file, capabilities, choices: _choices, wished: audioIndex);
-    final isSoundKept = sound == null || _isSoundKept(sound, capabilities);
+    // What a video takes is a matter of its picture.
+    bool isKept(MediaStream track) => _isSoundKept(track, capabilities) && (isVideo || possible.isMetBy(file));
+    final sound = findFirstSound(file, capabilities, choices: choices, wished: audioIndex);
+    final isSoundKept = sound == null || isKept(sound);
     final sounds = [
       for (final track in file.audioStreams)
-        if (_isAllowed(isVideo: isVideo, isSoundKept: _isSoundKept(track, capabilities))) track.index!,
+        if (_isAllowed(isVideo: isVideo, isSoundKept: isKept(track))) track.index!,
     ];
     if (!_isAllowed(isVideo: isVideo, isSoundKept: isSoundKept)) {
-      return (copy: null, sounds: sounds, refusal: CopyRefusal.notAllowed);
+      return _refuse(CopyRefusal.notAllowed, sounds: sounds);
     }
 
-    final address = await _askAddress(item, file, capabilities, sound: sound);
+    final address = await _askAddress(
+      item,
+      file,
+      capabilities,
+      sound: sound,
+      choices: choices,
+      most: possible.most,
+      isCopyAllowed: isCopyAllowed,
+    );
     if (address == null) {
-      return _impossible;
+      return _refuse(CopyRefusal.impossible);
     }
 
-    final isPictureKept = address.isPictureKept(file, capabilities, choices: _choices);
-    final largest = isPictureKept ? null : address.findLargest(file, choices: _choices);
+    final isPictureKept = isCopyAllowed && address.isPictureKept(file, capabilities, choices: choices);
+    final largest = isPictureKept ? null : address.findLargest(file, choices: choices);
     final recipe = _writeRecipe(address, largest: largest);
+    final isConverted = isVideo ? !isPictureKept : !isSoundKept;
+    final made = isConverted && quality != Quality.best ? await _readVersions(recipe) : null;
+    final soundRates = [
+      isSoundKept ? sound?.bitRate : address.audioBitrate,
+      // Whoever allows a picture few bits gets fewer of the sound as well.
+      if (quality.most != null) address.audioBitrate,
+    ];
+    final length = (file.runTimeTicks ?? item.runTimeTicks ?? 0).ticks;
+    final size = guessSize(
+      file,
+      length: length,
+      isPictureKept: isPictureKept,
+      pictureRate: address.videoBitrate,
+      soundRate: soundRates.nonNulls.fold(null, (least, rate) => min(least ?? rate, rate)),
+      promised: made,
+    );
     return (
       copy: TitleCopy(
         recipe: recipe,
-        size: guessSize(
-          file,
-          length: (file.runTimeTicks ?? item.runTimeTicks ?? 0).ticks,
-          isPictureKept: isPictureKept,
-          pictureRate: address.videoBitrate,
-          soundRate: isSoundKept ? sound?.bitRate : address.audioBitrate,
-        ),
+        size: size,
         isPictureKept: isPictureKept,
+        quality: quality,
+        promised: made?.withBitrate(findRate(size, length) ?? made.bitrate),
       ),
       sounds: sounds,
       refusal: null,
+      gaps: {
+        if (!isPlayed) QualityGap.codecNotPlayed,
+        ...findGaps(possible, file, facts: made),
+      },
     );
   }
 
-  static const CopyAnswer _impossible = (copy: null, sounds: [], refusal: CopyRefusal.impossible);
+  static CopyAnswer _refuse(CopyRefusal refusal, {List<int> sounds = const []}) => (
+    copy: null,
+    sounds: sounds,
+    refusal: refusal,
+    gaps: {
+      switch (refusal) {
+        CopyRefusal.notAllowed => QualityGap.notAllowed,
+        CopyRefusal.impossible => QualityGap.impossible,
+      },
+    },
+  );
+
+  /// Null when the server does not say.
+  Future<StreamFacts?> _readVersions(String recipe) async {
+    try {
+      final uri = _client.resolve(recipe, {'DeviceId': _client.identity.deviceId});
+      return await readVersions(uri, files: _files, authorization: _client.authorization);
+    } on RequestRejected catch (error) {
+      _logger.debug('The server does not say what it would make: $error');
+      return null;
+    }
+  }
 
   bool _isSoundKept(MediaStream sound, PlaybackCapabilities capabilities) =>
       canPlaySound(sound, capabilities, choices: _choices) &&
@@ -109,6 +177,9 @@ class CopyMaker {
     MediaSourceInfo file,
     PlaybackCapabilities capabilities, {
     required MediaStream? sound,
+    required ConversionChoices choices,
+    required int? most,
+    required bool isCopyAllowed,
   }) async {
     final PlaybackInfoResponse answer;
     try {
@@ -118,21 +189,21 @@ class CopyMaker {
           deviceProfile: DeviceProfile({
             ...mapDeviceProfile(
               capabilities,
-              maxBitrate: copyBitrate,
+              maxBitrate: most ?? copyBitrate,
               video: file.videoStream,
               audio: sound,
-              choices: _choices,
+              choices: choices,
             ).json,
-            'MusicStreamingTranscodingBitrate': copiedSongBitrate,
+            'MusicStreamingTranscodingBitrate': most ?? copiedSongBitrate,
           }),
-          maxStreamingBitrate: copyBitrate,
+          maxStreamingBitrate: most ?? copyBitrate,
           mediaSourceId: file.id,
           audioStreamIndex: sound?.index,
           subtitleStreamIndex: noSubtitles,
           enableDirectPlay: false,
           enableDirectStream: false,
           enableTranscoding: true,
-          allowVideoStreamCopy: true,
+          allowVideoStreamCopy: isCopyAllowed,
           allowAudioStreamCopy: true,
         ),
       );

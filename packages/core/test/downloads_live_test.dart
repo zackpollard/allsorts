@@ -101,6 +101,7 @@ void main() => withServer('downloads', (find) {
       newClient: newClient,
       folder: lease,
       fetcher: PlainFetcher(folder: lease, source: source, logger: find().logger, now: DateTime.now),
+      files: IoReader(source),
       store: store,
       findCapabilities: () => capabilities,
       device: DevicePreferences(MemoryStore()),
@@ -497,6 +498,56 @@ void main() => withServer('downloads', (find) {
       }
     }
     return copied;
+  }
+
+  for (final codec in ['h264', 'hevc', 'av1']) {
+    test('a film comes in $codec where somebody chose that, in two goes, and as the server said', () async {
+      capabilities = PlaybackCapabilities(
+        containers: iphone.containers,
+        video: const [
+          VideoSupport(codec: 'h264'),
+          VideoSupport(codec: 'hevc', maxBitDepth: 10),
+          VideoSupport(codec: 'av1', maxBitDepth: 10),
+        ],
+        audioCodecs: iphone.audioCodecs,
+        segmentFormat: iphone.segmentFormat,
+        segmentVideoCodecs: iphone.segmentVideoCodecs,
+        segmentAudioCodecs: iphone.segmentAudioCodecs,
+      );
+      final films = await list(BaseItemKind.movie);
+      final film = films.reduce((a, b) => a.runTimeTicks! < b.runTimeTicks! ? a : b);
+      final quality = Quality.custom(CustomQuality(codec: codec, lines: 720, most: 3000000));
+      final person = downloads.of(account);
+      final offer = await person.look(film, DownloadKind.title, quality: quality);
+      final forecast = offer.titles.single.files.single.forecast!;
+      expect(forecast.delivery, Delivery.converted);
+      if (forecast.gaps.contains(QualityGap.codecSwitchedOff)) {
+        return markTestSkipped('The owner of this server has switched $codec off');
+      }
+
+      source.cutAfter = offer.size ~/ 3;
+      await person.add(offer);
+      await untilCut();
+      await restart();
+      await untilHere(() => downloads.of(account).wishes.single);
+      // What came is written down right after it is here.
+      await downloads.settle();
+      final (source: file, :uri) = downloads.of(account).findFile(film.id!)!;
+      final copy = TitleCopy.of(file)!;
+      final kept = File.fromUri(uri);
+      printOnFailure('promised ${copy.promised}, made ${copy.made}, guess ${copy.size}, ${await kept.length()} bytes');
+      if (Platform.environment['COPIES'] case final String folder) {
+        await kept.copy('$folder/$codec.mp4');
+        await File(
+          '$folder/$codec.txt',
+        ).writeAsString('${copy.promised}\n${copy.made}\n${copy.size} ${await kept.length()}\n');
+      }
+      expect((copy.made?.codec, copy.isAsPromised), (codec, true));
+      final tracks = await _readTracks(kept);
+      final seconds = film.runTimeTicks!.ticks.inMilliseconds / Duration.millisecondsPerSecond;
+      expect([for (final track in tracks) track.seconds], everyElement(closeTo(seconds, 1)));
+      expect(find().logger.errors, isEmpty);
+    });
   }
 
   for (final (name, phone) in [('an iPhone', iphone), ('an Android phone', androidPhone)]) {

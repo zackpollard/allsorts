@@ -1,6 +1,7 @@
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../library/item_abilities.dart';
+import '../playback/quality.dart';
 
 /// What someone wants on this device: one title, all of something, or always the next episodes of a series.
 enum DownloadKind {
@@ -29,6 +30,8 @@ class DownloadWish {
     this.refused = const {},
     this.mayCost,
     this.isPaused = false,
+    this.quality = Quality.best,
+    this.replaced = const [],
   });
 
   factory DownloadWish.fromJson(Map<String, Object?> json) => DownloadWish(
@@ -43,6 +46,8 @@ class DownloadWish {
     refused: {...(json['refused']! as List<Object?>).cast()},
     mayCost: json['mayCost'] as bool?,
     isPaused: json['isPaused'] as bool? ?? false,
+    quality: Quality.read('${json['quality']}') ?? Quality.best,
+    replaced: _readItems(json['replaced'] ?? const <Object?>[]),
   );
 
   final DownloadKind kind;
@@ -67,6 +72,12 @@ class DownloadWish {
   /// Whether what is still missing waits until this person has it go on.
   final bool isPaused;
 
+  /// What somebody chose, which also holds for the episodes that come next.
+  final Quality quality;
+
+  /// Those of the [titles] that are here in another quality, for as long as they are not in this one. They play meanwhile.
+  final List<BaseItemDto> replaced;
+
   BaseItemDto get item => holder ?? titles.first;
 
   /// The same thing is wanted once.
@@ -78,6 +89,7 @@ class DownloadWish {
     Set<String>? refused,
     bool? mayCost,
     bool? isPaused,
+    List<BaseItemDto>? replaced,
   }) => DownloadWish(
     kind: kind,
     titles: titles ?? this.titles,
@@ -87,7 +99,21 @@ class DownloadWish {
     refused: refused ?? this.refused,
     mayCost: mayCost ?? this.mayCost,
     isPaused: isPaused ?? this.isPaused,
+    quality: quality,
+    replaced: replaced ?? this.replaced,
   );
+
+  /// The same with something else in the place of each title, wherever it is known. This one itself when [change] returns
+  /// them as they are.
+  DownloadWish map(BaseItemDto Function(BaseItemDto title) change) {
+    final (titles, parents) = ([...this.titles.map(change)], [...this.parents.map(change)]);
+    final replaced = [...this.replaced.map(change)];
+    final isSame = _isSame(titles, this.titles) && _isSame(parents, this.parents) && _isSame(replaced, this.replaced);
+    return isSame ? this : copyWith(titles: titles, parents: parents, replaced: replaced);
+  }
+
+  static bool _isSame(List<BaseItemDto> a, List<BaseItemDto> b) =>
+      a.indexed.every((entry) => identical(entry.$2.json, b[entry.$1].json));
 
   Map<String, Object?> toJson() => {
     'kind': kind.name,
@@ -98,6 +124,8 @@ class DownloadWish {
     'refused': [...refused],
     'mayCost': ?mayCost,
     'isPaused': isPaused,
+    if (quality != Quality.best) 'quality': quality.write(),
+    if (replaced.isNotEmpty) 'replaced': [for (final title in replaced) title.json],
   };
 }
 

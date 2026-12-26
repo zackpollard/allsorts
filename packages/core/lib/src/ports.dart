@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'constants.dart';
 import 'observable.dart';
+import 'playback/stream_facts.dart';
 import 'time_zones.dart';
 
 /// Small settings that survive a restart. Reads are immediate, from memory.
@@ -335,7 +336,7 @@ enum FetchProblem {
 
 /// How it stands with one file.
 class FetchReport {
-  const FetchReport({required this.name, required this.phase, this.received = 0, this.total, this.problem});
+  const FetchReport({required this.name, required this.phase, this.received = 0, this.total, this.problem, this.made});
 
   final String name;
   final FetchPhase phase;
@@ -347,7 +348,11 @@ class FetchReport {
   /// Null while it runs, once it is there, and while it only waits for its turn.
   final FetchProblem? problem;
 
-  (String, FetchPhase, int, int?, FetchProblem?) get _facts => (name, phase, received, total, problem);
+  /// What really comes of an order in pieces, by the first of them. With a bitrate once all of it is there.
+  final StreamFacts? made;
+
+  (String, FetchPhase, int, int?, FetchProblem?, StreamFacts?) get _facts =>
+      (name, phase, received, total, problem, made);
 
   @override
   bool operator ==(Object other) => other is FetchReport && other._facts == _facts;

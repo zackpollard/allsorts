@@ -1,3 +1,5 @@
+import 'package:jellyfin_api/jellyfin_api.dart';
+
 import 'custom_quality.dart';
 
 /// How much a video or a song may take, by choice of whoever watches or listens.
@@ -36,6 +38,12 @@ class Quality {
   final bool isAutomatic;
 
   int? get most => custom == null ? _most : custom!.most;
+
+  /// Whether [file] is no more than that as it is. What nobody knows of it is too much.
+  bool isMetBy(MediaSourceInfo file) {
+    final (custom, most, bitrate) = (this.custom, _most, file.bitrate);
+    return custom?.isMetBy(file) ?? (most == null || (bitrate != null && bitrate <= most));
+  }
 
   String write() => isAutomatic ? _automatic : custom?.write() ?? '${_most ?? _best}';
 

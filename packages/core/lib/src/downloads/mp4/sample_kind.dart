@@ -7,7 +7,7 @@ import 'mp4_fragment.dart';
 
 /// What the samples of a track consist of.
 class SampleKind {
-  SampleKind._(this.name, this.number, this.facts);
+  SampleKind._(this.name, this.number, this.facts, this.size);
 
   /// Throws [FormatException].
   factory SampleKind.of(Mp4Track track) {
@@ -32,12 +32,21 @@ class SampleKind {
           facts.add(base64Encode(box.bytes));
       }
     }
-    return SampleKind._(entry.type, number, facts.join(' '));
+    final sides = track.isVideo ? ByteData.sublistView(entry.content, _sidesAt) : null;
+    return SampleKind._(
+      entry.type,
+      number,
+      facts.join(' '),
+      sides == null ? null : (width: sides.getUint16(0), height: sides.getUint16(2)),
+    );
   }
 
   /// How much of a description there is before the boxes in it.
   static const _lengthOfPicture = 78;
   static const _lengthOfSound = 28;
+
+  /// Where a picture says how large it is.
+  static const _sidesAt = 24;
 
   static const _bitrate = 'btrt';
   static const _stream = 'esds';
@@ -55,6 +64,9 @@ class SampleKind {
 
   /// All that a decoder has to know. The bitrates are left out, which the server guesses anew whenever it begins.
   final String facts;
+
+  /// Of a picture.
+  final ({int width, int height})? size;
 
   static ({int number, Uint8List rest}) _readStream(BoxReader box) {
     // A tag and a length, which takes as many bytes as it needs.

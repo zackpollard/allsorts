@@ -83,15 +83,12 @@ bool _hasFewerLines(MediaStream video, StreamFacts facts, {required int? most}) 
   final short = min(video.width ?? 0, video.height ?? 0);
   final made = max(facts.width ?? 0, facts.height ?? 0);
   final scale = most == null || long == 0 ? 1 : [1, most / long, most * 9 / 16 / short].reduce(min);
-  return made > 0 && made < long * scale * _alike;
+  return made > 0 && made < long * scale * sameSizeShare;
 }
-
-/// Servers round what they make to whole blocks.
-const _alike = 0.95;
 
 bool _isSmaller(MediaStream video, int width) {
   final (long, short) = (max(video.width ?? 0, video.height ?? 0), min(video.width ?? 0, video.height ?? 0));
-  return long > 0 && long < width * _alike && short < width * 9 / 16 * _alike;
+  return long > 0 && long < width * sameSizeShare && short < width * 9 / 16 * sameSizeShare;
 }
 
 /// Asks a server what it would make of titles, without having it begin. Its answers hold for as long as somebody looks at

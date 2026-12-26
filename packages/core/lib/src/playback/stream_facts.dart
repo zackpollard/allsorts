@@ -1,3 +1,7 @@
+import 'dart:math';
+
+import '../constants.dart';
+
 /// The letters that stand for a codec in MP4 files and in lists of versions, with what servers call it.
 const codecsByLetters = {
   'avc1': 'h264',
@@ -68,6 +72,15 @@ class StreamFacts {
   final int? bitrate;
 
   StreamFacts withBitrate(int? bitrate) => StreamFacts(codec: codec, width: width, height: height, bitrate: bitrate);
+
+  /// Whether this has the codec of [other] and about as many lines. What is not known of one is no difference.
+  bool isLike(StreamFacts other) {
+    final (own, long) = (_longSide, other._longSide);
+    return (codec == null || other.codec == null || codec == other.codec) &&
+        (own == 0 || long == 0 || min(own, long) >= max(own, long) * sameSizeShare);
+  }
+
+  int get _longSide => max(width ?? 0, height ?? 0);
 
   Map<String, Object?> toJson() => {'codec': ?codec, 'width': ?width, 'height': ?height, 'bitrate': ?bitrate};
 

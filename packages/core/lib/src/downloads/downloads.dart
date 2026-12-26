@@ -10,6 +10,7 @@ import '../constants.dart';
 import '../observable.dart';
 import '../playback/capabilities.dart';
 import '../playback/device_profile.dart';
+import '../playback/stream_facts.dart';
 import '../playback/title_copy.dart';
 import '../ports.dart';
 import '../preferences.dart';
@@ -32,6 +33,7 @@ class Downloads {
     required ClientFactory newClient,
     required DownloadFolder folder,
     required Fetcher fetcher,
+    required FileReader files,
     required KeyValueStore store,
     required PlaybackCapabilities Function() findCapabilities,
     required DevicePreferences device,
@@ -42,6 +44,7 @@ class Downloads {
        _newClient = newClient,
        _folder = folder,
        _fetcher = fetcher,
+       _files = files,
        _store = store,
        _findCapabilities = findCapabilities,
        _device = device,
@@ -58,6 +61,7 @@ class Downloads {
   final ClientFactory _newClient;
   final DownloadFolder _folder;
   final Fetcher _fetcher;
+  final FileReader _files;
   final KeyValueStore _store;
   final PlaybackCapabilities Function() _findCapabilities;
   final DevicePreferences _device;
@@ -75,6 +79,9 @@ class Downloads {
   /// What is on a card that is not in the device, see [DownloadFolder.away].
   final _away = <String>{};
   final _reports = <String, FetchReport>{};
+
+  /// What came of each copy, see [TitleCopy.made].
+  final _made = <String, StreamFacts>{};
 
   /// How much there was of each file that comes right now, over the last [fetchPaceSpan].
   final _pace = <String, List<({DateTime at, int received})>>{};
@@ -109,6 +116,7 @@ class Downloads {
     _present.addAll(present);
     _away.addAll(_folder.away);
     _wishes.addAll(wishes);
+    _recallMade();
     _isOpen = true;
     _fetcher.reports.listen(_onReport);
     (await _fetcher.recall()).forEach(_note);
@@ -122,6 +130,7 @@ class Downloads {
     account: account,
     downloads: this,
     newClient: () => _clientOf(account.id),
+    files: _files,
     findCapabilities: _findCapabilities,
     findChoices: () => ConversionChoices.of(_device),
     findSound: (item, file) => _findSound?.call(account, item, file),
@@ -173,17 +182,20 @@ class Downloads {
     },
   );
 
-  /// Puts [wish] in the place of the same one, or at the end. Files that are [outdated] with that are fetched again. Throws
-  /// [NoRoomLeft] when it cannot be kept.
+  /// Puts [wish] in the place of the same one, or at the end. What is here of that one stays until the same titles are here
+  /// as they are wanted now, but files that are [outdated] are fetched again. Throws [NoRoomLeft] when it cannot be kept.
   Future<void> put(String accountId, DownloadWish wish, {Set<String> outdated = const {}}) => _add(() async {
-    if (_accounts.find(accountId) == null) {
+    final serverId = _accounts.find(accountId)?.serverId;
+    if (serverId == null) {
       return;
     }
 
-    await _writeWish(accountId, wish);
     final wishes = _wishes[accountId] ??= [];
     final place = wishes.indexWhere((other) => other.key == wish.key);
-    place < 0 ? wishes.add(wish) : wishes[place] = wish;
+    final replacing = place < 0 ? wish : _replace(serverId, wish, before: wishes[place]);
+    final kept = replacing.map((title) => _describeMade(serverId, title));
+    await _writeWish(accountId, kept);
+    place < 0 ? wishes.add(kept) : wishes[place] = kept;
     await _deleteHere(outdated);
     await _settle();
   });
@@ -207,6 +219,78 @@ class Downloads {
     wishes[place] = changed;
     await _deleteHere(outdated);
     await _settle();
+  });
+
+  bool _isTitleHere(String serverId, BaseItemDto title) => isHere(nameOfFile(title, serverId: serverId));
+
+  /// [wish] with those files of the same one [before] that play until there are others.
+  DownloadWish _replace(String serverId, DownloadWish wish, {required DownloadWish before}) {
+    final missing = _listMissing(serverId, wish);
+    final here = {
+      for (final title in [...before.replaced, ...before.titles])
+        if (missing.contains(title.id) && _isTitleHere(serverId, title)) title.id: title,
+    };
+    return wish.copyWith(replaced: [...here.values]);
+  }
+
+  /// By their IDs.
+  Set<String> _listMissing(String serverId, DownloadWish wish) => {
+    for (final title in wish.titles)
+      if (!_isTitleHere(serverId, title)) title.id!,
+  };
+
+  /// Forgets what was replaced as soon as the same title is here in another way.
+  Future<void> _forgetReplaced() => _changeAll((serverId, wish) {
+    if (wish.replaced.isEmpty) {
+      return wish;
+    }
+
+    final missing = _listMissing(serverId, wish);
+    final left = [...wish.replaced.where((title) => missing.contains(title.id))];
+    return left.length == wish.replaced.length ? wish : wish.copyWith(replaced: left);
+  });
+
+  /// Makes something else of the wishes for which [change] does not return the same.
+  Future<void> _changeAll(DownloadWish Function(String serverId, DownloadWish wish) change) async {
+    for (final MapEntry(key: accountId, value: wishes) in _wishes.entries) {
+      final serverId = _accounts.find(accountId)?.serverId;
+      if (serverId == null) {
+        continue;
+      }
+
+      for (final (place, wish) in [...wishes.indexed]) {
+        final changed = change(serverId, wish);
+        if (!identical(changed, wish)) {
+          await _writeWish(accountId, changed);
+          wishes[place] = changed;
+        }
+      }
+    }
+  }
+
+  void _recallMade() {
+    for (final MapEntry(key: accountId, value: wishes) in _wishes.entries) {
+      final serverId = _accounts.find(accountId)?.serverId;
+      for (final title in wishes.expand((wish) => wish.titles)) {
+        if (TitleCopy.of(title.mediaSources.first)?.made case final StreamFacts made when serverId != null) {
+          _made[nameOfFile(title, serverId: serverId)] = made;
+        }
+      }
+    }
+  }
+
+  /// [title] with what came of its copy, whoever had that fetched.
+  BaseItemDto _describeMade(String serverId, BaseItemDto title) {
+    final file = title.mediaSources.firstOrNull;
+    final copy = file == null ? null : TitleCopy.of(file);
+    final made = copy == null ? null : _made[nameOfFile(title, serverId: serverId)];
+    return made == null || made == copy!.made ? title : withFile(title, copy.withMade(made).describe(file!));
+  }
+
+  /// Takes down with each title what really came of it.
+  Future<void> _keepMade() => _add(() async {
+    await _changeAll((serverId, wish) => wish.map((title) => _describeMade(serverId, title)));
+    revision.value++;
   });
 
   Future<void> drop(String accountId, Set<String> keys) => _add(() async {
@@ -236,10 +320,11 @@ class Downloads {
     _wishes.removeWhere((accountId, _) => _accounts.find(accountId) == null);
     _people.removeWhere((accountId, _) => _accounts.find(accountId) == null);
     recountUntold();
+    await _forgetReplaced();
     final orders = _listOrders();
     final named = {
       for (final MapEntry(key: accountId, value: wishes) in _wishes.entries)
-        for (final wish in wishes) _nameOfWish(accountId, wish),
+        for (final wish in wishes) ...[_nameOfWish(accountId, wish), ..._listReplaced(accountId, wish)],
       ...orders.keys,
     };
     // Nothing plays from a file that is about to go.
@@ -269,6 +354,7 @@ class Downloads {
     _away.removeAll(others);
     _reports.removeWhere((name, _) => !named.contains(name));
     _pace.removeWhere((name, _) => !named.contains(name));
+    _made.removeWhere((name, _) => !named.contains(name));
     return others;
   }
 
@@ -278,6 +364,17 @@ class Downloads {
     for (final name in names) {
       await _folder.delete(name);
     }
+  }
+
+  /// The names of all that belongs to what plays until there is something else.
+  Iterable<String> _listReplaced(String accountId, DownloadWish wish) {
+    final serverId = _accounts.find(accountId)!.serverId;
+    return wish.replaced.expand(
+      (title) => [
+        nameOfFile(title, serverId: serverId),
+        for (final uri in listExtras(_clientOf(accountId)!, title)) nameOfCopy(uri, serverId: serverId)!,
+      ],
+    );
   }
 
   /// Every file that belongs to a wish, by its name. In the order of the wishes, whoever they are from. Null for what
@@ -402,6 +499,14 @@ class Downloads {
     _note(report);
     if (report.phase == FetchPhase.done) {
       revision.value++;
+    }
+    if (report.made case final StreamFacts made when made != _made[report.name]) {
+      _made[report.name] = made;
+      _keepMade().ignore();
+    }
+    if (report.phase == FetchPhase.done &&
+        _wishes.values.expand((wishes) => wishes).any((wish) => wish.replaced.isNotEmpty)) {
+      settle().ignore();
     }
     progress.value++;
     if (report.problem == FetchProblem.changed) {

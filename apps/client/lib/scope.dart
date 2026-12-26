@@ -206,6 +206,7 @@ class Services {
       newClient: createClient,
       folder: folder,
       fetcher: keeping.openFetcher(folder, now: now),
+      files: files,
       store: platform.store,
       findCapabilities: () => platform.capabilities,
       device: preferences,

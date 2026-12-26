@@ -7,6 +7,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
 import '../playback/growing_list.dart';
+import '../playback/stream_facts.dart';
 import '../ports.dart';
 import 'conversion_ends.dart';
 import 'mp4/piece_joiner.dart';
@@ -294,6 +295,8 @@ class PlainFetcher implements Fetcher {
         return true;
       }
 
+      file.made ??= made.facts;
+
       switch (reader.use) {
         case PieceUse.next:
           (back, searches) = (null, 0);
@@ -315,7 +318,9 @@ class PlainFetcher implements Fetcher {
       }
     }
     await made.finish();
-    file.received = made.size;
+    file
+      ..received = made.size
+      ..made = made.facts;
     return true;
   }
 
@@ -442,7 +447,9 @@ class PlainFetcher implements Fetcher {
 
   Future<void> _begin(_File file) async {
     await _folder.delete(partOf(file.order));
-    file.received = 0;
+    file
+      ..received = 0
+      ..made = null;
   }
 
   static void _checkStatus(int statusCode) {
@@ -588,6 +595,9 @@ class _File {
   /// Under which name the server makes the pieces of it.
   String? conversion;
 
+  /// See [FetchReport.made].
+  StreamFacts? made;
+
   /// How often in a row nothing came of it.
   int tries = 0;
   late FetchReport report = note(FetchPhase.waiting);
@@ -600,8 +610,14 @@ class _File {
 
   bool get isReady => report.phase == FetchPhase.waiting && rest == null;
 
-  FetchReport note(FetchPhase phase, [FetchProblem? problem]) =>
-      report = FetchReport(name: order.name, phase: phase, received: received, total: total, problem: problem);
+  FetchReport note(FetchPhase phase, [FetchProblem? problem]) => report = FetchReport(
+    name: order.name,
+    phase: phase,
+    received: received,
+    total: total,
+    problem: problem,
+    made: made,
+  );
 
   void beginAnew({int tries = 0}) {
     rest?.cancel();

@@ -108,6 +108,7 @@ void main() {
             final question = await _ask(file: file, (client) async {
               final answer = await CopyMaker(
                 client: client,
+                files: FakeFiles({}),
                 capabilities: device,
                 choices: ConversionChoices.of(own),
                 policy: null,

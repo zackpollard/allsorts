@@ -82,7 +82,7 @@ class SystemFetcher implements Fetcher {
 
   /// With what the system has of a file, which a [PlainFetcher] does not know of.
   FetchReport _count(FetchReport report) {
-    final FetchReport(:name, :phase, :received, :total, :problem) = report;
+    final FetchReport(:name, :phase, :received, :total, :problem, :made) = report;
     final all = received + (phase == FetchPhase.done ? 0 : _source.countAhead(name, from: received));
     return FetchReport(
       name: name,
@@ -90,6 +90,7 @@ class SystemFetcher implements Fetcher {
       received: total == null ? all : min(all, max(received, total)),
       total: total,
       problem: problem,
+      made: made,
     );
   }
 }

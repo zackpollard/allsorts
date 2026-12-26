@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../background.dart';
+import '../playback/size_guess.dart';
+import '../playback/stream_facts.dart';
 import '../ports.dart';
 import 'mp4/mp4_boxes.dart';
 import 'mp4/mp4_fragment.dart';
@@ -135,6 +137,25 @@ class PieceFile {
   bool get isEmpty => _joiner.isEmpty;
 
   bool get hasPictures => _joiner.tracks.any((samples) => samples.track.isVideo);
+
+  /// What came of it: the picture, or the sound where there is none. Null for as long as that is nothing.
+  StreamFacts? get facts {
+    if (isEmpty) {
+      return null;
+    }
+
+    final tracks = [for (final samples in _joiner.tracks) samples.track];
+    final SampleKind(:codec, size: sides) = SampleKind.of(
+      tracks.where((track) => track.isVideo).firstOrNull ?? tracks.first,
+    );
+    return StreamFacts(
+      codec: codec,
+      width: sides?.width,
+      height: sides?.height,
+      // After a break there is more in the file than plays.
+      bitrate: _isWhole ? findRate(_joiner.tracks.fold(0, (sum, samples) => sum + samples.size), endsAt) : null,
+    );
+  }
 
   /// Whether pieces that belong to [head] can go behind those that are here. They cannot when the server converts in
   /// another way by now.

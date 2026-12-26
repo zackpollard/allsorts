@@ -110,6 +110,7 @@ void main() {
       });
       final answer = await CopyMaker(
         client: server.client(),
+        files: FakeFiles({}),
         capabilities: iphone,
         choices: const ConversionChoices(maxWidth: 1280),
         policy: null,

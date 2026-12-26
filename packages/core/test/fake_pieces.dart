@@ -34,6 +34,7 @@ class FakeFilm {
     this.isRandom = false,
     this.laterLength = pieceLength,
     this.isUntimed = false,
+    this.sides = (1920, 1080),
     int seed = 1,
   }) : _seed = seed;
 
@@ -80,6 +81,9 @@ class FakeFilm {
 
   /// Whether the server does not know how long it is. Then it only lists what it has made so far, always from the start.
   final bool isUntimed;
+
+  /// How wide and how high it is.
+  final (int, int) sides;
 
   static const pieceLength = 3000;
   static const _pictureLength = 40;
@@ -210,7 +214,13 @@ class FakeFilm {
       );
   });
 
-  static void _describePicture(BoxWriter box) => box.addBytes(Uint8List(78));
+  void _describePicture(BoxWriter box) => box.addBytes(
+    Uint8List.sublistView(
+      ByteData(78)
+        ..setUint16(24, sides.$1)
+        ..setUint16(26, sides.$2),
+    ),
+  );
 
   void _describeSound(BoxWriter box) {
     box.addBytes(Uint8List(28));

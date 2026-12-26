@@ -6,11 +6,17 @@ import '../books/reading_facts.dart';
 import '../constants.dart';
 import '../library/artwork.dart';
 import '../library/item_facts.dart';
+import '../music/music_facts.dart';
 import '../playback/capabilities.dart';
 import '../playback/chapters.dart';
 import '../playback/device_profile.dart';
 import '../playback/pgs_subtitles.dart';
+import '../playback/planner.dart';
+import '../playback/quality.dart';
+import '../playback/quality_forecast.dart';
 import '../playback/seek_previews.dart';
+import '../playback/size_guess.dart';
+import '../playback/stream_facts.dart';
 import '../playback/styled/styled_subtitles.dart';
 import '../playback/subtitles.dart';
 import '../playback/title_copy.dart';
@@ -18,34 +24,96 @@ import '../ports.dart';
 import 'copy_maker.dart';
 
 /// One of the files that the server has of a title. On its own this device only plays what it knows, so of the others the
-/// server makes a copy that it does.
+/// server makes a copy that it does. It also makes one that is smaller, for someone who wants that.
 class TitleFile {
-  const TitleFile(this.source, {required this.canPlay, this.copy, this.sounds = const [], this.refusal});
+  const TitleFile(
+    this.source, {
+    required this.canPlay,
+    this.copy,
+    this.sounds = const [],
+    this.refusal,
+    this.gaps = const {},
+    this.quality = Quality.best,
+  });
 
   final MediaSourceInfo source;
+
+  /// What somebody chose, as [fitQuality] has it for this title.
+  final Quality quality;
 
   /// Whether this device plays it as it is, with the sound it begins with.
   final bool canPlay;
 
-  /// What comes along instead where it does not.
+  /// What comes along instead where it does not, or where it is more than somebody wants.
   final TitleCopy? copy;
 
   /// The tracks of which a copy can have one inside, by their index. Empty for a file that comes as it is, with them all.
   /// Without a [copy] none of them is the one it would have, and someone has to choose.
   final List<int> sounds;
 
-  /// Why there is no copy either.
+  /// Why there is no copy either. One that [canPlay] comes as it is then, which is not what somebody chose.
   final CopyRefusal? refusal;
 
+  /// Where what comes is not what somebody chose.
+  final Set<QualityGap> gaps;
+
   bool get canCome => canPlay || copy != null;
+
+  /// Whether that is all somebody wants, so that nobody has to ask for a copy.
+  bool get isEnough => canPlay && copy == null && quality.isMetBy(source);
 
   /// How many bytes come, which nobody knows for sure of a copy.
   int get size => copy?.size ?? source.size ?? 0;
 
-  /// The same file with what the server says to making a copy of it.
-  TitleFile withAnswer(CopyAnswer answer) =>
-      TitleFile(source, canPlay: canPlay, copy: answer.copy, sounds: answer.sounds, refusal: answer.refusal);
+  /// What comes, for someone to read before it does. Null for what cannot come.
+  QualityForecast? get forecast => switch (copy) {
+    final TitleCopy copy => QualityForecast(
+      delivery: copy.isPictureKept && copy.promised == null ? Delivery.repackaged : Delivery.converted,
+      facts: findFacts(copy.describe(source)),
+      size: copy.size,
+      gaps: gaps,
+    ),
+    null when canPlay => QualityForecast(
+      delivery: Delivery.original,
+      facts: readFacts(source),
+      size: source.size,
+      gaps: gaps,
+    ),
+    null => null,
+  };
+
+  /// The same file with what the server says to making a copy of it. Without one it comes as it is where this device plays
+  /// any of it, as [isPlayed] says: it may have other tracks that can be heard.
+  TitleFile withAnswer(CopyAnswer answer, {required bool isPlayed}) {
+    final isAsItIs = answer.copy == null && isPlayed;
+    final isWanted = isAsItIs && quality.isMetBy(source);
+    return TitleFile(
+      source,
+      canPlay: canPlay || isAsItIs,
+      copy: answer.copy,
+      sounds: isAsItIs ? const [] : answer.sounds,
+      refusal: isWanted ? null : answer.refusal,
+      gaps: isWanted ? gaps : answer.gaps,
+      quality: quality,
+    );
+  }
 }
+
+/// What there is in [file] as it comes along or is here: what a copy consists of by its pieces, or by what the server has
+/// said. Null where nobody knows, as of a picture that was converted before anybody took that down.
+StreamFacts? findFacts(MediaSourceInfo file) => switch (TitleCopy.of(file)) {
+  null => readFacts(file),
+  TitleCopy(:final made?) => made,
+  TitleCopy(:final promised?) => promised,
+  TitleCopy(isPictureKept: true, :final size) => readFacts(
+    file,
+  ).withBitrate(findRate(size, (file.runTimeTicks ?? 0).ticks)),
+  _ => null,
+};
+
+/// What [wanted] means for [item]. A book always comes as it is, and nobody puts together a quality for songs.
+Quality fitQuality(BaseItemDto item, Quality wanted) =>
+    item.isBook || wanted.isAutomatic || (item.isSong && wanted.custom != null) ? Quality.best : wanted;
 
 /// The files of a title, in the order of the server. [findSound] is for the track that a file begins with, where null is
 /// for what the server decides.
@@ -54,6 +122,7 @@ List<TitleFile> listFiles(
   PlaybackCapabilities capabilities, {
   ConversionChoices choices = const ConversionChoices(),
   int? Function(MediaSourceInfo file)? findSound,
+  Quality quality = Quality.best,
 }) => item.type == BaseItemKind.book
     // The server tells of the one file of a book only by its path.
     ? [TitleFile(MediaSourceInfo.of(id: item.id), canPlay: true)]
@@ -67,14 +136,17 @@ List<TitleFile> listFiles(
                   final MediaStream sound => canPlaySound(sound, capabilities, choices: choices),
                   null => true,
                 },
+            gaps: findGaps(quality, source),
+            quality: quality,
           ),
       ];
 
-/// The first that plays here as it is. Where none does, the first copy that has the picture of its file, or any. Null when
-/// nothing can come.
+/// The first that is enough as it is. Where none is, the first copy that has the picture of its
+/// file, or any. Null when nothing can come.
 TitleFile? chooseFile(List<TitleFile> files) =>
-    files.where((file) => file.canPlay).firstOrNull ??
+    files.where((file) => file.isEnough).firstOrNull ??
     files.where((file) => file.copy?.isPictureKept ?? false).firstOrNull ??
+    files.where((file) => file.copy != null).firstOrNull ??
     files.where((file) => file.canCome).firstOrNull;
 
 /// How many bytes of [file] come along, as far as that is known before.
@@ -104,6 +176,12 @@ BaseItemDto keepFile(BaseItemDto item, MediaSourceInfo file, {BaseItemDto? versi
     }..removeWhere((_, value) => value == null),
   );
 }
+
+/// [title], which is on this device, with other facts of its file.
+BaseItemDto withFile(BaseItemDto title, MediaSourceInfo file) => BaseItemDto({
+  ...title.json,
+  'MediaSources': [file.json],
+});
 
 SeekPreviews? _previewsOf(BaseItemDto item, MediaSourceInfo file) =>
     SeekPreviews.of(item, file, maxWidth: keptPreviewWidth);

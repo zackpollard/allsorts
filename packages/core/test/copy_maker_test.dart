@@ -63,6 +63,7 @@ MediaSourceInfo _file(
 void main() {
   const question = 'POST /Items/film/PlaybackInfo';
   late FakeServer server;
+  late FakeFiles files;
   String? address;
 
   setUp(() {
@@ -70,6 +71,7 @@ void main() {
         '/videos/film/master.m3u8?DeviceId=phone&MediaSourceId=film&VideoCodec=h264,hevc&AudioStreamIndex=1&'
         'AudioBitrate=640000&PlaySessionId=5&ApiKey=secret&Tag=abc&SegmentContainer=mp4&hevc-level=150';
     server = FakeServer();
+    files = FakeFiles({});
   });
 
   Map<String, Object?> body() => server.requests.last.body! as Map<String, Object?>;
@@ -90,6 +92,7 @@ void main() {
     ConversionChoices choices = const ConversionChoices(),
     Map<String, Object?>? policy,
     int? audioIndex,
+    Quality quality = Quality.best,
   }) {
     server.answers.putIfAbsent(
       question,
@@ -101,11 +104,12 @@ void main() {
     );
     return CopyMaker(
       client: server.client(),
+      files: files,
       capabilities: on,
       choices: choices,
       policy: policy == null ? null : UserPolicy(policy),
       logger: MemoryLogger(),
-    ).ask(const BaseItemDto({'Id': 'film', 'Type': 'Movie'}), file, audioIndex: audioIndex);
+    ).ask(const BaseItemDto({'Id': 'film', 'Type': 'Movie'}), file, audioIndex: audioIndex, quality: quality);
   }
 
   group('the server is asked', () {
@@ -124,6 +128,24 @@ void main() {
     test('for songs that sound like the original', () async {
       await ask(_file([_sound(1, 'wmav2')], container: 'wma'));
       expect(body()['DeviceProfile'], containsPair('MusicStreamingTranscodingBitrate', copiedSongBitrate));
+    });
+
+    test('for no more bits than somebody allows, with the picture as it is where that is no more', () async {
+      await ask(_file([_video('hevc'), _sound(1, 'aac')]), quality: const Quality.upTo(4000000));
+      expect(body(), containsPair('MaxStreamingBitrate', 4000000));
+      expect(body(), containsPair('AllowVideoStreamCopy', true));
+      expect(body()['DeviceProfile'], containsPair('MusicStreamingTranscodingBitrate', 4000000));
+    });
+
+    test('for the codec that somebody chose, and never for that one alone', () async {
+      await ask(
+        _file([_video('hevc'), _sound(1, 'aac')]),
+        quality: const Quality.custom(CustomQuality(codec: 'hevc', lines: 720)),
+      );
+      final profiles = (body()['DeviceProfile']! as Map<String, Object?>)['TranscodingProfiles']! as List<Object?>;
+      expect(profiles.first, containsPair('VideoCodec', 'hevc,h264,av1'));
+      expect(body(), containsPair('AllowVideoStreamCopy', false));
+      expect(body(), containsPair('MaxStreamingBitrate', copyBitrate));
     });
 
     test('in a way that is of nobody and no time', () async {
@@ -178,6 +200,16 @@ void main() {
         'SDR|HDR10|HDR10Plus|HLG|DOVIWithHDR10|DOVIWithHDR10Plus|DOVIWithHLG|DOVIWithSDR|DOVI',
       ]);
     });
+  });
+
+  test('nothing is promised where the server does not say what it would make', () async {
+    final CopyAnswer(:copy, :gaps) = await ask(
+      _file([_video('hevc'), _sound(1, 'aac')]),
+      quality: const Quality.custom(CustomQuality(codec: 'h264')),
+    );
+    expect((copy?.promised, copy?.isAsPromised), (null, true));
+    expect(gaps, isEmpty);
+    expect(files.asked, ['/videos/film/master.m3u8']);
   });
 
   test('a picture is converted to the best that H.264 has, which is what the server is told of first', () async {

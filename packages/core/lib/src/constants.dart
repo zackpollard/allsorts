@@ -987,6 +987,14 @@ const copiedSongBitrate = 320 * 1000;
 /// picture and stops there. With AV1 it takes all the bits that it may.
 const convertedBitsPerPixel = {'h264': 0.1, 'hevc': 0.04};
 
+/// Two pictures are as large as each other when one has so much of the other's lines. Servers round what they make to
+/// whole blocks.
+const sameSizeShare = 0.95;
+
+/// Nobody needs to hear of a video that has up to so much of the bitrate it was to have. Servers only aim at that: a film of
+/// 40 seconds in AV1 had a tenth more.
+const mostExcess = 1.25;
+
 /// How long somebody waits to hear what a server would make of a title.
 const forecastLimit = Duration(seconds: 6);
 

@@ -15,6 +15,9 @@ class TrackSamples {
 
   bool get isEmpty => runs.isEmpty;
 
+  /// How many bytes all of them have.
+  int get size => runs.expand((run) => run.sizes).fold(0, (sum, size) => sum + size);
+
   /// When the first sample is decoded, in the units of the track.
   int get start => runs.isEmpty ? 0 : runs.first.start;
 
