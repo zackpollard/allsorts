@@ -392,10 +392,12 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
     }
     return [
       for (final MapEntry(key: title, value: files) in listed.entries)
-        if ([for (final file in files) answered[file] ?? file] case final List<TitleFile> files)
-          (item: title, files: files, isHere: _findSame(title, files) != null),
+        _describe(title, [for (final file in files) answered[file] ?? file]),
     ];
   }
+
+  OfferedTitle _describe(BaseItemDto item, List<TitleFile> files) =>
+      (item: item, files: files, isHere: _findSame(item, files) != null);
 
   Future<CopyMaker> _newMaker() async {
     final client = _clientNow;

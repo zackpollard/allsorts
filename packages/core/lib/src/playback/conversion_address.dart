@@ -19,6 +19,9 @@ class ConversionAddress {
 
   int? get audioBitrate => _readNumber('audiobitrate');
 
+  /// Several stand there in the order in which the device wants them.
+  String? get audioCodec => _facts['audiocodec']?.split(',').first;
+
   int? _readNumber(String name) => int.tryParse(_facts[name] ?? '');
 
   bool get _isDrawnInto => _facts['subtitlemethod'] == SubtitleDeliveryMethod.encode.value;

@@ -202,6 +202,18 @@ void main() {
     });
   });
 
+  test('a song that is made smaller is promised without another question', () async {
+    address = '/audio/film/master.m3u8?MediaSourceId=film&AudioCodec=aac,mp3&AudioBitrate=128000';
+    final song = MediaSourceInfo({
+      ..._file([_sound(1, 'flac')], container: 'flac').json,
+      'Bitrate': 900000,
+    });
+    final CopyAnswer(:copy) = await ask(song, quality: const Quality.upTo(128000));
+    expect(copy?.promised, const StreamFacts(codec: 'aac', bitrate: 128000));
+    expect(copy?.size, 128000 * _hour ~/ 8);
+    expect(files.asked, isEmpty);
+  });
+
   test('nothing is promised where the server does not say what it would make', () async {
     final CopyAnswer(:copy, :gaps) = await ask(
       _file([_video('hevc'), _sound(1, 'aac')]),

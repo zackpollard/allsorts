@@ -105,7 +105,12 @@ class CopyMaker {
     final largest = isPictureKept ? null : address.findLargest(file, choices: choices);
     final recipe = _writeRecipe(address, largest: largest);
     final isConverted = isVideo ? !isPictureKept : !isSoundKept;
-    final made = isConverted && quality != Quality.best ? await _readVersions(recipe) : null;
+    final made = switch (isConverted && quality != Quality.best) {
+      false => null,
+      true when isVideo => await _readVersions(recipe),
+      // Nobody can switch off a codec for sound, so there is nothing to ask.
+      true => StreamFacts(codec: address.audioCodec, bitrate: address.audioBitrate),
+    };
     final soundRates = [
       isSoundKept ? sound?.bitRate : address.audioBitrate,
       // Whoever allows a picture few bits gets fewer of the sound as well.

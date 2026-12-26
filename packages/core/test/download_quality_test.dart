@@ -409,6 +409,7 @@ void main() {
       await ctx.run(ctx.downloads.retry);
       await settle();
       expect(copyOf('song1')?.quality, const Quality.upTo(128000));
+      expect(home.lists, isEmpty);
       expect(ctx.folder.files.keys.where((name) => name.endsWith('.mp3')), isEmpty);
     });
 

@@ -141,8 +141,8 @@ List<TitleFile> listFiles(
           ),
       ];
 
-/// The first that is enough as it is. Where none is, the first copy that has the picture of its
-/// file, or any. Null when nothing can come.
+/// The first that is enough as it is. Where none is, the first copy that has the picture of its file, or any. Null when
+/// nothing can come.
 TitleFile? chooseFile(List<TitleFile> files) =>
     files.where((file) => file.isEnough).firstOrNull ??
     files.where((file) => file.copy?.isPictureKept ?? false).firstOrNull ??
