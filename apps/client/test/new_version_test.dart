@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/constants.dart';
 import 'package:client/platform/shared/apple_clock.dart';
 import 'package:client/platform/shared/linux_clock.dart';
 import 'package:client/platform/shared/posix_clock.dart';
@@ -241,7 +242,7 @@ void main() {
 
       await ctx.press([up, for (var i = 0; i < 12; i++) right, down, for (var i = 0; i < 12; i++) down]);
       await ctx.shoot('new_version_told');
-      expect(find.text('Version 0.1.1, on Test TV. 0.2.0 is out'), findsOneWidget);
+      expect(find.text('Version $appVersion, on Test TV. 0.2.0 is out'), findsOneWidget);
       await ctx.press([select]);
       await ctx.shoot('new_version_told_about');
       expect(find.textContaining('0.2.0 is out. Looked on'), findsOneWidget);
