@@ -6,6 +6,7 @@
 # that log hold all that the app and the window system of the TV say to each other.
 # WITHOUT_PERMISSIONS=yes leaves out the list of what the app may ask the TV. With one, a TV with webOS 26 holds the app to it, and
 # without it that TV says what it would answer to anybody.
+# WINDOW_SIZE=3840x2160 asks for a window of that size instead of 1920x1080, to see on a TV what that brings and costs.
 # WEBOS_NDK_VERSION=12.0.0 builds for webOS 27 and later, and what LG's store takes.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -30,6 +31,7 @@ elif [[ ${WITHOUT_PERMISSIONS:-} == yes ]]; then
   echo "WITHOUT_PERMISSIONS is only for development builds."
   exit 1
 fi
+[ -z "${WINDOW_SIZE:-}" ] || sed -i -E "s/(\"resolution\": \")[^\"]+/\1$WINDOW_SIZE/" "$copy/apps/client/webos/meta/appinfo.json"
 docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-8g}" --cpus "${BUILD_CPUS:-6}" \
   -v "$copy:/everyfin" -v "$FLUTTER_WEBOS_ROOT:$FLUTTER_WEBOS_ROOT" -v "$WEBOS_NDK_ROOT:/webos-ndk:ro" -v "$PUB_CACHE:$PUB_CACHE" \
   -e HOME=/tmp -e PUB_CACHE="$PUB_CACHE" -e FLUTTER_SUPPRESS_ANALYTICS=true \
