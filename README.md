@@ -45,6 +45,16 @@ If that does not work, open the address from step 3 in Downloader again: it alwa
 
 If films do not play from a server with `https`, although the menus work: Android before 10, which is Fire OS 6 and 7, needs a server that allows TLS 1.2 and not only 1.3.
 
+## Trying it on an Android phone or tablet
+
+It is for Android 7.1 and later, and the same file as for a TV. So far it has mostly run in emulators, and hardly on real phones and tablets. The menus can have slightly different names on yours.
+
+1. On the phone, download [`everyfin.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk). The browser may say that such a file can do harm, and asks whether you want it all the same.
+2. Open the file. The first time, Android does not let your browser install apps. Press "Settings" there, allow it, and go back. On Android 7.1 that is "Unknown sources", in the settings under "Security".
+3. Press "Install". If Google Play Protect says that it does not know the app, look for "Install anyway", which can be behind "More details".
+
+The app says when a new version is there. Press Install, and it fetches and installs that itself, over the old one. The first time, it opens the page where you allow Everyfin what you allowed the browser before. Everybody stays signed in.
+
 ## Trying it in a car
 
 On a phone with Android, music, audiobooks and the sound of films, series and channels also play through Android Auto. That has to be told once that it may show an app from outside of Google's store: [docs/car.md](docs/car.md).
