@@ -11,6 +11,7 @@ import '../../components/channel_logo.dart';
 import '../../components/edges.dart';
 import '../../components/hand_button.dart';
 import '../../components/observe.dart';
+import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/way_back.dart';
@@ -337,7 +338,11 @@ class _Block extends StatelessWidget {
             children: [
               if (caption.detail.isNotEmpty) Text(caption.detail, style: TextStyles.small),
               if (caption.channel == null && controls.isReady) VideoClock.end(playback: controls.player.playback),
-              controls._buildBehind(TextStyles.small),
+              // The white button for the same is on the picture, and gone after a while.
+              Pressable(
+                onPress: () => unawaited(controls.player.catchUp()),
+                child: controls._buildBehind(TextStyles.small),
+              ),
             ],
           ),
           const SizedBox(height: 10),

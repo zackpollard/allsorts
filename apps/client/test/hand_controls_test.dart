@@ -602,6 +602,34 @@ void main() {
       );
     }
 
+    testWidgets('a tap on how far behind live it is goes there too', (tester) async {
+      final ctx = await watchChannel(tester);
+      final session = ctx.platform.player.sessions.last..position = const Duration(minutes: 2);
+      await ctx.settle();
+      session.position = const Duration(minutes: 1);
+      await ctx.settle();
+
+      await tap(ctx, find.textContaining('min behind live'));
+      ctx.platform.player.sessions.last.position = const Duration(minutes: 2);
+      await ctx.settle();
+
+      expect(ctx.session.player.playback.isAtLive, isTrue);
+      expect(find.textContaining('behind live'), findsNothing);
+      await ctx.finish();
+    });
+
+    testWidgets('the menu says which of its lines is the channel from before', (tester) async {
+      final ctx = await watchChannel(tester);
+      await tap(ctx, button(AppIcons.arrowUp));
+      await ctx.settle(const Duration(seconds: 1));
+
+      await tap(ctx, find.widgetWithText(ButtonTile, 'More'));
+
+      final options = tester.widgetList<OptionRow>(find.byType(OptionRow)).map((row) => row.option);
+      expect(options.where((option) => option.label == 'Channel 2').map((option) => option.detail), ['Last channel']);
+      await ctx.finish();
+    });
+
     for (final (behind, text) in const [
       (Duration(seconds: 22), '0:22 behind live'),
       (Duration(seconds: 60), '1 min behind live'),
