@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:core/core.dart' show findCastId;
+
+import 'test_server.dart' show tvName;
+
 typedef _Json = Map<String, Object?>;
 
 const _ticks = 10 * 1000 * 1000;
@@ -161,8 +165,8 @@ class PretendedServer {
         final id = body['ItemId']! as String;
         _playing = {
           'Client': 'Chromecast',
-          'DeviceName': 'Cast try',
-          'DeviceId': 'cast-try',
+          'DeviceName': tvName,
+          'DeviceId': findCastId(tvName),
           'UserId': 'someone',
           'ApplicationVersion': '1.3.2',
           'PlayState': body,
