@@ -539,6 +539,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 - The search finds what is here, and says that it looks only there.
 - Everything here plays as it always does: on the page of a title, in the queue, as a mix, from the lock screen and in the car, where On this phone comes first then. Its pages have their texts and pictures.
 - The app sees by itself that the server is back, within five seconds, also when nobody presses anything, and everything is as before. A page that somebody is reading does not go away.
+- A single list that fails or takes too long is no reason to do without the server. Only that one says so, as for somebody who has nothing here.
 - When a film was watched meanwhile, or something marked, its page says "Your server hears of this once it can be reached". That goes once the server has it. **Nobody has to open the app for that:** the phone tells the server as soon as it has any network, also over mobile data, because it is so little. When the server does not answer then, it tries again after ten minutes, and then after ten minutes more each time, also after a restart of the phone. When everything is told, the app is ended again.
 - Whoever has nothing here sees what they always saw.
 

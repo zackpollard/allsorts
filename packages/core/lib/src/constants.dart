@@ -998,6 +998,10 @@ const nextEpisodeCount = 3;
 const hereWait = Duration(seconds: 1);
 const hereLookInterval = Duration(seconds: 5);
 
+/// How long it has to say that it is there after a question to it has failed. That is more, because a server in trouble is
+/// slow, and once it has counted as away everything loads again.
+const hereDoubt = Duration(seconds: 4);
+
 /// How often a device looks for a new version of the app: once a day, also when the television goes on a little earlier
 /// than the evening before.
 const versionLookInterval = Duration(hours: 20);

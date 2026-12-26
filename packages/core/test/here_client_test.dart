@@ -480,6 +480,62 @@ void main() {
     expect((await ctx.run(() => library().getItem('s1e3'))).id, 's1e3');
   });
 
+  group('one question that always fails', () {
+    late List<bool> changes;
+    setUp(() {
+      home.hold = (request) => request.uri.path == '/UserViews' ? throw const ServerUnreachable('504') : null;
+      changes = [];
+      sut.isAway.listen(changes.add);
+    });
+
+    Future<void> ask() => expectLater(ctx.run(() => library().getViews()), throwsA(isA<ServerUnreachable>()));
+
+    test('is no reason to take the server for away, so nothing is loaded again', () async {
+      for (var i = 0; i < 3; i++) {
+        await ask();
+        await ctx.time.settle();
+      }
+      expect(changes, isEmpty);
+      expect(home.requests.where((request) => request != 'GET /UserViews'), everyElement('GET /GetUtcTime'));
+    });
+
+    test('is none either with a server that takes a while to say that it is there', () async {
+      final fails = home.hold!;
+      home.hold = (request) => fails(request) ?? ctx.time.run(() => Future<void>.delayed(hereWait * 2));
+      await ask();
+      await ctx.time.pass(hereWait * 3);
+      expect(changes, isEmpty);
+    });
+
+    test('is one when the server says nothing else', () async {
+      home.isAway = true;
+      await ask();
+      await ctx.time.settle();
+      expect(changes, [true]);
+    });
+
+    test('is one when the server is silent, after a moment', () async {
+      final fails = home.hold!;
+      home.hold = (request) => fails(request) ?? Completer<void>().future;
+      await ask();
+      await ctx.time.pass(hereDoubt);
+      expect(changes, [true]);
+    });
+  });
+
+  test('what a server that is there did not hear is told right after', () async {
+    home.hold = (request) =>
+        request.uri.path == '/Sessions/Playing/Stopped' ? throw const ServerUnreachable('502') : null;
+    await ctx.run(
+      () => sut.session.reportPlaybackStopped(
+        body: PlaybackStopInfo.of(itemId: 's1e1', positionTicks: const Duration(minutes: 20).inTicks),
+      ),
+    );
+    await ctx.time.settle();
+    expect(home.marks['ann/s1e1'], containsPair('PlaybackPositionTicks', const Duration(minutes: 20).inTicks));
+    expect(ctx.of().hasUntold, isFalse);
+  });
+
   test('someone who has nothing here is never kept from the server', () async {
     await ctx.run(ctx.of().removeAll);
     home.isAway = true;

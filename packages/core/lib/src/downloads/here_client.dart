@@ -34,15 +34,11 @@ class HereClient extends JellyfinClient {
   final Logger _logger;
   final DateTime Function() _now;
 
-  /// Whether the server did not answer the last time. Lists have to load again once it does, because what they got
-  /// meanwhile was only what is here.
+  /// Whether the server did not answer the last [look]. Until it does, nobody else waits for it. Lists have to load again
+  /// then, because what they got meanwhile was only what is here.
   final isAway = Observable(false);
   DateTime? _lookedAt;
   bool _isLooking = false;
-
-  /// Whether it did not answer that either. Then nobody else waits for it before the next [look], and until then a single
-  /// question may only have been a long one.
-  bool _isSure = false;
 
   /// Finds out whether the server is there. One that says nothing for [limit] counts as away until it does.
   Future<bool> look({Duration limit = hereWait}) async {
@@ -53,15 +49,19 @@ class HereClient extends JellyfinClient {
       return true;
     } on RequestRejected {
       return true;
-    } on ServerUnreachable {
-      _isSure = true;
-      return false;
-    } on TimeoutException {
-      _isSure = true;
+    } on Exception {
       isAway.value = true;
       return false;
     } finally {
       _isLooking = false;
+    }
+  }
+
+  /// A question that failed may only have been a long one, or about something that is broken there. That alone is not for
+  /// everybody to hear of, or all lists would load again, that one among them, and so on without an end.
+  Future<void> _doubt() async {
+    if (await look(limit: hereDoubt) && _here.hasUntold) {
+      await _here.refresh();
     }
   }
 
@@ -78,7 +78,7 @@ class HereClient extends JellyfinClient {
 
     final own = method == 'GET' ? await _answer(path, query) : null;
     if (own == null) {
-      if (isAway.value && (_isSure || _isAboutPlaying(path))) {
+      if (isAway.value) {
         _lookAgain();
         throw const ServerUnreachable('Away');
       }
@@ -110,12 +110,6 @@ class HereClient extends JellyfinClient {
       return own.body;
     }
   }
-
-  /// Whether that is how to play something that also plays without the server.
-  bool _isAboutPlaying(String path) => switch (Uri.parse(path).pathSegments) {
-    ['Items', final id, 'PlaybackInfo'] => _here.findFile(id) != null,
-    _ => false,
-  };
 
   Future<HereAnswer?> _answer(String path, Map<String, Object?> query) async {
     if (answerFromHere(_here, path, query) case final HereAnswer answer) {
@@ -205,23 +199,17 @@ class HereClient extends JellyfinClient {
     try {
       final answer = await _client.send(method, path, query: query, body: body);
       onHeard?.call();
-      _noteAnswer();
+      isAway.value = false;
       return answer;
     } on RequestRejected {
-      _noteAnswer();
+      isAway.value = false;
       rethrow;
     } on ServerUnreachable {
-      isAway.value = true;
-      if (!_isSure && !_isLooking) {
-        unawaited(look());
+      if (!isAway.value && !_isLooking) {
+        unawaited(_doubt());
       }
       rethrow;
     }
-  }
-
-  void _noteAnswer() {
-    _isSure = false;
-    isAway.value = false;
   }
 }
 
