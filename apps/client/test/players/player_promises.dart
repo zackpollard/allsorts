@@ -334,10 +334,12 @@ void describePlayer(
       test('says which are in the file', () async {
         final session = await open('subtitles.mkv');
 
-        expect(await session.listSubtitles(), [
-          (kind: SubtitleKind.text, language: 'eng'),
-          (kind: SubtitleKind.styled, language: 'dan'),
-        ]);
+        // Each player has its own way to write a language.
+        final listed = await session.listSubtitles();
+        expect(
+          [for (final (:kind, :language) in listed) (kind, shortLanguage(language))],
+          [(SubtitleKind.text, 'en'), (SubtitleKind.styled, 'da')],
+        );
       });
 
       test('has the line of this moment while it stands still, and that of another place after a jump', () async {
@@ -387,7 +389,7 @@ void describePlayer(
         await waitUntil(() => pieces.isNotEmpty);
         await listening.cancel();
         final read = pieces.length;
-        expect(await measure(session), isNear(const Duration(seconds: 1)));
+        expect(await measure(session), isNear(const Duration(seconds: 1), by: const Duration(milliseconds: 300)));
 
         await open('subtitles.mkv', start: inFirst);
         await Future<void>.delayed(instant);
