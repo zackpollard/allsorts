@@ -17,6 +17,8 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   private static let noteEnding = ".note"
 
   private let files = FileManager.default
+  /// Where the app keeps everything. Finding it asks the keychain, so that happens once.
+  private var home: URL?
   private var channel: FlutterMethodChannel?
   private var tasks: [String: URLSessionTask] = [:]
   private var toldAt: [String: Date] = [:]
@@ -59,7 +61,7 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
     do {
       switch (call.method, call.arguments) {
       case ("place", _):
-        result(try describePlace())
+        try describePlace(result)
       case ("busy", let isBusy as Bool):
         self.isBusy = isBusy
         isBusy ? takeTime() : giveTimeBack()
@@ -96,20 +98,26 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
 
   /// Beside everything else that the app keeps: no backup takes it along.
   private func findFolder(_ name: String) throws -> URL {
-    let folder = try Folders.find().data.appendingPathComponent(name)
+    let home = try self.home ?? Folders.find().data
+    self.home = home
+    let folder = home.appendingPathComponent(name)
     try files.createDirectory(at: folder, withIntermediateDirectories: true)
     return folder
   }
 
   /// Where whole titles go, and where the app finds what iOS has loaded for it. iOS gives up pictures and the like of other
-  /// apps for something that people asked for, so what those take counts as free.
-  private func describePlace() throws -> [String: Any] {
-    let titles = try findFolder("titles")
-    let known = try titles.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
-    return [
-      "titles": titles.path, "loads": try findFolder("loads").path,
-      "free": known.volumeAvailableCapacityForImportantUsage ?? 0, "total": known.volumeTotalCapacity ?? 0,
-    ]
+  /// apps for something that people asked for, so what those take counts as free. It has to find out how much that is, which
+  /// the pages of the app do not wait for.
+  private func describePlace(_ result: @escaping FlutterResult) throws {
+    let (titles, loads) = (try findFolder("titles"), try findFolder("loads"))
+    DispatchQueue.global(qos: .userInitiated).async {
+      let known = try? titles.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+      let place: [String: Any] = [
+        "titles": titles.path, "loads": loads.path,
+        "free": known?.volumeAvailableCapacityForImportantUsage ?? 0, "total": known?.volumeTotalCapacity ?? 0,
+      ]
+      DispatchQueue.main.async { result(place) }
+    }
   }
 
   private func recall(_ result: @escaping FlutterResult) throws {
