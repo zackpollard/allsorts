@@ -14,6 +14,9 @@ class KeptViews {
   /// What a tab needs. The server tells more, such as how many titles are left to watch, but that changes every day.
   static const _fields = ['Id', 'Name', 'Type', 'CollectionType'];
 
+  /// What its picture is asked for with. It is still on the device when the server is out of reach.
+  static const _tags = ['ImageTags', 'BackdropImageTags'];
+
   final KeyValueStore _store;
   final String _key;
 
@@ -33,7 +36,10 @@ class KeptViews {
 
   Future<void> write(List<BaseItemDto> views) async {
     final text = jsonEncode([
-      for (final view in views) {for (final field in _fields) field: ?view.json[field]},
+      for (final view in views)
+        {
+          for (final field in [..._fields, ..._tags]) field: ?view.json[field],
+        },
     ]);
     if (_isKnown() && text != _store.read(_key)) {
       await _store.write(_key, text);
@@ -41,7 +47,11 @@ class KeptViews {
   }
 
   static bool _isView(Object? view) =>
-      view is Map<String, Object?> && view['Id'] is String && _fields.every((field) => view[field] is String?);
+      view is Map<String, Object?> &&
+      view['Id'] is String &&
+      _fields.every((field) => view[field] is String?) &&
+      view['ImageTags'] is Map<String, Object?>? &&
+      view['BackdropImageTags'] is List<Object?>?;
 
   static Object? _decode(String text) {
     try {

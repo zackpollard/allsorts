@@ -717,11 +717,11 @@ class Playback {
     return behind.isNegative || !isComingIn ? Duration.zero : behind;
   }
 
-  /// Whether there is nothing newer worth going to.
-  bool get isAtLive => behind <= liveLag;
+  /// Whether there is nothing newer worth going to. A film is never live.
+  bool get isAtLive => isComingIn && behind <= liveLag;
 
   /// Whether to offer the way to live. Someone who is on it already needs no other.
-  bool get isBehind => !isAtLive && !_isCatchingUp;
+  bool get isBehind => behind > liveLag && !_isCatchingUp;
 
   /// False only for broadcasts on devices that cannot keep up with one.
   bool get canSeek => !state.value.isGrowing || _relay != null;

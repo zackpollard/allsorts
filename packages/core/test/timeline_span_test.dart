@@ -107,7 +107,7 @@ void main() {
     final span = TimelineSpan.of(ctx.sut, now: ctx.now);
 
     expect((span.start, span.end), (Duration.zero, minute * 2));
-    expect((ctx.sut.isComingIn, ctx.sut.isBehind), (false, false));
+    expect((ctx.sut.isComingIn, ctx.sut.isBehind, ctx.sut.isAtLive), (false, false, false));
   });
 
   test('covers the programme on a channel, however little of it there is', () async {

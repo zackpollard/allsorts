@@ -23,6 +23,8 @@ void main() {
     'Name': 'Films',
     'Type': 'CollectionFolder',
     'CollectionType': 'movies',
+    'ImageTags': {'Primary': 'tag1'},
+    'BackdropImageTags': ['tag2'],
     'ChildCount': 12,
   });
   const mixed = BaseItemDto({'Id': 'mixed', 'Name': 'Mixed', 'Type': 'CollectionFolder'});
@@ -32,14 +34,21 @@ void main() {
     return (sut: KeptViews(store: store, accountId: 's1/u1', isKnown: () => isKnown), store: store);
   }
 
-  test('has what a tab needs of the libraries from last time', () async {
+  test('has what a tab and its picture need of the libraries from last time', () async {
     final (:sut, store: _) = newContext();
     expect(sut.read(), isNull);
 
     await sut.write(const [films, mixed]);
 
     expect(sut.read()!.map((view) => view.json), [
-      {'Id': 'films', 'Name': 'Films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'},
+      {
+        'Id': 'films',
+        'Name': 'Films',
+        'Type': 'CollectionFolder',
+        'CollectionType': 'movies',
+        'ImageTags': {'Primary': 'tag1'},
+        'BackdropImageTags': ['tag2'],
+      },
       {'Id': 'mixed', 'Name': 'Mixed', 'Type': 'CollectionFolder'},
     ]);
   });
@@ -74,7 +83,16 @@ void main() {
     expect(KeptViews(store: store, accountId: 's1/u2', isKnown: () => true).read(), isNull);
   });
 
-  for (final kept in ['', '[{', '{}', '["films"]', '[{"Name": "Films"}]', '[{"Id": "films", "Name": 7}]']) {
+  for (final kept in [
+    '',
+    '[{',
+    '{}',
+    '["films"]',
+    '[{"Name": "Films"}]',
+    '[{"Id": "films", "Name": 7}]',
+    '[{"Id": "films", "ImageTags": "tag1"}]',
+    '[{"Id": "films", "BackdropImageTags": {}}]',
+  ]) {
     test('counts what cannot be read as none, such as $kept', () {
       expect(newContext(kept: kept).sut.read(), isNull);
     });
