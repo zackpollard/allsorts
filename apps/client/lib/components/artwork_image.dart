@@ -118,7 +118,7 @@ class _Fallback extends StatelessWidget {
   );
 }
 
-/// In as many lines as there is room for.
+/// In as many lines as there is room for. Where there is none, the icon says enough: the name stands below as well.
 class _Name extends StatelessWidget {
   const _Name(this.name);
 
@@ -131,11 +131,15 @@ class _Name extends StatelessWidget {
     builder: (context, room) {
       // Nothing is measured for it: a page has many pictures, and all of them begin with this.
       final line = MediaQuery.textScalerOf(context).scale(TextStyles.small.fontSize!) * TextStyles.small.height!;
+      if (room.maxHeight < line) {
+        return const SizedBox.shrink();
+      }
+
       return Text(
         name,
         style: TextStyles.small,
         textAlign: TextAlign.center,
-        maxLines: (room.maxHeight / line).clamp(1, _most).floor(),
+        maxLines: min(room.maxHeight ~/ line, _most),
         overflow: TextOverflow.ellipsis,
       );
     },

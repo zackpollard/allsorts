@@ -190,6 +190,10 @@ void main() {
           ),
         ),
       );
+      if (find.byType(Text).evaluate().isEmpty) {
+        return 0;
+      }
+
       // Two lines are twice as high as one.
       final line = tester.widget<Text>(find.byType(Text)).style!;
       return tester.getSize(find.byType(Text)).height / (line.fontSize! * line.height! * textScale);
@@ -199,5 +203,7 @@ void main() {
     expect(await show(size: Sizes.wide, textScale: 1), moreOrLessEquals(3, epsilon: 0.1));
     expect(await show(size: const Size(200, 112), textScale: 1), moreOrLessEquals(2, epsilon: 0.1));
     expect(await show(size: const Size(200, 112), textScale: 2), moreOrLessEquals(1, epsilon: 0.1));
+    expect(await show(size: const Size(154, 87), textScale: 2), 0, reason: 'half a line is none');
+    expect(find.byIcon(AppIcons.movie), findsOneWidget);
   });
 }
