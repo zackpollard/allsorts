@@ -10,6 +10,7 @@ import 'package:client/icons.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/screens/player/hand_buttons.dart';
 import 'package:client/screens/player/hand_controls.dart';
+import 'package:client/screens/player/playback_info.dart';
 import 'package:client/screens/player/seek_bubble.dart';
 import 'package:client/screens/player/subtitle_timing.dart';
 import 'package:client/screens/player/timeline.dart';
@@ -108,6 +109,19 @@ void main() {
 
       expect(find.byType(BackArrow), findsNothing);
       expect(shine(tester), lessThan(0.5));
+      await ctx.finish();
+    });
+
+    testWidgets('the playback information is there to be read, so it stays as bright as it was', (tester) async {
+      final ctx = await watch(tester);
+      await tap(ctx, find.widgetWithText(ButtonTile, 'More'));
+      await ctx.choose('Playback information');
+      await ctx.back();
+      await ctx.settle(_calm);
+
+      expect(find.byType(BackArrow), findsNothing);
+      expect(find.byType(PlaybackInfo), findsOneWidget);
+      expect(shine(tester), 1);
       await ctx.finish();
     });
 

@@ -215,7 +215,8 @@ class HandControls extends StatelessWidget {
   );
 
   Widget _buildBelow(BuildContext context) => AnimatedOpacity(
-    opacity: isDim ? _dimmed : 1,
+    // Whoever asked for the [info] reads it while the video plays.
+    opacity: isDim && info == null ? _dimmed : 1,
     duration: shadeDuration,
     child: Align(
       alignment: Alignment.topCenter,
