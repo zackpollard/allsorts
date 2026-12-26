@@ -93,8 +93,10 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
     }
   }
 
-  /// Out of sight iOS does not listen, and the window only goes once it has no video.
+  /// Out of sight iOS does not listen, and the window only goes once it has no video. Whoever goes back before it was there was
+  /// not refused.
   private func leave() {
+    answer(true)
     needsPicture = false
     window?.stopPictureInPicture()
     if UIApplication.shared.applicationState == .background {
@@ -107,7 +109,9 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
     guard let window else { return result(false) }
 
     asker = result
-    possibility = window.observe(\.isPictureInPicturePossible, options: .initial) { [unowned self] window, _ in
+    guard !window.isPictureInPicturePossible else { return window.startPictureInPicture() }
+
+    possibility = window.observe(\.isPictureInPicturePossible) { [unowned self] window, _ in
       if window.isPictureInPicturePossible {
         possibility = nil
         window.startPictureInPicture()
@@ -128,10 +132,10 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
 
   // MARK: What iOS says
 
-  func pictureInPictureControllerWillStartPictureInPicture(_: AVPictureInPictureController) {
-    isOn = true
-    answer(true)
-  }
+  /// It may still fail. But the picture leaves the page now, and must go on although the app may be out of sight already.
+  func pictureInPictureControllerWillStartPictureInPicture(_: AVPictureInPictureController) { isOn = true }
+
+  func pictureInPictureControllerDidStartPictureInPicture(_: AVPictureInPictureController) { answer(true) }
 
   func pictureInPictureController(
     _: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error
@@ -140,7 +144,11 @@ final class SmallWindow: NSObject, AVPictureInPictureControllerDelegate {
     answer(false)
   }
 
-  func pictureInPictureControllerDidStopPictureInPicture(_: AVPictureInPictureController) { isOn = false }
+  /// Also before it was there, when somebody comes back to the app at once.
+  func pictureInPictureControllerDidStopPictureInPicture(_: AVPictureInPictureController) {
+    isOn = false
+    answer(true)
+  }
 
   /// The page has kept its place for the picture.
   func pictureInPictureController(

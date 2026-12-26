@@ -607,12 +607,16 @@ class FakeSmallWindow implements SmallWindow {
   Size? offered;
   bool isAllowed = true;
 
+  /// Set where it takes a moment until it is there.
+  Completer<void>? start;
+
   @override
   Future<void> offer(Size? picture) async => offered = picture;
 
   @override
   Future<bool> enter() async {
     isOn.value = isAllowed;
+    await start?.future;
     return isAllowed;
   }
 

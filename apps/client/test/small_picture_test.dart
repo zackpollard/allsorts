@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:client/components/hand_button.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/way_back.dart';
@@ -208,13 +210,19 @@ void main() {
   });
 
   group('a window that only has the picture', () {
-    Future<(TestContext, FakeSmallWindow)> watch(WidgetTester tester) async {
+    Future<(TestContext, FakeSmallWindow)> watchHere(WidgetTester tester, {bool isGoingSmall = true}) async {
       final window = FakeSmallWindow(takesApp: false);
       final ctx = TestContext(tester, newSeriesAnswers());
       await ctx.start(phone: _upright);
       ctx.platform.smallWindow = window;
+      ctx.services.preferences.isGoingSmall.value = isGoingSmall;
       await ctx.play(newEpisode(1));
       await ctx.settle();
+      return (ctx, window);
+    }
+
+    Future<(TestContext, FakeSmallWindow)> watch(WidgetTester tester) async {
+      final (ctx, window) = await watchHere(tester);
       window.goAway();
       await ctx.settle();
       return (ctx, window);
@@ -232,6 +240,40 @@ void main() {
       expect(window.isOn.value, isFalse);
       expect(find.text('This video is in the small window'), findsNothing);
       expect(ctx.session.player.playback.state.value.phase, PlaybackPhase.playing);
+      await ctx.finish();
+    });
+
+    testWidgets('says nothing to whoever goes back before it is there, and is theirs to ask for again', (tester) async {
+      final (ctx, window) = await watchHere(tester, isGoingSmall: false);
+      window.start = Completer();
+      await tap(ctx, AppIcons.smallWindow);
+      expect(window.offered, isNotNull);
+
+      await ctx.fingers.tap(tester.getCenter(find.text('Watch it here')));
+      window.start!.complete();
+      await ctx.settle();
+
+      expect(find.textContaining('have a small window'), findsNothing);
+      expect(window.isOn.value, isFalse);
+      expect(window.offered, isNull);
+      await ctx.finish();
+    });
+
+    testWidgets('says so when it does not come after all', (tester) async {
+      final (ctx, window) = await watchHere(tester);
+      window.start = Completer();
+      await tap(ctx, AppIcons.smallWindow);
+      expect(find.text('This video is in the small window'), findsOneWidget);
+
+      window
+        ..isAllowed = false
+        ..isOn.value = false
+        ..start!.complete();
+      await ctx.settle();
+
+      expect(find.textContaining('have a small window'), findsOneWidget);
+      expect(find.text('This video is in the small window'), findsNothing);
+      await ctx.settle(const Duration(seconds: 5));
       await ctx.finish();
     });
 

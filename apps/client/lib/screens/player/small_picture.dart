@@ -43,9 +43,11 @@ class SmallPicture {
     _isAsked = true;
     _shape = shape;
     _offer();
-    _isAsked = await _window.enter();
+    final isLet = await _window.enter();
+    // An app goes there itself only after this answer. A picture is there by now, unless somebody went back at once.
+    _isAsked = isLet && (_window.takesApp || isOn.value);
     _offer();
-    return _isAsked;
+    return isLet;
   }
 
   void _onChange() {
