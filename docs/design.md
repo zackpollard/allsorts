@@ -1473,6 +1473,8 @@ Sideloading comes first. It needs Developer Mode on the TV, and two certificates
 
 The Samsung store comes later. According to the `flutter-tizen` guide, distributing outside the United States needs a partner account, and review may take more than four weeks.
 
+An LG TV takes a package in [Developer Mode](https://webostv.developer.lge.com/develop/getting-started/developer-mode-app), which needs an account at LG. The package has no certificate, so nothing has to be kept. But the mode ends [after 1000 hours](https://www.webosbrew.org/devmode/) unless somebody extends it, and takes every app that came that way with it. So it is for trying the app. Whoever only wants to use it needs LG's store.
+
 On Android TV a file from GitHub comes first, too. Android installs the next version over the last one only when both are signed with the same key, and nobody can make that key again. So it lies outside of this repository, with a copy somewhere safe, and `ANDROID_KEYS` says where. GitHub has another copy for its releases. This makes one: `keytool -genkeypair -keystore everyfin.p12 -alias everyfin -keyalg RSA -keysize 4096 -validity 20000`. What `key.properties` beside it has to say is in `tool/build_android.sh`.
 
 ## Licence
