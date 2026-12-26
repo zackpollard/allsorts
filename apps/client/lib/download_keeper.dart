@@ -114,7 +114,7 @@ class DownloadKeeper {
       ];
       if (_isOpen) {
         _follow(session);
-        return;
+        return _findServer();
       }
 
       // Whoever has something here sees it within a second without the server, and with it nothing comes before the page.

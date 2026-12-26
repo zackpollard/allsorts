@@ -260,6 +260,27 @@ void main() {
     });
   });
 
+  testWidgets('whoever is chosen later sees within a second as well that the server is away', (tester) async {
+    final home = DownloadsHome(tester)
+      ..have(['film1'])
+      ..have(['film2'], account: 's1/u2')
+      ..ctx.server.isSilent = true;
+    await home.ctx.begin(phone: DownloadsHome.phone);
+    final accounts = home.ctx.services.accounts;
+    await accounts.add(const Account(serverId: 's1', serverName: 'Home', userId: 'u2', userName: 'Ana', token: 't2'));
+    await accounts.activate(accounts.find('s1/u1'));
+    await home.ctx.openApp();
+    await home.ctx.settle(const Duration(seconds: 3));
+    expect(home.ctx.session.isWithoutServer.value, isTrue);
+
+    await accounts.activate(accounts.find('s1/u2'));
+    await tester.pump();
+    await tester.pump(hereWait);
+    expect((home.ctx.session.account.userName, home.ctx.session.isWithoutServer.value), ('Ana', true));
+    home.ctx.server.isSilent = false;
+    await home.finish();
+  });
+
   testWidgets('a TV reads nothing', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();

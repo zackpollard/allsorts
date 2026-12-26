@@ -534,7 +534,7 @@ How to try this, with a car or without one, is in [car.md](car.md).
 
 ### OFF-4: without the server
 
-- Whoever has something here sees the first page of the app within a second, whether the server is there or not. Without the server that is On this phone: at once when there is no network, and a second later when the server says nothing.
+- Whoever has something here sees the first page of the app within a second, whether the server is there or not. Without the server that is On this phone: at once when there is no network, and a second later when the server says nothing. It is the same for whoever is chosen later.
 - "No connection to …" stands at the top of the places, above what is still here. A press on it tries again. The other places say in a sentence that they need the server, instead of waiting for it. What somebody had open before stays.
 - The search finds what is here, and says that it looks only there.
 - Everything here plays as it always does: on the page of a title, in the queue, as a mix, from the lock screen and in the car, where On this phone comes first then. Its pages have their texts and pictures.
