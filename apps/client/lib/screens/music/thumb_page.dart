@@ -385,11 +385,13 @@ class PlaceLine extends StatelessWidget {
   final String place;
 
   @override
-  Widget build(BuildContext context) => Text(
-    place,
-    style: TextStyles.small.copyWith(color: Palette.text),
-    textAlign: TextAlign.center,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
+  Widget build(BuildContext context) => SpokenAside(
+    child: Text(
+      place,
+      style: TextStyles.small.copyWith(color: Palette.text),
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    ),
   );
 }

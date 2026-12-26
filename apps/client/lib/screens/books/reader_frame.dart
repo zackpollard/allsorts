@@ -8,6 +8,7 @@ import '../../components/dialog.dart';
 import '../../components/page_clicks.dart';
 import '../../components/question.dart';
 import '../../components/room.dart';
+import '../../components/spoken_heading.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
 import '../../components/way_back.dart';
@@ -289,12 +290,14 @@ class _ReaderFrameState extends State<ReaderFrame> {
           children: [
             const SizedBox(width: fingerRoom),
             Expanded(
-              child: Text(
-                widget.item.name ?? '',
-                style: TextStyles.label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: SpokenHeading(
+                child: Text(
+                  widget.item.name ?? '',
+                  style: TextStyles.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             const SizedBox(
@@ -325,11 +328,13 @@ class _ReaderFrameState extends State<ReaderFrame> {
                 child: Row(
                   spacing: 12,
                   children: [
-                    Text(start, style: style),
+                    SpokenAside(child: Text(start, style: style)),
                     Expanded(
                       child: PlaceBar(places: _places, focusNode: _bar),
                     ),
-                    Text(end, style: style.copyWith(color: Palette.textMuted)),
+                    SpokenAside(
+                      child: Text(end, style: style.copyWith(color: Palette.textMuted)),
+                    ),
                   ],
                 ),
               ),

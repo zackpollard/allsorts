@@ -9,6 +9,7 @@ import '../../components/clock.dart';
 import '../../components/hand_button.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
+import '../../components/spoken_heading.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -217,7 +218,7 @@ class _BelowList extends StatelessWidget {
         if (count > 0)
           Padding(
             padding: Room.marginsOf(context).copyWith(top: 22, bottom: 10),
-            child: Text(title, style: TextStyles.heading),
+            child: SpokenHeading(child: Text(title, style: TextStyles.heading)),
           ),
       ],
     ),

@@ -288,6 +288,7 @@ class _BackArrowState extends State<BackArrow> {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     button: true,
     label: t('back'),
     child: MouseRegion(

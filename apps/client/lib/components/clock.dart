@@ -8,6 +8,7 @@ import '../scope.dart';
 import '../theme.dart';
 import 'kept_page.dart';
 import 'observe.dart';
+import 'spoken_heading.dart';
 
 /// Builds again at the start of every minute, and when it turns out to be another time.
 class EveryMinute extends StatefulWidget {
@@ -58,9 +59,7 @@ class Clock extends StatelessWidget {
   Widget build(BuildContext context) => Observe(
     reading,
     builder: (context, _) => EveryMinute(
-      // By itself, or a screen reader takes the whole page for it.
-      builder: (context, now) => Semantics(
-        container: true,
+      builder: (context, now) => SpokenAside(
         child: Text(formatTime(now), style: TextStyles.label.copyWith(color: Palette.textMuted)),
       ),
     ),

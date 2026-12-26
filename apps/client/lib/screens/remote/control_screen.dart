@@ -15,6 +15,7 @@ import '../../components/option_menu.dart';
 import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/setting_list.dart';
+import '../../components/spoken_heading.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
@@ -610,12 +611,14 @@ class _Device extends StatelessWidget {
   final String? news;
 
   @override
-  Widget build(BuildContext context) => Row(
-    spacing: 14,
-    children: [
-      const Icon(AppIcons.cast, size: 26, color: Palette.accent),
-      Text(session.deviceName ?? '', style: TextStyles.heading),
-      Text(news ?? session.client ?? '', style: TextStyles.small),
-    ],
+  Widget build(BuildContext context) => SpokenHeading(
+    child: Row(
+      spacing: 14,
+      children: [
+        const Icon(AppIcons.cast, size: 26, color: Palette.accent),
+        Text(session.deviceName ?? '', style: TextStyles.heading),
+        Text(news ?? session.client ?? '', style: TextStyles.small),
+      ],
+    ),
   );
 }

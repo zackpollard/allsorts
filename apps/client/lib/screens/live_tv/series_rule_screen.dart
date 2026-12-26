@@ -9,6 +9,7 @@ import '../../components/reading_page.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
 import '../../components/setting_list.dart';
+import '../../components/spoken_heading.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -215,7 +216,7 @@ class _RulePageState extends State<_RulePage> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(_inset, 24, _inset, 8),
-          child: Text(t('schedule'), style: TextStyles.heading),
+          child: SpokenHeading(child: Text(t('schedule'), style: TextStyles.heading)),
         ),
       ],
     );

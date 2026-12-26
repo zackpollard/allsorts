@@ -14,6 +14,7 @@ import '../../components/observe.dart';
 import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/row_list.dart';
+import '../../components/spoken_heading.dart';
 import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../i18n.dart';
@@ -325,7 +326,9 @@ class _Block extends StatelessWidget {
             spacing: 10,
             children: [
               Flexible(
-                child: Text(caption.title, style: TextStyles.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                child: SpokenHeading(
+                  child: Text(caption.title, style: TextStyles.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
               ),
               if (caption.plan != RecordingPlan.none) PlanMark(plan: caption.plan),
               const UnnotedSign(),
@@ -336,7 +339,7 @@ class _Block extends StatelessWidget {
             spacing: 14,
             runSpacing: 2,
             children: [
-              if (caption.detail.isNotEmpty) Text(caption.detail, style: TextStyles.small),
+              if (caption.detail.isNotEmpty) SpokenAside(child: Text(caption.detail, style: TextStyles.small)),
               if (caption.channel == null && controls.isReady) VideoClock.end(playback: controls.player.playback),
               // The white button for the same is on the picture, and gone after a while.
               Pressable(
@@ -475,35 +478,37 @@ class _OverCaption extends StatelessWidget {
     final VideoCaption(:title, :detail, :channel, :plan) = controls.caption;
     // Nothing muted: a bright picture shines through the veil.
     final small = TextStyles.small.copyWith(color: Palette.text);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          spacing: 12,
-          children: [
-            Flexible(
-              child: Text(title, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            if (channel != null)
+    return SpokenHeading(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            spacing: 12,
+            children: [
               Flexible(
-                child: Text(describeChannel(channel), style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                child: Text(title, style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-            if (plan != RecordingPlan.none) PlanMark(plan: plan),
-            const UnnotedSign(),
-          ],
-        ),
-        Row(
-          spacing: 12,
-          children: [
-            if (detail.isNotEmpty)
-              Flexible(
-                child: Text(detail, style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
-            controls._buildBehind(small),
-          ],
-        ),
-      ],
+              if (channel != null)
+                Flexible(
+                  child: Text(describeChannel(channel), style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              if (plan != RecordingPlan.none) PlanMark(plan: plan),
+              const UnnotedSign(),
+            ],
+          ),
+          Row(
+            spacing: 12,
+            children: [
+              if (detail.isNotEmpty)
+                Flexible(
+                  child: Text(detail, style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              controls._buildBehind(small),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

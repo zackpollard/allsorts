@@ -4,6 +4,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_row.dart';
 import '../../components/room.dart';
+import '../../components/spoken_heading.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../theme.dart';
@@ -59,19 +60,23 @@ class PhotoControls extends StatelessWidget {
               spacing: 30,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item?.name ?? '', style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      if (detail.isNotEmpty)
-                        Text(detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ],
+                  child: SpokenHeading(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item?.name ?? '', style: TextStyles.heading, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        if (detail.isNotEmpty)
+                          Text(detail, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
                   ),
                 ),
                 if (position != null && total > 1)
-                  Text(
-                    t('number_of', {'number': formatNumber(position! + 1), 'total': formatNumber(total)}),
-                    style: TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                  SpokenAside(
+                    child: Text(
+                      t('number_of', {'number': formatNumber(position! + 1), 'total': formatNumber(total)}),
+                      style: TextStyles.label.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
                   ),
               ],
             ),

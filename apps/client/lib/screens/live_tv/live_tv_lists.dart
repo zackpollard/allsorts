@@ -12,6 +12,7 @@ import '../../components/observe.dart';
 import '../../components/pull_to_load.dart';
 import '../../components/option_menu.dart';
 import '../../components/room.dart';
+import '../../components/spoken_heading.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
@@ -225,8 +226,9 @@ class _LiveTvListState extends State<_LiveTvList> {
                 ),
                 Observe(
                   _items.revision,
-                  builder: (_, _) =>
-                      Text(_items.total == null ? '' : plural('items', _items.total!), style: TextStyles.small),
+                  builder: (_, _) => SpokenAside(
+                    child: Text(_items.total == null ? '' : plural('items', _items.total!), style: TextStyles.small),
+                  ),
                 ),
               ],
             ),

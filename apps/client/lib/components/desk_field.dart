@@ -240,6 +240,7 @@ class _FieldButtonState extends State<_FieldButton> {
     onPress: _onPress,
     onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
     child: Semantics(
+      container: true,
       button: true,
       label: widget.label,
       child: Pressable(

@@ -136,7 +136,9 @@ class TitleAbove extends StatelessWidget {
               ? const SizedBox.shrink()
               : Padding(
                   padding: EdgeInsetsDirectional.only(start: onSelect == null ? 12 : 4),
-                  child: Text(formatNumber(count), semanticsLabel: plural('items', count), style: TextStyles.small),
+                  child: SpokenAside(
+                    child: Text(formatNumber(count), semanticsLabel: plural('items', count), style: TextStyles.small),
+                  ),
                 ),
         ),
       const CornerSpace.beside(),

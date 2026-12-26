@@ -10,3 +10,14 @@ class SpokenHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(container: true, header: true, child: child);
 }
+
+/// Words beside others that are no heading: a number, the time. Alone among buttons they would else be the name of all that is
+/// around them.
+class SpokenAside extends StatelessWidget {
+  const SpokenAside({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(container: true, child: child);
+}

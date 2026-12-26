@@ -16,6 +16,7 @@ import '../components/room.dart';
 import '../components/room_text.dart';
 import '../components/section_column.dart';
 import '../components/sheet.dart';
+import '../components/spoken_heading.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/remote.dart';
@@ -249,7 +250,7 @@ class _PersonSheetState extends State<_PersonSheet> {
       Expanded(
         child: Padding(
           padding: EdgeInsetsDirectional.only(start: _Line.insetIn(context)),
-          child: Text(t('people_title'), style: TextStyles.heading),
+          child: SpokenHeading(child: Text(t('people_title'), style: TextStyles.heading)),
         ),
       ),
       ButtonRow(

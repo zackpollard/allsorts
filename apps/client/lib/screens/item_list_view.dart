@@ -17,6 +17,7 @@ import '../components/pull_to_load.dart';
 import '../components/room.dart';
 import '../components/room_text.dart';
 import '../components/setting_list.dart';
+import '../components/spoken_heading.dart';
 import '../components/tabbed_view.dart';
 import '../components/toasts.dart';
 import '../constants.dart';
@@ -479,7 +480,7 @@ class _ItemListViewState extends State<ItemListView> {
             ],
           ),
         ),
-        Text(_status, style: TextStyles.small),
+        SpokenAside(child: Text(_status, style: TextStyles.small)),
         if (widget.title != null) const CornerSpace.besideTitle(),
       ],
     );

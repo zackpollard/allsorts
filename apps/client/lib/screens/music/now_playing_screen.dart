@@ -11,6 +11,7 @@ import '../../components/hand_button.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
 import '../../components/room.dart';
+import '../../components/spoken_heading.dart';
 import '../../components/stay_awake.dart';
 import '../../components/toasts.dart';
 import '../../components/volume.dart';
@@ -607,34 +608,36 @@ class _Title extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final album = song.albumLine;
-    return Column(
-      mainAxisAlignment: isBig ? MainAxisAlignment.center : MainAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: isBig ? 10 : 4,
-      children: [
-        _text(
-          song.name ?? '',
-          isBig ? TextStyles.display : TextStyles.title.copyWith(fontSize: 26),
-          lines: isBig ? 3 : 1,
-        ),
-        if (song.playedLine.isNotEmpty) _text(song.playedLine, isBig ? TextStyles.title : TextStyles.heading),
-        if (album.isNotEmpty) _text(album, isBig ? TextStyles.heading : TextStyles.label, color: Palette.textMuted),
-        if (note != null || sound.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.only(top: isBig ? 14 : 2),
-            child: Row(
-              spacing: 10,
-              children: [
-                if (note case final PlayingNote note) Icon(note.sign, size: 22, color: Palette.text),
-                Flexible(
-                  child: _text(note?.text ?? sound, note == null ? TextStyles.small : TextStyles.label, lines: 2),
-                ),
-                const UnnotedSign(),
-              ],
-            ),
+    return SpokenHeading(
+      child: Column(
+        mainAxisAlignment: isBig ? MainAxisAlignment.center : MainAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: isBig ? 10 : 4,
+        children: [
+          _text(
+            song.name ?? '',
+            isBig ? TextStyles.display : TextStyles.title.copyWith(fontSize: 26),
+            lines: isBig ? 3 : 1,
           ),
-      ],
+          if (song.playedLine.isNotEmpty) _text(song.playedLine, isBig ? TextStyles.title : TextStyles.heading),
+          if (album.isNotEmpty) _text(album, isBig ? TextStyles.heading : TextStyles.label, color: Palette.textMuted),
+          if (note != null || sound.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: isBig ? 14 : 2),
+              child: Row(
+                spacing: 10,
+                children: [
+                  if (note case final PlayingNote note) Icon(note.sign, size: 22, color: Palette.text),
+                  Flexible(
+                    child: _text(note?.text ?? sound, note == null ? TextStyles.small : TextStyles.label, lines: 2),
+                  ),
+                  const UnnotedSign(),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 

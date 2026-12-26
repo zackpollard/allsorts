@@ -13,6 +13,7 @@ import '../../components/pressable.dart';
 import '../../components/row_pull.dart';
 import '../../components/row_taking.dart';
 import '../../components/sheet.dart';
+import '../../components/spoken_heading.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -392,14 +393,21 @@ class _QueuePanelState extends State<QueuePanel> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(SongRow.inset, 0, SongRow.inset, 10),
-            child: Row(
-              spacing: 14,
-              children: [
-                Text(t('queue'), style: widget.titleStyle ?? TextStyles.heading),
-                Expanded(
-                  child: Text(_describe(queue), style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
-                ),
-              ],
+            child: SpokenHeading(
+              child: Row(
+                spacing: 14,
+                children: [
+                  Text(t('queue'), style: widget.titleStyle ?? TextStyles.heading),
+                  Expanded(
+                    child: Text(
+                      _describe(queue),
+                      style: TextStyles.small,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           Flexible(
