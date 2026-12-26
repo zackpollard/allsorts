@@ -97,6 +97,12 @@ void main() {
       expect(device.page, isNull);
     });
 
+    test('has the device refuse the next page for a moment', () async {
+      await sut.stop(await sut.launch('COUNTER'));
+
+      await expectLater(sut.launch('COUNTER'), refuses('LAUNCH_ERROR SYSTEM_ERROR'));
+    });
+
     test('leaves alone what somebody else put on meanwhile', () async {
       final page = await sut.launch('COUNTER');
       await (await open()).launch('OTHER');

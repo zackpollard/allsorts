@@ -234,6 +234,8 @@ void main() {
 
   test('goes on with a new page after a film that does not play', () async {
     newPage = () => makePage(isSlow: true);
+    // Otherwise the page is asked for twice when that is quick.
+    device.rest = Duration.zero;
 
     const pace = Pace(rest: Duration.zero, settle: Duration.zero, moving: Duration(seconds: 2));
 

@@ -96,6 +96,11 @@ class PretendedDevice {
   Duration delay = Duration.zero;
   Duration endTime = Duration.zero;
 
+  /// How long after such an end it refuses to begin with a page. A television did that each time within 0.2 seconds, and
+  /// never after 0.25.
+  Duration rest = const Duration(milliseconds: 200);
+  bool _isResting = false;
+
   double level = 0.5;
   bool isMuted = false;
 
@@ -179,6 +184,13 @@ class PretendedDevice {
     page?.end();
     cutLines();
     await _server?.close();
+  }
+
+  void _rest() {
+    if (rest > Duration.zero) {
+      _isResting = true;
+      Timer(rest, () => _isResting = false);
+    }
   }
 
   void _launch(String id) {
@@ -313,6 +325,9 @@ class _Sender {
         if (!_device._pages.containsKey(id)) {
           return refuse('LAUNCH_ERROR', 'NOT_FOUND');
         }
+        if (_device._isResting) {
+          return refuse('LAUNCH_ERROR', 'SYSTEM_ERROR');
+        }
         answerStatus({..._device._status}..remove('applications'));
         Timer(_device.delay, () {
           _device
@@ -324,7 +339,11 @@ class _Sender {
           return refuse('INVALID_REQUEST', 'INVALID_SESSION_ID');
         }
         void end() {
-          _device._running?.session == session ? _device.leavePage() : null;
+          if (_device._running?.session == session) {
+            _device
+              ..leavePage()
+              .._rest();
+          }
           answerStatus(_device._status);
         }
         _device.endTime > Duration.zero ? Timer(_device.endTime, end) : end();

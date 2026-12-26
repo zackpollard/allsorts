@@ -288,6 +288,9 @@ class Casts {
   Future<CastLink?> _enter(_Cast cast) async {
     final turn = ++_turns;
     final last = _link;
+    if (last?.device.id != cast.device.id) {
+      last?.stage.callOff();
+    }
     // Nobody waits longer for a device that hangs.
     await last?.leave().timeout(castReportLimit + castStopLimit, onTimeout: () {});
     if (turn != _turns) {
@@ -312,6 +315,7 @@ class Casts {
         page: cast.page,
         onSaid: onSaid,
         onChanged: onChanged,
+        steady: _steady,
         logger: _logger,
       ),
       server: _server,

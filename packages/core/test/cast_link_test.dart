@@ -230,6 +230,123 @@ void main() {
       }
     });
 
+    group('whose page the device does not begin with right after the last one', () {
+      /// One film loads there, and [id] is chosen instead of it. The device refuses for so [long].
+      Future<void> replace(CastContext ctx, String id, Duration long, {required Duration wait}) async {
+        ctx.newPage = () => ctx.makePage(takes: (_) => second * 40);
+        await ctx.cast();
+        await ctx.play(['a'], wait: second * 5);
+        expect(ctx.page.isLoading, isTrue);
+        ctx
+          ..device.rest = long
+          ..device.asked.clear()
+          ..newPage = ctx.makePage
+          ..news.clear();
+        await ctx.play([id], wait: wait);
+      }
+
+      int countLaunches(CastContext ctx) => ctx.deviceWords().where((word) => word == 'LAUNCH').length;
+
+      check('comes as soon as it does', (ctx) async {
+        await replace(ctx, 'b', second * 2, wait: second * 7);
+
+        expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+        expect(ctx.news, ['ready']);
+        expect(countLaunches(ctx), 9);
+      });
+
+      check('is not held up where it begins at once', (ctx) async {
+        await replace(ctx, 'b', Duration.zero, wait: const Duration(milliseconds: 2200));
+
+        expect(ctx.pages, hasLength(2));
+        expect(ctx.told.last, 'PlayNow');
+        expect(countLaunches(ctx), 1);
+      });
+
+      check('gives way to the one that is chosen meanwhile', (ctx) async {
+        await replace(ctx, 'b', second * 2, wait: second);
+        await ctx.play(['c'], wait: second * 6);
+
+        expect((ctx.page.itemId, ctx.page.state), ('c', 'PLAYING'));
+        expect(ctx.told, ['PlayNow', 'PlayNow']);
+        expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
+      });
+
+      check('gives way to a stop', (ctx) async {
+        await replace(ctx, 'b', second * 2, wait: second);
+        unawaited(ctx.remote.stop());
+        await ctx.time.pass(castLaunchInterval);
+        final asked = countLaunches(ctx);
+        await ctx.time.pass(second * 10);
+
+        expect(countLaunches(ctx), asked);
+        expect(ctx.device.page, isNull);
+        expect(ctx.news, ['ready']);
+      });
+
+      check('gives way to another device', (ctx) async {
+        await replace(ctx, 'b', minute, wait: second);
+        final chosen = ctx.choose(kitchen);
+        await ctx.time.pass(second * 3);
+
+        expect(await chosen, isTrue);
+        expect(ctx.devices['kitchen']!.page, isNotNull);
+        await ctx.time.pass(minute * 2);
+        expect(ctx.device.page, isNull);
+      });
+
+      check('comes although the phone is put away', (ctx) async {
+        await replace(ctx, 'b', second * 2, wait: second);
+        ctx.sut.release();
+        await ctx.time.pass(second * 7);
+
+        expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+        expect(ctx.device.lines, 0);
+        expect(ctx.ended, isEmpty);
+      });
+
+      check('is a trouble after five seconds, and is tried again when somebody wants that', (ctx) async {
+        await replace(ctx, 'b', second * 20, wait: second * 5);
+        expect(ctx.news, isEmpty);
+        await ctx.time.pass(second);
+
+        expect(ctx.news, ['refused!']);
+        expect(ctx.remote.item, isNull);
+        expect((ctx.sut.canTryAgain, ctx.sut.canTakeBack), (true, true));
+
+        await ctx.time.pass(second * 15);
+        unawaited(ctx.sut.tryAgain());
+        await ctx.time.pass(second * 6);
+
+        expect((ctx.page.itemId, ctx.page.state), ('b', 'PLAYING'));
+        expect(ctx.news, ['refused!', 'starting', 'ready']);
+        expect(ctx.sut.canTryAgain, isFalse);
+        final asked = [...ctx.told];
+        await ctx.sut.tryAgain();
+        expect(ctx.told, asked);
+      });
+
+      check('is a trouble too when it was asked for with less', (ctx) async {
+        ctx
+          ..newPage = (() => ctx.makePage(takes: (_) => minute))
+          ..server.answers['GET /Items/a'] = {
+            ...newFilm('a'),
+            'MediaSources': [
+              {'Id': 'a', 'Bitrate': 26000000},
+            ],
+          };
+        await ctx.cast();
+        ctx.device.rest = minute;
+        await ctx.play(['a'], from: minute * 5, wait: second * 20);
+
+        expect(ctx.last!.trouble, CastTrouble.refused);
+        await ctx.sut.takeBack();
+        await ctx.time.settle();
+        expect(ctx.playing.playing, 'a');
+        expect(ctx.player.playback.position.value - minute * 5, lessThan(second * 2));
+      });
+    });
+
     check('that stops right away is a trouble, and can go on here', (ctx) async {
       ctx.newPage = () => ctx.makePage(stopsAtOnce: true);
       await ctx.cast();

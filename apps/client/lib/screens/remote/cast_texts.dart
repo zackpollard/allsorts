@@ -21,6 +21,7 @@ String _describeTrouble(CastTrouble trouble, CastNews news) {
   final values = {'name': news.device.name, 'address': '${news.server ?? ''}'};
   return switch (trouble) {
     CastTrouble.unanswered => t('cast_unanswered', values),
+    CastTrouble.refused => t('cast_refused', values),
     CastTrouble.outOfReach => t('cast_out_of_reach', values),
     CastTrouble.serverAway => t('error_server_unreachable'),
     CastTrouble.signedOut => t('error_signed_out'),

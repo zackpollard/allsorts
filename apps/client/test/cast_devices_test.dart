@@ -674,6 +674,33 @@ void main() {
       await ctx.finish();
     });
 
+    for (final (where, phone, window) in [('phone', _phone, null), ('computer', null, const Size(1280, 800))]) {
+      testWidgets('that does not begin says so on its page, which tries it again, on a $where', (tester) async {
+        final ctx = await newContext(tester, phone: phone, window: window);
+        ctx.takes = (_) => const Duration(seconds: 40);
+        await ctx.cast();
+        await ctx.play(newFilm(1));
+        await ctx.settle(const Duration(seconds: 3));
+        ctx
+          ..device.rest = const Duration(seconds: 20)
+          ..takes = (_) => const Duration(seconds: 1);
+
+        await ctx.play(newFilm(3), from: const Duration(minutes: 5));
+        await ctx.settle(const Duration(seconds: 6));
+        expect(find.text("Den didn't start playing"), findsOneWidget);
+        expect(find.textContaining('Continue'), findsOneWidget);
+        await ctx.shoot('cast-refused-$where');
+
+        await ctx.settle(const Duration(seconds: 15));
+        await tap(ctx, find.text('Try again'), wait: const Duration(seconds: 6));
+
+        expect(ctx.playing, 'm3');
+        expect(ctx.page.place, greaterThan(300));
+        expect(find.text('Try again'), findsNothing);
+        await ctx.finish();
+      });
+    }
+
     testWidgets('that gives up says so on every other page as well', (tester) async {
       final ctx = await play(tester);
       await ctx.back();

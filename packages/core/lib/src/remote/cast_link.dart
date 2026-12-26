@@ -647,10 +647,11 @@ class CastLink implements RemoteLink {
         await _tellToPlay(film);
         _wait();
       }
-    } on CastException {
+    } on CastException catch (error) {
       if (_film == film) {
         _film = null;
         _tell();
+        error is CastRefused && !stage.hasPage ? await _refuse(CastTrouble.refused, '$error') : null;
         rethrow;
       }
     }
@@ -840,6 +841,7 @@ class CastLink implements RemoteLink {
   /// Nobody wants to see any more what was on or should have been.
   void _withdraw() {
     _film = _overAt = null;
+    stage.callOff();
   }
 
   /// Shows the wish at once. The page is faster by itself than with everything sent anew. It does not listen while a film

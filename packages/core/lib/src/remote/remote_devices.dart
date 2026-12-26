@@ -465,6 +465,19 @@ class RemoteDevices {
 
   bool get canTakeBack => _placeThere != null;
 
+  /// Whether a Chromecast did not even begin with something, which may only be so for a moment.
+  bool get canTryAgain => casting.value?.trouble == CastTrouble.refused && _placeThere != null;
+
+  /// The same once more, there.
+  Future<void> tryAgain() async {
+    if (!canTryAgain) {
+      return;
+    }
+
+    final (:queue, :position, :tracks) = _placeThere!;
+    await controlled!.play(queue.items, start: queue.index, from: position, tracks: tracks);
+  }
+
   /// Goes on here with what plays there.
   Future<void> takeBack() async {
     final remote = controlled;

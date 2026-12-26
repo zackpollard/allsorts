@@ -34,12 +34,14 @@ class CastStage {
     required String page,
     required void Function(CastMessage message) onSaid,
     required void Function(CastChange change) onChanged,
+    required Duration Function() steady,
     required Logger logger,
   }) : _open = open,
        _vouch = vouch,
        _id = page,
        _onSaid = onSaid,
        _onChanged = onChanged,
+       _steady = steady,
        _logger = logger;
 
   static const _gone = CastRefused('The page is gone');
@@ -51,6 +53,7 @@ class CastStage {
   final String _id;
   final void Function(CastMessage message) _onSaid;
   final void Function(CastChange change) _onChanged;
+  final Duration Function() _steady;
   final Logger _logger;
 
   /// Not there yet while the line is made.
@@ -60,6 +63,9 @@ class CastStage {
   /// Fails when our page goes, as nobody answers for it after that.
   var _going = Completer<Never>()..future.ignore();
   Future<void>? _launching;
+
+  /// Whether to ask for our page again when the device refuses it.
+  bool _isWanted = false;
   bool _isLeft = false;
 
   /// Completes when the line is wanted again. Null while it is.
@@ -92,14 +98,34 @@ class CastStage {
   /// Puts our page there if it is not.
   Future<void> launch() async {
     if (_page == null) {
+      _isWanted = true;
       await (_launching ??= _launch().whenComplete(() => _launching = null));
     }
   }
 
+  /// Nobody needs our page any more, so a device that refuses it is not asked again.
+  void callOff() => _isWanted = false;
+
   /// One that is there already may have the film of somebody else on.
   Future<void> _launch() async {
     final device = await _device!;
-    _page = await device.join(_id) ?? await device.launch(_id);
+    final since = _steady();
+    while (true) {
+      try {
+        _page = await device.join(_id) ?? await device.launch(_id);
+        return;
+      } on CastRefused catch (error) {
+        // It does that for a moment after the end of the last one.
+        _logger.debug('The Chromecast does not begin with the page: $error');
+        if (_steady() - since >= castLaunchLimit) {
+          rethrow;
+        }
+        await Future<void>.delayed(castLaunchInterval);
+        if (!_isWanted) {
+          rethrow;
+        }
+      }
+    }
   }
 
   /// Ends our page with whatever it has on, and stays with the device. That takes a real one a tenth of a second.
@@ -146,6 +172,7 @@ class CastStage {
   Future<void> clear() => _clear().timeout(castStopLimit, onTimeout: () {});
 
   Future<void> _clear() async {
+    callOff();
     try {
       // One that is on its way would come when nobody is there to end it.
       await _launching;

@@ -154,6 +154,7 @@
   "cast_live": "Chromecasts can't play channels from here yet",
   "cast_no_picture": "{name} has no screen. It plays music and audiobooks",
   "cast_out_of_reach": "{name} can't reach your server at {address}",
+  "cast_refused": "{name} didn't start playing",
   "cast_starting": "Starting",
   "cast_stopped": "{name} stopped by itself",
   "cast_trust": "Play there",

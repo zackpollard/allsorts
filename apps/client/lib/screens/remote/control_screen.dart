@@ -345,13 +345,20 @@ class _ControlsState extends State<_Controls> {
   String? get _news => describeCastOf(_remote, _session.devices);
 
   List<RowAction> get _ways => [
+    if (_session.devices.canTryAgain)
+      RowAction(
+        label: t('try_again'),
+        icon: AppIcons.refresh,
+        isMain: true,
+        onSelect: () => unawaited(_session.devices.tryAgain()),
+      ),
     if (_session.devices.canTakeBack)
       RowAction(
         label: t('watch_here'),
         // A narrow page gives it the whole line, and more than one of them.
-        word: Room.of(context).isNarrow ? null : t('continue'),
+        word: Room.of(context).isNarrow && !_session.devices.canTryAgain ? null : t('continue'),
         icon: thisDeviceIcon(context),
-        isMain: true,
+        isMain: !_session.devices.canTryAgain,
         onSelect: () => unawaited(_session.devices.takeBack()),
       ),
     if (_isChosen)

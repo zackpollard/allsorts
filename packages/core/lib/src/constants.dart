@@ -848,6 +848,11 @@ const castMoved = Duration(seconds: 1);
 /// How long a page may take to stop a film, and the server to hear of that. What it converts takes it two seconds.
 const castStopLimit = Duration(seconds: 3);
 
+/// How often to ask for the page of a Chromecast again when that refuses it, and for how long. It does so for a fifth of
+/// a second after the end of the last one.
+const castLaunchInterval = Duration(milliseconds: 250);
+const castLaunchLimit = Duration(seconds: 5);
+
 /// How long it takes at most until the server knows of a film that has begun.
 const castSettle = Duration(seconds: 1);
 

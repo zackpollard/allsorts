@@ -26,6 +26,9 @@ enum CastTrouble {
   /// It does not answer, or only says no.
   unanswered,
 
+  /// It does not begin with the page for a film, however often it is asked.
+  refused,
+
   /// It does not reach the server at [CastNews.server].
   outOfReach,
 
@@ -54,7 +57,7 @@ enum CastTrouble {
   gone;
 
   /// Whether what was sent there did not come, or broke off. Somebody may want to see it here then.
-  bool get isEnd => this == outOfReach || this == gaveUp || this == stopped;
+  bool get isEnd => this == refused || this == outOfReach || this == gaveUp || this == stopped;
 }
 
 extension CastLimits on CastNeighbour {

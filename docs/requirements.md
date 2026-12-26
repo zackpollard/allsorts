@@ -1235,7 +1235,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 ### CST-5: when it does not work, it says so
 
 - Within half a minute somebody knows what is wrong, in words: the device does not answer, it cannot reach the server at this address, it stopped by itself, somebody else has taken it. While the server is still converting, that is said instead, for as long as it takes.
-- What did not work there can be gone on with here from the same place.
+- What did not work there can be gone on with here from the same place. When the device did not even begin, "Try again" sends the same there once more.
 
 **Check:** choose a Chromecast that has no power any more. Use a server that only this computer can reach. Block the Chromecast in the dashboard of the server while a film plays. Start something else on it with another app.
 
