@@ -49,6 +49,7 @@ void main() {
   for (final (swift, dart) in [
     ('PictureChooser', 'host_picture_chooser'),
     ('ScreenCare', 'host_screen_care'),
+    ('CodeReader', 'host_code_reader'),
   ]) {
     test('$swift.swift answers what $dart.dart asks', () {
       final asked = findNames(r"_channel\s*\.invoke\w+(?:<.+>)?\(\s*'(\w+)'", 'lib/platform/shared/$dart.dart');
@@ -66,6 +67,16 @@ void main() {
     expect(
       {...findNames(r'"(\w+)": \.(?:landscape|portrait)', 'ios/Runner/ScreenCare.swift'), ScreenTurn.free.name},
       {for (final turn in ScreenTurn.values) turn.name},
+    );
+  });
+
+  test('CodeReader.swift answers with what the app knows', () {
+    final swift = File('ios/Runner/CodeReader.swift').readAsStringSync();
+    final answers = RegExp(r'isAllowed \? "(\w+)" : "(\w+)"').firstMatch(swift)!;
+
+    expect(
+      [for (var i = 1; i <= 2; i++) CameraAnswer.values.byName(answers[i]!)],
+      [CameraAnswer.yes, CameraAnswer.never],
     );
   });
 
@@ -110,6 +121,7 @@ void main() {
         'data': '${home.path}/data',
         'cache': '${home.path}/cache',
         'isComingBack': true,
+        'hasCamera': true,
       };
       around = {'hasPointer': false, 'hasKeyboard': false, 'windowButtons': null};
       way = {'kind': 'free', 'id': 'en0 192.168.1.1'};
@@ -254,10 +266,17 @@ void main() {
       });
     }
 
-    test('leaves the sound to the keys', () async {
+    test('leaves the sound to the keys, and has a camera', () async {
       final sut = await load();
 
       expect((sut.screenCare.canTurn.value, sut.screenCare.volume), (true, null));
+      expect(sut.codeReader, isNotNull);
+    });
+
+    test('has no camera where the device has none', () async {
+      facts['hasCamera'] = false;
+
+      expect((await load()).codeReader, isNull);
     });
 
     test('does not close itself, as no app for iOS does', () async {

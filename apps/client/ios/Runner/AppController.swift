@@ -19,6 +19,7 @@ final class AppController: UIViewController {
     program.screenCare.page = self
     helpers = [
       MediaControls(messenger), Sound(messenger), CastSearch(messenger),
+      CodeReader(messenger, textures: program.engine.textureRegistry) { [weak self] in self?.view.window?.windowScene },
       PictureChooser(messenger) { [weak self] in self },
     ]
     #if DEVELOPMENT

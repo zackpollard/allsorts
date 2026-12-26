@@ -49,6 +49,8 @@ void main() {
 
   test('it hands nothing to whatever may not be silent', () {
     expect(find(r'\.open\([^\n)]*'), {
+      // The settings of the device, where the camera is allowed.
+      'CodeReader.swift': ['.open(URL(string: UIApplication.openSettingsURLString'],
       'Device.swift': ['.open(url'],
     });
     expect(

@@ -35,6 +35,8 @@
 	<array>
 		<string>_googlecast._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Everyfin reads the code that a TV shows, to sign you in there. What the camera sees stays on this device and is not kept.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Everyfin looks for Jellyfin servers in your home and plays from them, also on your TVs and speakers.</string>
 	<key>UIApplicationSceneManifest</key>

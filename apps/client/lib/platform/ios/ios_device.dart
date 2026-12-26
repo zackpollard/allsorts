@@ -11,7 +11,8 @@ class IosFacts {
       memory = description['memory']! as int,
       data = description['data']! as String,
       cache = description['cache']! as String,
-      isComingBack = description['isComingBack']! as bool;
+      isComingBack = description['isComingBack']! as bool,
+      hasCamera = description['hasCamera']! as bool;
 
   /// iOS keeps the name that its owner gave it to itself.
   final String kind;
@@ -29,6 +30,8 @@ class IosFacts {
 
   /// Whether the system ended the app behind the back of whoever opens it now.
   final bool isComingBack;
+
+  final bool hasCamera;
 }
 
 /// What only an iPhone or iPad is asked, by `ios/Runner/Device.swift`.

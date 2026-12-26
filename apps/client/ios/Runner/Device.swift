@@ -52,7 +52,7 @@ final class Device {
     return [
       "kind": device.model, "system": "\(device.systemName) \(device.systemVersion)",
       "memory": Int64(ProcessInfo.processInfo.physicalMemory), "data": folders.data.path, "cache": folders.cache.path,
-      "isComingBack": isComingBack,
+      "isComingBack": isComingBack, "hasCamera": CodeReader.hasCamera,
     ]
   }
 

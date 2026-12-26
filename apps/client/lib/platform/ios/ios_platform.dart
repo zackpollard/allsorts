@@ -10,6 +10,7 @@ import '../shared/claiming_player.dart';
 import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
+import '../shared/host_code_reader.dart';
 import '../shared/host_controls.dart';
 import '../shared/host_network.dart';
 import '../shared/host_picture_chooser.dart';
@@ -167,7 +168,7 @@ class IosPlatform implements ClientPlatform {
   );
 
   @override
-  CodeReader? get codeReader => null;
+  late final CodeReader? codeReader = _facts.hasCamera ? HostCodeReader() : null;
 
   @override
   final PictureChooser pictureChooser = const HostPictureChooser(hidesApp: false);
