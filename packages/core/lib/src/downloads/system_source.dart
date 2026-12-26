@@ -74,7 +74,7 @@ class SystemSource implements FileSource {
     _isRecalled = true;
     final portions = _listPortions();
     for (final report in known) {
-      if (portions[report.id] case final _Portion portion) {
+      if (portions[report.id] case final _Portion portion when report.isUnderWay || report.isWhole) {
         _loads[report.id] = _Load(portion, facts: report.facts)..note(report);
       } else {
         _drop(report.id);
@@ -88,7 +88,7 @@ class SystemSource implements FileSource {
     _handedOut.removeWhere((name, _) => !_orders.any((order) => order.name == name));
     for (final MapEntry(key: id, value: load) in [..._loads.entries]) {
       final portion = portions[id];
-      if (portion == null || (load.report.isUnderWay && (portion.order.isPaused || !load.isFor(portion)))) {
+      if (portion == null || (!load.report.isWhole && (portion.order.isPaused || !load.isFor(portion)))) {
         _drop(id);
       }
     }
@@ -138,6 +138,7 @@ class SystemSource implements FileSource {
     while (load.report.statusCode == null && load.report.isUnderWay) {
       // A system may begin with another portion. Then the server has said yes already.
       if (load == known && _loadsOf(order.name).any((load) => load.report.received > 0)) {
+        _loadAgain(order.name);
         return FileAnswer(statusCode: 206, start: start, bytes: _handOut(portion, load, start));
       }
 
@@ -160,6 +161,7 @@ class SystemSource implements FileSource {
       return FileAnswer(statusCode: statusCode, start: start, total: total);
     }
 
+    _loadAgain(order.name);
     return FileAnswer(statusCode: statusCode, start: start, total: total, bytes: _handOut(portion, load, start));
   }
 
@@ -191,7 +193,7 @@ class SystemSource implements FileSource {
       }
       at = portion.end ?? _lengthOfUnknown;
       _handedOut[portion.order.name] = at;
-      unawaited(_loadAhead());
+      _loadAgain(portion.order.name);
       if (at == (portion.order.size ?? _lengthOfUnknown)) {
         return;
       }
@@ -225,7 +227,7 @@ class SystemSource implements FileSource {
     return load;
   }
 
-  /// Nothing came of it. It stays known, so that it is tried again only once somebody asks for it.
+  /// Nothing came of it. It stays known, so that it is tried again only once somebody asks for it, or in [_loadAgain].
   void _giveUp(_Load load) {
     load.note(LoadReport(id: load.portion.id, phase: LoadPhase.lost));
     _throwAway(load.portion.id);
@@ -234,6 +236,13 @@ class SystemSource implements FileSource {
   void _drop(String id) {
     _loads.remove(id)?.note(LoadReport(id: id, phase: LoadPhase.lost));
     _throwAway(id);
+  }
+
+  /// The server hands out a file. So the system goes on with what it did not get of that before.
+  void _loadAgain(String name) {
+    final failed = _loadsOf(name).where((load) => !load.report.isUnderWay && !load.report.isWhole);
+    failed.toList().forEach((load) => _drop(load.portion.id));
+    unawaited(_loadAhead());
   }
 
   void _throwAway(String id) => unawaited(

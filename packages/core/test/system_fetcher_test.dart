@@ -341,9 +341,69 @@ void main() {
         await pumpEventQueue();
         await finish([film[0]]);
 
-        expect(loader.underWay.keys, [film[1]]);
+        expect(loader.underWay.keys, film.skip(1));
       });
     }
+
+    test('loads ahead again once a server that had refused everything answers', () async {
+      loader.statuses['/film'] = 502;
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      await finish(film);
+      expect((await look(sut, 'film')).problem, FetchProblem.serverAway);
+      loader.log.clear();
+
+      await timers.elapse(fetchFirstPause);
+      expect(loader.underWay.keys, [film[0]]);
+
+      await finish([film[0]]);
+      expect(loader.log.where((what) => what.startsWith('begin')), ['begin ${film[0]}']);
+
+      loader.statuses.clear();
+      await timers.elapse(fetchFirstPause * 2);
+      timers.run(() => loader.come(film[0], 100));
+      await pumpEventQueue();
+      expect(loader.underWay.keys, film);
+
+      await finish(film);
+      expect(folder.files, {'film': bytesOf(1000)});
+    });
+
+    test('loads ahead again what was refused while an earlier portion came', () async {
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      timers.run(() => loader.come(film[0], 100));
+      loader.statuses['/film'] = 502;
+      await finish(film.skip(1).toList());
+
+      loader.statuses.clear();
+      await finish([film[0]]);
+
+      expect(loader.underWay.keys, film.skip(1));
+    });
+
+    test('begins again after a restart with what was refused before', () async {
+      loader.statuses['/film'] = 502;
+      await want(newFetcher(), [order('film')]);
+      loader.leave();
+      film.forEach(loader.finish);
+
+      await want(newFetcher(), [order('film')]);
+
+      expect(loader.underWay.keys, film);
+    });
+
+    test('begins again with what was refused once somebody has signed in anew', () async {
+      loader.statuses['/film'] = 401;
+      final sut = newFetcher();
+      await want(sut, [order('film')]);
+      await finish(film);
+
+      await want(sut, [order('film', authorization: 'me again')]);
+
+      expect(loader.underWay.keys, unorderedEquals(film));
+      expect(loader.underWay.values.map((load) => load.authorization).toSet(), {'me again'});
+    });
 
     test('says that the server has another file by now', () async {
       loader.files['/film'] = bytesOf(2000);
