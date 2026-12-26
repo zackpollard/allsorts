@@ -1,18 +1,14 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../components/button_tiles.dart';
-import '../../components/digit_pad.dart';
-import '../../components/edges.dart';
+import '../../components/digit_sheet.dart';
 import '../../components/load_view.dart';
 import '../../components/observe.dart';
-import '../../components/panel.dart';
 import '../../components/pressable.dart';
-import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../i18n.dart';
 import '../../scope.dart';
@@ -30,123 +26,27 @@ class NumberSheet extends StatelessWidget {
   /// Called with the place of a channel among those with this number.
   final ValueChanged<int> onChoose;
 
-  /// Between what was typed, what was found and the keys.
-  static const _gap = 12.0;
-
-  /// How wide the keys are where they stand beside what was typed.
-  static const _keysBeside = 176.0;
-
   /// How many channels are in sight without scrolling. Hardly any number has more.
   static const _matches = 2;
 
-  Widget _watch() => Observe(
-    dial.state,
-    builder: (_, state) => Pressable(
-      onPress: state == null || state.isOver ? null : dial.confirm,
-      child: BroadButton(label: t('watch'), isFocused: state?.channel != null),
+  @override
+  Widget build(BuildContext context) => DigitSheet(
+    number: Observe(dial.state, builder: (_, state) => TypedNumber((state?.text ?? '').replaceAll('-', '.'))),
+    found: Observe(
+      dial.state,
+      builder: (_, state) => _Found(state: state, onChoose: onChoose),
     ),
-  );
-
-  Widget _number() => Observe(dial.state, builder: (_, state) => _Number(state?.text ?? ''));
-
-  Widget _found() => Observe(
-    dial.state,
-    builder: (_, state) => _Found(state: state, onChoose: onChoose),
-  );
-
-  Widget _keys(Size room) =>
-      DigitPad(keySize: DigitPad.keyIn(room), onType: onType, onPoint: () => onType('-'), onErase: dial.erase);
-
-  @override
-  Widget build(BuildContext context) => Room.of(context).isLow
-      ? Panel(title: null, child: _buildBeside())
-      : Panel(title: null, foot: _watch(), child: _buildBelow());
-
-  /// One below the other.
-  Widget _buildBelow() => LayoutBuilder(
-    builder: (context, room) {
-      final found = _matches * _Match.heightIn(context);
-      final above = _Number.heightIn(context) + _gap;
-      // In one line with the button below them, which a sheet keeps clear of its sides.
-      final side = Panel.isAside(context) ? 0.0 : 8.0;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _number(),
-                Flexible(
-                  child: SizedBox(height: found, child: _found()),
-                ),
-                const SizedBox(height: _gap),
-              ],
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: side),
-            child: _keys(Size(room.maxWidth - 2 * side, room.maxHeight - above - found)),
-          ),
-        ],
-      );
-    },
-  );
-
-  /// Where there is too little from top to bottom for that.
-  Widget _buildBeside() => LayoutBuilder(
-    builder: (context, room) {
-      final lower = WithinEdges.lowerOf(context);
-      final height = min(room.maxHeight - lower, DigitPad.bestHeight);
-      return Container(
-        height: height + lower,
-        padding: EdgeInsets.only(bottom: lower),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          spacing: _gap,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _number(),
-                  Expanded(child: _found()),
-                  _watch(),
-                ],
-              ),
-            ),
-            _keys(Size(_keysBeside, height)),
-          ],
-        ),
-      );
-    },
-  );
-}
-
-class _Number extends StatelessWidget {
-  const _Number(this.typed);
-
-  static final _style = TextStyles.display.copyWith(letterSpacing: 4);
-
-  final String typed;
-
-  static double heightIn(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(_style.fontSize!) * _style.height!;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-    child: SizedBox(
-      height: heightIn(context),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: AlignmentDirectional.centerStart,
-        // A number is read from left to right in every language.
-        child: Text(typed.isEmpty ? '–' : typed.replaceAll('-', '.'), style: _style, textDirection: TextDirection.ltr),
+    foundHeight: _matches * _Match.heightIn(context),
+    button: Observe(
+      dial.state,
+      builder: (_, state) => Pressable(
+        onPress: state == null || state.isOver ? null : dial.confirm,
+        child: BroadButton(label: t('watch'), isFocused: state?.channel != null),
       ),
     ),
+    onType: onType,
+    onPoint: () => onType('-'),
+    onErase: dial.erase,
   );
 }
 
