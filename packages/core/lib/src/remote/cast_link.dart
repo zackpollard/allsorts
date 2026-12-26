@@ -119,6 +119,10 @@ class CastLink implements RemoteLink {
   /// Set before anything is asked of the page.
   late CastSender sender;
 
+  /// Whether an idle page stays when this lets go of it, as long as nobody has asked for anything: the next title of the
+  /// queue may be about to begin.
+  bool isPageKept = false;
+
   /// When the device was chosen, for the first film, as whoever waits for that waits since then.
   Duration? askedAt;
 
@@ -939,6 +943,7 @@ class CastLink implements RemoteLink {
 
   Future<void> _stop() {
     _withdraw();
+    isPageKept = false;
     _onStep(CastStep.ready);
     _tell();
     _stopped = _end()..ignore();
@@ -1093,11 +1098,11 @@ class CastLink implements RemoteLink {
 
   /// Lets go of the device. What plays there plays on, and with nothing on it is free again, unless [isPageKept].
   /// Completes when nobody speaks with it any more.
-  Future<void> leave({bool isPageKept = false}) => _left ??= _leave(isPageKept: isPageKept);
+  Future<void> leave() => _left ??= _leave();
 
   bool get isLeft => _left != null;
 
-  Future<void> _leave({required bool isPageKept}) async {
+  Future<void> _leave() async {
     final isFollowed = _onTold != null;
     _onTold = null;
     _onProblem = null;

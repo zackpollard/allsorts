@@ -231,33 +231,31 @@ class Casts {
     return kept == null || kept.isLeft ? null : _rejoin(kept, patience: patience);
   }
 
-  /// An idle page there goes only when somebody [isAsking].
+  /// An idle page there goes only when somebody [isAsking], however this ends.
   Future<CastLink?> _rejoin(_Kept kept, {required Duration patience, bool isAsking = false}) async {
     if (!isOn.value || _signIn.token == null) {
       return null;
     }
 
     final cast = _Cast.again(kept);
-    final link = await _enter(cast);
+    final link = await _enter(cast, isPageKept: !isAsking);
     if (link == null) {
       return null;
     }
 
-    var isPageKept = true;
     try {
       if (await _reach(link, cast) && await _join(link, cast, patience: patience)) {
         cast.isShown = true;
-        return link;
+        return link..isPageKept = false;
       }
 
       // In another network there may be another device at its address.
       final isOver = await _server.isOn() == false;
       _letIn = isOver && !link.isLeft ? cast : _letIn;
-      isPageKept = !isAsking;
     } on CastException catch (error) {
       _logger.debug('Could not get back to the Chromecast: $error');
     }
-    unawaited(link.leave(isPageKept: isPageKept));
+    link.close();
     return null;
   }
 
@@ -299,7 +297,7 @@ class Casts {
   }
 
   /// A new one in place of the last. Null when yet another was chosen before that was gone.
-  Future<CastLink?> _enter(_Cast cast) async {
+  Future<CastLink?> _enter(_Cast cast, {bool isPageKept = false}) async {
     final turn = ++_turns;
     final last = _link;
     if (last?.device.id != cast.device.id) {
@@ -316,7 +314,7 @@ class Casts {
       last!.stage.leave();
     }
     _cast = cast;
-    return _link = _create(cast);
+    return _link = _create(cast)..isPageKept = isPageKept;
   }
 
   CastLink _create(_Cast cast) {

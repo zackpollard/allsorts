@@ -1060,6 +1060,45 @@ void main() {
       expect(ctx.told, ['PlayNow', 'Identify']);
     });
 
+    group('between two titles', () {
+      Future<void> leave(CastContext ctx) async {
+        await ctx.cast();
+        await ctx.play(['a', 'b', 'c'], from: minute * 39);
+        ctx.sut.release();
+        await untilOver(ctx);
+        await ctx.time.pass(const Duration(milliseconds: 100));
+        ctx
+          ..restart()
+          ..news.clear();
+      }
+
+      check('leaves the next one alone also when they go again at once', (ctx) async {
+        await leave(ctx);
+        unawaited(ctx.sut.rejoinCast());
+        await ctx.time.pass(const Duration(milliseconds: 100));
+        expect(ctx.device.lines, 1);
+
+        ctx.sut.release();
+        await ctx.time.pass(second * 5);
+
+        expect((ctx.pages.length, ctx.page.itemId, ctx.page.state), (1, 'b', 'PLAYING'));
+        expect(ctx.device.lines, 0);
+        expect(ctx.ended, isEmpty);
+      });
+
+      check('ends the page all the same when they sign out meanwhile', (ctx) async {
+        await leave(ctx);
+        unawaited(ctx.sut.rejoinCast());
+        await ctx.time.pass(const Duration(milliseconds: 100));
+
+        unawaited(ctx.casts.signOut());
+        await ctx.time.pass(second * 5);
+
+        expect(ctx.device.page, isNull);
+        expect(ctx.ended, ['cast-token-1']);
+      });
+    });
+
     check('leaves it playing when something begins here meanwhile', (ctx) async {
       await ctx.cast();
       await ctx.play(['a']);
