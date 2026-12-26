@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:client/components/button_tiles.dart';
+import 'package:client/components/edges.dart';
 import 'package:client/components/option_menu.dart';
 import 'package:client/components/sheet.dart';
 import 'package:client/screens/details_screen.dart';
@@ -24,6 +25,14 @@ final _half = {
   'UserData': {'PlaybackPositionTicks': const Duration(minutes: 66).inTicks},
 };
 
+/// Somebody for whom nothing plays.
+const _reader = <String, Object?>{
+  'GET /Users/Me': {
+    'Id': 'u1',
+    'Policy': {'EnableMediaPlayback': false},
+  },
+};
+
 const _series = <String, Object?>{'Id': 'series', 'Name': 'Harbour', 'Type': 'Series'};
 
 /// Holds the picture of [item] on the page of a film like it.
@@ -32,6 +41,7 @@ Future<TestContext> _open(
   Map<String, Object?> item, {
   Map<String, Object?> answers = const {},
   double textScale = 1,
+  EdgeInsets edges = _edges,
   void Function(TestContext ctx)? prepare,
 }) async {
   final ctx = TestContext(tester, {
@@ -41,7 +51,7 @@ Future<TestContext> _open(
     ...answers,
   });
   prepare?.call(ctx);
-  await ctx.start(phone: _phone, edges: _edges, textScale: textScale);
+  await ctx.start(phone: _phone, edges: edges, textScale: textScale);
   ctx.services.hands!.useFinger();
   openItem(tester.element(find.byType(HomeShell)), BaseItemDto(newFilm(9)));
   await ctx.settle();
@@ -151,21 +161,29 @@ void main() {
   });
 
   testWidgets('has no foot for what cannot be played', (tester) async {
-    final ctx = await _open(
-      tester,
-      newFilm(1),
-      answers: {
-        'GET /Users/Me': {
-          'Id': 'u1',
-          'Policy': {'EnableMediaPlayback': false},
-        },
-      },
-    );
+    final ctx = await _open(tester, newFilm(1), answers: _reader);
 
     expect(_inSheet(find.byType(BroadButton)), findsNothing);
     expect(_tiles(tester), ['Watched', 'Favourite']);
     expect(tester.getRect(_inSheet(find.text('Home'))).bottom, lessThan(_phone.height - _edges.bottom));
     await ctx.finish();
+  });
+
+  testWidgets('goes out behind the buttons of the system, and ends above them', (tester) async {
+    for (final (edges, isOut) in [(_edges, false), (const EdgeInsets.only(top: 24, bottom: 48), true)]) {
+      final ctx = await _open(tester, newFilm(1), answers: _reader, edges: edges, textScale: 2);
+
+      final fade = _inSheet(find.byType(EdgeFade));
+      expect(fade, isOut ? findsOneWidget : findsNothing);
+      await ctx.fingers.pull(const Offset(200, 700), const Offset(200, 100));
+      await ctx.settle();
+      if (isOut) {
+        final last = tester.getRect(find.descendant(of: find.byType(OptionRow).last, matching: find.byType(Text)).last);
+        expect(last.bottom, lessThan(tester.getRect(fade).top));
+      }
+      await ctx.finish();
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('leads home from there, but not where that already is', (tester) async {

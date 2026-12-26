@@ -38,6 +38,15 @@ class WithinEdges extends StatelessWidget {
   /// How much there is at the foot of the screen that a list goes on under and ends above, in units of the canvas.
   static double lowerOf(BuildContext context) => MediaQuery.viewPaddingOf(context).bottom;
 
+  /// The three buttons that Android can have there are higher than this, in its own units, and nothing dims what is behind
+  /// them. A line to swipe on is lower, and a page may be seen there.
+  static const _systemButtons = 40.0;
+
+  static bool hasButtonsOf(BuildContext context) {
+    final view = View.of(context);
+    return view.viewPadding.bottom / view.devicePixelRatio > _systemButtons;
+  }
+
   /// What the system has on each side, in units of the canvas. The buttons of the window count for the top.
   static EdgeInsetsDirectional of(BuildContext context) {
     final sides = MediaQuery.viewPaddingOf(context);
@@ -180,12 +189,15 @@ class FadeUnderTop extends StatelessWidget {
 
 /// Lets a page go out where it scrolls under something at an edge, instead of cutting it off there.
 class EdgeFade extends StatelessWidget {
-  const EdgeFade.above({super.key, required this.length}) : _isAbove = true;
+  const EdgeFade.above({super.key, required this.length}) : ground = Palette.background, _isAbove = true;
 
-  const EdgeFade.below({super.key, required this.length}) : _isAbove = false;
+  const EdgeFade.below({super.key, required this.length, this.ground = Palette.background}) : _isAbove = false;
 
   /// Up to where the page is all gone.
   final double length;
+
+  /// What the page stands on.
+  final Color ground;
   final bool _isAbove;
 
   @override
@@ -196,7 +208,7 @@ class EdgeFade extends StatelessWidget {
           gradient: LinearGradient(
             begin: _isAbove ? Alignment.bottomCenter : Alignment.topCenter,
             end: _isAbove ? Alignment.topCenter : Alignment.bottomCenter,
-            colors: const [Palette.clear, Palette.background],
+            colors: [ground.withValues(alpha: 0), ground],
             stops: [0, min(1, length / room.maxHeight)],
           ),
         ),

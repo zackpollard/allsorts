@@ -189,6 +189,9 @@ class _SheetState extends State<_Sheet> with SingleTickerProviderStateMixin {
   /// Below its last line, more than what the system has there.
   static const _clear = 8.0;
 
+  /// In which it goes out above the buttons of the system. That is less than what a row has below its words.
+  static const _fade = 20.0;
+
   /// Points a second from which a finger throws the sheet, instead of putting it somewhere.
   static const _throw = 500.0;
 
@@ -284,9 +287,22 @@ class _SheetState extends State<_Sheet> with SingleTickerProviderStateMixin {
                       viewPadding: EdgeInsets.only(bottom: foot == null ? lower + _clear : 0),
                       viewInsets: EdgeInsets.zero,
                     ),
-                    child: ScrollConfiguration(
-                      behavior: _SheetScrolling(ScrollConfiguration.of(context), _pull),
-                      child: widget.child,
+                    child: Stack(
+                      fit: StackFit.passthrough,
+                      children: [
+                        ScrollConfiguration(
+                          behavior: _SheetScrolling(ScrollConfiguration.of(context), _pull),
+                          child: widget.child,
+                        ),
+                        if (foot == null && lower > 0 && WithinEdges.hasButtonsOf(context))
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: lower + _fade,
+                            child: const EdgeFade.below(length: _fade, ground: Palette.surface),
+                          ),
+                      ],
                     ),
                   ),
                 ),

@@ -46,10 +46,6 @@ class _LowerEdgeState extends State<LowerEdge> {
   static const _widestFoot = 860.0;
   static const _footGap = 6.0;
 
-  /// The three buttons that Android can have there are higher than this, in its own units, and nothing dims what is behind
-  /// them. A line to swipe on is lower, and a page may be seen there.
-  static const _systemButtons = 40.0;
-
   /// Of its texts, which can be larger than usual.
   static const _stripLines = 34.0;
 
@@ -86,11 +82,6 @@ class _LowerEdgeState extends State<LowerEdge> {
     _ when widget.places != null => 4,
     _ => 6,
   };
-
-  bool get _hasSystemButtons {
-    final view = View.of(context);
-    return view.viewPadding.bottom / view.devicePixelRatio > _systemButtons;
-  }
 
   Widget? get _foot => _feet.values.lastOrNull;
 
@@ -261,7 +252,7 @@ class _LowerEdgeState extends State<LowerEdge> {
               child: _EdgeScope(edge: this, child: widget.child),
             ),
           ),
-          if (_standing > 0 && !_room.isLow || _hasSystemButtons)
+          if (_standing > 0 && !_room.isLow || WithinEdges.hasButtonsOf(context))
             Positioned(
               left: 0,
               right: 0,
