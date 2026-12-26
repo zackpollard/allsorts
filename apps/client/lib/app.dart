@@ -229,7 +229,7 @@ class _ClientAppState extends State<ClientApp> with WidgetsBindingObserver {
 /// busy typing, and the strip with the music by a page that has its own.
 ///
 /// Where it comes from is [way]. Without one, what fills the screen stays where it is. It has the way back at its corner,
-/// unless it says itself when that [hasArrow].
+/// unless it says itself when that [hasArrow]. All of it follows the language, unless it has a [direction] of its own.
 Route<T> screenRoute<T>(
   Widget screen, {
   bool hasCorner = true,
@@ -237,11 +237,15 @@ Route<T> screenRoute<T>(
   bool hasStrip = true,
   bool hasArrow = true,
   PageWay? way,
+  TextDirection? direction,
 }) {
   final page = hasCorner ? ScreenCorner(hasPerson: hasPerson, child: screen) : screen;
   final withArrow = hasArrow ? WithWayBack(isPassing: !hasCorner, isDown: way == PageWay.below, child: page) : page;
+  final whole = hasCorner
+      ? WithinEdges.below(child: hasStrip ? WithMusicStrip(child: withArrow) : withArrow)
+      : withArrow;
   return PageChange(
     way: way ?? (hasCorner ? PageWay.side : PageWay.none),
-    page: hasCorner ? WithinEdges.below(child: hasStrip ? WithMusicStrip(child: withArrow) : withArrow) : withArrow,
+    page: direction == null ? whole : Directionality(textDirection: direction, child: whole),
   );
 }

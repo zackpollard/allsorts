@@ -404,34 +404,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   bool get _hasVolume => _services.platform.hasVolume;
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    // Time runs from left to right in every language.
-    textDirection: TextDirection.ltr,
-    child: RemoteArea(
-      canFocus: false,
-      onPress: _onPress,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          CoverGlow(artwork: _song.poster),
-          if (_form == PlayingForm.beside) ..._buildBeside() else _buildForThumb(),
-          if (_offer case final SleepOffer offer)
-            Positioned(
-              top: _form == PlayingForm.upright
-                  ? WithinEdges.of(context).top + Room.lineTop + Sizes.corner + 8
-                  : _margins.top,
-              left: _margins.left,
-              // The buttons stay in reach.
-              right: _form == PlayingForm.halves ? MediaQuery.sizeOf(context).width / 2 : _margins.right,
-              child: OfferView(
-                offer: offer,
-                focusNode: _offerNode,
-                onAccept: () => unawaited(_player.acceptOffer()),
-                onDismiss: _player.dismissOffer,
-              ),
+  Widget build(BuildContext context) => RemoteArea(
+    canFocus: false,
+    onPress: _onPress,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        CoverGlow(artwork: _song.poster),
+        if (_form == PlayingForm.beside) ..._buildBeside() else _buildForThumb(),
+        if (_offer case final SleepOffer offer)
+          Positioned(
+            top: _form == PlayingForm.upright
+                ? WithinEdges.of(context).top + Room.lineTop + Sizes.corner + 8
+                : _margins.top,
+            left: _margins.left,
+            // The buttons stay in reach.
+            right: _form == PlayingForm.halves ? MediaQuery.sizeOf(context).width / 2 : _margins.right,
+            child: OfferView(
+              offer: offer,
+              focusNode: _offerNode,
+              onAccept: () => unawaited(_player.acceptOffer()),
+              onDismiss: _player.dismissOffer,
             ),
-        ],
-      ),
+          ),
+      ],
     ),
   );
 

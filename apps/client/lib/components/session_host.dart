@@ -122,9 +122,10 @@ class _SessionHostState extends State<SessionHost> {
   void _show() {
     // Time runs from left to right in every language.
     final route = _video = screenRoute<void>(
-      const Directionality(textDirection: TextDirection.ltr, child: PlayerScreen()),
+      const PlayerScreen(),
       hasCorner: false,
       hasArrow: false,
+      direction: TextDirection.ltr,
     );
     unawaited(
       widget.navigator.currentState!.push(route).then((_) {
@@ -161,10 +162,12 @@ class _SessionHostState extends State<SessionHost> {
       return navigator.popUntil((route) => route == open);
     }
 
+    // Time runs from left to right in every language.
     final route = _listening = screenRoute<void>(
       NowPlayingScreen(song: _music.song.value!),
       hasCorner: false,
       way: PageWay.below,
+      direction: TextDirection.ltr,
     );
     unawaited(navigator.push(route).then((_) => _listening = _listening == route ? null : _listening));
   }

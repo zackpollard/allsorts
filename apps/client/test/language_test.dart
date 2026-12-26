@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:client/components/way_back.dart';
 import 'package:client/format.dart';
 import 'package:client/i18n.dart';
 import 'package:client/screens/details_screen.dart';
+import 'package:client/screens/music/now_playing_screen.dart';
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import 'harness.dart';
 import 'language_files.dart';
+import 'music_server.dart';
 
 ReadingPreferences _newWishes({
   String language = '',
@@ -215,6 +218,21 @@ void main() {
     expect(find.byType(DetailsScreen), findsOneWidget);
     expect(tester.widget<DetailsScreen>(find.byType(DetailsScreen)).itemId, 'm2');
     await ctx.shoot('right_to_left_details');
+    await ctx.finish();
+  });
+
+  testWidgets('what plays runs from the left in a language read from the right, with the way back there', (
+    tester,
+  ) async {
+    final ctx = TestContext(tester, MusicServer(songs: 3).all());
+    ReadingPreferences(ctx.platform.store, 's1/u1').language.value = 'ar';
+    await ctx.start(phone: const Size(390, 844));
+    await tester.runAsync(() => loadStrings(ctx.services.readingOf(ctx.services.accounts.active.value)));
+    await ctx.settle();
+    await ctx.playSongs(3);
+
+    expect(find.byType(NowPlayingScreen), findsOneWidget);
+    expect(tester.getCenter(find.byType(BackArrow).last).dx, lessThan(60));
     await ctx.finish();
   });
 

@@ -46,10 +46,7 @@ void openControls(NavigatorState navigator) {
   }
 
   // As in the player, left is back in every language.
-  final route = _shown = screenRoute<void>(
-    const Directionality(textDirection: TextDirection.ltr, child: ControlScreen()),
-    hasStrip: false,
-  );
+  final route = _shown = screenRoute<void>(const ControlScreen(), hasStrip: false, direction: TextDirection.ltr);
   unawaited(navigator.push(route));
 }
 
