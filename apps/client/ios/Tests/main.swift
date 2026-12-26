@@ -144,11 +144,26 @@ private func testLight() {
   expect("nor later", sut.comeBack(now: 0.3), nil)
 }
 
+private func testPortion() {
+  let range = "bytes=100-199"
+  expect("a portion is all that was asked for", isPortion(range, status: 206, span: "bytes 100-199/1000"), true)
+  expect("also of a file whose length nobody says", isPortion(range, status: 206, span: "bytes 100-199/*"), true)
+  expect("another portion is not", isPortion(range, status: 206, span: "bytes 100-1999/10000"), false)
+  expect("nor is one that nobody describes", isPortion(range, status: 206, span: nil), false)
+  expect("nor is the whole file", isPortion(range, status: 200, span: nil), false)
+  expect("a whole file is, where nobody asked for less", isPortion(nil, status: 200, span: nil), true)
+  for status in [401, 404, 416, 503] {
+    expect("\(status) brings no portion", isPortion(range, status: status, span: "bytes 100-199/1000"), false)
+    expect("\(status) brings no file", isPortion(nil, status: status, span: nil), false)
+  }
+}
+
 private let cases = try JSONDecoder().decode(
   [PictureCase].self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])))
 testPictureArea(cases)
 testWatch()
 testLight()
+testPortion()
 #if canImport(dnssd)
   testServiceSearch()
 #endif

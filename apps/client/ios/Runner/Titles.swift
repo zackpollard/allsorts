@@ -192,7 +192,7 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
     totalBytesWritten received: Int64, totalBytesExpectedToWrite expected: Int64
   ) {
     let (id, _) = findWords(of: task)
-    if Date().timeIntervalSince(toldAt[id] ?? .distantPast) >= Self.interval {
+    if tasks[id] === task, Date().timeIntervalSince(toldAt[id] ?? .distantPast) >= Self.interval {
       toldAt[id] = Date()
       tell(describe(task, received: received))
     }
@@ -202,7 +202,10 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
   func urlSession(_ session: URLSession, downloadTask task: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
     let (id, _) = findWords(of: task)
     if tasks[id] !== task {
-      // Ordered anew before iOS had said that this one was here.
+      // The app has ordered it anew before iOS said that this one was over, or will do so. That may be with another sign-in
+      // or from another address, so what this one was refused says nothing.
+      guard hasPortion(task) else { return }
+
       tasks.removeValue(forKey: id)?.cancel()
     }
     do {
@@ -250,6 +253,14 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
       report["received"] = 0
     }
     return report
+  }
+
+  private func hasPortion(_ task: URLSessionTask) -> Bool {
+    guard let said = task.response as? HTTPURLResponse else { return false }
+
+    return isPortion(
+      task.originalRequest?.value(forHTTPHeaderField: "Range"), status: said.statusCode,
+      span: said.value(forHTTPHeaderField: "Content-Range"))
   }
 
   private func findWords(of task: URLSessionTask) -> (id: String, facts: String) {
