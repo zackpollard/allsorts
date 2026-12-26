@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +9,7 @@ import 'package:video_player_videohole/video_player_platform_interface.dart' as 
 import '../../constants.dart';
 import '../../dev/timing.dart';
 import '../../picture_area.dart';
+import '../shared/network_tables.dart';
 import 'tv_facts.dart';
 
 /// Samsung's public player, driven one level below the plugin's controller. The
@@ -83,11 +83,10 @@ class TizenPlayerSession implements PlayerSession {
     required Uri server,
     this.aspectRatio,
     this.prepareLimit = defaultPrepareLimit,
-    Future<String> Function(String path) readTable = _readTable,
+    Future<String> Function(String path)? readTable,
   }) : _onPicture = onPicture,
        _shape = shape,
-       _server = server,
-       _read = readTable {
+       _network = NetworkTables(server, read: readTable) {
     // Nobody waits for this before `prepare`, but the player may already fail.
     _ready.future.ignore();
     _subscription = _player.videoEventsFor(_id).listen(_onEvent, onError: _onError);
@@ -107,12 +106,7 @@ class TizenPlayerSession implements PlayerSession {
   final ValueChanged<Size> _onPicture;
   final ValueListenable<PictureShape> _shape;
 
-  final Uri _server;
-  final Future<String> Function(String path) _read;
-
-  /// Where that is. Null as long as nobody knows.
-  List<InternetAddress>? _addresses;
-  late final Future<void> _search = _findAddresses();
+  final NetworkTables _network;
   final _events = StreamController<PlayerEvent>.broadcast();
   final _ready = Completer<void>();
   late final StreamSubscription<tizen.VideoEvent> _subscription;
@@ -253,31 +247,8 @@ class TizenPlayerSession implements PlayerSession {
   /// The player says nothing about this, but the TV counts what comes in, and knows what waits in its connections.
   @override
   Future<Arrival> getArrival() async {
-    // This takes long when the line is gone, and that is when the rest matters most.
-    unawaited(_search);
-    final [counters, connections, newerConnections] = await Future.wait(
-      const ['/proc/net/dev', '/proc/net/tcp', '/proc/net/tcp6'].map(_read),
-    );
-    return Arrival(
-      received: countReceived(counters),
-      waiting: findWaiting('$connections\n$newerConnections', port: _server.port, addresses: _addresses),
-    );
-  }
-
-  Future<void> _findAddresses() async {
-    try {
-      _addresses = await InternetAddress.lookup(_server.host);
-    } on SocketException {
-      // Then the port has to do.
-    }
-  }
-
-  static Future<String> _readTable(String path) async {
-    try {
-      return await File(path).readAsString();
-    } on FileSystemException {
-      return '';
-    }
+    final (:received, :waiting) = await _network.look();
+    return Arrival(received: received, waiting: waiting);
   }
 
   /// This player is opened again for another quality.

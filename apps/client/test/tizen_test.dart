@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:client/constants.dart';
+import 'package:client/platform/shared/network_tables.dart';
 import 'package:client/platform/tizen/tizen_capabilities.dart';
 import 'package:client/platform/tizen/tizen_player.dart';
 import 'package:client/platform/tizen/tv_apps.dart';
