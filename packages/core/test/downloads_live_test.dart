@@ -500,22 +500,48 @@ void main() => withServer('downloads', (find) {
     return copied;
   }
 
+  final allCodecs = PlaybackCapabilities(
+    containers: iphone.containers,
+    video: const [
+      VideoSupport(codec: 'h264'),
+      VideoSupport(codec: 'hevc', maxBitDepth: 10),
+      VideoSupport(codec: 'av1', maxBitDepth: 10),
+    ],
+    audioCodecs: iphone.audioCodecs,
+    segmentFormat: iphone.segmentFormat,
+    segmentVideoCodecs: iphone.segmentVideoCodecs,
+    segmentAudioCodecs: iphone.segmentAudioCodecs,
+  );
+
+  Future<BaseItemDto> findShortest() async =>
+      (await list(BaseItemKind.movie)).reduce((a, b) => a.runTimeTicks! < b.runTimeTicks! ? a : b);
+
+  test('a film says what came where the owner switches its codec off before its turn', () async {
+    capabilities = allCodecs;
+    const quality = Quality.custom(CustomQuality(codec: 'hevc', lines: 360, most: 1000000));
+    final film = await findShortest();
+    final person = downloads.of(account);
+    late TitleCopy copy;
+    final isChanged = await find().withSwitches({'AllowHevcEncoding': true}, () async {
+      final offer = await person.look(film, DownloadKind.title, quality: quality);
+      await find().withSwitches({'AllowHevcEncoding': false}, () async {
+        await person.add(offer);
+        await untilHere(() => person.wishes.single);
+        await downloads.settle();
+        copy = TitleCopy.of(person.findFile(film.id!)!.source)!;
+      });
+    });
+    if (!isChanged) {
+      return markTestSkipped('This person does not run the server');
+    }
+
+    expect((copy.promised?.codec, copy.made?.codec, copy.isAsPromised), ('hevc', 'h264', false));
+  });
+
   for (final codec in ['h264', 'hevc', 'av1']) {
     test('a film comes in $codec where somebody chose that, in two goes, and as the server said', () async {
-      capabilities = PlaybackCapabilities(
-        containers: iphone.containers,
-        video: const [
-          VideoSupport(codec: 'h264'),
-          VideoSupport(codec: 'hevc', maxBitDepth: 10),
-          VideoSupport(codec: 'av1', maxBitDepth: 10),
-        ],
-        audioCodecs: iphone.audioCodecs,
-        segmentFormat: iphone.segmentFormat,
-        segmentVideoCodecs: iphone.segmentVideoCodecs,
-        segmentAudioCodecs: iphone.segmentAudioCodecs,
-      );
-      final films = await list(BaseItemKind.movie);
-      final film = films.reduce((a, b) => a.runTimeTicks! < b.runTimeTicks! ? a : b);
+      capabilities = allCodecs;
+      final film = await findShortest();
       final quality = Quality.custom(CustomQuality(codec: codec, lines: 720, most: 3000000));
       final person = downloads.of(account);
       final offer = await person.look(film, DownloadKind.title, quality: quality);
@@ -549,6 +575,37 @@ void main() => withServer('downloads', (find) {
       expect(find().logger.errors, isEmpty);
     });
   }
+
+  test('an album comes with no more bits than somebody allows', () async {
+    final album = (await list(BaseItemKind.musicAlbum)).firstOrNull;
+    if (album == null) {
+      return markTestSkipped('This server has no music');
+    }
+
+    capabilities = iphone;
+    const quality = Quality.upTo(128000);
+    final person = downloads.of(account);
+    final offer = await person.look(album, DownloadKind.whole, quality: quality);
+    expect(offer.gaps, isEmpty);
+    await person.add(offer);
+    await untilHere(() => person.wishes.single);
+    await downloads.settle();
+    for (final title in person.wishes.single.titles) {
+      final TitleCopy(:made, :promised, :size, :isAsPromised) = TitleCopy.of(title.mediaSources.single)!;
+      printOnFailure(
+        '${title.name}: promised $promised, made $made, guess $size, ${person.reportOf(title).received} bytes',
+      );
+      if (Platform.environment['COPIES'] case final String folder) {
+        await File('$folder/songs.txt').writeAsString(
+          '${TitleCopy.of(title.mediaSources.single)!.recipe}\n$promised\n$made\n$size ${person.reportOf(title).received}\n',
+          mode: FileMode.append,
+        );
+      }
+      expect((made?.codec, isAsPromised), (promised?.codec, true));
+      expect(made?.bitrate, lessThan(128000 * mostExcess));
+    }
+    expect(find().logger.errors, isEmpty);
+  });
 
   for (final (name, phone) in [('an iPhone', iphone), ('an Android phone', androidPhone)]) {
     test('what does not play on $name comes as a copy that does, in two goes', () async {

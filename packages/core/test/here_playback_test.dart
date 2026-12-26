@@ -297,6 +297,22 @@ void main() {
     expect(sut.uri, fileUri);
   });
 
+  test('a film goes on from the smaller file that has taken the place of the one it played from', () async {
+    await sut.play('film');
+    for (var second = 1; second <= provenAfter.inSeconds + 5; second++) {
+      await ctx.time.pass(const Duration(seconds: 1));
+      await sut.goTo(Duration(seconds: second));
+    }
+    await ctx.take('film', quality: const Quality.upTo(1000000));
+    await pumpEventQueue(times: 300);
+    expect(ctx.files, {endsWith('.mp4')});
+
+    sut.device.current.emit(const PlayerFailed('the file is gone'));
+    await ctx.time.pass(const Duration(seconds: 5));
+    expect(sut.uri, Uri.parse('file:///kept/${ctx.files.single}'));
+    expect(sut.device.sessions, hasLength(2));
+  });
+
   test('a file that the decoder gives up on again and again goes on without the server', () async {
     home.isAway = true;
     await ctx.run(sut.client.look);

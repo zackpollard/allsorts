@@ -17,6 +17,40 @@ class LiveContext {
   final logger = MemoryLogger();
   final store = MemoryStore();
   late final library = Library(client: client, logger: logger);
+
+  /// Runs [body] while the server converts by other [switches], and puts them back. Returns false for someone who may not
+  /// turn them, and does nothing then.
+  Future<bool> withSwitches(Map<String, bool> switches, Future<void> Function() body) async {
+    final before = await _askSwitches('GET');
+    if (!before.keys.toSet().containsAll(switches.keys)) {
+      return false;
+    }
+
+    try {
+      await _askSwitches('POST', body: {...before, ...switches});
+      await body();
+    } finally {
+      await _askSwitches('POST', body: before);
+    }
+    return true;
+  }
+
+  Future<Map<String, Object?>> _askSwitches(String method, {Map<String, Object?>? body}) async {
+    final http = HttpClient();
+    try {
+      final request = await http.openUrl(method, client.resolve('/System/Configuration/encoding'));
+      request.headers
+        ..set(HttpHeaders.authorizationHeader, client.authorization)
+        ..contentType = ContentType.json;
+      if (body != null) {
+        request.add(utf8.encode(jsonEncode(body)));
+      }
+      final text = await (await request.close()).transform(utf8.decoder).join();
+      return text.isEmpty ? const {} : jsonDecode(text) as Map<String, Object?>;
+    } finally {
+      http.close();
+    }
+  }
 }
 
 /// Calls [body] with a way to the server that is there once a test runs. Without a server there is one skipped test.
