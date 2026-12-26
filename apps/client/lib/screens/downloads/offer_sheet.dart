@@ -166,18 +166,15 @@ class _OfferSheetState extends State<OfferSheet> {
     }
   }
 
-  Future<List<String>> _foretell(Quality quality) async {
-    final words = switch (await _draft.foretell(quality)) {
-      (:final forecast, :final file) => describeForecast(
-        forecast,
-        chosen: quality,
-        file: file,
-        isAdministrator: _session.profile.isAdministrator,
-      ),
-      null => const <String>[],
-    };
-    return words.isEmpty ? [t('custom_silent')] : words;
-  }
+  Future<List<String>> _foretell(Quality quality) async => switch (await _draft.foretell(quality)) {
+    (:final forecast, :final file) => describeForecast(
+      forecast,
+      chosen: quality,
+      file: file,
+      isAdministrator: _session.profile.isAdministrator,
+    ),
+    null => const [],
+  };
 
   void _chooseQuality(OfferPart part, Quality quality) {
     _isEager = false;

@@ -28,8 +28,8 @@ import 'bitrate_entry.dart';
 ///
 /// The [codecs] are those that this device plays in what a server sends, and [findSwitchedOff] says which of them the
 /// owner of the server has switched off. A moment after each change [foretell] says what comes of it, one sentence each,
-/// such as [describeForecast] makes them. Without one the page says what holds for every title. Neither may show anything
-/// but an [Exception] when it fails.
+/// such as [describeForecast] makes them, or none where nobody knows. Without one the page says what holds for every title.
+/// Neither may show anything but an [Exception] when it fails.
 ///
 /// Whoever [isReady] only has to say yes to what they had before.
 Future<CustomQuality?> putQualityTogether(
@@ -78,7 +78,7 @@ class _CustomPageState extends State<_CustomPage> {
   late CustomQuality _custom = widget.start;
   Set<String> _switchedOff = const {};
 
-  /// What comes of it. Null while nobody has said so yet.
+  /// What comes of it. Null while nobody has said so yet, and empty when nobody knows.
   List<String>? _forecast;
   Timer? _pause;
 
@@ -128,7 +128,7 @@ class _CustomPageState extends State<_CustomPage> {
       forecast = await foretell(Quality.custom(custom));
     } on Exception catch (error) {
       _logger.debug('Nobody knows what comes of $custom: $error');
-      forecast = [t('custom_silent')];
+      forecast = const [];
     }
     if (mounted && custom == _custom) {
       setState(() => _forecast = forecast);
@@ -297,6 +297,7 @@ class _CustomPageState extends State<_CustomPage> {
           if (SessionScope.of(context).profile.isAdministrator) t('gap_codec_where'),
         ],
       ],
+      [] => [t('custom_silent')],
       final List<String> forecast => forecast,
       null => [t('custom_asking')],
     };

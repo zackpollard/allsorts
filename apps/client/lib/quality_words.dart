@@ -99,7 +99,9 @@ List<String> describeForecast(
         Delivery.original => t(isRefused ? 'forecast_file' : 'forecast_already', words),
         Delivery.repackaged => t('forecast_picture_kept', words),
         Delivery.converted => t('forecast_made', words),
-      },
+      }
+    else
+      t('custom_silent'),
     for (final gap in QualityGap.values)
       if (gaps.contains(gap) && !(isAsItIs && _ofFile.contains(gap)))
         describeGap(gap, chosen: chosen, file: file, facts: facts),

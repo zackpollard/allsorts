@@ -120,6 +120,14 @@ void main() {
         QualityForecast(delivery: Delivery.converted, facts: other, gaps: {QualityGap.codecSwitchedOff}),
         ['Your server will make: H.264 · 1080p', 'AV1 is switched off on your server, so it sends H.264.'],
       ),
+      (
+        'is not known where the server does not say, beside what is',
+        QualityForecast(delivery: Delivery.converted, gaps: {QualityGap.codecNotPlayed}),
+        [
+          "Your server doesn't say what it makes of this. You can still use it.",
+          "This device doesn't play AV1, so your server picks another format.",
+        ],
+      ),
     ]) {
       test(name, () => expect(describe(forecast), sentences));
     }

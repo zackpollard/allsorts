@@ -201,6 +201,16 @@ void main() {
       await sut.ctx.finish();
     });
 
+    testWidgets('can be nothing that anybody knows', (tester) async {
+      final sut = await open(tester, foretell: (_) async => const []);
+      expect(find.text(t('custom_silent')), findsOneWidget);
+      await sut.ctx.shoot('custom-silent');
+
+      await sut.ctx.press([down, down, down, select]);
+      expect(sut.chosen.single, isNotNull);
+      await sut.ctx.finish();
+    });
+
     testWidgets('is what holds for every title where none is meant', (tester) async {
       final sut = await open(tester, isGeneral: true, switchedOff: {'av1'});
       expect(find.text(t('custom_general')), findsOneWidget);
