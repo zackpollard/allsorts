@@ -617,6 +617,15 @@ void main() {
       expect(await session.setSpeed(2), isFalse);
       films.answers[FilmCall.speed] = () => 'No';
       expect(await session.setSpeed(0.5), isFalse);
+
+      // The app shows the last speed that the TV took.
+      films.answers.remove(FilmCall.speed);
+      films.events.remove(FilmCall.speed);
+      final before = films.calls.where((call) => call == FilmCall.speed).length;
+      await session.pause();
+      await session.play();
+      await settle();
+      expect(films.calls.where((call) => call == FilmCall.speed), hasLength(before));
       await session.close();
     });
 

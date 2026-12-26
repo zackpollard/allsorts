@@ -320,14 +320,15 @@ class WebosPlayerSession implements PlayerSession {
     try {
       await _ask(FilmCall.speed, value: (speed * 1000).round());
       await _run(() => refused.future, limit: _speedRefusal);
-      _toldSpeed = before;
-      return false;
     } on _TooLate {
       return true;
     } on PlayerException {
-      _toldSpeed = before;
-      return false;
+      // As with a no that comes after the answer.
     }
+    _toldSpeed = before;
+    // Whoever asked hears of it now, and nobody would if it was tried again. Somebody may want another one already.
+    _speed = _speed == speed ? before : _speed;
+    return false;
   }
 
   @override
