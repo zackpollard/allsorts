@@ -6,7 +6,7 @@ import 'dart:io';
 final cLibrary = Platform.isWindows ? DynamicLibrary.open('ucrtbase.dll') : DynamicLibrary.process();
 
 final allocate = cLibrary.lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>('malloc');
-final _release = cLibrary.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('free');
+final release = cLibrary.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('free');
 
 /// A text of C, up to the zero that ends it.
 String readText(Pointer<Uint8> text) {
@@ -35,7 +35,7 @@ T withTexts<T>(List<String> texts, T Function(Pointer<Pointer<Uint8>> texts) use
   try {
     return lend(0);
   } finally {
-    _release(list.cast());
+    release(list.cast());
   }
 }
 
@@ -56,6 +56,6 @@ T withBytes<T>(int size, T Function(Pointer<Uint8> bytes) use) {
   try {
     return use(memory.cast());
   } finally {
-    _release(memory);
+    release(memory);
   }
 }

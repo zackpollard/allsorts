@@ -11,15 +11,20 @@ import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/lan_discovery.dart';
 import '../shared/linux_clock.dart';
-import '../shared/missing_player.dart';
 import '../shared/picture_memory.dart';
+import '../shared/playlist_relay.dart';
+import '../shared/video_hole.dart';
 import 'back_button.dart';
+import 'player_library.dart';
+import 'player_services.dart';
+import 'player_window.dart';
 import 'tv_memory.dart';
 import 'tv_place.dart';
 import 'tv_services.dart';
 import 'webos_apps.dart';
 import 'webos_capabilities.dart';
 import 'webos_facts.dart';
+import 'webos_player.dart';
 import 'webos_report.dart';
 import 'webos_screen.dart';
 
@@ -31,6 +36,7 @@ class WebosPlatform implements ClientPlatform {
     required this.clock,
     required WebosScreen screen,
     required this.otherApps,
+    required this.player,
     required int memory,
     required String directory,
     required HttpClient http,
@@ -60,12 +66,21 @@ class WebosPlatform implements ClientPlatform {
       findTimeZone(services),
       FileStore.open(Directory(directory)),
     ).wait;
+    final appId = surroundings['FLUTTER_APP_ID'] ?? 'org.everyfin';
+    final forPlayer = PlayerServices(services, logger: logger);
     final platform = WebosPlatform._(
       facts: facts,
       store: store,
       clock: LinuxClock(rule: timeZone),
-      screen: WebosScreen(services, appId: surroundings['FLUTTER_APP_ID'] ?? 'org.everyfin'),
+      screen: WebosScreen(services, appId: appId),
       otherApps: WebosApps(services),
+      player: WebosPlayer(
+        films: FilmLibrary(NativeFilms(), logger: logger),
+        window: FilmWindow(logger: logger),
+        appId: appId,
+        askShownRange: forPlayer.askShownRange,
+        changeVolume: forPlayer.changeVolume,
+      ),
       memory: readMemory(),
       directory: directory,
       http: http,
@@ -94,10 +109,10 @@ class WebosPlatform implements ClientPlatform {
   final DeviceClock clock;
 
   @override
-  VideoPlayer get player => const MissingPlayer();
+  final WebosPlayer player;
 
   @override
-  PlaylistRelay? get relay => null;
+  final PlaylistRelay relay = LoopbackRelay();
 
   @override
   DeviceUse get use => DeviceUse.shared;
@@ -187,7 +202,7 @@ class WebosPlatform implements ClientPlatform {
   Observable<bool>? get hasSoundOutput => null;
 
   @override
-  Widget buildVideo(BuildContext context) => const ColoredBox(color: Color(0xFF000000), child: SizedBox.expand());
+  Widget buildVideo(BuildContext context) => VideoHole(picture: player.pictureSize, shape: player.shape);
 
   @override
   Future<void> keepScreenOn({required bool isOn}) async => _screen.keepOn(isOn: isOn);

@@ -14,5 +14,6 @@
   "defaultWindowType": "card",
   "handlesRelaunch": true,
   "disableBackHistoryAPI": true,
+  "transparent": true,
   "requiredACG": ["application.launcher", "settings.query", "systemconfig.query", "time.query"]
 }

@@ -93,6 +93,8 @@ void main() {
     expect(info['version'], appVersion);
     // Otherwise the TV keeps Back for itself and offers to end the app on every page.
     expect(info['disableBackHistoryAPI'], isTrue);
+    // Videos are behind the app.
+    expect(info['transparent'], isTrue);
   });
 
   for (final (field, width, height) in [('icon', 80, 80), ('largeIcon', 130, 130), ('splashBackground', 1920, 1080)]) {

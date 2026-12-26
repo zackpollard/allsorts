@@ -81,6 +81,9 @@ PlaybackCapabilities webosCapabilities(WebosFacts facts) {
     segmentAudioCodecs: const ['aac', 'ac3', 'eac3', 'mp3'],
     surroundCodec: _surroundCodec,
     opensPieceLists: true,
+    speeds: const [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
+    // LG's own player only shows a picture whole, and nobody has tried yet to have one out of shape.
+    pictureShapes: const [PictureShape.fit, PictureShape.zoom],
     hdr: [
       if (hasHdr) ...[VideoRangeType.hdr10, VideoRangeType.hlg, if (hasDolbyVision) VideoRangeType.dovi],
     ],

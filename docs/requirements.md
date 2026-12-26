@@ -1285,6 +1285,14 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 
 **Check:** sign in with the arrows, OK and Back alone, and once more by pointing. Turn the wheel over a long page.
 
+### LGT-3: what plays
+
+- Films, channels, recordings and music play as on the other TVs: from where someone stopped, with jumps, other sound, subtitles and another speed. A recording that is still being made plays from its beginning, and can be jumped through up to now.
+- The picture is shown whole, or zoomed. The app never freezes, whatever the TV does with a video: closing one that does not come from the server goes back at once.
+- When the app is closed or left in the middle of a film, neither picture nor sound stays behind.
+
+**Check:** play a film from its middle, jump ten times, change the sound, pick 1.5 as the speed, and zoom. Change the channel five times in a row, and as fast as the remote goes. Play a running recording from the beginning and jump up to now. Open and close a film twenty times, with someone at the TV who can pull its plug. Close the app in the middle of a film, and press Home in the middle of another one: the TV shows its own pages, without sound.
+
 ## On a computer
 
 ### DSK-1: the window

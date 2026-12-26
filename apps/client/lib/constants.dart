@@ -120,6 +120,11 @@ const signDuration = Duration(seconds: 2);
 /// looks at the same video share this.
 const videoAgent = 'Everyfin';
 
+/// How long the TV of LG may take over anything that its player is asked for, and until it has let go of a video. After that the
+/// app goes on without the answer.
+const filmCallLimit = Duration(seconds: 10);
+const filmCloseLimit = Duration(seconds: 10);
+
 /// How long a player may take until a video can start. One that is still being made has a limit of its own.
 const defaultPrepareLimit = Duration(seconds: 30);
 

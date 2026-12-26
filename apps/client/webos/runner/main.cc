@@ -3,6 +3,7 @@
 #include <iostream>
 
 #include "development_log.h"
+#include "films.h"
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
@@ -17,6 +18,11 @@ class App : public FlutterWindow {
 
     RegisterPlugins(GetRegistrar());
     return true;
+  }
+
+  void OnDestroy() override {
+    EndFilms();
+    FlutterWindow::OnDestroy();
   }
 };
 
