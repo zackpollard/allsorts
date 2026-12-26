@@ -844,14 +844,19 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
       }
 
       final parents = await finder.getParents([...wish.titles.where(isWanted), ...added], holder: wish.holder);
-      await _downloads.change(_account.id, wish.key, (wish) {
+      await _downloads.change(_account.id, wish.key, (current) {
+        // Somebody has taken them anew meanwhile, maybe in another quality. What comes next was looked up for that.
+        if (current.addedAt != wish.addedAt) {
+          return current;
+        }
+
         final titles = [
-          for (final title in wish.titles)
+          for (final title in current.titles)
             // One that is here in another quality stays as it is.
-            ?isWanted(title) ? title : wish.replaced.where((old) => old.id == title.id).firstOrNull,
+            ?isWanted(title) ? title : current.replaced.where((old) => old.id == title.id).firstOrNull,
           ...added,
         ];
-        return wish.copyWith(titles: titles..sort(byNumber), parents: parents);
+        return current.copyWith(titles: titles..sort(byNumber), parents: parents);
       });
     }
   }

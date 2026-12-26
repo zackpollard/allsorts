@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 import 'package:test/test.dart';
@@ -370,6 +372,33 @@ void main() {
       await settle();
       expect(playing('s1e1'), 'srv-s1e1.mkv');
     });
+
+    test(
+      'are those of the quality that somebody chose while the server was asked for more in the one before',
+      () async {
+        const smaller = Quality.upTo(50000);
+        addEpisodes(5);
+        await ctx.take('series', kind: DownloadKind.next, quality: _small);
+        await settle();
+        home.mark('s1e1', {'Played': true});
+        final answer = Completer<void>();
+        var asked = 0;
+        home.hold = (request) => request.uri.path == '/Items/s1e4/PlaybackInfo' && asked++ == 0 ? answer.future : null;
+        final refreshing = ctx.run(ctx.of().refresh);
+        await settle();
+        expect(asked, 1);
+
+        await ctx.time.pass(const Duration(seconds: 1));
+        await ctx.take('series', kind: DownloadKind.next, quality: smaller);
+        answer.complete();
+        await refreshing;
+        await settle();
+
+        final wish = ctx.of().wishes.single;
+        expect(wish.titles.map((title) => title.id), ['s1e2', 's1e3', 's1e4']);
+        expect(wish.titles.map((title) => TitleCopy.of(title.mediaSources.first)?.quality), everyElement(smaller));
+      },
+    );
   });
 
   group('music', () {
