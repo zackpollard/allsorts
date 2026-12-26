@@ -9,6 +9,7 @@ import '../i18n.dart';
 import '../icons.dart';
 import '../theme.dart';
 import 'edges.dart';
+import 'motion.dart';
 import 'way_back.dart';
 
 /// How much at the top of a page the sheets over it leave in sight, such as the picture of a video that goes on. It is
@@ -233,7 +234,7 @@ class _SheetState extends State<_Sheet> with SingleTickerProviderStateMixin {
     }
     // It may have a reason to stay.
     if (mounted && ModalRoute.of(context)!.isCurrent) {
-      _pull.release(isAtOnce: MediaQuery.reduceMotionOf(context));
+      _pull.release(isAtOnce: wantsLessMotion(context));
     }
   }
 
@@ -302,7 +303,7 @@ class _SheetState extends State<_Sheet> with SingleTickerProviderStateMixin {
         ListenableBuilder(
           listenable: _pull,
           builder: (context, child) => Transform.translate(offset: Offset(0, _pull.value), child: child),
-          child: MediaQuery.reduceMotionOf(context)
+          child: wantsLessMotion(context)
               ? sheet
               // More of it may come once the server has answered.
               : AnimatedSize(
@@ -318,7 +319,7 @@ class _SheetState extends State<_Sheet> with SingleTickerProviderStateMixin {
 
   Widget _enter(Widget sheet) {
     final entrance = ModalRoute.of(context)!.animation!;
-    return MediaQuery.reduceMotionOf(context)
+    return wantsLessMotion(context)
         ? FadeTransition(opacity: entrance, child: sheet)
         : SlideTransition(
             position: Tween(

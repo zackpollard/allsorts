@@ -13,6 +13,7 @@ import '../components/face.dart';
 import '../components/face_grid.dart';
 import '../components/load_view.dart';
 import '../components/markable.dart';
+import '../components/motion.dart';
 import '../components/observe.dart';
 import '../components/room.dart';
 import '../components/spinner.dart';
@@ -568,7 +569,7 @@ class _SignInFormState extends State<_SignInForm> {
 
   /// They come when the server has said who they are, and what is below gives way without a jump.
   Widget _buildOthers() => AnimatedSize(
-    duration: MediaQuery.reduceMotionOf(context) ? Duration.zero : scrollDuration,
+    duration: wantsLessMotion(context) ? Duration.zero : scrollDuration,
     curve: Curves.easeOutCubic,
     alignment: Alignment.topCenter,
     onEnd: DeskText.showInUse,

@@ -50,10 +50,12 @@ void main() {
   testWidgets('slides in from the side, and fades in for someone who wants less movement', (tester) async {
     for (final (reduceMotion, slides) in [(false, true), (true, false)]) {
       final page = GlobalKey();
+      tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(reduceMotion: reduceMotion);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await tester.pumpWidget(
         MediaQuery(
           key: ValueKey(reduceMotion),
-          data: MediaQueryData(size: const Size(1280, 720), reduceMotion: reduceMotion),
+          data: const MediaQueryData(size: Size(1280, 720)),
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: Navigator(

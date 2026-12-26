@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
 import '../input/hands.dart';
+import 'motion.dart';
 
 /// Two fingers are always meant for this, also where one of them would have been for something else around it. One alone is
 /// only where the page [takesOne].
@@ -163,7 +164,7 @@ class _PageHandState extends State<PageHand> with SingleTickerProviderStateMixin
 
   bool get _isClose => widget.zoom?.isClose ?? false;
 
-  Duration get _time => MediaQuery.reduceMotionOf(context) ? Duration.zero : scrollDuration;
+  Duration get _time => wantsLessMotion(context) ? Duration.zero : scrollDuration;
 
   @override
   void didUpdateWidget(PageHand old) {

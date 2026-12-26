@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import 'motion.dart';
 
 /// One line of text that ends in dots when it does not fit, and runs past instead while the remote is on it.
 class TextLine extends StatelessWidget {
@@ -67,7 +68,7 @@ class _RunningTextState extends State<RunningText> with SingleTickerProviderStat
   /// Some screen readers ask for semantics and nothing else.
   bool get _canMove =>
       !MediaQuery.disableAnimationsOf(context) &&
-      !MediaQuery.reduceMotionOf(context) &&
+      !wantsLessMotion(context) &&
       !MediaQuery.accessibleNavigationOf(context) &&
       !View.of(context).platformDispatcher.semanticsEnabled;
 

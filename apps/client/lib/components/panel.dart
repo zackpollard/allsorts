@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme.dart';
 import 'edges.dart';
+import 'motion.dart';
 import 'room.dart';
 import 'sheet.dart';
 import 'way_back.dart';
@@ -50,7 +51,7 @@ class _PanelState extends State<Panel> {
 
   Widget _enter(Widget panel) {
     final entrance = ModalRoute.of(context)!.animation!;
-    return MediaQuery.reduceMotionOf(context)
+    return wantsLessMotion(context)
         ? FadeTransition(opacity: entrance, child: panel)
         : SlideTransition(
             textDirection: Directionality.of(context),

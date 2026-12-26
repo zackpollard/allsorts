@@ -129,7 +129,6 @@ void main() {
 
   for (final (name, media) in [
     ('for someone who wants less movement', const MediaQueryData(disableAnimations: true)),
-    ('for someone who wants less of it on an iPhone', const MediaQueryData(reduceMotion: true)),
     ('with a screen reader', const MediaQueryData(accessibleNavigation: true)),
   ]) {
     testWidgets('nothing runs $name', (tester) async {
@@ -141,6 +140,17 @@ void main() {
       expect(_running(tester), 0);
     });
   }
+
+  testWidgets('nothing runs for someone who wants less of it on an iPhone', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(reduceMotion: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(_newCards(title: _long));
+
+    await tester.pump(runDelay);
+    await tester.pump();
+
+    expect(_running(tester), 0);
+  });
 
   testWidgets('nothing runs with a screen reader that only asks for what is on the screen', (tester) async {
     tester.platformDispatcher.semanticsEnabledTestValue = true;

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../constants.dart';
+import 'motion.dart';
 
 /// Slides the next page in while it pushes the one before it out, or has them fade for whoever wants less movement on this
 /// device. [child] needs a key of its own for every page.
@@ -25,7 +26,7 @@ class PageTurner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fades = MediaQuery.reduceMotionOf(context);
+    final fades = wantsLessMotion(context);
     return AnimatedSwitcher(
       duration: isAnimated ? scrollDuration : Duration.zero,
       switchInCurve: Curves.easeOutCubic,

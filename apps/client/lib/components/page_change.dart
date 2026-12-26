@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import '../scope.dart';
 import '../theme.dart';
+import 'motion.dart';
 
 /// Where a page comes from under a finger, and goes back to.
 enum PageWay {
@@ -116,7 +117,7 @@ mixin PulledRoute<T> on ModalRoute<T> {
     final platform = ServicesScope.of(context).platform;
     return platform.isNear &&
         platform.atHand.value.touch &&
-        !MediaQuery.reduceMotionOf(context) &&
+        !wantsLessMotion(context) &&
         !MediaQuery.disableAnimationsOf(context);
   }
 

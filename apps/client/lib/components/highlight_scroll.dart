@@ -6,6 +6,9 @@ import 'package:flutter/widgets.dart';
 import '../constants.dart';
 import 'edges.dart';
 
+// The Flutter that LG has for its TVs (3.47.9) leaves it out of its widgets.
+export 'package:flutter/rendering.dart' show ScrollCacheExtent;
+
 /// Knows whether a list was scrolled by hand, with the wheel, a finger or its bar, and not to show something.
 class ListScroll extends ScrollController {
   ListScroll({this.onHand, super.keepScrollOffset}) {
