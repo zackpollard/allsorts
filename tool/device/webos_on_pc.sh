@@ -12,7 +12,8 @@
 #   bus:"<method> <json>"   an answer of the TV to what the app asked on its bus
 #   wait:<seconds>, shot:<name>             it takes about 8 seconds until the first page is there
 # NETWORK=<network of docker> lets the app reach a test server. Otherwise it has none. KEEP=yes goes on with the data of the
-# last time. WAYLAND_DEBUG=1 writes down all that the app and the window system say.
+# last time. SWITCHES='{"enable-impeller":true}' starts the engine with these. WAYLAND_DEBUG=1 writes down all that the app and
+# the window system say. PATIENCE=<seconds> is how long the app has for each button, otherwise 2.5: more while the PC is busy.
 # For example: tool/build_webos.sh, then tool/device/webos_on_pc.sh apps/client/build/webos/*.ipk wait:10 shot:first back shot:asks
 set -euo pipefail
 source "$(dirname "$0")/../env.sh"
@@ -27,6 +28,6 @@ mkdir -p "$folder"/{app,out} "$data"
 app=$(echo "$folder"/app/usr/palm/applications/*)
 docker run --rm --user "$(id -u):$(id -g)" --memory "${BUILD_MEMORY:-6g}" --cpus "${BUILD_CPUS:-4}" --network "${NETWORK:-none}" \
   --tmpfs /run:mode=1777 -v "$folder/app:/app" -v "$data:/app/${app#"$folder/app/"}/appdata" -v "$folder/out:/out" \
-  -e WAYLAND_DEBUG -e PATIENCE everyfin-webos-on-pc bash /code/run.sh "$@"
+  -e WAYLAND_DEBUG -e PATIENCE -e SWITCHES everyfin-webos-on-pc bash /code/run.sh "$@"
 grep -aE "^\[flutter[^]]*\] flutter: |^The app ended|\[bus\] .*not pretended" "$folder/out/app.log" || true
 ls "$folder"/out/*.png 2>/dev/null || true

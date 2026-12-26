@@ -18,7 +18,7 @@ id=$(sed -nE 's/.*"id": *"([^"]+)".*/\1/p' appinfo.json)
 start() {
   local program
   program=$(sed -nE 's/.*"main": *"([^"]+)".*/\1/p' appinfo.json)
-  WAYLAND_DEBUG=${WAYLAND_DEBUG:-} LD_LIBRARY_PATH=$PWD/lib:/tv LIBGL_ALWAYS_SOFTWARE=1 qemu-arm-static "./$program" 2>&1
+  WAYLAND_DEBUG=${WAYLAND_DEBUG:-} LD_LIBRARY_PATH=$PWD/lib:/tv LIBGL_ALWAYS_SOFTWARE=1 qemu-arm-static "./$program" ${SWITCHES:+"{\"engine-switches\":$SWITCHES}"} 2>&1
   echo "The app ended with $?"
 }
 start >>/out/app.log &

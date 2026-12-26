@@ -25,6 +25,8 @@ compiler=gcc
 library libwayland-webos-client.so.1 "${names[@]}" "/usr/lib/$arm/libwayland-client.so.0"
 library libPmLogLib.so.3 /code/pmlog.c
 library libluna-service2.so.3 /code/luna-service2.c "/usr/lib/$arm/libglib-2.0.so.0"
+# What NDK 12 makes asks for the TV's graphics by the name of its chip.
+library libmali.so.0 -x c /dev/null -x none -Wl,--no-as-needed "/usr/lib/$arm/libEGL.so.1" "/usr/lib/$arm/libGLESv2.so.2"
 compiler=g++
 # The TV's own library has as functions what is only in the headers of the open one.
 library libluna-service2++.so.3 -fkeep-inline-functions /code/luna-service2++.cc "$bus/src/libluna-service2++/condition_variable.cpp" \

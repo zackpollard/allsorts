@@ -34,8 +34,6 @@ if [ ! -d "$FLUTTER_WEBOS_ROOT/flutter" ]; then
   git -C "$FLUTTER_WEBOS_ROOT/flutter" checkout --quiet --detach FETCH_HEAD
 fi
 "$FLUTTER_WEBOS_ROOT/flutter/bin/flutter" --version
-
-"$FLUTTER_WEBOS_ROOT/flutter/bin/flutter" --version
 docker build -t "$webos_image" -f "$root/tool/toolchain/webos.Dockerfile" "$root/tool/toolchain"
 
 while read -r version kind path sum; do

@@ -40,6 +40,13 @@ static struct wl_resource* keyboard;
 
 static void nothing() {}
 
+static void fill(void* functions, size_t size) {
+  void (**each)() = functions;
+  for (size_t n = 0; n < size / sizeof *each; n++) {
+    each[n] = nothing;
+  }
+}
+
 static void forget(struct wl_resource* resource) {
   window = window == resource ? NULL : window;
   keyboard = keyboard == resource ? NULL : keyboard;
@@ -70,14 +77,7 @@ static void set_state(struct wl_client* client, struct wl_resource* resource, ui
 static void set_property(struct wl_client* client, struct wl_resource* resource, const char* name, const char* value) {
   SAY("property %s=%s", name, value);
 }
-static const struct wl_webos_shell_surface_interface window_functions = {
-    .set_location_hint = nothing,
-    .set_state = set_state,
-    .set_property = set_property,
-    .set_key_mask = nothing,
-    .set_addon = nothing,
-    .reset_addon = nothing,
-};
+static struct wl_webos_shell_surface_interface window_functions;
 static void get_window(struct wl_client* client, struct wl_resource* resource, uint32_t id,
                        struct wl_resource* surface) {
   window = add(client, &wl_webos_shell_surface_interface, id, &window_functions);
@@ -215,10 +215,10 @@ WL_EXPORT int wet_module_init(struct weston_compositor* running, int* count, cha
   };
   compositor = running;
 
-  void (**each)() = (void (**)())&keyboard_functions;
-  for (size_t n = 0; n < sizeof keyboard_functions / sizeof *each; n++) {
-    each[n] = nothing;
-  }
+  fill(&keyboard_functions, sizeof keyboard_functions);
+  fill(&window_functions, sizeof window_functions);
+  window_functions.set_state = set_state;
+  window_functions.set_property = set_property;
   keyboard_functions.activate = ask_keyboard;
   keyboard_functions.deactivate = leave_keyboard;
   keyboard_functions.set_surrounding_text = describe_text;

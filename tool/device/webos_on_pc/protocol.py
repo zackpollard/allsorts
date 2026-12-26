@@ -1,12 +1,27 @@
-"""protocol.py <from> <to>: copies a protocol of webOS OSE. The TV's own version of the keyboard's one goes on in another way after
-hide_input_panel, and has more. Here all of that has one number, so that nothing takes a number for the address of a text."""
-import re, sys
-text = open(sys.argv[1]).read()
-if sys.argv[1].endswith("/text.xml"):
-    start = text.index('<interface name="text_model"')
-    end = text.index("</interface>", start)
-    head, model = text[:start], text[start:end]
-    model = re.sub(r'<request name="(set_max_text_length|set_platform_data|set_enter_key_type|set_input_panel_rect|reset_input_panel_rect)".*?</request>', "", model, flags=re.S)
-    model += "".join(f'<request name="later_{n}"><arg name="value" type="uint"/></request>' for n in range(1, 13))
-    text = head + model + text[end:]
-open(sys.argv[2], "w").write(text)
+"""protocol.py <from> <to>: copies a protocol of webOS OSE and adds what TVs have beyond it. What that is called and what it
+says is not published. So here it says one number, which keeps the app from taking a number for the place of a text."""
+import re
+import sys
+
+KEYBOARD_BEYOND = "set_max_text_length|set_platform_data|set_enter_key_type|set_input_panel_rect|reset_input_panel_rect"
+LATER = "".join(f'<request name="later_{number}" SINCE><arg name="value" type="uint"/></request>' for number in range(1, 13))
+
+
+def extend(text, name, since):
+    """The interface with room for more at its end, because the place of a request is its number."""
+    later = LATER.replace("SINCE", f'since="{since}"')
+    return re.sub(rf'(<interface name="{name}".*?)(</interface>)', rf"\1{later}\2", text, flags=re.S)
+
+
+source, target = sys.argv[1:]
+with open(source) as file:
+    text = file.read()
+if source.endswith("/text.xml"):
+    text = re.sub(rf'<request name="({KEYBOARD_BEYOND})".*?</request>', "", text, flags=re.S)
+    text = extend(text, "text_model", since=1)
+if source.endswith("/webos-shell.xml"):
+    # The engine for webOS 27 ends when a TV has only the second version.
+    text = re.sub(r'(<interface name="wl_webos_shell(?:_surface)?" version=)"2"', r'\1"3"', text)
+    text = extend(text, "wl_webos_shell_surface", since=3)
+with open(target, "w") as file:
+    file.write(text)
