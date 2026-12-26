@@ -944,6 +944,20 @@ void main() {
         expect((ctx.pages.length, ctx.page.state), (1, 'PLAYING'));
       });
 
+      check('takes nothing for its own that plays on another Chromecast', (ctx) async {
+        await leave(ctx);
+        ctx.playInKitchen('c', at: minute * 20);
+        await comeBack(ctx);
+        expect(ctx.remote.item!.name, 'Film b');
+
+        unawaited(ctx.remote.stop());
+        await ctx.time.pass(second * 10);
+
+        expect(ctx.conversions, isEmpty);
+        expect((ctx.places['c'], ctx.isListed(kitchen)), (minute * 20, true));
+        expect(ctx.stops, isNot(contains('c')));
+      });
+
       check('says so when nothing comes of it', (ctx) async {
         await leave(ctx, long: minute * 2);
         await comeBack(ctx);

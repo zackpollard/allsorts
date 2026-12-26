@@ -380,6 +380,7 @@ class Casts {
     userId: _account.userId,
     token: token,
     device: cast.device.name,
+    deviceId: findCastId(cast.device.name) ?? _signIn.deviceId,
     bitrate: cast.bitrate!,
   );
 

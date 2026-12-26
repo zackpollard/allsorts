@@ -49,6 +49,9 @@ class CastSignIn {
   /// device had none of its own.
   String? get token => _own ?? _client.token;
 
+  /// The device that the server takes for the one with [token] when that does not say who it is.
+  String get deviceId => _own == null ? _client.identity.deviceId : _deviceId;
+
   /// Makes a new one, and is that of the person where the server makes none: Quick Connect is off, or they may not have
   /// another device. Whoever runs the server sees the device as [name].
   Future<String> renew({required String name}) => _inTurn(() async {

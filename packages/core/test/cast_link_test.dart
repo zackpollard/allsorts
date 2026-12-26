@@ -414,7 +414,7 @@ void main() {
       expect(ctx.news.last, 'ready');
       expect(ctx.remote.item, isNull);
       expect(ctx.places['a'], minute * 40);
-      expect(ctx.isListed, isFalse);
+      expect(ctx.isListed(), isFalse);
       expect(ctx.stops, ['a']);
     });
 
@@ -425,7 +425,7 @@ void main() {
       await ctx.time.pass(minute * 2);
 
       expect(ctx.places['a'], minute * 40);
-      expect(ctx.isListed, isFalse);
+      expect(ctx.isListed(), isFalse);
     });
 
     check('that somebody stops there is no trouble, and is not followed by the next', (ctx) async {
@@ -577,12 +577,12 @@ void main() {
       unawaited(ctx.remote.selectAudio(2));
       await ctx.time.pass(second * 3);
       expect(ctx.page.isLoading, isTrue);
-      expect((ctx.places['a'], ctx.isListed), (Duration.zero, true));
+      expect((ctx.places['a'], ctx.isListed()), (Duration.zero, true));
       unawaited(ctx.remote.stop());
       await ctx.time.pass(second);
 
       expect(ctx.places['a'], greaterThan(minute * 20 + second * 5));
-      expect(ctx.isListed, isFalse);
+      expect(ctx.isListed(), isFalse);
       ctx.sut.release();
       await ctx.time.pass(second);
       expect(ctx.ended, ['cast-token-1']);
@@ -615,7 +615,7 @@ void main() {
       await ctx.time.pass(second);
 
       expect(ctx.device.page, isNull);
-      expect(ctx.isListed, isFalse);
+      expect(ctx.isListed(), isFalse);
       expect(ctx.stops, ['a']);
       expect(ctx.places['a'], greaterThanOrEqualTo(minute * 5));
     });
@@ -883,8 +883,34 @@ void main() {
 
       expect(ctx.places['a'], greaterThan(minute * 5 + second * 6));
       expect(ctx.stops, ['a']);
-      expect(ctx.isListed, isFalse);
+      expect(ctx.isListed(), isFalse);
       expect(ctx.conversions, isEmpty);
+    });
+
+    check('has it told also when nothing of the name of the device is left for the server', (ctx) async {
+      const greek = (id: 'den', name: 'Σαλόνι', model: '', address: '192.168.1.7', port: 8009, hasPicture: true);
+      await ctx.cast(greek);
+      await ctx.play(['song1']);
+      ctx.page.isBroken = true;
+      expect(ctx.isListed(greek), isTrue);
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second * 2);
+
+      expect(ctx.stops, ['song1']);
+      expect(ctx.isListed(greek), isFalse);
+    });
+
+    check('has only its own stop told while the kitchen has the same title on', (ctx) async {
+      await ctx.cast();
+      await ctx.play(['a'], from: minute * 5);
+      ctx.playInKitchen('a', at: minute * 20);
+      ctx.page.isBroken = true;
+
+      unawaited(ctx.remote.stop());
+      await ctx.time.pass(second * 5);
+
+      expect((ctx.isListed(), ctx.isListed(kitchen)), (false, true));
     });
 
     check('that tells the server itself has it told by nobody else', (ctx) async {
@@ -914,7 +940,7 @@ void main() {
 
       expect(ctx.places['a'], greaterThan(minute * 5 + second * 10));
       expect(ctx.stops, ['a']);
-      expect(ctx.isListed, isFalse);
+      expect(ctx.isListed(), isFalse);
       expect(ctx.pages, hasLength(1));
     });
 
@@ -928,7 +954,7 @@ void main() {
 
       expect(ctx.page.stream!.audio, 2);
       expect(ctx.page.place, greaterThan(5 * 60));
-      expect(ctx.isListed, isTrue);
+      expect(ctx.isListed(), isTrue);
       expect(ctx.conversions, hasLength(1));
     });
 
@@ -1595,6 +1621,7 @@ void main() {
               userId: 'u2',
               token: 'theirs',
               device: 'Den',
+              deviceId: 'RGVu',
               bitrate: castBitrate,
             ).write(CastCommand.play, {
               'items': [

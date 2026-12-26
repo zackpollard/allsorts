@@ -62,16 +62,17 @@ void main() => withServer('cast-page', (find) {
     );
   }
 
-  Future<CastLink> cast() async {
-    final link = await sut.open(den, mayTrust: () async => false);
+  Future<CastLink> cast([CastNeighbour neighbour = den]) async {
+    final link = await sut.open(neighbour, mayTrust: () async => false);
     expect(link, isNotNull, reason: '${sut.news.value?.trouble}');
     return link!;
   }
 
   /// What the page says to the server, and the server to everyone who asks.
-  Future<List<SessionInfoDto>> findPages() async => [
+  Future<List<SessionInfoDto>> findPages([CastNeighbour neighbour = den]) async => [
     for (final session in await find().client.session.getSessions())
-      if (session.client == 'Chromecast' && session.deviceName == den.name && session.nowPlayingItem != null) session,
+      if (session.client == 'Chromecast' && session.deviceName == neighbour.name && session.nowPlayingItem != null)
+        session,
   ];
 
   Future<void> until(String what, FutureOr<bool> Function() isSo) async {
@@ -228,21 +229,26 @@ void main() => withServer('cast-page', (find) {
     expect((device.page! as PretendedJellyfinPage).isCovered, isFalse);
   });
 
-  test('a stop that the page writes in a way of its own reaches the server, and counts once', () async {
-    final film = films.first;
-    await keepState(film);
-    final remote = control(await cast());
-    await remote.play([film], start: 0, from: minute * 5);
-    await until('it moves', () => remote.position > minute * 5 + second * 2);
-    final plays = (await findState(film)).playCount;
-    (device.page! as PretendedJellyfinPage).isBroken = true;
+  // Of the second name the page leaves nothing.
+  for (final name in [den.name, 'Σαλόνι']) {
+    test('a stop that the page of $name writes in a way of its own reaches the server, and counts once', () async {
+      final neighbour = (id: 'den', name: name, model: '', address: '127.0.0.1', port: 8009, hasPicture: true);
+      final film = films.first;
+      await keepState(film);
+      final remote = control(await cast(neighbour));
+      await remote.play([film], start: 0, from: minute * 5);
+      await until('it moves', () => remote.position > minute * 5 + second * 2);
+      final plays = (await findState(film)).playCount;
+      (device.page! as PretendedJellyfinPage).isBroken = true;
+      expect(await findPages(neighbour), hasLength(1));
 
-    await remote.stop();
-    await until('the server knows that it is over', () async => (await findPages()).isEmpty);
+      await remote.stop();
+      await until('the server knows that it is over', () async => (await findPages(neighbour)).isEmpty);
 
-    expect(await findPlace(film), greaterThan(minute * 5 + second * 2));
-    expect((await findState(film)).playCount, plays);
-  });
+      expect(await findPlace(film), greaterThan(minute * 5 + second * 2));
+      expect((await findState(film)).playCount, plays);
+    });
+  }
 
   test('a film that is stopped while it loads keeps its place, also after another', () async {
     final [film, next, ...] = films;
@@ -266,18 +272,22 @@ void main() => withServer('cast-page', (find) {
     expect(await findPlace(next), minute * 5);
   });
 
+  /// One that the server needs long for.
+  BaseItemDto? findLong() => films
+      .where((film) => streams(film, MediaStreamType.video).any((video) => video.videoRange == VideoRange.hdr))
+      .firstOrNull;
+
+  /// Without one that runs, the server keeps all but the speed of the last.
+  Future<bool> isConverted() async => (await find().client.session.getSessions()).any(
+    (session) => session.deviceName == den.name && session.transcodingInfo?.framerate != null,
+  );
+
   test('a film that is stopped while it loads is not converted any more', () async {
-    bool isLong(BaseItemDto film) =>
-        streams(film, MediaStreamType.video).any((video) => video.videoRange == VideoRange.hdr);
-    final film = films.where(isLong).firstOrNull;
+    final film = findLong();
     if (film == null) {
       return markTestSkipped('No film here takes the server long');
     }
 
-    /// Without one that runs, the server keeps all but the speed of the last.
-    Future<bool> isConverted() async => (await find().client.session.getSessions()).any(
-      (session) => session.deviceName == den.name && session.transcodingInfo?.framerate != null,
-    );
     await keepState(film);
     final remote = control(await cast());
     await remote.play([film], start: 0, from: minute);

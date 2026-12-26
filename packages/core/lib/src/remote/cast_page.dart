@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cast/cast.dart';
 import 'package:jellyfin_api/jellyfin_api.dart';
 
@@ -33,6 +35,7 @@ class CastSender {
     required this.userId,
     required this.token,
     required this.device,
+    required this.deviceId,
     required this.bitrate,
   });
 
@@ -44,6 +47,9 @@ class CastSender {
 
   /// What the server is to call the device.
   final String device;
+
+  /// What the page calls it there, see [findCastId].
+  final String deviceId;
 
   /// The most that is sent there, in bits per second.
   final int bitrate;
@@ -60,6 +66,15 @@ class CastSender {
     'maxBitrate': limit ?? bitrate,
   };
 }
+
+final _strange = RegExp(r'[^\w\s]|[^\x00-\xff]');
+
+/// What the page makes of the [name] of a device for the server. Null when it finds nothing in it, as in Greek: then the
+/// server goes by the token.
+String? findCastId(String name) => switch (name.replaceAll(_strange, '')) {
+  '' => null,
+  final left => base64.encode(latin1.encode(left)),
+};
 
 /// So much of [item] as the page needs. It asks the server for the rest, and a long queue would not fit into a message.
 Json shortenForCast(BaseItemDto item) => {

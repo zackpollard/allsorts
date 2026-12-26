@@ -31,13 +31,13 @@ class CastServer {
     }
   }
 
-  /// The titles that play there. Each but the first is one from when it begins to load.
-  Future<List<String>> findTitles() async {
+  /// The title that plays on the device with [deviceId]. Each but the first is one from when it begins to load.
+  Future<String?> findTitle(String deviceId) async {
     try {
-      return [for (final session in await _findPages(null)) session.nowPlayingItem!.id!];
+      return (await _findPages(null, deviceId: deviceId)).firstOrNull?.nowPlayingItem?.id;
     } on ApiException catch (error) {
       _logger.debug('Could not ask the server what plays on the Chromecast: $error');
-      return const [];
+      return null;
     }
   }
 
@@ -58,10 +58,11 @@ class CastServer {
     }
   }
 
-  Future<List<SessionInfoDto>> _findPages(String? itemId) async => [
+  Future<List<SessionInfoDto>> _findPages(String? itemId, {String? deviceId}) async => [
     for (final session in await _client.session.getSessions())
       if (session.client == _pageClient && session.userId == _userId)
-        if (session.nowPlayingItem?.id case final id? when itemId == null || id == itemId) session,
+        if (deviceId == null || session.deviceId == deviceId)
+          if (session.nowPlayingItem?.id case final id? when itemId == null || id == itemId) session,
   ];
 
   /// Ends what the server converts for good. A stop is answered at once after that, and two seconds later without it.
@@ -91,12 +92,12 @@ class CastServer {
     }
   }
 
-  /// Tells of a stop in the name of the page, which could not. Says nothing when the server knows of it, so that nothing
-  /// counts twice.
-  Future<void> reportStop(CastStop stop) async {
+  /// Tells of a stop in the name of the page on the device with [deviceId], which could not. Says nothing when the server
+  /// knows of it, so that nothing counts twice.
+  Future<void> reportStop(CastStop stop, {required String deviceId}) async {
     try {
       for (var tries = 0; tries < castReportTries; tries++) {
-        final page = (await _findPages(stop.itemId)).firstOrNull;
+        final page = (await _findPages(stop.itemId, deviceId: deviceId)).firstOrNull;
         if (page == null) {
           return;
         }

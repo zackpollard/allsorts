@@ -1230,6 +1230,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - Coming back finds it as it is by then, also after the app was closed: the strip is there within a second or two. Somebody who has chosen to play here again, or to leave the device, is not brought back.
 - Nothing is started or ended there by coming back, also while a film is still on its way there. Then its title is there at once, with "Starting" or "Your server is still getting it ready", and can be stopped.
 - A film that is stopped there costs the server nothing any more twenty seconds later, also when it was still on its way.
+- What the same person plays on another Chromecast stays as it is, also when it is the same title.
 
 **Check:** send a film, close the app for good, and wait for ten minutes. The film plays on, and the server has its place. Open the app: the film is at the lower edge at the right second. Tap "Disconnect", leave the app and come back: nothing of it is there. Send a film that the server needs more than ten seconds for, close the app at once and open it again: the film comes. Send it once more and stop it before it is there: twenty seconds later the server converts nothing.
 

@@ -130,6 +130,14 @@ void main() {
   });
 
   group('token', () {
+    test('comes from a device of its own, and that of the person from this one', () async {
+      final ctx = newContext();
+      expect(ctx.sut.deviceId, 'test');
+
+      await ctx.sut.renew(name: 'Den');
+      expect(ctx.sut.deviceId, 'test-cast-u1');
+    });
+
     test('is that of the person until there is one, and asks nobody', () {
       final ctx = newContext();
 

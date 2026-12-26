@@ -14,7 +14,7 @@ class PageServer implements PretendedJellyfin {
           client: 'Chromecast',
           version: '1.3.2',
           device: name.replaceAll(RegExp(r'[^\w\s]'), ''),
-          deviceId: base64.encode(utf8.encode(name)),
+          deviceId: base64.encode(latin1.encode(name.replaceAll(RegExp(r'[^\w\s]'), ''))),
         ),
         transport: transport,
         token: token,

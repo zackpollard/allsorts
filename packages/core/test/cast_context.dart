@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cast/cast.dart';
 import 'package:core/core.dart';
@@ -76,11 +77,14 @@ class _Ways implements Ways {
 
 /// The server as the page sees it. It plays the first tracks unless it is told which version is meant.
 class _Shelf implements PretendedJellyfin {
-  _Shelf(this._ctx, {required this.address, required this.token});
+  _Shelf(this._ctx, {required this.address, required this.token, required this.name});
 
   final CastContext _ctx;
   final Uri address;
   final String token;
+
+  /// What the page calls the device.
+  final String name;
 
   void _checkHere() =>
       _ctx.isCutOff || !_ctx.tokens.contains(token) ? throw const ServerUnreachable('not from there') : null;
@@ -116,7 +120,9 @@ class _Shelf implements PretendedJellyfin {
       _ctx._waiting[run] = _ctx.waiting;
     }
     return (
-      address: '${address}videos/$id/${isSong ? 'universal' : 'master.m3u8'}?DeviceId=RGVu&ApiKey=$token',
+      address: isSong
+          ? '${address}Audio/$id/stream.mp3?mediaSourceId=$id&api_key=$token&static=true'
+          : '${address}videos/$id/master.m3u8?DeviceId=${_idOf(name)}&ApiKey=$token',
       source: source ?? id,
       run: run,
       audio: isMeant ? audio ?? 1 : 1,
@@ -137,12 +143,19 @@ class _Shelf implements PretendedJellyfin {
 
     final run = state['PlaySessionId'];
     what == '/Stopped' ? await _ctx._endConversion(run) : _ctx._waiting.remove(run);
-    _ctx._hearReport(what, state);
+    _ctx._hearReport(what, state, device: _idOf(name));
   }
 
   @override
   void close() {}
 }
+
+/// What the server calls a device with the [name] from its page. When that finds no letter of ours in it, it says nothing,
+/// and the server takes the device that has signed in.
+String _idOf(String name) => switch (name.replaceAll(RegExp(r'[^\w\s]'), '')) {
+  '' => 'test-cast-u1',
+  final left => base64.encode(latin1.encode(left)),
+};
 
 /// Someone who plays on Chromecasts from here. The devices and the server only pretend, and so does the player.
 class CastContext {
@@ -156,8 +169,13 @@ class CastContext {
         'Items': [newFilm('a'), newFilm('b'), newFilm('c')],
       },
       'GET /Sessions': () => [
-        if (time.now().isBefore(_listedUntil)) ..._listed,
-        if (converting case final Json made) {..._page, 'TranscodingInfo': made},
+        for (final MapEntry(key: device, value: (:id, :until)) in _listed.entries)
+          if (time.now().isBefore(until))
+            {
+              ..._describePage(device),
+              'NowPlayingItem': {'Id': id},
+            },
+        if (converting case final Json made) {..._describePage(_idOf(den.name)), 'TranscodingInfo': made},
       ],
       'POST /QuickConnect/Initiate': () => {'Code': 'code', 'Secret': 'secret'},
       'POST /QuickConnect/Authorize': true,
@@ -174,9 +192,11 @@ class CastContext {
       'DELETE /Videos/ActiveEncodings': (ApiRequest request) =>
           _endConversion(request.uri.queryParameters['playSessionId']),
       'POST /Sessions/Playing/Stopped': (ApiRequest request) {
-        // It ends what the page has on only for somebody with the name of that. This device has its own.
-        final isPage = request.headers['Authorization']!.contains(RegExp('Client="Chromecast".*DeviceId="RGVu"'));
-        isPage ? _hearReport('/Stopped', request.body! as Json) : null;
+        // It ends what a page has on only for somebody with the name of that. This device has its own.
+        final page = RegExp('Client="Chromecast".*DeviceId="([^"]*)"').firstMatch(request.headers['Authorization']!);
+        if (page != null) {
+          _hearReport('/Stopped', request.body! as Json, device: page[1]!);
+        }
         return null;
       },
       'POST /Sessions/Logout': (ApiRequest request) {
@@ -235,20 +255,23 @@ class CastContext {
   /// How often the server was told that a title stops, by whomever.
   final stops = <String>[];
 
-  /// What the server says is on. It ends by itself what it has heard nothing of for a while.
-  List<Json> _listed = const [];
-  late DateTime _listedUntil = time.now();
+  /// What the server says is on, by the devices as it calls them. It ends by itself what it has heard nothing of for a while.
+  final _listed = <String, ({String id, DateTime until})>{};
   static const _idleLimit = Duration(minutes: 10);
 
-  static const _page = {
+  static Json _describePage(String device) => {
     'Client': 'Chromecast',
     'ApplicationVersion': '1.3.2',
-    'DeviceName': 'Den',
-    'DeviceId': 'RGVu',
+    'DeviceName': 'Chromecast',
+    'DeviceId': device,
     'UserId': 'u1',
   };
 
-  bool get isListed => _listed.isNotEmpty;
+  bool isListed([CastNeighbour device = den]) => _listed.containsKey(_idOf(device.name));
+
+  /// The same person has [id] on in the kitchen, from another app.
+  void playInKitchen(String id, {required Duration at}) =>
+      _hearReport('/Progress', {'ItemId': id, 'PositionTicks': at.inTicks}, device: _idOf(kitchen.name));
 
   /// What the server converts, by the names that it gave to the plays.
   final conversions = <String>{};
@@ -291,20 +314,15 @@ class CastContext {
   PretendedJellyfinPage Function() newPage = () => throw UnimplementedError();
 
   /// Takes only what a real server takes.
-  void _hearReport(String what, Json state) {
+  void _hearReport(String what, Json state, {required String device}) {
     if (state case {'ItemId': final String id, 'PositionTicks': final int ticks} when id.isNotEmpty) {
       places[id] = ticks.ticks;
       if (what == '/Stopped') {
         stops.add(id);
+        _listed.remove(device);
+      } else {
+        _listed[device] = (id: id, until: time.now().add(_idleLimit));
       }
-      _listedUntil = time.now().add(_idleLimit);
-      _listed = [
-        if (what != '/Stopped')
-          {
-            ..._page,
-            'NowPlayingItem': {'Id': id},
-          },
-      ];
       return;
     }
 
@@ -356,7 +374,8 @@ class CastContext {
     bool stopsAtOnce = false,
   }) {
     final page = PretendedJellyfinPage(
-      open: ({required address, required token, required name}) => _Shelf(this, address: address, token: token),
+      open: ({required address, required token, required name}) =>
+          _Shelf(this, address: address, token: token, name: name),
       now: time.now,
       wakes: wakes,
       deaf: deaf,

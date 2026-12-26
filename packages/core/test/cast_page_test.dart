@@ -284,6 +284,7 @@ void main() {
       userId: 'u1',
       token: 'key',
       device: 'Den',
+      deviceId: 'RGVu',
       bitrate: 8000000,
     ).write(CastCommand.seek, {'position': 7});
 
@@ -298,6 +299,15 @@ void main() {
       'maxBitrate': 8000000,
     });
   });
+
+  for (final (name, id) in const [
+    ('Den', 'RGVu'),
+    ("Ann's Küche (2)", 'QW5ucyBLY2hlIDI='),
+    ('Σαλόνι', null),
+    ('リビング\u3000TV', 'VFY='),
+  ]) {
+    test('calls $name $id at the server', () => expect(findCastId(name), id));
+  }
 
   test('a queue as long as they get fits into one message', () {
     final item = BaseItemDto({

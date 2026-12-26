@@ -214,6 +214,10 @@ class CastLink implements RemoteLink {
     null => _playing.isSilent && _playing.itemId != null,
   };
 
+  /// What the server calls the device. The address of a film that it converts says that. It is surer than what we make of
+  /// the name, because the page keeps the ID that it had first.
+  String get _deviceId => _playing.deviceId ?? sender.deviceId;
+
   // What the device is
 
   @override
@@ -339,7 +343,7 @@ class CastLink implements RemoteLink {
     if (_playing.refusedStop case final CastStop stop) {
       _playing.refusedStop = null;
       _endConversion();
-      _isOurs ? _report(stop) : null;
+      _isOurs ? _report(stop, deviceId: _deviceId) : null;
     }
     _follow();
     _heard.add(null);
@@ -370,7 +374,8 @@ class CastLink implements RemoteLink {
       .onError<CastException>((error, _) => _logger.debug('Could not switch the text off: $error'))
       .ignore();
 
-  void _report(CastStop stop) => _awaitOnLeaving(_server.reportStop(stop));
+  void _report(CastStop stop, {required String deviceId}) =>
+      _awaitOnLeaving(_server.reportStop(stop, deviceId: deviceId));
 
   /// Nobody watches it any more. The server then answers a stop at once, and does not always get one.
   void _endConversion() {
@@ -636,9 +641,9 @@ class CastLink implements RemoteLink {
 
     _playing.assume();
     final isAnswered = await Future.any([look().then((_) => true), Future.delayed(castSilence, () => false)]);
-    final titles = isAnswered ? const <String>[] : await _server.findTitles().timeout(castSilence, onTimeout: () => []);
+    final title = isAnswered ? null : await _server.findTitle(_deviceId).timeout(castSilence, onTimeout: () => null);
     if (_playing.isSilent) {
-      _assume(sent, titles);
+      _assume(sent, title);
       return true;
     }
 
@@ -646,10 +651,10 @@ class CastLink implements RemoteLink {
     return _film != null;
   }
 
-  /// Something loads there, which is what was on last or what the page has gone on with since. The server may list it
-  /// among the [titles] that play.
-  void _assume(CastSent sent, List<String> titles) {
-    final listed = _items.indexWhere((item) => titles.contains(item.id), sent.index);
+  /// Something loads there, which is what was on last or what the page has gone on with since. The server may know that by
+  /// its [title].
+  void _assume(CastSent sent, String? title) {
+    final listed = _items.indexWhere((item) => item.id == title, sent.index);
     final isLast = listed < 0 || listed == sent.index;
     final now = _steady();
     _index = isLast ? sent.index : listed;
@@ -783,18 +788,22 @@ class CastLink implements RemoteLink {
   Future<void> _endPage() => _ending ??= _clearStage().whenComplete(() => _ending = null);
 
   Future<void> _clearStage() async {
+    final isOurs = _isOurs;
     if (stage.hasPage) {
       await stage.end();
     }
+    final deviceId = _deviceId;
     final CastPlaying(:itemId, :start, :sourceId, :isStopTold) = _playing;
     final place = _place ?? start;
-    final isOurs = _isOurs;
     _endConversion();
     _forgetPage();
     _heard.add(null);
     if (isOurs && !isStopTold && itemId != null) {
       // Of a film that still loads the server may have heard that it is at zero, and it keeps that.
-      _report(CastStop(itemId: itemId, place: place, sourceId: sourceId));
+      _report(
+        CastStop(itemId: itemId, place: place, sourceId: sourceId),
+        deviceId: deviceId,
+      );
     }
   }
 
@@ -885,8 +894,7 @@ class CastLink implements RemoteLink {
   }
 
   Future<void> _lookInto(_Film film) async {
-    final deviceId = _playing.deviceId;
-    if (deviceId != null && await _server.isStruggling(deviceId) && !film.isWeighed) {
+    if (await _server.isStruggling(_deviceId) && !film.isWeighed) {
       await _tryLess(film);
     }
   }
