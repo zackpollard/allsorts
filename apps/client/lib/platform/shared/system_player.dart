@@ -9,6 +9,7 @@ import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 import '../../constants.dart';
 import '../../dev/timing.dart';
 import '../../picture_area.dart';
+import 'player_calls.dart';
 import 'video_hole.dart';
 
 /// The player that a system has for all its apps, reached over a channel. The other end keeps the videos in turn, by
@@ -118,10 +119,7 @@ ShownRange? findShownRange(Map<Object?, Object?> facts) {
 }
 
 class SystemPlayerSession implements PlayerSession {
-  SystemPlayerSession._(this._player, this._id, {required this.isGrowing, required this.aspectRatio}) {
-    // Nobody may be waiting for this when it fails.
-    _closing.future.ignore();
-  }
+  SystemPlayerSession._(this._player, this._id, {required this.isGrowing, required this.aspectRatio});
 
   /// Longer than anyone waits for a jump. Whoever asked for it knows better when to give up.
   static const _seekTimeout = Duration(seconds: 45);
@@ -137,7 +135,7 @@ class SystemPlayerSession implements PlayerSession {
   final double? aspectRatio;
 
   final _events = StreamController<PlayerEvent>.broadcast();
-  final _closing = Completer<Never>();
+  final _calls = PlayerCalls();
 
   /// Where it begins. The first jump goes there, because other players cannot begin in the middle.
   Duration? _start;
@@ -224,12 +222,12 @@ class SystemPlayerSession implements PlayerSession {
   /// What follows waits for this one, and nobody else has to.
   @override
   Future<void> close() async {
-    if (_closing.isCompleted) {
+    if (_calls.isClosed) {
       return;
     }
 
     final end = _tell<Map<Object?, Object?>>('close');
-    _closing.completeError(const PlayerException('Closed'));
+    _calls.close();
     _player._show(this, null);
     unawaited(_events.close());
     unawaited(end.then(_logEnd).onError<PlatformException>((_, _) {}));
@@ -242,7 +240,7 @@ class SystemPlayerSession implements PlayerSession {
   }
 
   void _onEvent(String name, Map<Object?, Object?> about) {
-    if (_closing.isCompleted) {
+    if (_calls.isClosed) {
       return;
     }
 
@@ -274,12 +272,8 @@ class SystemPlayerSession implements PlayerSession {
 
   /// Ends as soon as this is closed, whatever the player is busy with.
   Future<T?> _ask<T>(String what, [Map<String, Object?> how = const {}, Duration limit = defaultPrepareLimit]) async {
-    if (_closing.isCompleted) {
-      return _closing.future;
-    }
-
     try {
-      return await Future.any([_tell<T>(what, how).timeout(limit), _closing.future]);
+      return await _calls.run(() => _tell<T>(what, how).timeout(limit));
     } on PlatformException catch (error) {
       throw PlayerException(withoutSecrets('${error.message}'), isRefusal: error.code == 'refused');
     } on TimeoutException {

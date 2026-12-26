@@ -10,6 +10,7 @@ import '../../constants.dart';
 import '../../dev/timing.dart';
 import '../../picture_area.dart';
 import '../shared/network_tables.dart';
+import '../shared/player_calls.dart';
 import 'player_events.dart';
 import 'player_library.dart';
 import 'player_window.dart';
@@ -119,8 +120,7 @@ class WebosPlayerSession implements PlayerSession {
        _expected = picture,
        _hasSound = hasSound,
        _network = NetworkTables(_uri, read: _player.readTable) {
-    // Nobody may be waiting for these when they fail.
-    _closing.future.ignore();
+    // Nobody may be waiting for it when it fails.
     _loaded.future.ignore();
   }
 
@@ -151,7 +151,7 @@ class WebosPlayerSession implements PlayerSession {
   final NetworkTables _network;
 
   final _events = StreamController<PlayerEvent>.broadcast();
-  final _closing = Completer<Never>();
+  final _calls = PlayerCalls();
 
   /// Completes with the name that the TV has for the film.
   final _loaded = Completer<String?>();
@@ -183,7 +183,7 @@ class WebosPlayerSession implements PlayerSession {
   Timer? _waitForSize;
   Timer? _ending;
 
-  bool get _isClosed => _closing.isCompleted;
+  bool get _isClosed => _calls.isClosed;
   bool get _isPieceList => _uri.path.endsWith('.m3u8');
 
   @override
@@ -192,19 +192,19 @@ class WebosPlayerSession implements PlayerSession {
   @override
   Future<void> prepare({Duration? start}) async {
     final films = _player._films;
-    final window = await _until(_player._window.open(isFree: films.isEmpty));
+    final window = await _run(() => _player._window.open(isFree: films.isEmpty));
     if (window.isEmpty && _expected != null) {
       throw const PlayerException('The TV has no window for the picture');
     }
 
-    _place = await _until(_taking = films.take(window, _onEvent));
+    _place = await _run(() => _taking = films.take(window, _onEvent));
     final from = _start = _position = start ?? Duration.zero;
     await _ask(
       FilmCall.load,
       text: '$_uri',
       options: jsonEncode(_describe(window: window, start: from)),
     );
-    await _until(_loaded.future, limit: _prepareLimit);
+    await _run(() => _loaded.future, limit: _prepareLimit);
     if (_expected != null) {
       _size == null ? _waitForSize = Timer(_sizeLimit, () => _showPicture(_size ?? _usualSize)) : _showPicture(_size!);
     }
@@ -280,7 +280,7 @@ class WebosPlayerSession implements PlayerSession {
     _ending = null;
     try {
       await _ask(FilmCall.seek, value: position.inMilliseconds);
-      await _until(jump.future, limit: _seekTimeout);
+      await _run(() => jump.future, limit: _seekTimeout);
       _position = position;
     } finally {
       _jump = null;
@@ -319,7 +319,7 @@ class WebosPlayerSession implements PlayerSession {
     final refused = _refusedSpeed = Completer();
     try {
       await _ask(FilmCall.speed, value: (speed * 1000).round());
-      await _until(refused.future, limit: _speedRefusal);
+      await _run(() => refused.future, limit: _speedRefusal);
       _toldSpeed = before;
       return false;
     } on _TooLate {
@@ -392,7 +392,7 @@ class WebosPlayerSession implements PlayerSession {
       return;
     }
 
-    _closing.completeError(const PlayerException('Closed'));
+    _calls.close();
     _waitForSize?.cancel();
     _ending?.cancel();
     _player._show(this, null);
@@ -523,21 +523,19 @@ class WebosPlayerSession implements PlayerSession {
     String options = '',
     int value = 0,
     Duration limit = filmCallLimit,
-  }) {
+  }) => _run(() {
     final place = _place;
-    if (place == null && !_isClosed) {
+    if (place == null) {
       throw const PlayerException('It is not open yet');
     }
 
-    return _isClosed
-        ? _closing.future
-        : _until(_player._films.ask(call, place: place!, text: text, options: options, value: value, limit: limit));
-  }
+    return _player._films.ask(call, place: place, text: text, options: options, value: value, limit: limit);
+  });
 
   /// Ends as soon as this is closed, whatever the TV is busy with.
-  Future<T> _until<T>(Future<T> answer, {Duration? limit}) async {
+  Future<T> _run<T>(Future<T> Function() call, {Duration? limit}) async {
     try {
-      return await Future.any([if (limit == null) answer else answer.timeout(limit), _closing.future]);
+      return await _calls.run(() => limit == null ? call() : call().timeout(limit));
     } on TimeoutException {
       throw const _TooLate();
     }

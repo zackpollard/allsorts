@@ -10,6 +10,7 @@ import 'package:jellyfin_api/jellyfin_api.dart' show VideoRangeType;
 import '../../../constants.dart';
 import '../../../dev/timing.dart';
 import '../../../picture_area.dart';
+import '../player_calls.dart';
 import 'mpv.dart';
 import 'sound_output.dart';
 
@@ -156,8 +157,7 @@ class MpvPlayer implements VideoPlayer {
 
 class MpvSession implements PlayerSession {
   MpvSession._(this._player, this._uri, {required this.aspectRatio, required this.isGrowing}) {
-    // Nobody may be waiting for these when they fail.
-    _closing.future.ignore();
+    // Nobody may be waiting for it when it fails.
     _ready.future.ignore();
   }
 
@@ -188,7 +188,7 @@ class MpvSession implements PlayerSession {
   final bool isGrowing;
 
   final _events = StreamController<PlayerEvent>.broadcast();
-  final _closing = Completer<Never>();
+  final _calls = PlayerCalls();
   final _ready = Completer<void>();
 
   /// Of the file. Null until mpv knows of it.
@@ -390,11 +390,11 @@ class MpvSession implements PlayerSession {
 
   @override
   Future<void> close() async {
-    if (_closing.isCompleted) {
+    if (_calls.isClosed) {
       return;
     }
 
-    _closing.completeError(const PlayerException('Closed'));
+    _calls.close();
     _jump = null;
     unawaited(_events.close());
     _player._close(this);
@@ -501,7 +501,7 @@ class MpvSession implements PlayerSession {
 
   /// Only once the picture of the right place is there.
   void _showPicture() {
-    if (!_ready.isCompleted || _closing.isCompleted) {
+    if (!_ready.isCompleted || _calls.isClosed) {
       return;
     }
 
@@ -526,12 +526,8 @@ class MpvSession implements PlayerSession {
 
   /// Ends as soon as this is closed, whatever the player is busy with.
   Future<T> _run<T>(Future<T> Function() command) async {
-    if (_closing.isCompleted) {
-      return _closing.future;
-    }
-
     try {
-      return await Future.any([command(), _closing.future]);
+      return await _calls.run(command);
     } on MpvProblem catch (problem) {
       throw PlayerException('$problem', isRefusal: problem.isAboutFile);
     } on TimeoutException {
