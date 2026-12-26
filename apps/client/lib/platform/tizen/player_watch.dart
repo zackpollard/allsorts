@@ -27,6 +27,9 @@ class PlayerWatch {
   /// What is always written down by a thorough one. The rest comes too often.
   static const _told = {'create', 'prepare', 'dispose', 'seekTo'};
 
+  /// What is always written down, because nobody knows which TVs want it.
+  static const _rare = 'create on the thread that draws';
+
   final void Function(String line) _log;
   final LoopbackRelay _relay;
 
@@ -57,7 +60,7 @@ class PlayerWatch {
     final taken = await time;
     patience.cancel();
     _calls.remove(call);
-    if (taken > slowCall) {
+    if (taken > slowCall || name == _rare) {
       _log('The player took ${taken.inMilliseconds} ms over $name');
     }
     if (isThorough && _told.contains(name)) {
