@@ -13,9 +13,9 @@ class ConvertingServer implements FileReader {
   ConvertingServer(this.ctx, List<Map<String, Object?>> titles) {
     for (final title in titles) {
       final id = title['Id']! as String;
-      final version = (title['MediaSources']! as List<Object?>).first! as Map<String, Object?>;
+      final versions = (title['MediaSources']! as List<Object?>).cast<Map<String, Object?>>();
       ctx.server
-        ..answers['POST /Items/$id/PlaybackInfo'] = ((ApiRequest request) => _answer(id, version, request))
+        ..answers['POST /Items/$id/PlaybackInfo'] = ((ApiRequest request) => _answer(id, versions, request))
         ..files['/videos/$id/master.m3u8'] = this;
     }
   }
@@ -28,8 +28,9 @@ class ConvertingServer implements FileReader {
   /// How often somebody asked what comes of something.
   int asked = 0;
 
-  Object _answer(String id, Map<String, Object?> version, ApiRequest request) {
+  Object _answer(String id, List<Map<String, Object?>> versions, ApiRequest request) {
     final question = request.body! as Map<String, Object?>;
+    final version = versions.firstWhere((version) => version['Id'] == question['MediaSourceId']);
     final profile = question['DeviceProfile']! as Map<String, Object?>;
     final wish = (profile['TranscodingProfiles']! as List<Object?>).first! as Map<String, Object?>;
     final most = question['MaxStreamingBitrate']! as int;

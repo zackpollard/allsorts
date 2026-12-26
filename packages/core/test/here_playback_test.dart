@@ -445,6 +445,15 @@ void main() {
       await ctx.run(sut.client.look);
       await sut.play('film', tracks: const TrackChoice(subtitleIndex: 2));
       expect(sut.uri, fileUri);
+      expect(sut.player.playback.fileHere?.id, 'film');
+    });
+
+    test('leave nothing to choose from here while they are on', () async {
+      await sut.play('film', tracks: const TrackChoice(subtitleIndex: 2));
+      expect(sut.player.playback.fileHere, isNull);
+
+      await ctx.run(() => sut.player.selectSubtitle(null));
+      expect((sut.uri, sut.player.playback.fileHere?.id), (fileUri, 'film'));
     });
 
     test('hold a film up no longer than one question that nobody answers', () async {
@@ -592,10 +601,19 @@ void main() {
       await sut.play('film');
       final otherUri = sut.uri;
       expect((otherUri.scheme, otherUri == copyUri, state().audioIndex), ('file', false, 2));
-      await ctx.run(() => sut.player.playback.selectAudio(1));
-      expect((sut.uri, state().audioIndex), (copyUri, 1));
-      await ctx.run(() => sut.player.playback.selectAudio(2));
-      expect((sut.uri, state().audioIndex), (otherUri, 2));
+      for (final (index, uri) in [(1, copyUri), (2, otherUri)]) {
+        await ctx.run(() => sut.player.playback.selectAudio(index));
+        expect((sut.uri, state().audioIndex), (uri, index));
+        expect(TitleCopy.of(sut.player.playback.fileHere!)?.audioIndex, index);
+      }
+    });
+
+    test('is nothing to choose while the sound of another track is on', () async {
+      await sut.play('film', tracks: const TrackChoice(audioIndex: 2));
+      expect((sut.uri.host, sut.player.playback.fileHere), ('home', null));
+
+      await ctx.run(() => sut.player.selectAudio(1));
+      expect((sut.uri, sut.player.playback.fileHere?.id), (copyUri, 'film'));
     });
 
     test('that does not play is left to the server, and that says nothing about the file', () async {
@@ -666,10 +684,57 @@ void main() {
 
     test('is still known to be here meanwhile', () async {
       await sut.play('film');
-      await ctx.run(() => sut.player.playFromServer(Quality.best));
+      expect(sut.player.playback.fileHere?.id, 'film');
 
-      expect(sut.player.playback.findFileHere('film')?.id, isNotNull);
-      expect(sut.player.playback.findFileHere('other'), isNull);
+      await ctx.run(() => sut.player.playFromServer(Quality.best));
+      expect(sut.player.playback.fileHere?.id, 'film');
+
+      await sut.play('other');
+      expect(sut.player.playback.fileHere, isNull);
+    });
+
+    test('goes on in the version that is here when another one was on', () async {
+      (home.items['film']!['MediaSources']! as List<Object?>).insert(0, {
+        'Id': 'larger',
+        'Container': 'mkv',
+        'Size': 9000,
+        'MediaStreams': [
+          {'Type': 'Video', 'Codec': 'h264'},
+        ],
+      });
+      await sut.play('film', tracks: const TrackChoice(sourceId: 'larger'));
+      await sut.goTo(const Duration(minutes: 20));
+      expect((sut.uri.host, sut.player.playback.fileHere?.id), ('home', 'film'));
+
+      await ctx.run(() => sut.player.playFromServer(null));
+
+      expect((sut.uri, state().source?.id), (fileUri, 'film'));
+      expect(sut.player.playback.position.value, const Duration(minutes: 20));
+    });
+
+    test('is not offered from here when this device was seen not to play the file', () async {
+      final file = BaseItemDto(home.items['film']!).mediaSources.single;
+      sut.refused.learn(file, Delivery.repackaged);
+      await sut.play('film');
+
+      expect((sut.uri.host, sut.player.playback.fileHere), ('home', null));
+    });
+
+    test('is not offered from here once the server has replaced the file, and that is on', () async {
+      final [file] = (home.items['film']!['MediaSources']! as List<Object?>).cast<Map<String, Object?>>();
+      home.items['film']!['MediaSources'] = [
+        {
+          ...file,
+          'Size': 777,
+          'MediaStreams': [
+            ...file['MediaStreams']! as List<Object?>,
+            {'Type': 'Audio', 'Codec': 'aac', 'Index': 2},
+          ],
+        },
+      ];
+      await sut.play('film', tracks: const TrackChoice(sourceId: 'film', audioIndex: 2));
+
+      expect((sut.uri.host, sut.player.playback.fileHere), ('home', null));
     });
 
     test('comes as the file that the server has', () async {

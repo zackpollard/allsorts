@@ -1304,9 +1304,6 @@ class Playback {
   /// See [PlaybackPlanner.isHere].
   bool isHere(String itemId) => _planner.isHere(itemId);
 
-  /// See [PlaybackPlanner.findFileHere].
-  MediaSourceInfo? findFileHere(String itemId) => _planner.findFileHere(itemId);
-
   /// See [PlaybackPlanner.findSound].
   int? findSound(MediaSourceInfo version, {int? wished}) => _planner.findSound(version, wished: wished);
 
@@ -1416,6 +1413,35 @@ class Playback {
 
   /// Whether what is on comes from this device.
   bool get isFromHere => _plan?.isHere ?? false;
+
+  /// What of the title that is on plays from this device, now or once somebody wants that, with the sound and the subtitles
+  /// that are on. That can be another version of it. Null when only the server has them all.
+  MediaSourceInfo? get fileHere {
+    final playing = state.value;
+    final PlaybackState(:item, :source, :audioIndex) = playing;
+    if (item == null || source == null) {
+      return null;
+    }
+
+    MediaSourceInfo? find(MediaSourceInfo version, int? audioIndex) =>
+        _planner.findFileHere(item.id!, version: version, audioIndex: audioIndex);
+    if (isFromHere) {
+      return find(source, audioIndex);
+    }
+
+    final requests = [
+      _mapRequest(
+        playing,
+        maxBitrate: qualitySteps.first,
+        delivery: _findDelivery(item, source, look: _expectLook(source), isMadeAnew: false),
+        areSubtitlesDrawnIn: _areSubtitlesDrawnIn,
+      ),
+      for (final version in item.mediaSources.where((version) => version.id != source.id))
+        _mapExpected(item, version, carryTracks(previous: playing, next: version)),
+    ];
+    final request = requests.where((request) => !_planner.needsServer(request)).firstOrNull;
+    return request == null ? null : find(request.source, request.audioIndex);
+  }
 
   /// Has what is on sent by the server for this time, although it is on this device as well: in the quality of [limit]. With
   /// null it plays from here again.

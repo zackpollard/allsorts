@@ -139,30 +139,29 @@ Future<CustomQuality?> _putTogetherFor(BuildContext context) {
 
 /// Whether there is anything to choose for the video that plays.
 bool canChooseQuality(Session session) =>
-    session.profile.policy?.enableVideoPlaybackTranscoding != false ||
-    _isHere(session, session.player.playback.state.value.item);
+    session.profile.policy?.enableVideoPlaybackTranscoding != false || session.player.playback.fileHere != null;
 
 /// Those below the file, and the one that counts.
 List<int> _listSteps(PlaybackState state) =>
     listQualities(chosen: state.custom == null ? state.maxBitrate : null, fileBitrate: state.source?.bitrate);
 
-bool _isHere(Session session, BaseItemDto? item) => item != null && session.player.playback.isHere(item.id!);
-
 /// What the video that plays comes in.
 String describePlayingQuality(Session session) {
   final playback = session.player.playback;
-  final PlaybackState(:item, :quality) = playback.state.value;
-  final here = playback.isFromHere ? playback.findFileHere(item!.id!) : null;
-  return here == null ? describeQuality(quality) : [t('on_this_device'), ?describeHere(here)].join(' · ');
+  final here = playback.isFromHere ? playback.fileHere : null;
+  return here == null
+      ? describeQuality(playback.state.value.quality)
+      : [t('on_this_device'), ?describeHere(here)].join(' · ');
 }
 
 /// Lets somebody choose in what quality the video that plays comes. Only what is less than the file itself has is offered.
-/// One that is on this device goes on from there until they want it from the server, if that is there.
+/// One that is on this device goes on from there until they want it from the server, if that is there. Whoever watches
+/// another version of it from the server can go over to the one here.
 Future<void> choosePlayingQuality(BuildContext context) async {
   final Session(:player, :profile, :isWithoutServer, preferences: person) = SessionScope.of(context);
   final playback = player.playback;
   final state = playback.state.value;
-  final here = playback.findFileHere(state.item!.id!);
+  final here = playback.fileHere;
   final canConvert = profile.policy?.enableVideoPlaybackTranscoding != false;
   final isAlone = here != null && isWithoutServer.value;
   final choice = await chooseQuality(

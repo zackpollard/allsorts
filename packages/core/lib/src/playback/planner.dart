@@ -268,10 +268,10 @@ class PlaybackPlanner {
   /// one does, as the server has it now.
   bool isHere(String itemId, {MediaSourceInfo? version}) => findFileHere(itemId, version: version) != null;
 
-  /// What this device plays of a title without the server, or of a [version] of it as the server has that now. Null when
-  /// there is nothing.
-  MediaSourceInfo? findFileHere(String itemId, {MediaSourceInfo? version}) =>
-      switch (_here?.findFile(itemId, version: version?.id)) {
+  /// What this device plays of a title without the server, or of a [version] of it as the server has that now. A copy with
+  /// the sound of the track with [audioIndex] goes before others. Null when there is nothing.
+  MediaSourceInfo? findFileHere(String itemId, {MediaSourceInfo? version, int? audioIndex}) =>
+      switch (_here?.findFile(itemId, version: version?.id, audioIndex: audioIndex)) {
         (:final source, uri: _) when (version == null || _isSameFile(source, version)) && _isPlayable(source) => source,
         _ => null,
       };

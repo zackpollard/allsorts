@@ -704,8 +704,13 @@ class QueuePlayer {
   }
 
   /// Has the server send what is on in [quality], although it is on this device as well. That goes for this time only: the
-  /// next title plays from here again if it can, and so does this one with null.
+  /// next title plays from here again if it can, and so does this one with null: see [Playback.fileHere].
   Future<void> playFromServer(Quality? quality) async {
+    final here = quality == null ? playback.fileHere?.id : null;
+    if (here != null && here != playback.state.value.source?.id) {
+      return selectVersion(here);
+    }
+
     final attempt = _attempt;
     keepCustom(quality);
     _instead = quality;

@@ -45,8 +45,17 @@ void main() {
     bool isServerAway = false,
     bool canConvert = true,
     bool isCopied = true,
+    // Another one beside it, which only the server has and which is on.
+    String? version,
   }) async {
-    final film = isCopied ? newCopied() : newTitle('film9', name: 'The Lighthouse');
+    final own = isCopied ? newCopied() : newTitle('film9', name: 'The Lighthouse');
+    final film = {
+      ...own,
+      'MediaSources': [
+        ...own['MediaSources']! as List<Object?>,
+        if (version != null) {...newFile(version, size: 9000000), 'Bitrate': 20000000},
+      ],
+    };
     final home = DownloadsHome(
       tester,
       films: [film],
@@ -68,7 +77,8 @@ void main() {
       home.ctx.platform.player.sessions.lastOrNull?.position =
           const Duration(minutes: 5) + const Duration(milliseconds: 500) * goingOn.tick;
     });
-    unawaited(home.ctx.session.player.play(home.here.titles.single, from: Duration.zero));
+    final chosen = version == null ? home.here.titles.single : BaseItemDto(film);
+    unawaited(home.ctx.session.player.play(chosen, tracks: TrackChoice(sourceId: version)));
     await home.ctx.settle(const Duration(seconds: 2));
     return home;
   }
@@ -112,6 +122,20 @@ void main() {
     await openQuality(home);
     await tap(home, find.text(_here));
     expect(playbackOf(home).isFromHere, isTrue);
+    await finish(home);
+  });
+
+  testWidgets('another version from the server can go on in the one that is here', (tester) async {
+    final home = await watch(tester, version: 'large');
+    final playback = playbackOf(home);
+    expect((playback.isFromHere, playback.state.value.source?.id), (false, 'large'));
+    await openQuality(home);
+    expect(home.ctx.choices.first, _here);
+    expect(find.text('AV1 · 1080p · 3.8 Mbps'), findsOneWidget);
+    await home.ctx.shoot('here-other-version');
+
+    await tap(home, find.text(_here));
+    expect((playback.isFromHere, playback.state.value.source?.id), (true, 'film9'));
     await finish(home);
   });
 
