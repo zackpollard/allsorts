@@ -24,6 +24,13 @@ class FilmJumped extends FilmEvent {
   const FilmJumped();
 }
 
+/// It stands still until enough of it has come, or goes on.
+class FilmWait extends FilmEvent {
+  const FilmWait({required this.isOver});
+
+  final bool isOver;
+}
+
 /// Nothing more of it comes. What there is may take another moment to be seen.
 class FilmEnded extends FilmEvent {
   const FilmEnded();
@@ -146,6 +153,8 @@ FilmEvent? readFilmEvent(String json) {
     {'loadCompleted': {'mediaId': final String name}} => FilmLoaded(name),
     {'loadCompleted': _} => const FilmLoaded(null),
     {'seekDone': _} => const FilmJumped(),
+    {'bufferingStart': _} => const FilmWait(isOver: false),
+    {'bufferingEnd': _} => const FilmWait(isOver: true),
     {'endOfStream': _} => const FilmEnded(),
     {'currentTime': {'currentTime': final num position} || final num position} => FilmTime(_milliseconds(position)),
     {'bufferRange': {'remainingTime': final num ahead}} => FilmBuffer(ahead < 0 ? null : _milliseconds(ahead)),

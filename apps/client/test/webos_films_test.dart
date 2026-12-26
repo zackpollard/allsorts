@@ -156,6 +156,25 @@ void main() {
     expect(findCalls(), ['load', 'play', 'sound', 'pause', 'seek', 'play', 'speed', 'unload']);
   });
 
+  test('is where it was sent, also while the TV has yet to fetch what is there', () async {
+    rule('duration=600000 buffering=600');
+    const start = Duration(minutes: 2);
+    final session = await open('film.mkv', start: start);
+    await session.seek(start);
+    expect(findCalls(), ['load']);
+    await session.play();
+    await wait(500);
+
+    for (final place in const [Duration(minutes: 9), Duration(minutes: 1), Duration(minutes: 9, seconds: 50)]) {
+      await session.seek(place);
+      expect(await session.getPosition(), place);
+      await wait(300);
+      expect(await session.getPosition(), place);
+    }
+    await wait(1200);
+    expect((await session.getPosition()).inMilliseconds, inInclusiveRange(590100, 592000));
+  });
+
   test('says what the server and the TV do not have', () async {
     await expectLater(open('missing.mkv'), throwsA(isA<PlayerException>()));
 

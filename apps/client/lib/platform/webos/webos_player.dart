@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -143,6 +144,9 @@ class WebosPlayerSession implements PlayerSession {
   /// How far from where it was told to begin the TV may do so. It goes to a picture that stands by itself.
   static const _nearStart = Duration(seconds: 15);
 
+  /// How far a film can have come from where it was sent when the TV names a time from there for the first time.
+  static const _rightBehind = Duration(seconds: 2);
+
   final WebosPlayer _player;
   final Uri _uri;
   final Duration _prepareLimit;
@@ -169,6 +173,12 @@ class WebosPlayerSession implements PlayerSession {
 
   /// As the TV said last.
   Duration _position = Duration.zero;
+
+  /// Where it was sent, or will begin, until the TV names a time from there. Until then its library names the place before.
+  Duration? _sentTo;
+
+  /// How often it stands still for want of what comes next. After two jumps that may be twice at a time.
+  int _waits = 0;
   Duration? _buffered;
   FilmContents? _contents;
   Size? _size;
@@ -281,7 +291,7 @@ class WebosPlayerSession implements PlayerSession {
     try {
       await _ask(FilmCall.seek, value: position.inMilliseconds);
       await _run(() => jump.future, limit: _seekTimeout);
-      _position = position;
+      _position = _sentTo = position;
     } finally {
       _jump = null;
     }
@@ -333,6 +343,10 @@ class WebosPlayerSession implements PlayerSession {
 
   @override
   Future<Duration> getPosition() async {
+    if (_sentTo case final Duration place) {
+      return _run(() async => place);
+    }
+
     try {
       return _position = Duration(milliseconds: await _ask(FilmCall.position, limit: _positionLimit));
     } on PlayerException {
@@ -419,8 +433,10 @@ class WebosPlayerSession implements PlayerSession {
         _finish(_jump);
       case FilmEnded():
         _onOver();
+      case FilmWait(:final isOver):
+        _waits = isOver ? max(0, _waits - 1) : _waits + 1;
       case FilmTime(:final position):
-        _position = position;
+        _onTime(position);
       case final FilmContents contents:
         _contents = contents;
         _refuseWhatLacks(contents);
@@ -444,6 +460,19 @@ class WebosPlayerSession implements PlayerSession {
     if (!_loaded.isCompleted) {
       _loaded.complete(name);
     }
+  }
+
+  /// During a jump, and until there is enough to go on from there, this may still be about the place before. Right behind the
+  /// place where it was sent, it is not, even if the TV never says that it goes on.
+  void _onTime(Duration position) {
+    final way = position - (_sentTo ?? position);
+    final hasLanded = _waits == 0 || (way >= Duration.zero && way < _rightBehind);
+    if (_jump != null || !hasLanded) {
+      return;
+    }
+
+    _position = position;
+    _sentTo = _loaded.isCompleted ? null : position;
   }
 
   /// What is told to begin past its end may be over at once. Nobody hears of an end before it is told to play.

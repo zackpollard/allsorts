@@ -14,6 +14,9 @@
 // - .twice: 1 to have that said twice
 // - .error: the number of the error that comes instead
 //
+// After a jump it stands still for as many milliseconds as "buffering" says. Its library goes on naming the old place until it
+// has said a time from the new one, as a TV with webOS 11.2.0 did.
+//
 // With unload.waits=1, closing waits until whoever the film comes from has answered.
 #include "NDL/NDL_media.h"
 
@@ -92,6 +95,10 @@ struct Film {
   double speed = 1;
   bool is_playing = false;
   bool has_ended = false;
+  /// How many jumps have yet to fetch what comes after them.
+  int jumps = 0;
+  /// What the library names in place of where it is, or nothing of the kind.
+  double old_place = 0;
   Clock::time_point since = Clock::now();
   std::atomic<bool> is_over{false};
   std::atomic<int> connection{-1};
@@ -99,13 +106,15 @@ struct Film {
 
   /// Where it is now, and where it stays until it is told something else.
   double Now() {
-    if (is_playing) {
+    if (is_playing && jumps == 0) {
       position += MillisecondsSince(since) * speed;
     }
     since = Clock::now();
     const double end = is_whole ? duration : come;
     return position = end > 0 ? std::min(position, end) : position;
   }
+
+  double Name() { return old_place == kNever ? Now() : old_place; }
 };
 std::shared_ptr<Film> films[kPlaces];
 
@@ -126,6 +135,10 @@ void Say(int place, const std::string& event) {
 
 void SayError(int place, int code) {
   Say(place, "{\"error\":{\"errorCode\":" + std::to_string(code) + ",\"errorText\":\"stand-in\",\"mediaId\":\"m\"}}");
+}
+
+void SayTime(int place, double time) {
+  Say(place, "{\"currentTime\":{\"currentTime\":" + std::to_string(static_cast<int64_t>(time)) + ",\"mediaId\":\"m\"}}");
 }
 
 /// What a TV says about a call, once it is through with it.
@@ -260,16 +273,16 @@ void Tick(const std::shared_ptr<Film>& film) {
     double ahead;
     {
       Lock lock(mutex);
-      if (!film->is_playing || film->is_over) {
+      if (!film->is_playing || film->is_over || film->jumps > 0) {
         continue;
       }
       now = film->Now();
+      film->old_place = kNever;
       ahead = film->is_whole ? -1 : film->come - now;
       has_ended = film->is_whole && film->duration > 0 && now >= film->duration;
       film->is_playing = !has_ended;
     }
-    Say(film->place,
-        "{\"currentTime\":{\"currentTime\":" + std::to_string(static_cast<int64_t>(now)) + ",\"mediaId\":\"m\"}}");
+    SayTime(film->place, now);
     Say(film->place, "{\"bufferRange\":{\"beginTime\":" + std::to_string(static_cast<int64_t>(now)) +
                          ",\"endTime\":" + std::to_string(static_cast<int64_t>(now + std::max(ahead, 0.0)) / 1000) +
                          ",\"remainingTime\":" + std::to_string(static_cast<int64_t>(ahead)) + ",\"percent\":100}}");
@@ -378,6 +391,9 @@ int NDL_MediaLoadWithOption(const char* address, const char* options) {
       Later("load", film->place, 20, [film] {
         if (!film->is_over) {
           Describe(*film);
+          if (film->position > 0) {
+            SayTime(film->place, film->position);
+          }
           Say(film->place, "{\"loadCompleted\":{\"mediaId\":\"m\"}}");
         }
       });
@@ -450,10 +466,22 @@ int NDL_MediaSeekTo(long long milliseconds) {
                        Later("seek", film->place, 50, [=] {
                          {
                            Lock lock(mutex);
-                           film->Now();
+                           film->old_place = film->Name();
+                           film->jumps++;
                            film->position = milliseconds;
                          }
                          Say(film->place, "{\"seekDone\":{\"mediaId\":\"m\"}}");
+                         Say(film->place, "{\"bufferingStart\":{\"mediaId\":\"m\"}}");
+                         Sleep(Find("buffering", 100));
+                         {
+                           Lock lock(mutex);
+                           film->Now();
+                           film->jumps--;
+                         }
+                         if (film->is_over) {
+                           return;
+                         }
+                         Say(film->place, "{\"bufferingEnd\":{\"mediaId\":\"m\"}}");
                        });
                      })
               : -1;
@@ -481,5 +509,5 @@ long long NDL_MediaGetCurrentPosition() {
   const auto film = Current();
   Sleep(Find("position.takes", 0));
   Lock lock(mutex);
-  return film ? static_cast<long long>(film->Now()) : -1;
+  return film ? static_cast<long long>(film->Name()) : -1;
 }

@@ -216,6 +216,22 @@ void main() {
       expect(films.about(FilmCall.seek).value, place.inMilliseconds);
     });
 
+    test('at a place, and believes the TV that it begins there, which its library learns later', () async {
+      films.events[FilmCall.load] = [
+        ..._FakeFilms.film.take(3),
+        {
+          'currentTime': {'currentTime': place.inMilliseconds},
+        },
+        _FakeFilms.film.last,
+      ];
+      final session = await open(start: place);
+
+      await session.seek(place);
+
+      expect(films.calls, isNot(contains(FilmCall.seek)));
+      expect(await session.getPosition(), place);
+    });
+
     test('at a place, and jumps there where the TV began elsewhere', () async {
       final session = await open(start: place);
 
@@ -541,6 +557,74 @@ void main() {
       await jumps.wait;
     });
 
+    group('from where it was sent, though the library still names the old place,', () {
+      const old = 300000;
+      void tell(int milliseconds) => films.say({
+        'currentTime': {'currentTime': milliseconds},
+      });
+      void wait({required bool isOver}) => films.say({isOver ? 'bufferingEnd' : 'bufferingStart': <String, Object?>{}});
+      late PlayerSession session;
+
+      setUp(() async {
+        session = await open();
+        await session.play();
+        films.answers[FilmCall.position] = () => old;
+      });
+
+      for (final (where, place) in [
+        ('further on', const Duration(minutes: 9)),
+        ('further back', const Duration(minutes: 1)),
+        ('close by', const Duration(minutes: 5, seconds: 10)),
+        ('near the end', const Duration(minutes: 10, milliseconds: -200)),
+      ]) {
+        test('$where, until the TV names a time from there', () async {
+          await session.seek(place);
+          expect(await session.getPosition(), place);
+
+          wait(isOver: false);
+          tell(old + 200);
+          expect(await session.getPosition(), place);
+
+          wait(isOver: true);
+          expect(await session.getPosition(), place);
+
+          films.answers[FilmCall.position] = () => place.inMilliseconds + 100;
+          tell(place.inMilliseconds + 80);
+          expect((await session.getPosition()).inMilliseconds, place.inMilliseconds + 100);
+        });
+      }
+
+      test('after two jumps right after each other', () async {
+        await session.seek(const Duration(minutes: 1));
+        wait(isOver: false);
+        await session.seek(const Duration(minutes: 9));
+        expect(await session.getPosition(), const Duration(minutes: 9));
+
+        wait(isOver: false);
+        wait(isOver: true);
+        tell(60200);
+        expect(await session.getPosition(), const Duration(minutes: 9));
+      });
+
+      test('until it goes on there, also when the TV does not say that it waits no longer', () async {
+        await session.seek(const Duration(minutes: 9));
+        wait(isOver: false);
+        films.answers[FilmCall.position] = () => 540300;
+        tell(540200);
+
+        expect((await session.getPosition()).inMilliseconds, 540300);
+      });
+
+      test('and says so when the TV never went there', () async {
+        await session.seek(const Duration(minutes: 9));
+        wait(isOver: false);
+        wait(isOver: true);
+        tell(old + 200);
+
+        expect((await session.getPosition()).inMilliseconds, old);
+      });
+    });
+
     test('on after a jump that the TV did not make, and says so', () async {
       final session = await open();
       final events = listen(session);
@@ -682,7 +766,7 @@ void main() {
       expect(await session.getShownRange(), (range: VideoRangeType.hdr10, isConverted: false));
       films.say({
         'videoInfo': {'width': 1920, 'height': 1080, 'hdrType': 'HLG'},
-      });
+      }, place: 1);
       expect(await session.getShownRange(), (range: VideoRangeType.hlg, isConverted: false));
     });
 
