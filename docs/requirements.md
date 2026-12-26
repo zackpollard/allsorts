@@ -1298,7 +1298,7 @@ On phones, tablets and computers. A TV has none of it, and no setting for it.
 - Whoever comes back is where they were, and what they see is loaded again by itself.
 - When the network goes away and comes back, each page goes on by itself within half a minute. Nobody has to press "Try again".
 
-**Check:** open a library, switch the TV off for a minute and on again: the library is there. In the dashboard of the server the TV was gone meanwhile. Do it during a film: it stands where it was, or a little before. Pull the network cable, open another library, and put the cable back: the titles come.
+**Check:** open a library, switch the TV off for a minute and on again: the library is there. In the dashboard of the server the TV was gone meanwhile. Do it during a film: it stands where it was, or a little before. Do it with another app in front: the server hears nothing of this one until somebody goes back to it. Pull the network cable, open another library, and put the cable back: the titles come.
 
 ### LGT-4: what belongs to the TV
 

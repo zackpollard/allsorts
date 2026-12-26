@@ -120,9 +120,9 @@ class WebosPlatform implements ClientPlatform {
   @override
   WhileHidden get whileHidden => WhileHidden.nothing;
 
-  /// Off, the TV may leave the app in front.
+  /// Off, the TV may leave the app in front. On again, it may have another one there.
   @override
-  Observable<bool> get hasWindow => _screen.isOn;
+  Observable<bool> get hasWindow => _screen.hasApp;
 
   @override
   SleepWatch? get sleep => null;

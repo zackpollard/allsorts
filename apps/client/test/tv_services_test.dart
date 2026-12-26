@@ -6,6 +6,7 @@ import 'package:client/platform/webos/tv_services.dart';
 import 'package:client/platform/webos/webos_apps.dart';
 import 'package:client/platform/webos/webos_report.dart';
 import 'package:client/platform/webos/webos_screen.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
@@ -107,7 +108,7 @@ void main() {
         await load();
         await bus.say(_state, {'state': state});
 
-        expect(screen.isOn.value, isOn);
+        expect(screen.hasApp.value, isOn);
       });
     }
 
@@ -115,17 +116,30 @@ void main() {
       bus.answers[_state] = {'state': 'Active'};
       await load();
       final heard = <bool>[];
-      screen.isOn.listen(heard.add);
+      screen.hasApp.listen(heard.add);
       await bus.say(_state, {'state': 'Active Standby', 'processing': 'Request Power Off'});
       await bus.say(_state, {'state': 'Active'});
 
       expect(heard, [false, true]);
     });
 
+    test('does not have the app when it is on again with another one in front', () async {
+      await load();
+      final flutter = TestWidgetsFlutterBinding.instance;
+      const wayOut = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
+      wayOut.forEach(flutter.handleAppLifecycleStateChanged);
+      await bus.say(_state, {'state': 'Active Standby'});
+      await bus.say(_state, {'state': 'Active'});
+      expect(screen.hasApp.value, isFalse);
+
+      [...wayOut.reversed.skip(1), AppLifecycleState.resumed].forEach(flutter.handleAppLifecycleStateChanged);
+      expect(screen.hasApp.value, isTrue);
+    });
+
     test('counts as on when the TV does not say', () async {
       await load();
 
-      expect(screen.isOn.value, isTrue);
+      expect(screen.hasApp.value, isTrue);
     });
 
     test('leaves the screensaver alone until a film plays', () async {

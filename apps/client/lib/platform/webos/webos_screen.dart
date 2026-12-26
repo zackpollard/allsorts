@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/core.dart';
+import 'package:flutter/widgets.dart';
 
 import 'tv_services.dart';
 
@@ -8,6 +9,8 @@ import 'tv_services.dart';
 class WebosScreen {
   WebosScreen(this._services, {required String appId}) : _name = '$appId.video' {
     _services.follow('$_power/getPowerState', const {}, onAnswer: _onState);
+    // It is there for as long as the program.
+    AppLifecycleListener(onHide: () => _isBehind = true, onShow: _onSeen, onResume: _onSeen);
   }
 
   static const _power = 'com.webos.service.tvpower/power';
@@ -22,11 +25,24 @@ class WebosScreen {
   final String _name;
   bool _isAsked = false;
   bool _isKept = false;
+  bool _isOn = true;
+  bool _isBehind = false;
 
-  /// Stays true on a TV that does not say.
-  final isOn = Observable(true);
+  /// Whether it can show the app: false once it is off, and until it is on with the app in front. Stays true on a TV that does
+  /// not say.
+  final hasApp = Observable(true);
 
-  void _onState(TvAnswer answer) => isOn.value = !_off.contains(answer['state']);
+  void _onState(TvAnswer answer) {
+    _isOn = !_off.contains(answer['state']);
+    if (!_isOn || !_isBehind) {
+      hasApp.value = _isOn;
+    }
+  }
+
+  void _onSeen() {
+    _isBehind = false;
+    hasApp.value = _isOn;
+  }
 
   /// From the first time on the TV asks before each start of its screensaver.
   void keepOn({required bool isOn}) {
