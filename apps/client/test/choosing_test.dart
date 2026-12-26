@@ -501,12 +501,12 @@ void main() {
         films.titles = titles;
       });
 
-      Future<TestContext> take(WidgetTester tester) async {
+      Future<TestContext> take(WidgetTester tester, {String how = 'Download'}) async {
         final ctx = await open(tester);
         await begin(ctx, 1);
         await tap(ctx, film(2));
         await tap(ctx, find.text('More'));
-        await tap(ctx, find.text('Download'));
+        await tap(ctx, find.text(how));
         return ctx;
       }
 
@@ -519,6 +519,17 @@ void main() {
 
         await ctx.settle(const Duration(seconds: 2));
         expect(ctx.session.here!.titles, hasLength(2));
+        await ctx.finish();
+      });
+
+      testWidgets('asks first for whoever wants another quality', (tester) async {
+        final ctx = await take(tester, how: 'Download as…');
+        expect(find.text('As it is on your server'), findsOneWidget);
+        expect(ctx.session.here!.wishes, isEmpty);
+        await tap(ctx, find.text('Download 8 MB'));
+        expect(find.byType(ChoiceMark), findsNothing);
+        expect(ctx.session.here!.wishes, hasLength(2));
+        await ctx.settle(const Duration(seconds: 2));
         await ctx.finish();
       });
 
