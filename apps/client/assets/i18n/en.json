@@ -617,6 +617,7 @@
   "info_buffer": "Buffer",
   "info_channels": "Channels",
   "info_codec": "Codec",
+  "info_codec_slow": "Your server is too slow for {codec}",
   "info_colours": "Colours",
   "info_container": "File type",
   "info_decoder": "Decoded by",

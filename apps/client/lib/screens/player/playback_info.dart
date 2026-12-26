@@ -12,6 +12,7 @@ import '../../components/way_back.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
+import '../../quality_words.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../live_tv/live_controls.dart';
@@ -131,6 +132,8 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
         work: _work,
         measuredBitrate: _measuredBitrate,
         percentConverted: widget.playback.liveStats.conversion.percent,
+        isFromHere: widget.playback.isFromHere,
+        isCodecSkipped: widget.playback.isCodecSkipped,
       ),
     );
     LiveGraphs graphs(double labelWidth) => LiveGraphs(stats: widget.playback.liveStats, labelWidth: labelWidth);
@@ -217,13 +220,28 @@ List<(String label, String value)> describePlayback(
   PictureWork? work,
   int? measuredBitrate,
   double? percentConverted,
+  bool isFromHere = false,
+  bool isCodecSkipped = false,
 }) {
   final source = state.source;
   final video = source?.videoStream;
   final isPictureKept = conversion?.isVideoDirect ?? true;
   final audio = state.audioStreams.where((stream) => stream.index == state.audioIndex).firstOrNull;
+  final quality = isFromHere ? state.copy?.quality : state.quality;
+  final copied = state.copy?.made ?? state.copy?.promised;
   final rows = [
     (t('info_delivery'), [_describeDelivery(state, conversion)]),
+    // The other ones say it all by what comes.
+    (t('quality'), [if (quality != null && quality.custom != null) describeQuality(quality)]),
+    if (copied != null)
+      (
+        t('on_this_device'),
+        [
+          if (copied.codec case final String codec) formatCodec(codec),
+          _describeSize(copied.width, copied.height),
+          if (copied.bitrate case final int bitrate) formatBitrate(bitrate),
+        ],
+      ),
     (
       t('info_file'),
       [
@@ -284,7 +302,13 @@ List<(String label, String value)> describePlayback(
           if (measuredBitrate ?? conversion.bitrate case final int bitrate) formatBitrate(bitrate),
         ],
       ),
-      (t('info_reason'), [...conversion.transcodeReasons.map(_describeReason)]),
+      (
+        t('info_reason'),
+        [
+          if (isCodecSkipped) t('info_codec_slow', {'codec': formatCodec(state.custom!.codec!)}),
+          ...conversion.transcodeReasons.map(_describeReason),
+        ],
+      ),
       (t('info_done'), [if (percentConverted != null) '${percentConverted.round()} %']),
     ],
   ];
