@@ -5,6 +5,7 @@
 #include <libweston/libweston.h>
 #include <libweston/shell-utils.h>
 #include <linux/input-event-codes.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,7 +30,7 @@ void weston_seat_init(struct weston_seat*, struct weston_compositor*, const char
 int weston_seat_init_pointer(struct weston_seat*);
 int weston_seat_init_keyboard(struct weston_seat*, struct xkb_keymap*);
 
-enum { WHEEL_STEP = 10 };
+enum { WHEEL_STEP = 10, BACK = 412 };
 
 static struct weston_compositor* compositor;
 static struct weston_layer layer;
@@ -76,8 +77,13 @@ static struct wl_resource* add(struct wl_client* client, const struct wl_interfa
 static void set_state(struct wl_client* client, struct wl_resource* resource, uint32_t state) {
   SAY("the app wants state %u", state);
 }
+// A TV keeps Back for itself, unless the app asks for it.
+static bool has_back;
 static void set_property(struct wl_client* client, struct wl_resource* resource, const char* name, const char* value) {
   SAY("property %s=%s", name, value);
+  if (strcmp(name, "_WEBOS_ACCESS_POLICY_KEYS_BACK") == 0) {
+    has_back = strcmp(value, "true") == 0;
+  }
 }
 static struct wl_webos_shell_surface_interface window_functions;
 static void get_window(struct wl_client* client, struct wl_resource* resource, uint32_t id,
@@ -212,6 +218,11 @@ static void take(struct wl_client* client, void* data, uint32_t version, uint32_
 }
 
 static void press(double code, enum wl_keyboard_key_state state, const struct timespec* now) {
+  if (code == BACK && !has_back) {
+    SAY("the TV keeps Back, and asks whether to end the app");
+    return;
+  }
+
   notify_key(&seat, now, code, state, STATE_UPDATE_AUTOMATIC);
 }
 
