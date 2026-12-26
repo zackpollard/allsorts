@@ -99,14 +99,18 @@ String? _describeHour(Quality quality, {required int mostByItself}) => switch (q
 
 /// For every title, so nobody can say what comes of any of them.
 Future<CustomQuality?> _putTogetherForAll(BuildContext context, Quality current) {
-  final Session(:player, preferences: person) = SessionScope.of(context);
+  final Session(:player, :library, preferences: person) = SessionScope.of(context);
   final forecaster = player.playback.newForecaster();
   return putQualityTogether(
     context,
     start: current.custom ?? person.customQuality.value ?? beginCustom(current: current),
     isReady: current.custom == null && person.customQuality.value != null,
     codecs: forecaster.listCodecs(),
-    findSwitchedOff: forecaster.findSwitchedOffAnywhere,
+    findSwitchedOff: () async {
+      final video = await library.findVideo();
+      final file = video?.mediaSources.firstOrNull;
+      return file == null ? const {} : forecaster.findSwitchedOff(video!, file);
+    },
   );
 }
 

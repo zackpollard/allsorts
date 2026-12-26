@@ -282,34 +282,10 @@ void main() {
       expect(server.lists, hasLength(2));
     });
 
-    test('are known from any film where no title is meant', () async {
-      server
-        ..switchedOff = {'av1'}
-        ..answers['GET /Items'] = {
-          'Items': [
-            {
-              ...item.json,
-              'MediaSources': [server.file.json],
-            },
-          ],
-        };
-
-      expect(await sut.findSwitchedOffAnywhere(), {'av1'});
-      expect(server.requests.first.uri.queryParameters, containsPair('limit', '1'));
-    });
-
-    test('stay unknown where there is no film to ask about', () async {
-      server.answers['GET /Items'] = {'Items': <Object?>[]};
-
-      expect(await sut.findSwitchedOffAnywhere(), isEmpty);
-      expect(server.lists, isEmpty);
-    });
-
     test('mean nothing to somebody whom the server converts nothing for', () async {
       policy = const UserPolicy({'EnableVideoPlaybackTranscoding': false});
 
       expect(await sut.findSwitchedOff(item, server.file), isEmpty);
-      expect(await sut.findSwitchedOffAnywhere(), isEmpty);
       expect(server.requests, isEmpty);
     });
   });

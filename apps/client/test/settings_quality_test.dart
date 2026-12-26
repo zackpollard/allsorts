@@ -27,6 +27,7 @@ void main() {
         'Policy': {'EnableVideoPlaybackTranscoding': true, 'EnableAudioPlaybackTranscoding': true},
       },
       'GET /Items': some ?? newPage([newEpisode(1)]),
+      'GET /Items/e1': newEpisode(1),
     });
     ctx.platform
       ..videoCodecs = _codecs
