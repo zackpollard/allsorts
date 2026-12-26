@@ -793,12 +793,7 @@ class _GuideViewState extends State<GuideView> with TickerProviderStateMixin {
     }
 
     if (_channels.failure case final Exception failure) {
-      return MessagePanel(
-        message: describeError(failure),
-        icon: AppIcons.error,
-        action: t('try_again'),
-        isFocused: _hasFocus,
-      );
+      return ListFailure(failure, isFocused: _hasFocus);
     }
 
     if (_channels.total == null) {

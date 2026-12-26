@@ -13,6 +13,7 @@ import '../screens/downloads/here_view.dart';
 import '../screens/send_report.dart';
 import '../theme.dart';
 import 'button_row.dart';
+import 'message_panel.dart';
 import 'kept_page.dart';
 import 'markable.dart';
 import 'panel.dart';
@@ -254,8 +255,7 @@ class ErrorPanel extends StatelessWidget {
             isAutofocused: true,
             actions: [
               RowAction(label: t('try_again'), onSelect: onRetry),
-              if (isAway && (SessionScope.maybeOf(context)?.here?.hasAny ?? false))
-                RowAction(label: t('on_this_device'), icon: AppIcons.downloaded, onSelect: () => openHere(context)),
+              if (isAway) ?_wayHere(context),
               ...otherActions,
               if (isOdd && SessionScope.maybeOf(context) != null)
                 RowAction(label: t('report_send'), onSelect: () => unawaited(reportToServer(context))),
@@ -266,3 +266,25 @@ class ErrorPanel extends StatelessWidget {
     ),
   );
 }
+
+/// Instead of a list that could not be loaded. The list itself tries it again when somebody presses select.
+class ListFailure extends StatelessWidget {
+  const ListFailure(this.failure, {super.key, required this.isFocused});
+
+  final Object failure;
+  final bool isFocused;
+
+  @override
+  Widget build(BuildContext context) => MessagePanel(
+    icon: AppIcons.error,
+    message: describeError(failure),
+    action: t('try_again'),
+    other: failure is ServerUnreachable ? _wayHere(context) : null,
+    isFocused: isFocused,
+  );
+}
+
+/// What is on this device is worth a look while the server is out of reach. Null when there is nothing.
+RowAction? _wayHere(BuildContext context) => SessionScope.maybeOf(context)?.here?.hasAny ?? false
+    ? RowAction(label: t('on_this_device'), icon: AppIcons.downloaded, onSelect: () => openHere(context))
+    : null;

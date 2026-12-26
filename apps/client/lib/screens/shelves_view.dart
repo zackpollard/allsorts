@@ -19,7 +19,6 @@ import '../components/spinner.dart';
 import '../components/while_in_front.dart';
 import '../format.dart';
 import '../i18n.dart';
-import '../icons.dart';
 import '../input/remote.dart';
 import '../scope.dart';
 import 'item_menu.dart';
@@ -177,12 +176,7 @@ class _ShelvesViewState extends State<ShelvesView> {
     final failure = widget.shelves.failure;
     return failure == null
         ? MessagePanel(message: widget.emptyMessage ?? t('library_empty'), isFocused: hasFocus)
-        : MessagePanel(
-            icon: AppIcons.error,
-            message: describeError(failure),
-            action: t('try_again'),
-            isFocused: hasFocus,
-          );
+        : ListFailure(failure, isFocused: hasFocus);
   }
 
   static bool _isStrip(ShelfKind kind) => switch (kind) {

@@ -8,7 +8,6 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 import '../constants.dart';
 import '../dev/timing.dart';
 import '../i18n.dart';
-import '../icons.dart';
 import '../input/hands.dart';
 import '../input/remote.dart';
 import 'button_row.dart';
@@ -388,12 +387,7 @@ class ItemGridState extends State<ItemGrid> {
   /// What is there while there are no cards.
   Widget _instead() {
     if (widget.items.failure case final Exception failure) {
-      return MessagePanel(
-        icon: AppIcons.error,
-        message: describeError(failure),
-        action: t('try_again'),
-        isFocused: _hasFocus,
-      );
+      return ListFailure(failure, isFocused: _hasFocus);
     }
 
     return widget.items.total == null

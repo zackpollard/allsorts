@@ -438,12 +438,13 @@ class _SongListState extends State<SongList> with SingleTickerProviderStateMixin
 
     return ValueListenableBuilder(
       valueListenable: _hasFocus,
-      builder: (_, hasFocus, _) => MessagePanel(
-        icon: failure == null ? null : AppIcons.error,
-        message: failure == null ? widget.emptyMessage ?? t('library_empty') : describeError(failure),
-        action: failure == null ? widget.emptyAction?.label : t('try_again'),
-        isFocused: hasFocus,
-      ),
+      builder: (_, hasFocus, _) => failure == null
+          ? MessagePanel(
+              message: widget.emptyMessage ?? t('library_empty'),
+              action: widget.emptyAction?.label,
+              isFocused: hasFocus,
+            )
+          : ListFailure(failure, isFocused: hasFocus),
     );
   }
 

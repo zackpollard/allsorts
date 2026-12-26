@@ -198,6 +198,24 @@ void main() {
     await home.finish();
   });
 
+  testWidgets('so does a library, whose list can be tried again', (tester) async {
+    final home = DownloadsHome(tester)..have(['film1']);
+    await home.start();
+    home.ctx.server.isAway = true;
+    openItem(
+      tester.element(find.byType(HomeShell)),
+      const BaseItemDto({'Id': 'films', 'Name': 'Films', 'Type': 'CollectionFolder', 'CollectionType': 'movies'}),
+    );
+    await home.ctx.settle();
+    final list = find.byType(ListFailure);
+    expect(find.descendant(of: list, matching: find.text("Can't reach your server")), findsOneWidget);
+    expect(find.descendant(of: list, matching: find.text('Try again')), findsOneWidget);
+
+    await tap(home, find.descendant(of: list, matching: find.text('On this phone')));
+    expect(find.byType(HereView), findsOneWidget);
+    await home.finish();
+  });
+
   testWidgets('someone who has nothing here is told as ever', (tester) async {
     final home = await startAway(tester, have: const []);
     await home.ctx.settle(const Duration(seconds: 3));
