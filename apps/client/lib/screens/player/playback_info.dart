@@ -292,7 +292,7 @@ List<(String label, String value)> describePlayback(
       ],
     ),
     (t('subtitles'), [state.subtitleStream?.displayTitle]),
-    if (conversion != null) ...[
+    if (conversion != null)
       (
         t('info_sent_as'),
         [
@@ -302,15 +302,14 @@ List<(String label, String value)> describePlayback(
           if (measuredBitrate ?? conversion.bitrate case final int bitrate) formatBitrate(bitrate),
         ],
       ),
-      (
-        t('info_reason'),
-        [
-          if (isCodecSkipped) t('info_codec_slow', {'codec': formatCodec(state.custom!.codec!)}),
-          ...conversion.transcodeReasons.map(_describeReason),
-        ],
-      ),
-      (t('info_done'), [if (percentConverted != null) '${percentConverted.round()} %']),
-    ],
+    (
+      t('info_reason'),
+      [
+        if (isCodecSkipped) t('info_codec_slow', {'codec': formatCodec(state.custom!.codec!)}),
+        ...?conversion?.transcodeReasons.map(_describeReason),
+      ],
+    ),
+    (t('info_done'), [if (conversion != null && percentConverted != null) '${percentConverted.round()} %']),
   ];
   return [
     for (final (label, facts) in rows)

@@ -253,6 +253,22 @@ void main() {
       expect(ctx.notices, [PlaybackNotice.codecTooSlow, PlaybackNotice.codecTooSlow]);
     });
 
+    test('has the file played as it is where that is all of the rest, and the app says why each time', () async {
+      const custom = CustomQuality(codec: 'hevc');
+      final ctx = _TestContext();
+      await ctx.start(custom: custom);
+      await ctx.advance(const Duration(minutes: 9));
+      ctx.say(percent: 10);
+      await ctx.stand(stallLimit);
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(ctx.sut.isCodecSkipped, isTrue);
+
+      await ctx.start(custom: custom);
+
+      expect(ctx.player.current.isConverted, isFalse);
+      expect(ctx.notices, [PlaybackNotice.codecTooSlow, PlaybackNotice.codecTooSlow]);
+    });
+
     test('is asked for it once more by somebody who chooses it again', () async {
       final ctx = _TestContext();
       await ctx.start();

@@ -39,6 +39,15 @@ void main() {
     expect(rows.last, ('Because', 'Your server is too slow for AV1  ·  This app asked for it'));
   });
 
+  test('has the same where the file itself plays instead', () {
+    const state = PlaybackState(custom: _own, method: PlayMethod.directPlay);
+    expect(describePlayback(state, null, null, isCodecSkipped: true), [
+      ('Playing', 'The original file'),
+      ('Quality', 'Custom: AV1 · 1080p · 4 Mbps'),
+      ('Because', 'Your server is too slow for AV1'),
+    ]);
+  });
+
   test('has nothing about it for whoever has none', () {
     final rows = describePlayback(const PlaybackState(maxBitrate: 4000000), made, null);
     expect([for (final (label, _) in rows) label], isNot(contains('Quality')));

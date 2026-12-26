@@ -714,8 +714,8 @@ class Playback {
     final codec = custom?.codec;
     return codec != null &&
         _custom != null &&
-        !_custom!.isMetBy(source!) &&
-        _planner.slowCodecs.isTooSlow(codec, source, custom: custom!);
+        !custom!.isMetBy(source!) &&
+        _planner.slowCodecs.isTooSlow(codec, source, custom: custom);
   }
 
   /// What is known before the video was ever on.
