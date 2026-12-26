@@ -10,7 +10,7 @@ It plays films, series, live TV, recordings, music, photos and books, for everyo
 
 This is a test version. It has run on one TV so far, The Frame of 2021, and is made for every Samsung TV from 2021 on (Tizen 6.0). It is in English, and not in Samsung's app store.
 
-1. Download `everyfin-<version>.tpk` from [Releases](https://github.com/zackpollard/everyfin/releases).
+1. Download [`everyfin.tpk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.tpk).
 2. Put the TV in Developer Mode: [how that goes](https://github.com/Apps2Samsung/Apps2Samsung/wiki/FAQ#-how-to-enable-developer-mode-on-your-tv).
 3. Open [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) on a computer or phone in the same network, pick the TV, pick the file and press Install.
 
@@ -28,7 +28,7 @@ Install the next version the same way, over the old one, and everybody stays sig
 
 ## Trying it on a Fire TV or Android TV
 
-There is no download for it yet. `tool/build_android.sh` makes it. This is how a download will go. It is for TVs, sticks and boxes with Android TV, Google TV or Fire TV, from Android 7.1 on. It has run on one TV so far, with Android 11, and in emulators. Nobody has tried it on a Fire TV yet, so those steps are only what others describe. The menus can have slightly different names on yours.
+It is one file, [`everyfin.apk`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.apk), for TVs, sticks and boxes with Android TV, Google TV or Fire TV, from Android 7.1 on. So far it has run on one TV, with Android 11, and in emulators. Nobody has tried it on a Fire TV yet, so those steps are only what others describe. The menus can have slightly different names on yours.
 
 On a Fire TV, first see whether it can have the app: open Settings, then "My Fire TV" (on a TV with Fire TV built in, "Device & Software"), then "About". "Software Version" has to say "Fire OS" and 6 or more. If it says "OS" without "Fire", the device takes apps from Amazon's shop alone.
 
@@ -61,9 +61,9 @@ On a phone with Android, music, audiobooks and the sound of films, series and ch
 
 ## Trying it on a Mac
 
-There is no download for it yet. `tool/build_macos.sh` makes it. This is how a download will go. It is for Macs with Apple silicon (M1 and later) and macOS 12 or later.
+It is for Macs with Apple silicon (M1 and later) and macOS 12 or later. So far it has run on one Mac, with macOS 26. Nobody has tried it on an older one yet.
 
-1. Open `everyfin-<version>.dmg` and drag Everyfin onto the folder beside it.
+1. Download [`everyfin.dmg`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.dmg), open it, and drag Everyfin onto the folder beside it.
 2. Open Everyfin from your Applications. macOS says that it could not check the app, because nobody paid Apple for that. Press Done, not Move to Bin.
 3. Open System Settings, Privacy & Security, and scroll down to Security. Beside the line about Everyfin, press Open Anyway, then confirm it with your password or your finger. The button is only there for an hour after step 2.
 4. From macOS 15 on, it also asks whether Everyfin may find devices on your local network. Allow it, or it cannot reach a server in your home.
@@ -72,21 +72,21 @@ The app says when a new version is there, and opens the page to download it from
 
 ## Trying it on an iPhone or iPad
 
-There is no download for it yet. `tool/build_ios.sh` makes it, but it has only run on simulated devices so far. This is how a download will go. It is for iOS 15 and iPadOS 15 or later.
+It is for iOS 15 and iPadOS 15 or later. So far it has run on one iPad and on simulated devices, and nobody has tried it on a real iPhone yet. Nobody has put it on a device in the way below either: those steps are what the makers of AltStore and SideStore describe.
 
 Apple lets an app from outside its store onto a device only after someone has signed it. [AltStore Classic](https://altstore.io) and [SideStore](https://sidestore.io) do that for free, with an Apple ID. Make one just for this: now and then Apple has locked those that such programs use.
 
 1. Set up AltStore or SideStore, as their pages explain. Both need a computer the first time.
-2. Download `everyfin-<version>.ipa` on the iPhone or iPad and open it with that app.
+2. Download [`everyfin.ipa`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin.ipa) on the iPhone or iPad and open it with that app.
 3. Open Everyfin. It asks whether it may find devices on your local network. Allow it, or it cannot reach a server in your home.
 
 The signature lasts 7 days. AltStore signs again by itself while the computer is on and in the same network, and SideStore does it on the device. If the 7 days are over, Everyfin no longer opens until it is signed again. Nothing it keeps is lost. Beside the version, the settings say when a new one is out. With a free Apple ID there can be 3 such apps on a device, and AltStore or SideStore is one of them.
 
 ## Trying it on Windows
 
-There is no download for it yet. `tool/build_windows.sh` makes it. This is how a download will go. It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD.
+It is for Windows 11, and Windows 10 from version 1809 on, on a PC with a 64-bit processor from Intel or AMD. So far it has only played in virtual PCs, with Windows 10 and with 11. Nobody has tried yet how it does with a real graphics chip, or on a screen with HDR.
 
-1. Download `everyfin-<version>-windows-x64-setup.exe`. The browser may say that hardly anybody downloads this file, and wants to be told to keep it. In Edge, point at the file, press the three dots and "Keep", then the arrow beside "Delete" and "Keep anyway".
+1. Download [`everyfin-windows-x64-setup.exe`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64-setup.exe). The browser may say that hardly anybody downloads this file, and wants to be told to keep it. In Edge, point at the file, press the three dots and "Keep", then the arrow beside "Delete" and "Keep anyway".
 2. Open it. Windows says "Windows protected your PC", because nobody paid for a certificate that it knows. Press "More info", then "Run anyway".
 3. Press Install. It is only for you, so nobody asks for the password of an administrator, and nothing else is installed. Everyfin is in the start menu after that.
 
@@ -94,15 +94,15 @@ If you made the certificate of your server yourself, add the authority behind it
 
 The app says when a new version is there, and opens the page to download it from. Install it the same way, over the old one, and everybody stays signed in. Steps 1 and 2 come again with every version. If Everyfin is open then, Setup has one page more, on which Next closes it. To remove the app, go to Settings, Apps. It asks whether your settings and sign-ins should go too.
 
-If you would rather install nothing, take `everyfin-<version>-windows-x64.zip`, extract all of it to wherever you like, and open `everyfin.exe` in there. The same warning comes once.
+If you would rather install nothing, take [`everyfin-windows-x64.zip`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-windows-x64.zip), extract all of it to wherever you like, and open `everyfin.exe` in there. The same warning comes once.
 
 On some PCs that came with Windows 11, Smart App Control is switched on. It blocks every program it does not know, and has no button to allow one. The app cannot run there until it is in the Microsoft Store.
 
 ## Trying it on Linux
 
-There is no download for it yet. `tool/build_linux.sh` makes it. This is how a download will go. It is for PCs with a 64-bit processor from Intel or AMD, and for Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these.
+It is for PCs with a 64-bit processor from Intel or AMD, and for Ubuntu 22.04, Debian 12, Fedora 36, Arch, and what is newer or made from these. So far it has run on one PC, with Arch and a graphics chip from Intel, and it starts on a bare Ubuntu 22.04, Debian 12 and Fedora 45. Nobody has tried it with a graphics chip from AMD or NVIDIA yet.
 
-1. Download `everyfin-<version>-x86_64.AppImage`, and put it where it can stay, such as a folder `Applications` in your home.
+1. Download [`everyfin-x86_64.AppImage`](https://github.com/zackpollard/everyfin/releases/latest/download/everyfin-x86_64.AppImage), and put it where it can stay, such as a folder `Applications` in your home.
 2. Allow it to run: click it with the other button, choose Properties, and switch on "Executable as Program" or "Is executable". In a terminal that is `chmod +x everyfin-*.AppImage`.
 3. Open it. Nothing is installed, and nobody asks for a password.
 
