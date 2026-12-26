@@ -14,6 +14,7 @@ import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../../../packages/core/test/fake_pieces.dart';
 import 'downloads_home.dart';
+import 'harness.dart';
 
 const _small = Quality.upTo(1500000);
 const _hevc = Quality.custom(CustomQuality(codec: 'hevc', lines: 1080, most: 3000000));
@@ -76,7 +77,7 @@ void main() {
 
   Map<String, String?> rows(DownloadsHome home) => {
     for (final row in home.ctx.tester.widgetList<OptionRow>(find.byType(OptionRow).hitTestable()))
-      row.option.label: row.option.detail,
+      row.option.label: row.option.detail?.replaceAll('\u00a0', ' '),
   };
 
   String? ticked(DownloadsHome home) => home.ctx.tester
@@ -100,6 +101,7 @@ void main() {
       'Up to 1.5 Mbps': 'about 4 MB',
       'Up to 720 kbps': 'about 2 MB',
       'Up to 420 kbps': 'about 1 MB',
+      'Custom…': null,
     });
     expect((ticked(home), button(home)), ('As it is on your server', 'Download 9 MB'));
 
@@ -122,7 +124,7 @@ void main() {
     await openSheet(home);
     expect(find.text('Only 6 MB are free here, so it waits until there is room.'), findsOneWidget);
     await tap(home, find.text('Up to 1.5 Mbps'));
-    expect(find.text('Subtitles come along. 6 MB free here, 3 MB afterwards.'), findsOneWidget);
+    expect(find.text('6 MB free here, 3 MB afterwards.'), findsOneWidget);
     await home.finish();
   });
 
@@ -141,7 +143,7 @@ void main() {
     await open(home, 'film');
     await tap(home, tile('Download'));
     expect(ticked(home), 'As it is on your server');
-    expect(rows(home), hasLength(5));
+    expect(rows(home), hasLength(6));
     expect(home.here.wishes, isEmpty);
     await home.finish();
   });
@@ -168,7 +170,10 @@ void main() {
         await open(home, 'film');
         await tap(home, tile('Download'));
         expect(find.text('HEVC is switched off on your server, so it sends H.264.'), findsOneWidget);
-        expect(find.textContaining('in the Dashboard'), isAdministrator ? findsOneWidget : findsNothing);
+        expect(
+          find.text('You can switch it on in the Dashboard, under Playback, Transcoding.'),
+          isAdministrator ? findsOneWidget : findsNothing,
+        );
         expect(home.here.wishes, isEmpty);
         await home.finish();
       });
@@ -234,12 +239,71 @@ void main() {
     home.ctx.server.answers['POST /Items/film/PlaybackInfo'] = const ServerUnreachable('gone');
     await tap(home, find.text('Up to 1.5 Mbps'));
     expect(button(home), 'Try again');
-    expect(rows(home), hasLength(5));
+    expect(rows(home), hasLength(6));
 
     home.ctx.server.answers['POST /Items/film/PlaybackInfo'] = answer;
     await tap(home, find.text('Try again'));
     expect(button(home), 'Download about 4 MB');
     await home.finish();
+  });
+
+  group('a quality of one\'s own', () {
+    /// How often the server was asked what it would make.
+    int questions(DownloadsHome home) =>
+        home.ctx.server.requests.where((request) => request.uri.path.endsWith('/PlaybackInfo')).length;
+
+    testWidgets('says what comes before it is used, and is remembered for downloads alone', (tester) async {
+      final home = await start(tester);
+      home.ctx.session.preferences.customDownloadQuality.value = _hevc.custom;
+      await openSheet(home);
+      expect(rows(home)['Custom…'], 'HEVC · 1080p · 3 Mbps');
+
+      await tap(home, find.text('Custom…'));
+      await home.ctx.settle();
+      expect(find.textContaining('Your server will make: HEVC · 1080p'), findsOneWidget);
+      final asked = questions(home);
+      await tap(home, find.text('Use this quality'));
+      expect((ticked(home), button(home)), ('Custom: HEVC · 1080p · 3 Mbps', 'Download about 5 MB'));
+      expect(rows(home)['Custom: HEVC · 1080p · 3 Mbps'], 'about 5 MB');
+      expect(questions(home), asked, reason: 'It has said that already');
+
+      home.conversions.film = FakeFilm(codec: 'hvc1');
+      await tap(home, find.text('Download about 5 MB'));
+      await come(home);
+      expect(home.here.wishes.single.quality, _hevc);
+      final person = home.ctx.session.preferences;
+      expect((person.downloadQuality.value, person.customQuality.value), (Quality.best, null));
+      await home.finish();
+    });
+
+    testWidgets('begins with what is chosen, and changes nothing for whoever goes back', (tester) async {
+      final home = await start(tester);
+      await openSheet(home);
+      await tap(home, find.text('Up to 1.5 Mbps'));
+      await tap(home, find.text('Custom…'));
+      expect(find.text('1.5 Mbps').hitTestable(), findsOneWidget);
+      await home.ctx.back();
+      expect(ticked(home), 'Up to 1.5 Mbps');
+      expect(home.ctx.session.preferences.customDownloadQuality.value, isNull);
+      await home.finish();
+    });
+
+    testWidgets('has the codec that is switched off, and says so', (tester) async {
+      final home = await start(tester, policy: {'IsAdministrator': true});
+      home.switchedOff.add('hevc');
+      home.ctx.session.preferences.customDownloadQuality.value = _hevc.custom;
+      await openSheet(home);
+      await tap(home, find.text('Custom…'));
+      await home.ctx.settle();
+      expect(find.text('Switched off on your server'), findsOneWidget);
+      expect(find.textContaining('Your server will make: H.264 · 1080p'), findsOneWidget);
+      expect(find.text('HEVC is switched off on your server, so it sends H.264.'), findsOneWidget);
+
+      await tap(home, find.text('Use this quality'));
+      expect(rows(home)['Custom: HEVC · 1080p · 3 Mbps'], 'about 7 MB · H.264 · 1080p');
+      expect(find.text('HEVC is switched off on your server, so it sends H.264.'), findsOneWidget);
+      await home.finish();
+    });
   });
 
   testWidgets('what is here can come again in another quality, and not in the same', (tester) async {
@@ -265,7 +329,9 @@ void main() {
     final home = await start(tester);
     await openSheet(home, id: 'album');
     expect(rows(home).keys, containsAll(['As it is on your server', 'Up to 320 kbps', 'Up to 64 kbps']));
-    expect(rows(home).keys, isNot(contains('Up to 3 Mbps')));
+    expect(rows(home).keys, isNot(anyElement(anyOf('Up to 3 Mbps', 'Custom…'))));
+    expect(find.textContaining('free here'), findsOneWidget);
+    expect(find.textContaining('Subtitles'), findsNothing);
     await home.finish();
   });
 
@@ -280,16 +346,21 @@ void main() {
     expect(find.text('Quality of videos').hitTestable(), findsOneWidget);
     expect(rows(home)['Quality of music'], startsWith('As it is on your server'));
 
+    Future<void> pull() async {
+      await home.ctx.fingers.pull(const Offset(200, 600), const Offset(200, 200));
+      await home.ctx.settle();
+    }
+
+    await pull();
     await tap(home, find.text('Quality of music'));
-    await home.ctx.fingers.pull(const Offset(200, 600), const Offset(200, 200));
-    await home.ctx.settle();
-    await tap(home, find.text('Up to 64 kbps'));
+    await pull();
+    await tap(home, find.text('Up to 192 kbps'));
     expect(home.here.wishes, isEmpty);
     await tap(home, find.byType(BroadButton));
     await come(home);
     expect(
       {for (final wish in home.here.wishes) wish.item.id: wish.quality},
-      {'film': Quality.best, 'album': const Quality.upTo(64000)},
+      {'film': Quality.best, 'album': const Quality.upTo(192000)},
     );
     await home.finish();
   });
@@ -310,11 +381,51 @@ void main() {
       await home.ctx.settle();
       await tap(home, find.text('Quality of videos'));
       expect(rows(home)['Up to 4 Mbps'], '1.8 GB an hour');
-      await home.ctx.fingers.pull(const Offset(200, 700), const Offset(200, 100));
-      await home.ctx.settle();
+      expect(rows(home).keys, isNot(contains('Up to 40 Mbps')));
       await tap(home, find.text('Ask every time'));
       expect(home.ctx.session.preferences.downloadQuality.value, isNull);
       expect(find.text('Ask every time'), findsOneWidget);
+      await home.finish();
+    });
+
+    testWidgets('somebody puts one together, and it is remembered', (tester) async {
+      final home = await start(tester);
+      unawaited(openDownloadSettings(around(home)));
+      await home.ctx.settle();
+      Future<void> openCustom() async {
+        await tap(home, find.text('Quality of videos'));
+        await home.ctx.fingers.pull(const Offset(200, 700), const Offset(200, 100));
+        await home.ctx.settle();
+        await tap(home, find.text('Custom…'));
+      }
+
+      await openCustom();
+      await home.ctx.back();
+      final person = home.ctx.session.preferences;
+      expect((person.downloadQuality.value, person.customDownloadQuality.value), (Quality.best, null));
+
+      await openCustom();
+      await tap(home, find.text('Use this quality'));
+      final own = person.customDownloadQuality.value;
+      expect(own?.most, isNotNull);
+      expect(person.downloadQuality.value, Quality.custom(own!));
+      expect(find.textContaining('Custom: '), findsOneWidget);
+      await home.finish();
+    });
+
+    testWidgets('a codec that is switched off is found out without a title', (tester) async {
+      final home = await start(tester);
+      home.switchedOff.add('hevc');
+      home.ctx.server.answers['GET /Items'] = newPage([home.items['film']!]);
+      home.ctx.session.preferences.downloadQuality.value = _hevc;
+      unawaited(openDownloadSettings(around(home)));
+      await home.ctx.settle();
+      await tap(home, find.text('Quality of videos'));
+      await home.ctx.fingers.pull(const Offset(200, 700), const Offset(200, 100));
+      await home.ctx.settle();
+      await tap(home, find.text('Custom…'));
+      await home.ctx.settle();
+      expect(find.text('Switched off on your server'), findsOneWidget);
       await home.finish();
     });
 
@@ -325,6 +436,19 @@ void main() {
       expect(settingRows(home).first, ('Quality of videos', 'Up to 1.5 Mbps'));
       await home.finish();
     });
+  });
+
+  testWidgets('a season and an album say what they are here, and nothing before', (tester) async {
+    final home = await start(tester);
+    for (final id in ['season', 'album']) {
+      await open(home, id);
+      expect(find.textContaining('On this phone: '), findsNothing);
+      await tap(home, tile('Download'));
+      await come(home);
+      expect(find.textContaining('On this phone: '), findsOneWidget, reason: id);
+      await home.ctx.back();
+    }
+    await home.finish();
   });
 
   testWidgets('says what came instead, and takes the original', (tester) async {

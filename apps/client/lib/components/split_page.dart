@@ -25,6 +25,7 @@ class SplitPage extends StatefulWidget {
     required this.pictureSize,
     required this.title,
     required this.facts,
+    this.note,
     required this.actions,
     required this.actionsNode,
     required this.rows,
@@ -43,6 +44,9 @@ class SplitPage extends StatefulWidget {
   final String? kicker;
   final String title;
   final String facts;
+
+  /// What is only to be said now and then, below the facts.
+  final String? note;
   final List<RowAction> actions;
   final FocusNode actionsNode;
 
@@ -253,6 +257,7 @@ class _SplitPageState extends State<SplitPage> {
           const SizedBox(height: 6),
           Text(widget.facts, style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
         ],
+        if (widget.note case final String note) Text(note, style: TextStyles.small),
       ],
     ),
   );

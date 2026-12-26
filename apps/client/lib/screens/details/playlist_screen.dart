@@ -340,6 +340,7 @@ class _PlaylistViewState extends State<_PlaylistView> with FollowsDownloads {
         plural('items', _total),
         if (widget.playlist.runtime case final Duration runtime when runtime > Duration.zero) formatRuntime(runtime),
       ].join(' · '),
+      note: takenNote,
       actions: _actions(),
       actionsNode: _actionsNode,
       onPlay: () => playWithKey(context, widget.playlist),

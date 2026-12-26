@@ -15,11 +15,8 @@ String nameDownload(BaseItemDto item) => switch (item.episodeCode) {
 String nameSeason(BaseItemDto season) => [?season.seriesName, ?season.name].join(' · ');
 
 /// In what quality something is taken along.
-String describeDownloadQuality(Quality quality) => switch (quality) {
-  Quality(:final custom?) => describeCustom(custom),
-  Quality(:final most?) => t('quality_up_to', {'rate': formatBitrate(most)}),
-  _ => t('download_original'),
-};
+String describeDownloadQuality(Quality quality) =>
+    quality == Quality.best ? t('download_original') : describeQuality(quality);
 
 /// `2.5 of 4.1 GB · 6 min`. Of a copy that the server makes nobody knows the [total] for sure.
 String describeProgress({required int received, required int total, required bool isGuess, Duration? left}) {

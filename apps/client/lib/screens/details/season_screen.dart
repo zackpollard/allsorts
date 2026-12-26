@@ -115,6 +115,7 @@ class _SeasonViewState extends State<_SeasonView> with FollowsDownloads {
         ?season.productionYear?.toString(),
         if (!_isWaiting) plural('episode_count', _episodes.length),
       ].join(' · '),
+      note: takenNote,
       theme: _isWaiting ? null : season,
       actions: _isWaiting ? const [] : _actions(season),
       actionsNode: _actionsNode,

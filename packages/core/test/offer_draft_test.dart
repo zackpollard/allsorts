@@ -132,6 +132,7 @@ void main() {
       await ctx.run(() => sut.chooseQuality(OfferPart.videos, _small));
       expect(sut.error, isA<ServerUnreachable>());
       expect((sut.offer?.quality, sut.canCome), (Quality.best, false));
+      expect((sut.size, sut.isGuess, sut.listFacts(OfferPart.videos).length), (100000 * 18 ~/ 8, true, 0));
 
       home.isAway = false;
       await ctx.run(sut.ask);
@@ -255,6 +256,58 @@ void main() {
       final sut = await ask(['film'], videos: _small);
       expect((sut.gaps.single.gap, sut.isWorthAsking, sut.size), (QualityGap.notAllowed, true, 9000000));
       expect(sut.canCome, isTrue);
+    });
+  });
+
+  group('whoever thinks about a quality of their own', () {
+    test('hears what would come, and nothing changes until they take it', () async {
+      final sut = await ask(['film', 'song']);
+      final (:forecast, :file) = (await ctx.run(() => sut.foretell(_hevc)))!;
+      expect((forecast.delivery, forecast.facts?.codec, file.id), (Delivery.converted, 'hevc', 'film'));
+      expect((sut.qualityOf(OfferPart.videos), sut.size), (Quality.best, 9001000));
+
+      final asked = questions().length;
+      await ctx.run(() => sut.chooseQuality(OfferPart.videos, _hevc));
+      expect(questions(), hasLength(asked));
+      expect(sut.listFacts(OfferPart.videos).single.codec, 'hevc');
+    });
+
+    test('hears of several at once what is the same of all, and how large they are together', () async {
+      addFilm('large', files: [fileOf('large', bytes: 18000000, bitrate: 8000000)]);
+      final sut = await ask(['film', 'large']);
+      final (:forecast, file: _) = (await ctx.run(() => sut.foretell(const Quality.upTo(4000000))))!;
+      expect((forecast.delivery, forecast.facts?.codec, forecast.facts?.bitrate), (Delivery.converted, 'h264', null));
+      expect(forecast.size, inInclusiveRange(9000001, 18000000));
+
+      final (forecast: asTheyAre, file: _) = (await ctx.run(() => sut.foretell(Quality.best)))!;
+      expect((asTheyAre.delivery, asTheyAre.size), (Delivery.original, 27000000));
+    });
+
+    test('hears nothing of songs', () async {
+      final sut = await ask(['album']);
+      expect(await ctx.run(() => sut.foretell(_hevc)), isNull);
+    });
+
+    test('is told again after the server could not be asked', () async {
+      final sut = await ask(['film']);
+      home.isAway = true;
+      await expectLater(ctx.run(() => sut.foretell(_hevc)), throwsA(isA<ServerUnreachable>()));
+      home.isAway = false;
+      expect((await ctx.run(() => sut.foretell(_hevc)))?.forecast.facts?.codec, 'hevc');
+    });
+
+    test('knows which codecs are switched off, with one look', () async {
+      home.switchedOff.add('hevc');
+      final sut = await ask(['film']);
+      expect(sut.codecs, ['h264', 'hevc']);
+      home.isAway = true;
+      await expectLater(ctx.run(sut.findSwitchedOff), throwsA(isA<ServerUnreachable>()));
+      home.isAway = false;
+      expect(await ctx.run(sut.findSwitchedOff), {'hevc'});
+      final asked = questions().length;
+      expect(await ctx.run(sut.findSwitchedOff), {'hevc'});
+      expect(questions(), hasLength(asked));
+      expect(await ctx.run((await ask(['album'])).findSwitchedOff), isEmpty);
     });
   });
 

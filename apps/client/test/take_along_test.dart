@@ -149,13 +149,14 @@ void main() {
     });
   });
 
-  testWidgets('says of an album how much is free, and nothing of subtitles', (tester) async {
+  testWidgets('says of an album nothing of subtitles, nor of room where nothing can come', (tester) async {
     final home = DownloadsHome(tester);
     await home.start();
     await open(home, 'album');
     await tap(home, tile('Download'));
 
-    expect(find.textContaining('free here.'), findsOneWidget);
+    expect(find.text('2 of 2 are left out.'), findsOneWidget);
+    expect(find.textContaining('free here'), findsNothing);
     expect(find.textContaining('Subtitles'), findsNothing);
     await home.finish();
   });

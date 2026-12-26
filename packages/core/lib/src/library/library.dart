@@ -109,6 +109,15 @@ class Library {
   /// Everything about one item, including its media versions.
   Future<BaseItemDto> getItem(String id) => _client.library.getItem(itemId: id);
 
+  /// Any video with its files, for what is the same for all of them. Null where this person sees none.
+  Future<BaseItemDto?> findVideo() async {
+    const query = ItemQuery(
+      kinds: [BaseItemKind.movie, BaseItemKind.episode, BaseItemKind.video, BaseItemKind.musicVideo],
+    );
+    final some = await _source.getFirst(query, limit: 1);
+    return some.isEmpty ? null : await getItem(some.single.id!);
+  }
+
   /// In the order asked for, without those this person cannot see.
   Future<List<BaseItemDto>> getItems(List<String> ids) => _source.getInOrder(ids);
 

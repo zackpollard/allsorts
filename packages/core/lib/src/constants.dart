@@ -578,6 +578,12 @@ const mostBitrate = 120000000;
 /// What they begin with where the file has more: enough for a film with 1080 lines.
 const usualCustomBitrate = 8000000;
 
+/// Those worth having as what always comes on a device: with more, nothing gets smaller but the largest films.
+final downloadQualitySteps = [
+  for (final step in qualitySteps)
+    if (step <= 20000000) step,
+];
+
 /// Those that a video goes through where the quality follows the line. Of 4 Mbit/s the server makes a picture of 720 lines,
 /// and of 3 and 6 one of 1080, so nobody would see what that costs.
 final automaticQualitySteps = [

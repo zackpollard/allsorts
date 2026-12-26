@@ -10,6 +10,7 @@ import '../../components/load_view.dart';
 import '../../components/option_menu.dart';
 import '../../components/panel.dart';
 import '../../components/quiet_panel.dart';
+import '../../components/room.dart';
 import '../../components/section_column.dart';
 import '../../components/single_stop.dart';
 import '../../components/spinner.dart';
@@ -22,6 +23,7 @@ import '../../input/remote.dart';
 import '../../quality_words.dart';
 import '../../scope.dart';
 import '../../theme.dart';
+import '../custom_quality.dart';
 import '../track_options.dart';
 
 /// Whether every byte costs something where this device is.
@@ -131,6 +133,39 @@ class _OfferSheetState extends State<OfferSheet> {
     unawaited(_draft.ask());
   }
 
+  /// Only for videos: of music nobody puts a quality together.
+  Future<void> _putTogether() async {
+    const part = OfferPart.videos;
+    final current = _draft.qualityOf(part);
+    final last = _session.preferences.customDownloadQuality;
+    final known = current.custom ?? last.value;
+    final chosen = await putQualityTogether(
+      context,
+      start: known ?? beginCustom(current: current, fileBitrate: _draft.bitrateOf(part)),
+      codecs: _draft.codecs,
+      findSwitchedOff: _draft.findSwitchedOff,
+      foretell: _foretell,
+      isReady: known != null,
+    );
+    if (chosen != null) {
+      last.value = chosen;
+      _chooseQuality(part, Quality.custom(chosen));
+    }
+  }
+
+  Future<List<String>> _foretell(Quality quality) async {
+    final words = switch (await _draft.foretell(quality)) {
+      (:final forecast, :final file) => describeForecast(
+        forecast,
+        chosen: quality,
+        file: file,
+        isAdministrator: _session.profile.isAdministrator,
+      ),
+      null => const <String>[],
+    };
+    return words.isEmpty ? [t('custom_silent')] : words;
+  }
+
   void _chooseQuality(OfferPart part, Quality quality) {
     _isEager = false;
     unawaited(_draft.chooseQuality(part, quality));
@@ -176,7 +211,7 @@ class _OfferSheetState extends State<OfferSheet> {
       onPress: _onPress,
       child: Panel(
         title: t('download'),
-        foot: offer == null || error != null ? null : _buildFoot(),
+        foot: offer == null || error != null ? null : _buildFoot(offer),
         child: switch ((error, offer)) {
           (final error?, _) => ErrorPanel.of(
             error,
@@ -190,16 +225,19 @@ class _OfferSheetState extends State<OfferSheet> {
     );
   }
 
-  Widget? _buildFoot() {
-    if (_draft.error != null) {
-      return _buildButton(t('try_again'), icon: const Icon(AppIcons.replay, size: 22), onSelect: _retry);
+  /// What nobody may miss stays in sight above the button, wherever they are in the list.
+  Widget? _buildFoot(DownloadOffer offer) {
+    if (_draft.error case final Object error) {
+      return _buildDecision([
+        describeError(error),
+      ], button: _buildButton(t('try_again'), icon: const Icon(AppIcons.replay, size: 22), onSelect: _retry));
     }
     if (!_draft.canCome) {
       return null;
     }
 
     final size = _draft.size;
-    return _buildButton(
+    final button = _buildButton(
       size == 0
           ? t('download')
           : t(_draft.isGuess ? 'download_size_about' : 'download_size', {'size': formatSize(size)}),
@@ -208,7 +246,23 @@ class _OfferSheetState extends State<OfferSheet> {
           : const Icon(AppIcons.download, size: 22),
       onSelect: () => unawaited(_start()),
     );
+    return _buildDecision([..._describeGaps(), _describeRoom(offer.room, size: size)], button: button);
   }
+
+  Widget _buildDecision(List<String> words, {required Widget button}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 6,
+    children: [
+      for (final line in words)
+        Padding(
+          // Below the words of the rows.
+          padding: EdgeInsets.symmetric(horizontal: Room.of(context).isNarrow ? OptionRow.inset / 2 : OptionRow.inset),
+          child: Text(line, style: TextStyles.small),
+        ),
+      Padding(padding: const EdgeInsets.only(top: 4), child: button),
+    ],
+  );
 
   Widget _buildButton(String label, {required Widget icon, required VoidCallback onSelect}) => SingleStop(
     focusNode: _button,
@@ -306,7 +360,27 @@ class _OfferSheetState extends State<OfferSheet> {
           isTicked: quality == marked,
           onSelect: () => _chooseQuality(part, quality),
         ),
+      if (part == OfferPart.videos) _buildCustom(marked),
     ];
+  }
+
+  Section _buildCustom(Quality marked) {
+    final isMarked = marked.custom != null;
+    final last = _session.preferences.customDownloadQuality.value;
+    return optionSection(
+      Option(
+        value: null,
+        label: isMarked ? describeQuality(marked) : t('quality_custom'),
+        detail: isMarked
+            ? _describeQuality(OfferPart.videos, marked, isMarked: true)
+            : last == null
+            ? null
+            : describeCustom(last),
+      ),
+      id: 'custom',
+      isTicked: isMarked,
+      onSelect: () => unawaited(_putTogether()),
+    );
   }
 
   /// What is to know of one of them: how large it is at the most, and of the one in force what it will be.
@@ -322,10 +396,11 @@ class _OfferSheetState extends State<OfferSheet> {
   String _describeChosen(OfferPart part) =>
       [describeDownloadQuality(_draft.markedIn(part)), ?_describeMade(part)].join(' · ');
 
-  /// `H.264 · 720p`, once the server has said it.
+  /// `H.264 · 720p`, once the server has said it. Null as well where that is just what somebody has put together.
   String? _describeMade(OfferPart part) {
-    final words = describeAllFacts(_draft.listFacts(part), isBitrateSaid: _draft.markedIn(part).most == null);
-    return words.isEmpty ? null : words;
+    final Quality(:most, :custom) = _draft.markedIn(part);
+    final words = describeAllFacts(_draft.listFacts(part), isBitrateSaid: most == null);
+    return words.isEmpty || (custom != null && describeCustom(custom).startsWith(words)) ? null : words;
   }
 
   static String _describeVersion(TitleFile file) => [
@@ -343,7 +418,6 @@ class _OfferSheetState extends State<OfferSheet> {
   /// What is worth knowing before.
   List<String> _listNotes(DownloadOffer offer) {
     final (missing, all) = (offer.unplayableCount, offer.titles.length);
-    final hasPictures = offer.titles.any((title) => shownKinds.contains(title.item.type));
     return [
       if (!offer.isAllowed)
         t('download_not_allowed_you')
@@ -353,20 +427,19 @@ class _OfferSheetState extends State<OfferSheet> {
       ] else if (offer.titles.isEmpty)
         t('download_nothing_next'),
       if (_draft.isHereAlready) t('download_here_already'),
-      if (_draft.error case final Object error) describeError(error),
       if (_draft.hasNext) t('download_series_next', {'count': nextEpisodeCount}),
-      ..._describeGaps(),
+      if (!_draft.canCome) ..._describeGaps(),
+      if (_session.profile.isAdministrator && _draft.gaps.any((it) => it.gap == QualityGap.codecSwitchedOff))
+        t('gap_codec_where'),
       if (!_draft.isAsking) ?_describeWork(offer),
       if (isLineCostly(_services) && !_mayCost) t('download_waits_here'),
-      _describeRoom(offer.room, hasPictures: hasPictures),
+      if (offer.titles.any((title) => shownKinds.contains(title.item.type))) t('download_subtitles_come'),
     ];
   }
 
   Iterable<String> _describeGaps() => [
-    for (final (:gap, :file) in _draft.gaps) ...[
+    for (final (:gap, :file) in _draft.gaps)
       describeGap(gap, chosen: file.quality, file: file.source, facts: file.forecast?.facts),
-      if (gap == QualityGap.codecSwitchedOff && _session.profile.isAdministrator) t('gap_codec_where'),
-    ],
   ];
 
   /// What the server has to do before it comes.
@@ -387,15 +460,14 @@ class _OfferSheetState extends State<OfferSheet> {
     };
   }
 
-  String _describeRoom(int room, {required bool hasPictures}) {
-    if (_draft.size > room) {
+  static String _describeRoom(int room, {required int size}) {
+    if (size > room) {
       return t('download_too_much', {'free': formatSize(room.clamp(0, 1 << 62))});
     }
 
-    final (free, left) = (formatSize(room), formatSize(room - _draft.size));
-    final words = free == left
+    final (free, left) = (formatSize(room), formatSize(room - size));
+    return free == left
         ? t('download_free_here', {'free': free})
         : t('download_free_after', {'free': free, 'left': left});
-    return hasPictures ? '${t('download_subtitles_come')} $words' : words;
   }
 }

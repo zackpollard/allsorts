@@ -29,6 +29,9 @@ enum OfferPart {
 /// Where something else comes than somebody chose, and the file that shows it.
 typedef OfferGap = ({QualityGap gap, TitleFile file});
 
+/// What comes of all videos of an offer together, and the file that says the most about it.
+typedef OfferForecast = ({QualityForecast forecast, MediaSourceInfo file});
+
 /// What somebody wants on this device and has not said yes to yet: in which quality, which version, and with what sound.
 class OfferDraft {
   OfferDraft({
@@ -50,8 +53,9 @@ class OfferDraft {
   final Logger _logger;
   final Map<OfferPart, Quality> _qualities;
 
-  /// What the server has said, by the qualities that it was asked with.
+  /// What the server has said, by the qualities of videos and of music that it was asked with.
   final _answers = <(Quality, Quality), Future<List<DownloadOffer>>>{};
+  Set<String>? _switchedOff;
 
   /// What it is asked now.
   Future<List<DownloadOffer>>? _asked;
@@ -70,16 +74,21 @@ class OfferDraft {
 
   bool get isAsking => _asked != null;
 
+  /// Whether what the server has said last is about what is chosen now.
+  bool get _isAnswered => !isAsking && error == null;
+
   /// Of what there is a quality to choose. The others come as they are.
   List<OfferPart> get parts => [
     for (final part in OfferPart.values)
       if (items.any((item) => OfferPart.of(item) == part && _canShrink(item))) part,
   ];
 
+  /// What the server can convert videos to for this device, the simplest first.
+  List<String> get codecs => _here.listCodecs();
+
   /// Asks the server what comes of what is chosen. What it has said once, it is not asked again.
   Future<void> ask() async {
-    final key = (_qualities[OfferPart.videos]!, _qualities[OfferPart.music]!);
-    final asked = _asked = _answers[key] ??= _look();
+    final asked = _asked = _find(videos: qualityOf(OfferPart.videos));
     error = null;
     revision.value++;
     try {
@@ -90,7 +99,6 @@ class OfferDraft {
         _asked = null;
       }
     } on Exception catch (error, stack) {
-      _answers.removeWhere((_, other) => identical(asked, other));
       _logger.error('Nothing known of a download', error, stack);
       if (identical(asked, _asked)) {
         this.error = error;
@@ -100,19 +108,83 @@ class OfferDraft {
     revision.value++;
   }
 
-  Future<List<DownloadOffer>> _look() async => _offers.isEmpty
-      ? await _here.lookAll(items, findQuality: _findQuality)
-      : [
-          for (final some in portionsOf([..._offers.indexed], copiesAskedAtOnce))
-            ...await Future.wait([for (final (index, offer) in some) _lookAgain(offer, items[index])]),
-        ];
-
-  Future<DownloadOffer> _lookAgain(DownloadOffer offer, BaseItemDto item) async {
-    final quality = _findQuality(item);
-    return offer.quality == quality ? offer : await _here.lookAgain(offer, quality: quality);
+  /// What the server says is kept. What it did not say is asked for again the next time.
+  Future<List<DownloadOffer>> _find({required Quality videos}) {
+    final key = (videos, qualityOf(OfferPart.music));
+    return _answers[key] ??= _look({OfferPart.videos: key.$1, OfferPart.music: key.$2}).onError((error, stack) {
+      _answers.remove(key);
+      Error.throwWithStackTrace(error!, stack);
+    });
   }
 
+  Future<List<DownloadOffer>> _look(Map<OfferPart, Quality> qualities) async {
+    Quality find(BaseItemDto item) => qualities[OfferPart.of(item)] ?? Quality.best;
+    return _offers.isEmpty
+        ? await _here.lookAll(items, findQuality: find)
+        : [
+            for (final some in portionsOf([..._offers.indexed], copiesAskedAtOnce))
+              ...await Future.wait([for (final (index, offer) in some) _lookAgain(offer, find(items[index]))]),
+          ];
+  }
+
+  Future<DownloadOffer> _lookAgain(DownloadOffer offer, Quality quality) async =>
+      offer.quality == quality ? offer : await _here.lookAgain(offer, quality: quality);
+
   Quality _findQuality(BaseItemDto item) => _qualities[OfferPart.of(item)] ?? Quality.best;
+
+  /// What would come of the videos in a [quality] that somebody only thinks about. Null where there are none. Throws as
+  /// [PersonDownloads.lookAgain] does.
+  Future<OfferForecast?> foretell(Quality quality) async {
+    final offers = await _find(videos: quality);
+    final files = [
+      for (final (index, offer) in offers.indexed)
+        if (OfferPart.of(items[index]) == OfferPart.videos)
+          for (final title in offer.titles)
+            ?_findOwn(title.files) ?? chooseFile(title.files) ?? title.files.firstOrNull,
+    ];
+    final known = [
+      for (final file in files)
+        if (file.forecast case final QualityForecast forecast) (forecast: forecast, file: file.source),
+    ];
+    return switch (known) {
+      [] => null,
+      [final only] => only,
+      _ => _sumUpForecasts(known),
+    };
+  }
+
+  /// One converted video makes it a conversion, and what is not the same of all of them is not said.
+  static OfferForecast _sumUpForecasts(List<OfferForecast> known) {
+    final facts = [for (final (:forecast, file: _) in known) ?forecast.facts];
+    final isCodecSame = {for (final it in facts) it.codec}.length == 1;
+    final isSizeSame = {for (final it in facts) it.lines}.length == 1;
+    final sizes = [for (final (:forecast, :file) in known) forecast.size ?? file.size];
+    final telling = known.where((it) => it.forecast.gaps.isNotEmpty).firstOrNull ?? known.first;
+    return (
+      forecast: QualityForecast(
+        delivery: known
+            .map((it) => it.forecast.delivery)
+            .reduce((most, other) => other.index > most.index ? other : most),
+        facts: StreamFacts(
+          codec: isCodecSame ? facts.first.codec : null,
+          width: isSizeSame ? facts.first.width : null,
+          height: isSizeSame ? facts.first.height : null,
+        ),
+        size: sizes.contains(null) ? null : sizes.nonNulls.fold<int>(0, (sum, size) => sum + size),
+        gaps: {for (final (:forecast, file: _) in known) ...forecast.gaps},
+      ),
+      file: telling.file,
+    );
+  }
+
+  /// See [PersonDownloads.findSwitchedOff]. Empty where there are no videos.
+  Future<Set<String>> findSwitchedOff() async {
+    final video = [
+      for (final (_, offer) in _of(OfferPart.videos))
+        for (final title in offer.titles) title.item,
+    ].firstOrNull;
+    return video == null ? const {} : _switchedOff ??= await _here.findSwitchedOff(video);
+  }
 
   Quality qualityOf(OfferPart part) => _qualities[part]!;
 
@@ -134,7 +206,9 @@ class OfferDraft {
   }
 
   /// The version that somebody chose.
-  TitleFile? get _own => files.where((file) => file.source.id == _version).firstOrNull;
+  TitleFile? get _own => _findOwn(files);
+
+  TitleFile? _findOwn(List<TitleFile> files) => files.where((file) => file.source.id == _version).firstOrNull;
 
   /// What comes of a title by itself.
   TitleFile? get file => _own ?? chooseFile(files) ?? files.where((file) => file.sounds.isNotEmpty).firstOrNull;
@@ -164,7 +238,7 @@ class OfferDraft {
       _version == null &&
       audioIndex == null &&
       _offers.isNotEmpty &&
-      !isAsking &&
+      _isAnswered &&
       _offers.every(
         (offer) =>
             offer.titles.isNotEmpty &&
@@ -172,7 +246,7 @@ class OfferDraft {
             _here.wishes.any((wish) => wish.key == offer.key && wish.quality == offer.quality),
       );
 
-  /// How many bytes are to come. As long as the server is asked, that is how many it can be at the most.
+  /// How many bytes are to come. As long as the server has not said it, that is a guess.
   int get size => sizeOf(null);
 
   /// Whether nobody can say for sure.
@@ -181,18 +255,18 @@ class OfferDraft {
   /// The [size] of one part of it, or of all.
   int sizeOf(OfferPart? part) {
     final some = _of(part);
-    return isAsking ? _sumUp(some, _findQuality) : _own?.size ?? some.fold(0, (sum, it) => sum + it.$2.size);
+    return _isAnswered ? _own?.size ?? some.fold(0, (sum, it) => sum + it.$2.size) : _sumUp(some, _findQuality);
   }
 
   /// See [isGuess].
   bool isGuessOf(OfferPart? part) {
-    if (isAsking) {
+    if (!_isAnswered) {
       return (part == null ? parts : [part]).any((part) => qualityOf(part) != Quality.best);
     }
     return _own == null ? _of(part).any((it) => it.$2.copyCount > 0) : _own!.copy != null;
   }
 
-  /// How many bytes there are of the [part] in a [quality], at the most.
+  /// About how many bytes there are of the [part] in a [quality].
   int sizeIn(OfferPart part, Quality quality) => _sumUp(_of(part), (_) => quality);
 
   int _sumUp(Iterable<(BaseItemDto, DownloadOffer)> some, Quality Function(BaseItemDto item) findQuality) => [
@@ -204,21 +278,26 @@ class OfferDraft {
       if (part == null || OfferPart.of(items[index]) == part) (items[index], offer),
   ];
 
-  /// What there is to choose from, best first: the files as they are, and what is less than that.
-  List<Quality> listQualitiesOf(OfferPart part) {
+  /// How many bits a second the largest file of the [part] has. Null when nobody knows that of each of them.
+  int? bitrateOf(OfferPart part) {
     final rates = [
       for (final (_, offer) in _of(part))
         for (final title in offer.titles) (_own ?? chooseFile(title.files))?.source.bitrate,
     ];
-    final largest = rates.isEmpty || rates.contains(null)
+    return rates.isEmpty || rates.contains(null)
         ? null
         : rates.nonNulls.reduce((most, rate) => rate > most ? rate : most);
+  }
+
+  /// What there is to choose from without putting one together, best first: the files as they are, and what is less than
+  /// that.
+  List<Quality> listQualitiesOf(OfferPart part) {
     final inForce = markedIn(part);
     return [
       Quality.best,
       for (final step in listQualities(
         chosen: inForce.custom == null ? inForce.most : null,
-        fileBitrate: largest,
+        fileBitrate: bitrateOf(part),
         steps: part == OfferPart.music ? musicQualitySteps : qualitySteps,
       ))
         Quality.upTo(step),
@@ -234,7 +313,7 @@ class OfferDraft {
 
   /// What the server makes of the [part], or what its files are, each once. Empty while it is asked.
   Set<StreamFacts> listFacts(OfferPart part) => {
-    if (!isAsking)
+    if (_isAnswered)
       for (final (_, offer) in _of(part))
         for (final title in offer.titles) ?(_own ?? chooseFile(title.files))?.forecast?.facts,
   };
@@ -242,7 +321,7 @@ class OfferDraft {
   /// Where something else comes than somebody chose, each once.
   List<OfferGap> get gaps {
     final gaps = <QualityGap, OfferGap>{};
-    for (final offer in isAsking ? const <DownloadOffer>[] : _offers) {
+    for (final offer in _isAnswered ? _offers : const <DownloadOffer>[]) {
       for (final title in offer.titles) {
         final file = _own ?? chooseFile(title.files);
         for (final gap in file?.gaps ?? const <QualityGap>{}) {

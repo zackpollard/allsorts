@@ -13,8 +13,10 @@ import '../library/library_change.dart';
 import '../music/media_tree.dart';
 import '../music/music_facts.dart';
 import '../playback/capabilities.dart';
+import '../playback/custom_quality.dart';
 import '../playback/device_profile.dart';
 import '../playback/quality.dart';
+import '../playback/size_guess.dart';
 import '../playback/quality_forecast.dart';
 import '../playback/title_copy.dart';
 import '../playback/titles_here.dart';
@@ -105,8 +107,8 @@ class DownloadOffer {
       if (!title.isHere) chooseFile(title.files)?.size ?? 0,
   ].fold(0, (sum, size) => sum + size);
 
-  /// No more than so many bytes would come with [most] bits a second, for someone who has not asked the server for that yet.
-  /// Null is for the files as they are. [file] is the version that somebody chose.
+  /// About so many bytes would come with [most] bits a second, for someone who has not asked the server for that yet. Null
+  /// is for the files as they are. [file] is the version that somebody chose.
   int sizeUpTo(int? most, {MediaSourceInfo? file}) => [
     for (final OfferedTitle(:item, :files) in titles)
       if (file ?? chooseFile(files)?.source case final MediaSourceInfo source)
@@ -115,7 +117,18 @@ class DownloadOffer {
 
   static int _sizeUpTo(int? most, MediaSourceInfo file, {required Duration length}) {
     final size = file.size ?? 0;
-    return most == null || length == Duration.zero ? size : min(size, most * length.inSeconds ~/ 8);
+    return most == null || length == Duration.zero
+        ? size
+        : min(
+            size,
+            guessSize(
+              file,
+              length: length,
+              isPictureKept: false,
+              pictureRate: most,
+              soundRate: file.videoStream == null ? most : null,
+            ),
+          );
   }
 }
 
@@ -356,6 +369,25 @@ class PersonDownloads implements MediaOnDevice, TitlesHere {
 
   /// Which codecs there are to choose from for what the server makes for this device, the simplest first.
   List<String> listCodecs() => mapCopyCapabilities(_findCapabilities())?.listCodecs() ?? const [];
+
+  /// Which of them the owner of the server has switched off. The switches hold for all that it converts, so any [video] will
+  /// do to find out. Throws as [lookAgain] does.
+  Future<Set<String>> findSwitchedOff(BaseItemDto video) async {
+    final asked = [...listCodecs().skip(1)];
+    final answers = await Future.wait([
+      for (final codec in asked)
+        // With so little, no file is enough as it is.
+        _offer(
+          [video],
+          isEachFile: false,
+          quality: Quality.custom(CustomQuality(codec: codec, most: leastBitrate)),
+        ),
+    ]);
+    return {
+      for (final (index, titles) in answers.indexed)
+        if (titles.single.files.any((file) => file.gaps.contains(QualityGap.codecSwitchedOff))) asked[index],
+    };
+  }
 
   /// What [look] says of several things that somebody chose at once, each in the quality that [findQuality] has for it.
   Future<List<DownloadOffer>> lookAll(

@@ -1019,6 +1019,7 @@
   "quality_away": "Quality away from home",
   "quality_away_wifi": "Quality on Wi-Fi away from home",
   "quality_costly": "Quality on mobile data",
+  "quality_custom": "Custom…",
   "quality_custom_is": "Custom: {parts}",
   "quality_home": "Quality at home",
   "quality_home_wifi": "Quality on Wi-Fi at home",

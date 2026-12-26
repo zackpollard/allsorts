@@ -234,6 +234,7 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
             _buildArtist(),
             const SizedBox(height: 4),
             Text(_facts().join(' · '), style: TextStyles.small, maxLines: 2, overflow: TextOverflow.ellipsis),
+            if (takenNote case final String note) Text(note, style: TextStyles.small),
           ],
         ),
       ),
@@ -351,6 +352,7 @@ class _AlbumViewState extends State<_AlbumView> with FollowsDownloads {
         ),
         const SizedBox(height: 6),
         Text(_facts().join('   '), style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (takenNote case final String note) Text(note, style: TextStyles.small),
         const SizedBox(height: 20),
         ButtonRow(
           focusNode: _buttonsNode,

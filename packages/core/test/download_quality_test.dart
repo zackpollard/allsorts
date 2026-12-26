@@ -479,10 +479,19 @@ void main() {
       expect([for (final offer in offers) (offer.quality, offer.copyCount)], [(_small, 1), (Quality.best, 0)]);
     });
 
-    test('says how large it is at most with so many bits', () async {
+    test('says about how large it is with so many bits', () async {
       final offer = await look('film', Quality.best);
-      expect((offer.sizeUpTo(100000), offer.sizeUpTo(10000000)), (100000 * 18 ~/ 8, 900000));
+      expect((offer.sizeUpTo(100000), offer.sizeUpTo(10000000)), (100000 * 18 ~/ 8, 864000));
       expect(offer.sizeUpTo(null), 900000);
+      // A server that has made a good picture stops there.
+      const film = {'Type': 'Video', 'Codec': 'h264', 'Width': 1920, 'Height': 1080, 'ReferenceFrameRate': 24};
+      MediaSourceInfo newFile(Map<String, Object?> video) => MediaSourceInfo({
+        'Size': 9000000000,
+        'RunTimeTicks': 72000000000,
+        'MediaStreams': [video],
+      });
+      expect(offer.sizeUpTo(8000000, file: newFile(film)), 4478976000);
+      expect(offer.sizeUpTo(8000000, file: newFile({...film, 'ReferenceFrameRate': null})), 7200000000);
       // Of a file without a length nobody can say less than that it is no larger.
       final other = MediaSourceInfo.of(size: 5000, runTimeTicks: 0);
       expect((offer.sizeUpTo(null, file: other), offer.sizeUpTo(1000, file: other)), (5000, 5000));

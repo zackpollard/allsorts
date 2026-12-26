@@ -60,6 +60,23 @@ void main() {
     }
   });
 
+  test('finds a video with its files, where there is one', () async {
+    final (sut, server) = newSut({
+      'GET /Items': newPage([
+        {'Id': 'film'},
+      ]),
+      'GET /Items/film': {
+        'Id': 'film',
+        'MediaSources': const [<String, Object?>{}],
+      },
+    });
+    expect((await sut.findVideo())?.mediaSources, hasLength(1));
+    expect(server.requests.first.uri.queryParametersAll['limit'], ['1']);
+
+    final (empty, _) = newSut({'GET /Items': newPage([])});
+    expect(await empty.findVideo(), isNull);
+  });
+
   group('getSurprise', () {
     const query = ItemQuery(parentId: 'films', kinds: [BaseItemKind.movie], sort: ItemSort.rating);
 

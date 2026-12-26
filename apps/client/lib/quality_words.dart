@@ -31,7 +31,8 @@ String describeAllFacts(Iterable<StreamFacts> all, {bool isBitrateSaid = true}) 
   return [
     if (codecs.isNotEmpty) codecs.map(formatCodec).join(', '),
     if (lines.isNotEmpty) lines.map(formatLines).join(', '),
-    if (isBitrateSaid && rates.length == 1) rates.single,
+    // The number and its unit stay in one line.
+    if (isBitrateSaid && rates.length == 1) rates.single.replaceAll(' ', '\u00a0'),
   ].join(' · ');
 }
 
