@@ -36,7 +36,7 @@ fun <T> askDevice(question: () -> T): T? = try {
 /** By the names of `NetworkKind` in Dart. */
 fun networkKindOf(isMetered: Boolean, isMeteredForNow: Boolean) = if (isMetered && isMeteredForNow) "costly" else "free"
 
-/** Says how this device gets out, and when that is another way. The names are those of `android_network.dart`. */
+/** Says how this device gets out, and when that is another way. The names are those of `host_network.dart`. */
 class Network(app: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "client/network")
     private val connections = app.getSystemService(ConnectivityManager::class.java)

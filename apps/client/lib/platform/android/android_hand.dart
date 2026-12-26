@@ -1,7 +1,7 @@
+import '../shared/host_network.dart';
 import '../shared/media_tree_host.dart';
 import '../shared/surroundings.dart';
 import '../shared/system_cast_search.dart';
-import 'android_network.dart';
 import 'android_screen_care.dart';
 import 'android_system_player.dart';
 
@@ -13,14 +13,14 @@ class AndroidHand {
     final (surroundings, screenCare, network) = await (
       Surroundings.look(),
       AndroidScreenCare.look(),
-      AndroidNetwork.look(),
+      HostNetwork.look(),
     ).wait;
     return AndroidHand._(surroundings: surroundings, screenCare: screenCare, network: network);
   }
 
   final Surroundings surroundings;
   final AndroidScreenCare screenCare;
-  final AndroidNetwork network;
+  final HostNetwork network;
   final castSearch = SystemCastSearch();
   final systemPlayer = AndroidSystemPlayer();
   final mediaTree = SystemTreeHost();
