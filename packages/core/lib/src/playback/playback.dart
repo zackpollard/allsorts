@@ -26,6 +26,7 @@ import 'pgs_subtitles.dart';
 import 'planner.dart';
 import 'player.dart';
 import 'quality.dart';
+import 'quality_forecast.dart';
 import 'refused_files.dart';
 import 'reporter.dart';
 import 'shown_ranges.dart';
@@ -1380,6 +1381,9 @@ class Playback {
 
   /// Forgets what was too slow for the server before, for someone who chooses it once more.
   void tryCodecsAgain() => _planner.slowCodecs.forget();
+
+  /// For a page on which somebody chooses a quality.
+  QualityForecaster newForecaster() => QualityForecaster(client: _client, planner: _planner, files: _files);
 
   /// Whether what is on comes from this device.
   bool get isFromHere => _plan?.isHere ?? false;

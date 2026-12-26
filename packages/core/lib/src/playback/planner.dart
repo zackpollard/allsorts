@@ -68,6 +68,16 @@ class PlaybackRequest {
   final bool isFromServer;
 }
 
+/// What a server makes for a [PlaybackPlan]: the address that says all about it, and where it lists the versions of that.
+/// It keeps the picture when it only puts that into other packaging.
+class PlannedConversion {
+  const PlannedConversion({required this.address, required this.versions, required this.isPictureKept});
+
+  final ConversionAddress address;
+  final Uri versions;
+  final bool isPictureKept;
+}
+
 class PlaybackPlan {
   const PlaybackPlan({
     required this.uri,
@@ -77,9 +87,13 @@ class PlaybackPlan {
     this.isHere = false,
     this.isOneWay = false,
     this.copy,
+    this.conversion,
   });
 
   final Uri uri;
+
+  /// Null for a file, and for sound by itself.
+  final PlannedConversion? conversion;
 
   /// Whether that sends everything in one go, so that it takes a new question to get to another place. See [SoundSession].
   final bool isOneWay;
@@ -186,15 +200,21 @@ class PlaybackPlanner {
         : _capabilities.forCodec(custom.codec);
   }
 
+  /// Whether the server makes new pictures for this person.
+  bool get canConvertPicture => _findPolicy?.call()?.enableVideoPlaybackTranscoding != false;
+
+  /// See [PlaybackCapabilities.listCodecs].
+  List<String> listCodecs({bool isLive = false}) => _capabilities.listCodecs(isLive: isLive);
+
   /// What there can be of [wanted] when [file] is watched here. A codec that this device does not play, that no channel comes
   /// in or that was too slow for the server is left to the server. Null for someone whom it converts nothing for.
   CustomQuality? findCustom(CustomQuality? wanted, MediaSourceInfo? file) {
-    if (wanted == null || file == null || _findPolicy?.call()?.enableVideoPlaybackTranscoding == false) {
+    if (wanted == null || file == null || !canConvertPicture) {
       return null;
     }
 
     final codec = wanted.codec;
-    final isKnown = _capabilities.listCodecs(isLive: file.isInfiniteStream ?? false).contains(codec);
+    final isKnown = listCodecs(isLive: file.isInfiniteStream ?? false).contains(codec);
     return codec == null || (isKnown && !slowCodecs.isTooSlow(codec, file, custom: wanted))
         ? wanted
         : wanted.withoutCodec();
@@ -294,6 +314,9 @@ class PlaybackPlanner {
       _early.ask(_describe(spared), () => _ask(spared)).ignore();
     }
   }
+
+  /// What the server would do for [request], for somebody who only wants to know. It says so anew each time.
+  Future<PlaybackPlan> look(PlaybackRequest request) async => _read(request, await _ask(request));
 
   /// Where [plan] will find it, as far as that is a file. What the server makes anew each time has no address yet.
   Future<Uri?> foresee(PlaybackRequest request) async {
@@ -534,6 +557,7 @@ class PlaybackPlanner {
       method: PlayMethod.transcode,
       playSessionId: answer.playSessionId,
       source: source,
+      conversion: PlannedConversion(address: address, versions: uri, isPictureKept: isPictureKept),
     );
   }
 

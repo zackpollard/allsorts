@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:jellyfin_api/jellyfin_api.dart';
 
 import '../constants.dart';
@@ -7,6 +5,7 @@ import '../library/item_facts.dart';
 import '../playback/capabilities.dart';
 import '../playback/conversion_address.dart';
 import '../playback/device_profile.dart';
+import '../playback/size_guess.dart';
 import '../playback/title_copy.dart';
 import '../playback/untouched.dart';
 import '../ports.dart';
@@ -77,9 +76,9 @@ class CopyMaker {
     return (
       copy: TitleCopy(
         recipe: recipe,
-        size: _estimateSize(
-          item,
+        size: guessSize(
           file,
+          length: (file.runTimeTicks ?? item.runTimeTicks ?? 0).ticks,
           isPictureKept: isPictureKept,
           pictureRate: address.videoBitrate,
           soundRate: isSoundKept ? sound?.bitRate : address.audioBitrate,
@@ -160,35 +159,6 @@ class CopyMaker {
       ...parts.where((part) => !left.contains(part.split('=').first.toLowerCase())),
       if (largest != null) ...['MaxWidth=${largest.width}', 'MaxHeight=${largest.height}'],
     ].join('&')}';
-  }
-
-  static int _estimateSize(
-    BaseItemDto item,
-    MediaSourceInfo file, {
-    required bool isPictureKept,
-    required int? pictureRate,
-    required int? soundRate,
-  }) {
-    final seconds = (file.runTimeTicks ?? item.runTimeTicks ?? 0).ticks.inSeconds;
-    if (seconds == 0) {
-      return file.size ?? 0;
-    }
-
-    int sizeOf(num? rate) => (rate ?? 0) * seconds ~/ 8;
-    final whole = file.size ?? sizeOf(file.bitrate);
-    final sound = file.audioStreams.where((track) => !(track.isExternal ?? false));
-    final picture = max(0, sound.fold(whole, (rest, track) => rest - sizeOf(track.bitRate)));
-    return switch (file.videoStream) {
-      null => sizeOf(soundRate),
-      _ when isPictureKept => picture + sizeOf(soundRate),
-      MediaStream(:final width, :final height, :final referenceFrameRate) =>
-        [
-              picture,
-              sizeOf(pictureRate ?? copyBitrate),
-              sizeOf((width ?? 0) * (height ?? 0) * (referenceFrameRate ?? 0) * convertedBitsPerPixel),
-            ].reduce(min) +
-            sizeOf(soundRate),
-    };
   }
 }
 

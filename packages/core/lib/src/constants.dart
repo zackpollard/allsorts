@@ -983,8 +983,12 @@ const copyBitrate = 1000 * 1000 * 1000;
 /// The same for the sound of a song, which nobody tells from the original. Without a word a server takes 128,000.
 const copiedSongBitrate = 320 * 1000;
 
-/// How many bits a server spends on each point of a picture that it converts, as a guess.
-const convertedBitsPerPixel = 0.1;
+/// How many bits a server spends at most on each point of a picture that it converts, as a guess: it looks for a good
+/// picture and stops there. With AV1 it takes all the bits that it may.
+const convertedBitsPerPixel = {'h264': 0.1, 'hevc': 0.04};
+
+/// How long somebody waits to hear what a server would make of a title.
+const forecastLimit = Duration(seconds: 6);
 
 /// How many questions about copies are open at the same time.
 const copiesAskedAtOnce = 4;

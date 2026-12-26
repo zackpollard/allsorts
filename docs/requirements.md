@@ -345,6 +345,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 ### PLY-16: a quality of one's own
 
 - Beside the list of qualities somebody can put one together: a codec, the most lines and a bitrate. Each can be left to the server. The codecs have their names, and only those are offered that this device plays in what a server sends: H.264, HEVC and AV1. Whoever never opens this sees nothing new, and their servers are asked the same as before, to the letter.
+- Before anything begins, the app says what this server makes of this very title: the codec, the size, and about how large it is. That comes from the server, and it starts nothing there. Where that is not what was chosen, a sentence says why: the server's owner has switched the codec off, so few bits are too little for so many lines, the file has no more than this, the server converts nothing for this person, or this device does not play it. A codec that is switched off stays in the list with that reason, and somebody who runs the server is told where the switch is. The app changes nothing there. When the server does not answer within a few seconds, it says so.
 - It holds where it was chosen, as every other quality does: at home, away, or on mobile data. The app remembers what each person last put together on this device, also after they went back to another quality.
 - The server makes a new picture for it, unless the file already has all of it: then it comes as it is. The sound is only converted where that is needed.
 - A codec that the server's owner has switched off is not used. The server takes the next one it may. It always hears the wish together with the others, because it would make one that is named alone although that is switched off.
@@ -356,7 +357,7 @@ Some players cannot move around in a stream that is still growing. The platform 
 - A Chromecast has formats of its own. It gets the bitrate, and neither codec nor size. The same goes for another device that somebody controls from here.
 - A title that is on this device plays from here. Somebody can have it from the server for this time, in any quality: the next one plays from here again, and so does the same one later.
 
-**Check:** choose HEVC, 720p and 3 Mbit/s in a film in 4K, and read codec and size in the playback information. Do it with AV1 on a server that has it switched off, and with a file that is H.264 in 1080p already and exactly that chosen. Go to another person and back: what was put together is still there. Slow the line down to 1 Mbit/s: it is still HEVC. Give the server two threads only and choose AV1: after a short while it plays in H.264, and the app says why. Put it together on a channel, on a phone at home and then on mobile data.
+**Check:** choose HEVC, 720p and 3 Mbit/s in a film in 4K, and read codec and size in the playback information. See that the app said the same before. Do it with AV1 on a server that has it switched off, with 1080p and 1 Mbit/s, and with a file that is H.264 in 1080p already and exactly that chosen. Go to another person and back: what was put together is still there. Slow the line down to 1 Mbit/s: it is still HEVC. Give the server two threads only and choose AV1: after a short while it plays in H.264, and the app says why. Put it together on a channel, on a phone at home and then on mobile data.
 
 ## Music
 
