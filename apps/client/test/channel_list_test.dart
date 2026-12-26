@@ -56,6 +56,17 @@ void main() {
     });
   }
 
+  testWidgets('a screen reader says the name of a channel once, before its number', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ctx = await open(LiveTvServer(tester));
+
+    final said = tester.getSemantics(find.text('2')).label.split('\n');
+    expect(said.take(2), ['Channel 2', '2']);
+    expect(said.where((word) => word == 'Channel 2'), hasLength(1));
+    semantics.dispose();
+    await ctx.finish();
+  });
+
   testWidgets('a tap watches the channel, and holding a finger on it opens its menu', (tester) async {
     final ctx = await open(LiveTvServer(tester));
 

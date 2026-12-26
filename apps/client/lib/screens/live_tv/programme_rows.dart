@@ -207,7 +207,9 @@ class _ProgrammeRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  Text(programme.name, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ExcludeSemantics(
+                    child: Text(programme.name, style: TextStyles.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                   Text.rich(
                     TextSpan(
                       children: [

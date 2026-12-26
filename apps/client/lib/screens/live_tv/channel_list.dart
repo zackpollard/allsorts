@@ -255,6 +255,7 @@ class ChannelListState extends State<ChannelList> {
 class _RowGround extends StatelessWidget {
   const _RowGround({required this.name, required this.isFocused, required this.air, required this.child});
 
+  /// What a screen reader says of the row. So what is in it leaves the name out.
   final String? name;
   final bool isFocused;
 
@@ -326,7 +327,14 @@ class _ChannelRow extends StatelessWidget {
             spacing: 8,
             children: [
               Flexible(
-                child: Text(channel.name ?? '', style: TextStyles.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+                child: ExcludeSemantics(
+                  child: Text(
+                    channel.name ?? '',
+                    style: TextStyles.label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
               if (channel.isFavorite) const _Favourite(),
             ],
@@ -345,7 +353,10 @@ class _ChannelRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 4,
       children: [
-        if (above != null) Text(above, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+        if (above != null)
+          ExcludeSemantics(
+            child: Text(above, style: TextStyles.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         _OnNow(on: on, hasGuide: hasGuide),
         if (on != null)
           Row(
@@ -408,11 +419,13 @@ class _ChannelLines extends StatelessWidget {
               spacing: 8,
               children: [
                 Flexible(
-                  child: Text(
-                    channel.name ?? '',
-                    style: TextStyles.small,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      channel.name ?? '',
+                      style: TextStyles.small,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 if (channel.isFavorite) const _Favourite(),
