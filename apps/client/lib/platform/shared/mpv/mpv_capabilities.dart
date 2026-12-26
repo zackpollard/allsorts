@@ -126,6 +126,7 @@ PlaybackCapabilities mpvCapabilities(MpvAbilities abilities, {List<VideoRangeTyp
     audioCodecs: known(_sound),
     segmentFormat: SegmentFormat.ts,
     segmentVideoCodecs: known(_segmentVideo),
+    fmp4VideoCodecs: known(const ['av1']),
     segmentAudioCodecs: known(_segmentSound),
     maxAudioChannels: 8,
     hdr: hdr,

@@ -197,6 +197,7 @@ PlaybackCapabilities readCapabilities(Map<Object?, Object?> facts) {
     segmentVideoCodecs: [
       ...const ['h264', 'hevc'].where((codec) => video.any((support) => support.codec == codec)),
     ],
+    fmp4VideoCodecs: [if (video.any((support) => support.codec == 'av1')) 'av1'],
     segmentAudioCodecs: [
       ...const ['aac', 'ac3', 'eac3', 'mp3'].where(sound.contains),
     ],

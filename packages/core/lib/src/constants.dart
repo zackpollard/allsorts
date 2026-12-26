@@ -343,6 +343,12 @@ const conversionMemory = Duration(seconds: 7);
 /// When the server has this much more ready than a player wants next, no piece had to wait for the server lately.
 const serverLead = Duration(seconds: 10);
 
+/// How long a server that seems to be busy is left alone between two questions about how far it is.
+const serverQuestionRest = Duration(seconds: 2);
+
+/// A server that makes less than this of the pictures of a broadcast falls behind it.
+const timelyShare = 0.9;
+
 /// How long someone has to rest before a jump that opens the player again.
 const growingSeekRest = Duration(milliseconds: 500);
 
@@ -579,6 +585,13 @@ const costlyBitrate = 3000000;
 /// it is.
 const mostCostlyBitrate = 8000000;
 const mostCostlyMusicBitrate = 1500000;
+
+/// What a server converts pictures to, the simplest first. Each needs fewer bits than the one before for the same picture, and
+/// more work.
+const convertedCodecs = ['h264', 'hevc', 'av1'];
+
+/// The sizes worth offering, best first, by the lines of a screen of 16 to 9.
+const lineSteps = [2160, 1440, 1080, 720, 480, 360];
 
 /// How much is left of the quality when the connection cannot keep up. A smaller drop would only stall again.
 const qualityDrop = 0.75;

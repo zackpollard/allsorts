@@ -105,6 +105,12 @@ void main() {
       expect(av1.rangesInFiles, allOf(contains(VideoRangeType.doviWithHDR10), isNot(contains(_dolbyVision))));
     });
 
+    test('can have a video converted to AV1, which comes in fMP4', () {
+      expect(readCapabilities(newPhilips()).listCodecs(), ['h264', 'hevc', 'av1']);
+      expect(readCapabilities(newPhilips()).listCodecs(isLive: true), ['h264', 'hevc']);
+      expect(readCapabilities(newPhilips()).segmentVideoCodecs, isNot(contains('av1')), reason: 'nobody else gets it');
+    });
+
     test('has the server convert Dolby Vision alone where nothing decodes it', () {
       final facts = newPhilips();
       (facts['video']! as List<Object?>).removeWhere((decoder) => decoder.toString().contains('[32, 256]'));

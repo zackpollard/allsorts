@@ -1460,6 +1460,53 @@ void main() {
       expect(ctx.player.sessions, hasLength(2));
     });
 
+    group('with a codec', () {
+      const custom = CustomQuality(codec: 'hevc', lines: 720, most: 3000000);
+
+      test('holds from now on and is remembered for the person', () async {
+        final ctx = TestContext();
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        await ctx.sut.setQuality(const Quality.custom(custom));
+
+        expect(ctx.device.quality.value, const Quality.custom(custom));
+        expect(ctx.person.customQuality.value, custom);
+        expect(ctx.sut.playback.state.value.quality, const Quality.custom(custom));
+      });
+
+      test('is still remembered after somebody chose another one', () async {
+        final ctx = TestContext();
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+        await ctx.sut.setQuality(const Quality.custom(custom));
+
+        await ctx.sut.setQuality(Quality.best);
+
+        expect(ctx.person.customQuality.value, custom);
+        expect(ctx.sut.playback.state.value.quality, Quality.best);
+      });
+
+      test('is there for the next title', () async {
+        final ctx = TestContext();
+        ctx.device.quality.value = const Quality.custom(custom);
+
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        expect(ctx.sut.playback.state.value.quality, const Quality.custom(custom));
+      });
+
+      test('is no limit for somebody whom the server converts nothing for', () async {
+        final ctx = TestContext();
+        ctx.profile.user.value = const UserDto({
+          'Policy': {'EnableVideoPlaybackTranscoding': false},
+        });
+        ctx.device.quality.value = const Quality.custom(custom);
+
+        await ctx.sut.play(BaseItemDto(newItem('e1')));
+
+        expect(ctx.sut.playback.state.value.quality, Quality.best);
+      });
+    });
+
     test('goes back to how it was before anyone chose', () async {
       final ctx = TestContext();
       await ctx.sut.play(BaseItemDto(newItem('e1')));

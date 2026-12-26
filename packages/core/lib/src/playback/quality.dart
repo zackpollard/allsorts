@@ -1,9 +1,14 @@
+import 'custom_quality.dart';
+
 /// How much a video or a song may take, by choice of whoever watches or listens.
 class Quality {
   /// No more than [most] bits per second.
-  const Quality.upTo(int this.most) : isAutomatic = false;
+  const Quality.upTo(int most) : _most = most, custom = null, isAutomatic = false;
 
-  const Quality._({required this.isAutomatic}) : most = null;
+  /// Fixed as well, but with a codec and a size of its own.
+  const Quality.custom(CustomQuality this.custom) : _most = null, isAutomatic = false;
+
+  const Quality._({required this.isAutomatic}) : _most = null, custom = null;
 
   /// As much as there is and this device can play.
   static const best = Quality._(isAutomatic: false);
@@ -11,15 +16,36 @@ class Quality {
   /// As much as the line carries, which is judged by what comes in while something plays.
   static const automatic = Quality._(isAutomatic: true);
 
-  final int? most;
+  /// How they are written down that are not a number.
+  static const _best = 'none';
+  static const _automatic = 'automatic';
+
+  /// What [write] made. Null for anything else.
+  static Quality? read(String text) => switch (text) {
+    _best => best,
+    _automatic => automatic,
+    _ => switch ((int.tryParse(text), CustomQuality.read(text))) {
+      (final int most, _) => Quality.upTo(most),
+      (_, final CustomQuality custom) => Quality.custom(custom),
+      _ => null,
+    },
+  };
+
+  final int? _most;
+  final CustomQuality? custom;
   final bool isAutomatic;
 
-  @override
-  bool operator ==(Object other) => other is Quality && other.most == most && other.isAutomatic == isAutomatic;
+  int? get most => custom == null ? _most : custom!.most;
+
+  String write() => isAutomatic ? _automatic : custom?.write() ?? '${_most ?? _best}';
 
   @override
-  int get hashCode => Object.hash(most, isAutomatic);
+  bool operator ==(Object other) =>
+      other is Quality && other._most == _most && other.custom == custom && other.isAutomatic == isAutomatic;
 
   @override
-  String toString() => isAutomatic ? 'automatic' : '${most ?? 'best'}';
+  int get hashCode => Object.hash(_most, custom, isAutomatic);
+
+  @override
+  String toString() => write();
 }

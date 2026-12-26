@@ -242,7 +242,15 @@ void main() {
 
   // A new setting has to be put on one side or the other: here, or among those followed.
   test('every setting of a person either follows them or is known to stay', () {
-    const staying = {'channel_filter', 'hdr_brightness', 'playback_info', 'searches', 'series_tracks', 'suggestions'};
+    const staying = {
+      'channel_filter',
+      'custom_quality',
+      'hdr_brightness',
+      'playback_info',
+      'searches',
+      'series_tracks',
+      'suggestions', //
+    };
     final store = _AskedStore();
 
     PersonPreferences(store, _account);

@@ -109,7 +109,7 @@ void main() {
       await ctx.play();
       await ctx.goTo(_mobile);
       // As if the line had carried more by then.
-      await ctx.sut.playback.adaptTo((chosen: null, measured: 6000000, automatic: mostCostlyBitrate));
+      await ctx.sut.playback.adaptTo((chosen: null, measured: 6000000, automatic: mostCostlyBitrate, custom: null));
       final before = ctx.player.sessions.length;
 
       await ctx.goTo(_otherMobile);

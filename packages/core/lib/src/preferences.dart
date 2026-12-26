@@ -14,6 +14,7 @@ import 'library/item_filters.dart';
 import 'live_tv/programme_query.dart';
 import 'music/loudness.dart';
 import 'observable.dart';
+import 'playback/custom_quality.dart';
 import 'playback/player.dart';
 import 'playback/quality.dart';
 import 'playback/still_watching.dart';
@@ -31,10 +32,6 @@ class Setting<T> extends Observable<T> {
     }
   }
 
-  /// How a [Quality] is written that is not a number.
-  static const _best = 'none';
-  static const _automatic = 'automatic';
-
   static Setting<bool> flag(KeyValueStore store, String key, {required bool initial}) =>
       Setting._(store, key, initial, (stored) => stored == 'on', (value) => value ? 'on' : 'off');
 
@@ -50,20 +47,12 @@ class Setting<T> extends Observable<T> {
   static Setting<int?> limit(KeyValueStore store, String key) =>
       Setting._(store, key, null, int.tryParse, (value) => '$value');
 
-  static Setting<Quality> quality(KeyValueStore store, String key, {required Quality initial}) => Setting._(
-    store,
-    key,
-    initial,
-    (stored) => switch (stored) {
-      _best => Quality.best,
-      _automatic => Quality.automatic,
-      _ => switch (int.tryParse(stored)) {
-        final int most => Quality.upTo(most),
-        null => initial,
-      },
-    },
-    (value) => value.isAutomatic ? _automatic : '${value.most ?? _best}',
-  );
+  static Setting<Quality> quality(KeyValueStore store, String key, {required Quality initial}) =>
+      Setting._(store, key, initial, (stored) => Quality.read(stored) ?? initial, (value) => value.write());
+
+  /// The parts that somebody last put together.
+  static Setting<CustomQuality?> custom(KeyValueStore store, String key) =>
+      Setting._(store, key, null, CustomQuality.read, (value) => value!.write());
 
   static Setting<E> choice<E extends Enum>(KeyValueStore store, String key, List<E> values, {required E initial}) =>
       Setting._(store, key, initial, (stored) => values.asNameMap()[stored] ?? initial, (value) => value.name);
@@ -268,6 +257,7 @@ class PersonPreferences {
       loudness = Setting.choice(store, '$accountId/loudness', Loudness.values, initial: Loudness.song),
       isShowingLyrics = Setting.flag(store, '$accountId/lyrics', initial: true),
       isInfoShown = Setting.flag(store, '$accountId/playback_info', initial: false),
+      customQuality = Setting.custom(store, '$accountId/custom_quality'),
       zoom = Setting.zoom(store, '$accountId/display_size'),
       typeface = Setting.choice(store, '$accountId/typeface', Typeface.values, initial: Typeface.ordinary),
       hasClock = Setting.flag(store, '$accountId/clock_shown', initial: true),
@@ -394,6 +384,10 @@ class PersonPreferences {
 
   /// Whether the player shows how a video is played. It stays on for whoever looks into a trouble that comes and goes.
   final Setting<bool> isInfoShown;
+
+  /// What this person last put together for watching. Null until they do. Whether it holds is up to the
+  /// [DevicePreferences.quality] of where they are.
+  final Setting<CustomQuality?> customQuality;
 
   /// How large everything is drawn where the screen is across the room, for people who sit far away or see less well.
   final Setting<int> zoom;

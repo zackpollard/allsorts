@@ -6,6 +6,7 @@ import '../constants.dart';
 import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
+import 'custom_quality.dart';
 
 /// Pictures the server has to draw into the video.
 const imageSubtitleCodecs = ['dvdsub', 'dvbsub', 'xsub', 'dvd_subtitle', 'dvb_subtitle'];
@@ -41,6 +42,16 @@ class ConversionChoices {
       videoCodec = device.convertedVideoCodec.value,
       audioCodec = device.convertedAudioCodec.value,
       drawnIn = device.drawnInSubtitles.value;
+
+  /// The same with a quality that someone put together for what they watch. That goes before the settings for everything.
+  ConversionChoices withCustom(CustomQuality custom) => ConversionChoices(
+    maxAudioChannels: maxAudioChannels,
+    areChannelsForAll: areChannelsForAll,
+    maxWidth: custom.width,
+    videoCodec: custom.codec ?? videoCodec,
+    audioCodec: audioCodec,
+    drawnIn: drawnIn,
+  );
 
   final int? maxAudioChannels;
 
@@ -102,13 +113,26 @@ bool isKnownSound(MediaStream audio, PlaybackCapabilities capabilities) =>
 typedef ScreenSize = ({int width, int height});
 
 /// The largest picture on a screen of 16 to 9 that is as wide as [maxWidth]. For one that stands on its side, so does the
-/// screen. Turning what a phone has filmed is up to the player, or to the server before it makes the picture smaller.
+/// screen.
 ScreenSize fitScreen(int maxWidth, {required MediaStream? video}) {
-  final MediaStream(:width, :height, :rotation) = video ?? const MediaStream({});
-  final isTall = (height ?? 0) > (width ?? 0);
-  final isUpright = (rotation ?? 0) % 180 == 0 ? isTall : !isTall;
   final other = maxWidth * 9 ~/ 16;
+  final isUpright = video != null && _isUpright(video);
   return isUpright ? (width: other, height: maxWidth) : (width: maxWidth, height: other);
+}
+
+/// Whether the whole of [video] is on that screen as it is.
+bool fitsScreen(MediaStream video, int maxWidth) {
+  final (long, short) = switch (video) {
+    MediaStream(:final int width, :final int height) => (max(width, height), min(width, height)),
+    MediaStream(:final width) => (width ?? 0, 0),
+  };
+  return long > 0 && long <= maxWidth && short <= maxWidth * 9 ~/ 16;
+}
+
+/// Turning what a phone has filmed is up to the player, or to the server before it makes the picture smaller.
+bool _isUpright(MediaStream video) {
+  final isTall = (video.height ?? 0) > (video.width ?? 0);
+  return (video.rotation ?? 0) % 180 == 0 ? isTall : !isTall;
 }
 
 /// Whether the picture of a version is shown without converting it. Packaging it anew leaves it as it is.

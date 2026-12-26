@@ -577,6 +577,51 @@ void main() {
     }
   });
 
+  group('a film that is here, and somebody wants it from the server', () {
+    const custom = CustomQuality(codec: 'h264', lines: 720, most: 3000000);
+    PlaybackState state() => sut.player.playback.state.value;
+
+    test('comes from there in the quality they choose, for this time', () async {
+      await sut.play('film');
+      expect(sut.player.playback.isFromHere, isTrue);
+
+      await ctx.run(() => sut.player.playFromServer(const Quality.custom(custom)));
+
+      expect(sut.player.playback.isFromHere, isFalse);
+      expect(sut.uri.path, contains('master.m3u8'));
+      expect(state().quality, const Quality.custom(custom));
+      expect(sut.preferences.quality.value, Quality.best, reason: 'nobody chose that for everything');
+      expect(sut.person.customQuality.value, custom);
+    });
+
+    test('comes as the file that the server has', () async {
+      await sut.play('film');
+
+      await ctx.run(() => sut.player.playFromServer(Quality.best));
+
+      expect((sut.uri.host, sut.uri.path), ('home', '/Videos/film/stream.mkv'));
+    });
+
+    test('plays from here again, and so does the next one', () async {
+      await sut.play('film');
+      await ctx.run(() => sut.player.playFromServer(Quality.best));
+      await ctx.run(() => sut.player.playFromServer(null));
+      expect(sut.uri, fileUri);
+
+      await ctx.run(() => sut.player.playFromServer(Quality.best));
+      await sut.play('film');
+      expect(sut.uri, fileUri);
+    });
+
+    test('plays from here whatever was chosen for everything', () async {
+      sut.preferences.quality.value = const Quality.custom(custom);
+
+      await sut.play('film');
+
+      expect(sut.uri, fileUri);
+    });
+  });
+
   test('nothing is asked beforehand for a film that is here', () async {
     await ctx.run(() => sut.player.prepare(BaseItemDto(home.items['film']!)));
     expect(home.requests.where((request) => request.contains('PlaybackInfo')), isEmpty);

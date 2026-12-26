@@ -20,6 +20,7 @@ import '../components/toasts.dart';
 import '../components/volume.dart';
 import '../components/way_back.dart';
 import '../constants.dart';
+import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../input/hands.dart';
@@ -440,6 +441,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _onNotice(PlaybackNotice notice) => _say(switch (notice) {
     PlaybackNotice.deliveryChanged => t('player_notice_delivery'),
     PlaybackNotice.qualityLowered => t('player_notice_quality'),
+    PlaybackNotice.codecTooSlow => t('player_notice_codec', {
+      'codec': formatCodec(_playback.state.value.custom?.codec ?? ''),
+    }),
     PlaybackNotice.subtitlesSlow => _withWayOut(t('player_notice_subtitles_slow')),
     PlaybackNotice.subtitlesFailed => _withWayOut(t('player_notice_subtitles')),
     PlaybackNotice.speedRefused => t('player_notice_speed'),

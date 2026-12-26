@@ -16,6 +16,7 @@ import '../preferences.dart';
 import 'chapters.dart';
 import 'comeback.dart';
 import 'connection.dart';
+import 'custom_quality.dart';
 import 'language_wishes.dart';
 import 'last_played.dart';
 import 'offers.dart';
@@ -329,6 +330,7 @@ class QueuePlayer {
     tracks: _findTracks(item, picked: tracks, previous: previous),
     maxBitrate: limit.chosen,
     measuredBitrate: limit.measured,
+    custom: limit.custom,
   );
 
   /// Where to go on in a video that was left at [place]. The others in a group are already where they want to be.
@@ -667,7 +669,8 @@ class QueuePlayer {
           );
   }
 
-  /// Holds from now on, wherever this device is now. Null goes back to how it was before anyone chose.
+  /// Holds from now on, wherever this device is now. Null goes back to how it was before anyone chose. What someone has put
+  /// together is there for them the next time as well.
   Future<void> setQuality(Quality? quality) async {
     if (_isHeard) {
       final setting = _connection.musicQuality;
@@ -676,13 +679,42 @@ class QueuePlayer {
     }
 
     final attempt = _attempt;
+    _keepCustom(quality);
     final setting = await _connection.getQuality();
     setting.value = quality ?? setting.initial;
+    _instead = null;
     final limit = await _getLimit(isMusic: false);
     if (attempt == _attempt && !isIdle) {
-      await playback.setMaxBitrate(limit.chosen, measuredBitrate: limit.measured, automaticBitrate: limit.automatic);
+      await playback.setMaxBitrate(
+        limit.chosen,
+        measuredBitrate: limit.measured,
+        automaticBitrate: limit.automatic,
+        custom: limit.custom,
+      );
     }
   }
+
+  void _keepCustom(Quality? quality) {
+    if (quality?.custom case final CustomQuality custom) {
+      _person.customQuality.value = custom;
+      playback.tryCodecsAgain();
+    }
+  }
+
+  /// Has the server send what is on in [quality], although it is on this device as well. That goes for this time only: the
+  /// next title plays from here again if it can, and so does this one with null.
+  Future<void> playFromServer(Quality? quality) async {
+    final attempt = _attempt;
+    _keepCustom(quality);
+    _instead = quality;
+    final limit = quality == null ? null : await _getLimit(isMusic: _isHeard);
+    if (attempt == _attempt && !isIdle) {
+      await playback.playFromServer(limit);
+    }
+  }
+
+  /// See [playFromServer].
+  Quality? _instead;
 
   /// The ways someone can choose from for this video. Empty when there is only one. The broadcast itself cannot be
   /// paused, so of that the server always makes something.
@@ -1000,8 +1032,12 @@ class QueuePlayer {
     }
   }
 
-  Future<BitrateLimit> _getLimit({required bool isMusic}) async =>
-      isMusic && !_hasMusicLimit ? _noLimit : _allow(await _connection.getLimit(isMusic: isMusic), isMusic: isMusic);
+  Future<BitrateLimit> _getLimit({required bool isMusic}) async => isMusic && !_hasMusicLimit
+      ? _noLimit
+      : _allow(
+          await _connection.getLimit(isMusic: isMusic, instead: _instead),
+          isMusic: isMusic,
+        );
 
   /// See [Connection.getKnownLimit].
   Future<BitrateLimit?> _getKnownLimit({required bool isMusic}) async =>
@@ -1013,14 +1049,15 @@ class QueuePlayer {
   /// Nobody whom the server converts nothing for gets a limit that they did not choose, because it refuses all that is above
   /// it.
   BitrateLimit _allow(BitrateLimit limit, {required bool isMusic}) {
-    final isAsItIs = _profile.policy?.enableVideoPlaybackTranscoding == false && limit.automatic != null;
+    final isOwn = limit.automatic != null || limit.custom != null;
+    final isAsItIs = _profile.policy?.enableVideoPlaybackTranscoding == false && isOwn;
     return (isMusic ? _hasMusicLimit : !isAsItIs) ? limit : _noLimit;
   }
 
   /// That of music belongs to the device, so someone else may have chosen it.
   bool get _hasMusicLimit => _profile.policy?.enableAudioPlaybackTranscoding ?? true;
 
-  static const BitrateLimit _noLimit = (chosen: null, measured: null, automatic: null);
+  static const BitrateLimit _noLimit = (chosen: null, measured: null, automatic: null, custom: null);
 
   bool get _isMusicOn {
     final phase = playback.state.value.phase;
@@ -1121,6 +1158,7 @@ class QueuePlayer {
         _open(from: from, tracks: tracks, previous: previous, isFirst: isFirst, isPaused: isPaused);
     _hasExtras = false;
     _isNextChosen = false;
+    _instead = null;
     _expected = null;
     _offers.begin();
     offer.value = null;
@@ -1191,6 +1229,7 @@ class QueuePlayer {
         maxBitrate: limit?.chosen,
         measuredBitrate: limit?.measured,
         automaticBitrate: limit?.automatic,
+        custom: limit?.custom,
         findLimit: limits == null || place != _connection.place ? () => _getLimit(isMusic: item.isHeard) : null,
         entryId: entry.id,
         areTracksChosen: tracks.isAny,

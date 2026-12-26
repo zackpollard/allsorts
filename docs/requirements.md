@@ -342,6 +342,22 @@ Some players cannot move around in a stream that is still growing. The platform 
 
 **Check:** turn the information on in a film, leave it with Back, close the app, and play a channel: it is there. Switch to someone else: it is not. Turn it off, and it stays off. Open the information on a large film: the buffer stays about the same, and "Coming in" is about the bitrate of the file. Slow the connection down to half of that: the buffer shrinks by about half a second each second, and the picture stops when nothing is left. Put it right, and see the buffer grow again. Jump, and see a gap instead of a leap. Do the same with a film that the server converts. Go on until the server has all of a short one ready, long before its end: "Converted" says 100 %, and the graph of the buffer goes on. Take the connection away with the information closed, open it once the picture stands still, and see the buffer shrink to nothing in the graph.
 
+### PLY-16: a quality of one's own
+
+- Beside the list of qualities somebody can put one together: a codec, the most lines and a bitrate. Each can be left to the server. The codecs have their names, and only those are offered that this device plays in what a server sends: H.264, HEVC and AV1. Whoever never opens this sees nothing new, and their servers are asked the same as before, to the letter.
+- It holds where it was chosen, as every other quality does: at home, away, or on mobile data. The app remembers what each person last put together on this device, also after they went back to another quality.
+- The server makes a new picture for it, unless the file already has all of it: then it comes as it is. The sound is only converted where that is needed.
+- A codec that the server's owner has switched off is not used. The server takes the next one it may. It always hears the wish together with the others, because it would make one that is named alone although that is switched off.
+- The size is the one of a screen: with 720p, a film comes with 1280 points across, and an upright video with 720. The settings under "Converting" are for everything else.
+- It does not follow the connection. When the line is too slow, the bitrate goes down as in PLY-7, and the codec stays.
+- When the server cannot convert as fast as the video plays, it goes on with what the server makes by itself, in the same size and with the same bitrate, and the app says that the codec was the reason. It begins that way with the next video that is as much work, and says so again, until somebody chooses that quality once more or the app is started anew. A slow line is never taken for a slow server.
+- When nothing comes of it at all, the video plays as it would without, and says so.
+- A channel can come in H.264 or HEVC. There is no AV1 in what servers send of channels, so with AV1 chosen the server makes what it always does.
+- A Chromecast has formats of its own. It gets the bitrate, and neither codec nor size. The same goes for another device that somebody controls from here.
+- A title that is on this device plays from here. Somebody can have it from the server for this time, in any quality: the next one plays from here again, and so does the same one later.
+
+**Check:** choose HEVC, 720p and 3 Mbit/s in a film in 4K, and read codec and size in the playback information. Do it with AV1 on a server that has it switched off, and with a file that is H.264 in 1080p already and exactly that chosen. Go to another person and back: what was put together is still there. Slow the line down to 1 Mbit/s: it is still HEVC. Give the server two threads only and choose AV1: after a short while it plays in H.264, and the app says why. Put it together on a channel, on a phone at home and then on mobile data.
+
 ## Music
 
 ### MUS-1: music goes on while someone does something else

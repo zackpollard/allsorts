@@ -628,7 +628,7 @@ class Session {
         return open(device);
       },
       findBitrate: () async => switch (await connection.getLimit()) {
-        (:final chosen, :final measured, automatic: _) => chosen ?? measured,
+        (:final chosen, :final measured, automatic: _, custom: _) => chosen ?? measured,
       },
       findPage: () => profile.user.value?.configuration?.castReceiverId,
       check: (proof) => checkProof(proof, now: _services.now()),

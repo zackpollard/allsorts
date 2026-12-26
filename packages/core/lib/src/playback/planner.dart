@@ -9,8 +9,10 @@ import '../library/item_facts.dart';
 import '../preferences.dart';
 import 'capabilities.dart';
 import 'conversion_address.dart';
+import 'custom_quality.dart';
 import 'device_profile.dart';
 import 'growing_list.dart';
+import 'slow_codecs.dart';
 import 'title_copy.dart';
 import 'titles_here.dart';
 import 'untouched.dart';
@@ -36,6 +38,8 @@ class PlaybackRequest {
     this.kind = MediaType.video,
     this.areSubtitlesDrawnIn = false,
     this.isSoundAlone = false,
+    this.custom,
+    this.isFromServer = false,
   });
 
   final String itemId;
@@ -55,6 +59,13 @@ class PlaybackRequest {
   /// Whether nobody gets to see the picture of it. Then [delivery] is how far to go to do without one: the sound by itself,
   /// or beside a picture hardly larger than nothing, or in the end the video as it is.
   final bool isSoundAlone;
+
+  /// What somebody wants the picture to be, as far as that can be had: see [PlaybackPlanner.findCustom]. Null for whatever
+  /// the server makes by itself.
+  final CustomQuality? custom;
+
+  /// Whether that is wanted from the server although it is on this device as well.
+  final bool isFromServer;
 }
 
 class PlaybackPlan {
@@ -131,6 +142,9 @@ class PlaybackPlanner {
   /// See [foresee]. Kept apart, because someone may look at a film while music plays.
   final Beforehand<_Question, PlaybackInfoResponse> _foreseen;
 
+  /// See [findCustom].
+  final slowCodecs = SlowCodecs();
+
   PlaybackCapabilities get _capabilities => _findCapabilities();
 
   bool get isGapless => _capabilities.isGapless;
@@ -158,6 +172,33 @@ class PlaybackPlanner {
     final DevicePreferences device => ConversionChoices.of(device),
     null => const ConversionChoices(),
   };
+
+  ConversionChoices _choicesFor(PlaybackRequest request) => switch (request.custom) {
+    final CustomQuality custom => _choices.withCustom(custom),
+    null => _choices,
+  };
+
+  /// What is wanted already plays as it always does.
+  PlaybackCapabilities _capabilitiesFor(PlaybackRequest request) {
+    final PlaybackRequest(:custom, :source, :maxBitrate) = request;
+    return custom == null || custom.isMetBy(source, mostNow: maxBitrate)
+        ? _capabilities
+        : _capabilities.forCodec(custom.codec);
+  }
+
+  /// What there can be of [wanted] when [file] is watched here. A codec that this device does not play, that no channel comes
+  /// in or that was too slow for the server is left to the server. Null for someone whom it converts nothing for.
+  CustomQuality? findCustom(CustomQuality? wanted, MediaSourceInfo? file) {
+    if (wanted == null || file == null || _findPolicy?.call()?.enableVideoPlaybackTranscoding == false) {
+      return null;
+    }
+
+    final codec = wanted.codec;
+    final isKnown = _capabilities.listCodecs(isLive: file.isInfiniteStream ?? false).contains(codec);
+    return codec == null || (isKnown && !slowCodecs.isTooSlow(codec, file, custom: wanted))
+        ? wanted
+        : wanted.withoutCodec();
+  }
 
   /// Whether the server draws these subtitles into the picture. That goes for all it cannot hand out.
   bool isDrawnIn(MediaStream subtitle) {
@@ -276,14 +317,14 @@ class PlaybackPlanner {
     final isCopyAllowed = request.delivery != Delivery.converted;
     return PlaybackInfoDto.of(
       deviceProfile: mapDeviceProfile(
-        _capabilities,
+        _capabilitiesFor(request),
         maxBitrate: request.maxBitrate,
         video: request.source.videoStream,
         audio: request.source.audioStreams.where((stream) => stream.index == request.audioIndex).firstOrNull,
         isConverted: !isCopyAllowed,
         isLive: request.source.isInfiniteStream ?? false,
         areSubtitlesDrawnIn: request.areSubtitlesDrawnIn,
-        choices: _choices,
+        choices: _choicesFor(request),
       ),
       maxStreamingBitrate: request.maxBitrate,
       // The server ignores the track choice, and may promise direct play of
@@ -295,7 +336,8 @@ class PlaybackPlanner {
       enableDirectStream: isOriginal,
       enableTranscoding: true,
       allowVideoStreamCopy: isCopyAllowed,
-      allowAudioStreamCopy: isCopyAllowed,
+      // Someone who chose a picture has nothing against the sound.
+      allowAudioStreamCopy: isCopyAllowed || request.custom != null,
       autoOpenLiveStream: true,
     );
   }
@@ -305,6 +347,7 @@ class PlaybackPlanner {
     final here = _here?.findFile(request.itemId, version: request.source.id, audioIndex: request.audioIndex);
     final isWanted =
         here != null &&
+        !request.isFromServer &&
         _isSameFile(here.source, request.source) &&
         request.delivery == Delivery.original &&
         (request.isForced || _isPlayable(here.source));
@@ -471,8 +514,9 @@ class PlaybackPlanner {
     }
 
     final address = ConversionAddress(transcodingUrl);
-    final isPictureKept = isCopyAllowed && address.isPictureKept(source, _capabilities, choices: _choices);
-    final largest = isPictureKept ? null : address.findLargest(source, choices: _choices);
+    final (capabilities, choices) = (_capabilitiesFor(request), _choicesFor(request));
+    final isPictureKept = isCopyAllowed && address.isPictureKept(source, capabilities, choices: choices);
+    final largest = isPictureKept ? null : address.findLargest(source, choices: choices);
     final isUnseen = request.isSoundAlone && !isCopyAllowed && source.videoStream != null;
     final uri = _client.resolveWithToken(transcodingUrl, {
       if (largest != null) ...{'MaxWidth': largest.width, 'MaxHeight': largest.height},
@@ -480,9 +524,10 @@ class PlaybackPlanner {
       // While tuning in, the server ignores that copying was ruled out, and would send the same stream again.
       if (source.liveStreamId != null && !isCopyAllowed) ...{
         'allowVideoStreamCopy': false,
-        'allowAudioStreamCopy': false,
+        if (request.custom == null) 'allowAudioStreamCopy': false,
       },
-      if ((source.isInfiniteStream ?? false) && _mustBeFmp4(source)) 'SegmentContainer': SegmentFormat.fmp4.container,
+      if ((source.isInfiniteStream ?? false) && _mustBeFmp4(isPictureKept ? null : request.custom?.codec, source))
+        'SegmentContainer': SegmentFormat.fmp4.container,
     });
     return PlaybackPlan(
       uri: _capabilities.opensPieceLists ? skipVersions(uri, hasLength: source.runTimeTicks != null) : uri,
@@ -493,9 +538,9 @@ class PlaybackPlanner {
   }
 
   /// Whether a channel that the server would send in TS, as it does with all of them, has to come in fMP4. Players that ask
-  /// for that know nothing but H.264 in TS.
-  bool _mustBeFmp4(MediaSourceInfo channel) {
-    final codec = channel.videoStream?.codec?.toLowerCase();
+  /// for that know nothing but H.264 in TS. [madeOf] is the codec that somebody has it converted to.
+  bool _mustBeFmp4(String? madeOf, MediaSourceInfo channel) {
+    final codec = madeOf ?? channel.videoStream?.codec?.toLowerCase();
     return _capabilities.segmentFormat == SegmentFormat.fmp4 &&
         codec != 'h264' &&
         _capabilities.segmentVideoCodecs.contains(codec);

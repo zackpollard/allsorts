@@ -255,6 +255,17 @@ Films, series and channels are in the tree as sound (`MediaVideos`). `asSound` m
 
 `MediaMemory` keeps for each person what was on last, with its place every 30 s, the playlists started here, and what the server said was heard last. Home in a car stands on that, so it does not wait for the server.
 
+### A quality of one's own
+
+`CustomQuality` is a codec, a number of lines and a bitrate, each of which can be missing. It is a `Quality` like the others, and written down beside them (`custom/hevc/720/3000000`), so what was chosen before stays readable. `PlaybackPlanner.findCustom` says what there can be of it for a file, and `Playback` has the server make a new picture unless the file has all of it.
+
+- **A codec is never asked for alone.** A profile that names one codec gets it, also when the owner of the server has switched it off, and one that names several gets the first whose switch is on (10.11 and 12.4). So the wish comes first and the others behind it, and nobody goes past an owner. Nothing in the answer says which it will be. That stands in the list of versions (`master.m3u8`), and asking for that converts nothing.
+- **The size goes into the address**, as with the setting for everything. It is only ever a limit: with few bits the server makes fewer lines than it may, whatever the address says.
+- **AV1 comes in fMP4 only.** Players that get everything else in TS name it by itself (`fmp4VideoCodecs`), and for this one wish they are another device to the server: with fMP4 for all of it, and without MP3, which has no place there. That keeps every other question as it is. Samsung's player takes no fMP4 in pieces, and of LG's nobody has seen it, so those two offer no AV1. Channels come in TS, so there it is none for anybody.
+- **Who is too slow, the server or the line?** When the picture stops, the server is asked how far it is (`/Sessions`). It makes a film as fast as it can, so with a slow line it is far ahead of the picture, and when it is slow itself it is hardly ahead at all. Of a channel it is never ahead, so there its pictures a second count against those of the channel. What was too slow is remembered by how many points a second it had to make (`SlowCodecs`), because a codec that is too much for 4K may be fine for 720p.
+
+In software on a busy PC with 12 threads, 1080p goes 5.8 times as fast as it plays in AV1, 2.2 times in H.264 and 1.2 times in HEVC. So HEVC in particular can be too much for a small server.
+
 ### Titles that are on the device
 
 `Downloads` in `core` knows what each person wants on this device, has it fetched, and answers for it when the server does not. It knows no system: a `DownloadFolder` is where things are, and a `Fetcher` brings them.

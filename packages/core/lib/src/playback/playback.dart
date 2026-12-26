@@ -12,6 +12,7 @@ import '../preferences.dart';
 import '../report.dart';
 import 'anew_session.dart';
 import 'connection.dart';
+import 'custom_quality.dart';
 import 'device_profile.dart';
 import 'growing_list.dart';
 import 'growing_session.dart';
@@ -39,7 +40,17 @@ import 'video_extras.dart';
 
 enum PlaybackPhase { loading, playing, paused, ended, failed, stopped }
 
-enum PlaybackNotice { deliveryChanged, qualityLowered, subtitlesSlow, subtitlesFailed, speedRefused, startMissed }
+enum PlaybackNotice {
+  deliveryChanged,
+  qualityLowered,
+
+  /// The server does not convert to the codec of [PlaybackState.custom] as fast as that is watched, so another one comes.
+  codecTooSlow,
+  subtitlesSlow,
+  subtitlesFailed,
+  speedRefused,
+  startMissed,
+}
 
 /// What is known about a video in HDR on this screen.
 enum _HdrLook {
@@ -94,6 +105,7 @@ class PlaybackState {
     this.secondSubtitleIndex,
     this.maxBitrate,
     this.isAutomatic = false,
+    this.custom,
     this.speed = 1,
     this.method,
     this.copy,
@@ -120,16 +132,21 @@ class PlaybackState {
 
   /// Whether the quality follows the line.
   final bool isAutomatic;
+
+  /// The rest of a quality that someone put together. Whether it can be had is another matter, see
+  /// [PlaybackPlanner.findCustom].
+  final CustomQuality? custom;
   final PlayMethod? method;
 
   /// What plays from this device instead of [source] itself.
   final TitleCopy? copy;
   final PlaybackProblem? problem;
 
-  Quality get quality => switch (maxBitrate) {
+  Quality get quality => switch ((custom, maxBitrate)) {
     _ when isAutomatic => Quality.automatic,
-    final int most => Quality.upTo(most),
-    null => Quality.best,
+    (final CustomQuality custom, _) => Quality.custom(custom),
+    (null, final int most) => Quality.upTo(most),
+    (null, null) => Quality.best,
   };
 
   MediaStream? get subtitleStream => subtitleStreams.where((stream) => stream.index == subtitleIndex).firstOrNull;
@@ -297,6 +314,18 @@ class Playback {
   /// How someone wants to have this video played. Null for whatever plays best.
   Delivery? _wanted;
 
+  /// Whether the server is to send this title although it is on this device, see [playFromServer].
+  bool _isServerWanted = false;
+
+  /// Whether nothing came of the quality that someone put together, so that this video goes without.
+  bool _isCustomGivenUp = false;
+
+  /// When the picture stopped because the server did not get on with a codec that someone chose.
+  final _serverWaits = <DateTime>{};
+
+  /// What it last said about that.
+  ({DateTime at, bool isBehind})? _serverSaid;
+
   /// What it came down to because the player refused everything better. Null when anything else went wrong, too.
   Delivery? _refusedTo;
   _HdrLook _look = _HdrLook.unknown;
@@ -455,6 +484,7 @@ class Playback {
     int? maxBitrate,
     int? measuredBitrate,
     int? automaticBitrate,
+    CustomQuality? custom,
     Future<BitrateLimit> Function()? findLimit,
     String? entryId,
     bool areTracksChosen = false,
@@ -470,8 +500,8 @@ class Playback {
     final chosen = _findSource(item, tracks);
     _look = _HdrLook.unknown;
     _wanted = null;
+    _isServerWanted = false;
     _automaticBitrate = automaticBitrate;
-    _beginAtBest(item, chosen);
     _measuredBitrate = measuredBitrate;
     _findLimit = findLimit;
     _unseen = null;
@@ -486,6 +516,7 @@ class Playback {
     _dropStyled();
     final speed = _getSpeedFor(item);
     if (chosen == null) {
+      _beginAtBest(item, chosen);
       state.value = PlaybackState(
         phase: PlaybackPhase.failed,
         item: item,
@@ -495,9 +526,10 @@ class Playback {
       return;
     }
 
-    state.value = _mapStart(item, chosen, tracks, maxBitrate: maxBitrate, speed: speed);
+    state.value = _mapStart(item, chosen, tracks, maxBitrate: maxBitrate, custom: custom, speed: speed);
+    _beginAtBest(item, chosen);
     _recallShift();
-    await _open();
+    await _open(notice: _isCodecSkipped ? PlaybackNotice.codecTooSlow : null);
   }
 
   /// Asks the server now what [start] will ask it. Only about files, because anything else the server may open just to
@@ -507,6 +539,7 @@ class Playback {
     TrackChoice tracks = const TrackChoice(),
     int? maxBitrate,
     int? measuredBitrate,
+    CustomQuality? custom,
   }) {
     final source = _findSource(item, tracks);
     if (source == null || ![source, ...item.mediaSources].every(_isVideoFile)) {
@@ -514,7 +547,7 @@ class Playback {
     }
 
     _planner.askBeforehand(
-      _mapExpected(item, source, tracks, maxBitrate: maxBitrate, measuredBitrate: measuredBitrate),
+      _mapExpected(item, source, tracks, maxBitrate: maxBitrate, measuredBitrate: measuredBitrate, custom: custom),
     );
   }
 
@@ -524,11 +557,18 @@ class Playback {
     TrackChoice tracks, {
     int? maxBitrate,
     int? measuredBitrate,
-  }) => _mapRequest(
-    _mapStart(item, source, tracks, maxBitrate: maxBitrate),
-    maxBitrate: maxBitrate ?? measuredBitrate ?? qualitySteps.first,
-    delivery: _findDelivery(item, source, look: _expectLook(source)),
-  );
+    CustomQuality? custom,
+  }) {
+    final most = maxBitrate ?? measuredBitrate ?? qualitySteps.first;
+    final found = item.isSoundAlone ? null : _planner.findCustom(custom, source);
+    final isMadeAnew = found != null && !_planner.isHere(item.id!) && !found.isMetBy(source, mostNow: most);
+    return _mapRequest(
+      _mapStart(item, source, tracks, maxBitrate: maxBitrate),
+      maxBitrate: most,
+      delivery: _findDelivery(item, source, look: _expectLook(source), isMadeAnew: isMadeAnew),
+      custom: found,
+    );
+  }
 
   /// Whether one song can go over into the next. See [expect].
   bool get isGapless => _planner.isGapless;
@@ -573,6 +613,7 @@ class Playback {
     MediaSourceInfo source,
     TrackChoice tracks, {
     required int? maxBitrate,
+    CustomQuality? custom,
     double speed = 1,
   }) => PlaybackState(
     item: item,
@@ -582,15 +623,17 @@ class Playback {
     secondSubtitleIndex: _mapSubtitle(tracks.secondSubtitleIndex),
     maxBitrate: maxBitrate,
     isAutomatic: _automaticBitrate != null,
+    custom: custom,
     speed: speed,
   );
 
-  void _beginAtBest(BaseItemDto? item, MediaSourceInfo? source) {
+  void _beginAtBest(BaseItemDto? item, MediaSourceInfo? source, {bool isCustomGivenUp = false}) {
+    _forgetLine();
+    _isCustomGivenUp = isCustomGivenUp;
     _delivery = _firstDelivery(item, source);
     _indexHelp = _IndexHelp.unused;
     _refusals = 0;
     _refusedTo = null;
-    _forgetLine();
     _decoderLosses = 0;
     _givenToDecoder = null;
   }
@@ -601,6 +644,8 @@ class Playback {
     _canLowerQuality = true;
     _patience = stallLimit;
     _droughts.clear();
+    _serverWaits.clear();
+    _serverSaid = null;
     _judge = _newJudge();
   }
 
@@ -621,7 +666,32 @@ class Playback {
     if (_look == _HdrLook.unknown) {
       _look = _expectLook(source);
     }
-    return _findDelivery(item, source, look: _look);
+    return _findDelivery(item, source, look: _look, isMadeAnew: _isMadeAnew);
+  }
+
+  /// What the picture is to be, as far as that can be had. Someone who chose how this video is played wants just that.
+  CustomQuality? get _custom {
+    final PlaybackState(:custom, :source) = state.value;
+    final isOther = _wanted == Delivery.original || _wanted == Delivery.repackaged;
+    return _isCustomGivenUp || _isSoundAlone || isOther ? null : _planner.findCustom(custom, source);
+  }
+
+  /// Whether the picture is not what someone wants it to be, so that the server has to make one that is. What is on this
+  /// device plays from there, whatever it is like.
+  bool get _isMadeAnew {
+    final PlaybackState(:item, :source) = state.value;
+    final isFromHere = !_isServerWanted && item != null && _planner.isHere(item.id!);
+    return !isFromHere && source != null && !(_custom?.isMetBy(source, mostNow: _bitrateLimit) ?? true);
+  }
+
+  /// Whether someone chose a codec that was too slow for the server the last time.
+  bool get _isCodecSkipped {
+    final PlaybackState(:custom, :source) = state.value;
+    final codec = custom?.codec;
+    return codec != null &&
+        _custom != null &&
+        !_custom!.isMetBy(source!) &&
+        _planner.slowCodecs.isTooSlow(codec, source, custom: custom!);
   }
 
   /// What is known before the video was ever on.
@@ -631,8 +701,13 @@ class Playback {
   };
 
   /// The broadcast itself cannot be paused. Repackaged, the server keeps what was sent since tuning in.
-  Delivery _findDelivery(BaseItemDto? item, MediaSourceInfo? source, {required _HdrLook look}) => switch (item?.type) {
-    _ when look == _HdrLook.converted => Delivery.converted,
+  Delivery _findDelivery(
+    BaseItemDto? item,
+    MediaSourceInfo? source, {
+    required _HdrLook look,
+    required bool isMadeAnew,
+  }) => switch (item?.type) {
+    _ when look == _HdrLook.converted || isMadeAnew => Delivery.converted,
     BaseItemKind.tvChannel => Delivery.repackaged,
     // What is known of the file itself says nothing about a copy that was made of it.
     _ when _hasCopy(item, source) => Delivery.original,
@@ -1292,13 +1367,32 @@ class Playback {
   }
 
   /// Null plays the best the device can, or else what [measuredBitrate] and [automaticBitrate] say. See [start].
-  Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate, int? automaticBitrate}) {
-    _setLimit((chosen: maxBitrate, measured: measuredBitrate, automatic: automaticBitrate));
-    // The file has the quality it has.
-    _wanted = _wanted == Delivery.original ? null : _wanted;
+  Future<void> setMaxBitrate(int? maxBitrate, {int? measuredBitrate, int? automaticBitrate, CustomQuality? custom}) {
+    _setLimit((chosen: maxBitrate, measured: measuredBitrate, automatic: automaticBitrate, custom: custom));
+    // The file has the quality it has, and a picture of one's own is no other.
+    _wanted = _wanted == Delivery.original || custom != null ? null : _wanted;
     if (_look == _HdrLook.asMade) {
       _look = _HdrLook.unknown;
     }
+    _beginAtBest(state.value.item, state.value.source);
+    return _open();
+  }
+
+  /// Forgets what was too slow for the server before, for someone who chooses it once more.
+  void tryCodecsAgain() => _planner.slowCodecs.forget();
+
+  /// Whether what is on comes from this device.
+  bool get isFromHere => _plan?.isHere ?? false;
+
+  /// Has what is on sent by the server for this time, although it is on this device as well: in the quality of [limit]. With
+  /// null it plays from here again.
+  Future<void> playFromServer(BitrateLimit? limit) {
+    _isServerWanted = limit != null;
+    if (limit != null) {
+      _setLimit(limit);
+    }
+    _wanted = null;
+    _look = _HdrLook.unknown;
     _beginAtBest(state.value.item, state.value.source);
     return _open();
   }
@@ -1324,6 +1418,7 @@ class Playback {
     int cap(int bitrate) => min(bitrate, source?.bitrate ?? bitrate);
     final before = _bitrateLimit;
     final mostBefore = _automaticBitrate;
+    final isOtherPicture = limit.custom != state.value.custom;
     _keepTo(limit);
     // Of one line that costs something as little is known as of the next, and mobile data that was gone for a moment is
     // another one, too. What plays shows soon enough what it carries.
@@ -1331,7 +1426,10 @@ class Playback {
       final isAlike = most == mostBefore && _isFollowing;
       _foundBitrate = isAlike || before > _bitrateLimit ? before : null;
     }
-    if (cap(_bitrateLimit) != cap(before)) {
+    if (isOtherPicture) {
+      _beginAtBest(state.value.item, source);
+    }
+    if (isOtherPicture || cap(_bitrateLimit) != cap(before)) {
       await _open();
     }
   }
@@ -1345,7 +1443,7 @@ class Playback {
     _findLimit = null;
     _measuredBitrate = limit.measured;
     _automaticBitrate = limit.automatic;
-    _set(maxBitrate: () => limit.chosen, isAutomatic: limit.automatic != null);
+    _set(maxBitrate: () => limit.chosen, isAutomatic: limit.automatic != null, custom: () => limit.custom);
   }
 
   Future<void> setVolume(PlaybackVolume next) async {
@@ -1975,7 +2073,9 @@ class Playback {
       }
 
       if (find == _findLimit) {
+        final wasFirst = _delivery == _firstDelivery(state.value.item, state.value.source);
         _keepTo(limit);
+        _delivery = wasFirst ? _firstDelivery(state.value.item, state.value.source) : _delivery;
       }
     }
 
@@ -2107,6 +2207,11 @@ class Playback {
         return _open();
       }
 
+      if (error is! ServerUnreachable && _giveUpCustom()) {
+        _logger.debug('Not made as somebody wants it: $error');
+        return _open(notice: PlaybackNotice.deliveryChanged);
+      }
+
       if ((error is NoPlayableStream && _acceptLook()) || _goBackToDecoder()) {
         _logger.debug('Not converted: $error');
         return _open();
@@ -2143,6 +2248,8 @@ class Playback {
     maxBitrate: maxBitrate,
     delivery: _delivery,
     isForced: chosenDelivery == Delivery.original && !_areSubtitlesDrawnIn,
+    custom: _custom,
+    isFromServer: _isServerWanted,
   );
 
   PlaybackRequest _mapRequest(
@@ -2151,6 +2258,8 @@ class Playback {
     required Delivery delivery,
     bool isForced = false,
     bool areSubtitlesDrawnIn = false,
+    CustomQuality? custom,
+    bool isFromServer = false,
   }) => PlaybackRequest(
     itemId: wanted.item!.id!,
     source: wanted.source!,
@@ -2162,6 +2271,8 @@ class Playback {
     maxBitrate: maxBitrate,
     delivery: delivery,
     isForced: isForced,
+    custom: custom,
+    isFromServer: isFromServer,
   );
 
   /// How long a jump may take. A video that is still being made is only moved around in what there is of it.
@@ -2489,6 +2600,10 @@ class Playback {
       return _open();
     }
 
+    if (_watched < provenAfter && _giveUpCustom()) {
+      return _open(notice: PlaybackNotice.deliveryChanged);
+    }
+
     if (_watched < provenAfter) {
       final next = _nextDelivery;
       if (next == null) {
@@ -2503,6 +2618,16 @@ class Playback {
       _notices.add(PlaybackNotice.deliveryChanged);
     }
     await _open();
+  }
+
+  /// Any picture is better than none. Returns false when nobody put together what does not come.
+  bool _giveUpCustom() {
+    if (_delivery != Delivery.converted || !_isMadeAnew) {
+      return false;
+    }
+
+    _beginAtBest(state.value.item, state.value.source, isCustomGivenUp: true);
+    return true;
   }
 
   /// A video that stops now and then is better than none.
@@ -2642,6 +2767,16 @@ class Playback {
       return _open();
     }
 
+    final session = _session!;
+    final isCodecTooSlow = await _isCodecTooSlow(stoodStill);
+    if (session != _session) {
+      return;
+    }
+
+    if (isCodecTooSlow) {
+      return _giveUpCodec();
+    }
+
     // Where the video ends for now, there is nothing to do but wait for more of it.
     if (state.value.isGrowing && reach.value - position.value <= growingEdge) {
       return stoodStill >= growingStallLimit ? _open() : null;
@@ -2652,7 +2787,6 @@ class Playback {
       return;
     }
 
-    final session = _session!;
     _standstill
       ..removeWhere((look) => !look.at.isAfter(_movedAt!))
       ..add((at: _now(), arrival: session.getArrival()));
@@ -2709,6 +2843,50 @@ class Playback {
       }
     }
     await _open();
+  }
+
+  /// Whether the picture stops, or keeps stopping, because the server does not get on with the codec that someone chose.
+  Future<bool> _isCodecTooSlow(Duration stoodStill) async {
+    final isChosen = _delivery == Delivery.converted && _custom?.codec != null;
+    // After a jump the server begins anew.
+    final isWaiting = stoodStill >= stallLimit || (stoodStill >= droughtLimit && _jump == null);
+    final stoppedAt = _movedAt!;
+    if (!isChosen || !isWaiting || !await _isServerBehind()) {
+      return false;
+    }
+
+    _serverWaits
+      ..removeWhere((at) => _now().difference(at) > droughtMemory)
+      ..add(stoppedAt);
+    return stoodStill >= stallLimit || _serverWaits.length > mostDroughts;
+  }
+
+  /// Whether the server has nothing more to send of what it makes. On a slow line it would be far ahead of the picture, and
+  /// where nobody is ahead of a broadcast, it would make as many pictures a second as that has.
+  Future<bool> _isServerBehind() async {
+    if (_serverSaid case (:final at, :final isBehind) when _now().difference(at) < serverQuestionRest) {
+      return isBehind;
+    }
+
+    final PlaybackState(:isGrowing, :source) = state.value;
+    final view = liveStats.view;
+    final conversion = await VideoExtras(client: _client, logger: _logger).getConversion();
+    liveStats.hear(conversion, asked: view);
+    final made = liveStats.conversion.made;
+    final (rate, wanted) = (conversion?.framerate, source?.videoStream?.referenceFrameRate);
+    final isBehind = isGrowing
+        ? rate != null && wanted != null && rate < wanted * timelyShare
+        : made != null && made < position.value + serverLead;
+    _serverSaid = (at: _now(), isBehind: isBehind);
+    return isBehind;
+  }
+
+  Future<void> _giveUpCodec() {
+    final PlaybackState(:item, :source, :custom) = state.value;
+    _logger.debug('The server is too slow for ${custom!.codec}');
+    _planner.slowCodecs.note(custom.codec!, source!, custom: custom);
+    _delivery = _firstDelivery(item, source);
+    return _open(notice: PlaybackNotice.codecTooSlow);
   }
 
   int? _findLowerQuality() {
@@ -3041,6 +3219,7 @@ class Playback {
     int? Function()? subtitleIndex,
     int? Function()? secondSubtitleIndex,
     int? Function()? maxBitrate,
+    CustomQuality? Function()? custom,
     bool? isAutomatic,
     double? speed,
     PlaybackPlan? plan,
@@ -3056,6 +3235,7 @@ class Playback {
       subtitleIndex: subtitleIndex == null ? old.subtitleIndex : subtitleIndex(),
       secondSubtitleIndex: secondSubtitleIndex == null ? old.secondSubtitleIndex : secondSubtitleIndex(),
       maxBitrate: maxBitrate == null ? old.maxBitrate : maxBitrate(),
+      custom: custom == null ? old.custom : custom(),
       isAutomatic: isAutomatic ?? old.isAutomatic,
       speed: speed ?? old.speed,
       method: plan == null ? old.method : plan.method,

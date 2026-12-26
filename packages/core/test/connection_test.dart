@@ -37,11 +37,12 @@ class TestContext {
   };
 }
 
-const BitrateLimit _none = (chosen: null, measured: null, automatic: null);
+const BitrateLimit _none = (chosen: null, measured: null, automatic: null, custom: null);
 
-BitrateLimit _upTo(int? chosen) => (chosen: chosen, measured: null, automatic: null);
+BitrateLimit _upTo(int? chosen) => (chosen: chosen, measured: null, automatic: null, custom: null);
 
-BitrateLimit _following(int measured, {required int most}) => (chosen: null, measured: measured, automatic: most);
+BitrateLimit _following(int measured, {required int most}) =>
+    (chosen: null, measured: measured, automatic: most, custom: null);
 
 /// What playing has shown of the line.
 LineSpeed _speed(int usable, {bool isMost = false}) => (usable: usable, isMost: isMost, at: DateTime(2026));
@@ -72,6 +73,41 @@ void main() {
 
     expect(await ctx.sut.getLimit(), _upTo(4000000));
     expect(ctx.speedTests, isEmpty);
+  });
+
+  group('a quality with a codec', () {
+    const custom = CustomQuality(codec: 'hevc', lines: 720, most: 3000000);
+    const BitrateLimit limit = (chosen: 3000000, measured: null, automatic: null, custom: custom);
+
+    test('comes with its bitrate, and does not follow the line', () async {
+      final ctx = TestContext(isAtHome: false);
+      ctx.device.qualityAway.value = const Quality.custom(custom);
+
+      expect(await ctx.sut.getLimit(), limit);
+      expect(await ctx.sut.getKnownLimit(), limit);
+      expect(ctx.speedTests, isEmpty);
+    });
+
+    test('has no limit where nobody chose a bitrate', () async {
+      final ctx = TestContext(isAtHome: true);
+      ctx.device.quality.value = const Quality.custom(CustomQuality(codec: 'hevc'));
+
+      expect((await ctx.sut.getLimit()).chosen, isNull);
+    });
+
+    for (final (name, isAtHome, isCostly) in [
+      ('at home', true, false),
+      ('elsewhere', false, false),
+      ('on mobile data', false, true),
+    ]) {
+      test('goes before what was chosen for $name when somebody wants it for once', () async {
+        final ctx = TestContext(isAtHome: isAtHome);
+        ctx.network.way.value = isCostly ? _mobile : ctx.network.way.value;
+
+        expect(await ctx.sut.getLimit(instead: const Quality.custom(custom)), limit);
+        expect(ctx.device.quality.value, Quality.best);
+      });
+    }
   });
 
   test('measures elsewhere, with larger downloads as long as the line is fast', () async {

@@ -7,12 +7,14 @@ import '../constants.dart';
 import '../ports.dart';
 import '../preferences.dart';
 import '../realtime/server_events.dart';
+import 'custom_quality.dart';
 import 'line_judge.dart';
 import 'quality.dart';
 
 /// The most bits per second a video may take: what someone chose, or else what the line can carry. Where that is judged
 /// again and again while it plays, [automatic] is as far as it may go up.
-typedef BitrateLimit = ({int? chosen, int? measured, int? automatic});
+/// With a [custom] quality it is a codec and a size as well.
+typedef BitrateLimit = ({int? chosen, int? measured, int? automatic, CustomQuality? custom});
 
 /// Where a server is, and how this device gets out to it.
 typedef LinePlace = ({Uri address, NetworkWay? way});
@@ -127,9 +129,10 @@ class Connection {
     if (_isCostly) ?_device.musicQualityCostly.value.most,
   ].fold<int?>(null, (least, limit) => min(least ?? limit, limit));
 
-  Future<BitrateLimit> getLimit({bool isMusic = false}) async {
+  /// [instead] is for a video that somebody wants in another quality than was chosen for here.
+  Future<BitrateLimit> getLimit({bool isMusic = false, Quality? instead}) async {
     if (isMusic && musicLimit != null && !musicQuality.value.isAutomatic) {
-      return (chosen: musicLimit, measured: null, automatic: null);
+      return (chosen: musicLimit, measured: null, automatic: null, custom: null);
     }
 
     // Asked once, because a server that is away takes long to say nothing.
@@ -141,21 +144,26 @@ class Connection {
               musicQuality.value,
               most: min(musicLimit ?? mostCostlyMusicBitrate, mostCostlyMusicBitrate),
             )
-          : _limitWithoutTest(_device.qualityCostly.value, most: mostCostlyBitrate, first: costlyBitrate);
+          : _limitWithoutTest(instead ?? _device.qualityCostly.value, most: mostCostlyBitrate, first: costlyBitrate);
     }
 
-    final quality = isMusic ? musicQuality.value : _qualityOf(isHome: isHome).value;
+    final quality = isMusic ? musicQuality.value : instead ?? _qualityOf(isHome: isHome).value;
     if (isHome || !(isMusic || quality.isAutomatic)) {
       return _limitWithoutTest(quality, most: qualitySteps.first);
     }
 
-    return (chosen: null, measured: await _measure(), automatic: quality.isAutomatic ? qualitySteps.first : null);
+    return (
+      chosen: null,
+      measured: await _measure(),
+      automatic: quality.isAutomatic ? qualitySteps.first : null,
+      custom: null,
+    );
   }
 
   /// [first] is what to begin with as long as nothing has shown what the line carries. Null for the [most].
   BitrateLimit _limitWithoutTest(Quality quality, {required int most, int? first}) => quality.isAutomatic
-      ? (chosen: null, measured: min((_isMeasured ? _measured : first) ?? most, most), automatic: most)
-      : (chosen: quality.most, measured: null, automatic: null);
+      ? (chosen: null, measured: min((_isMeasured ? _measured : first) ?? most, most), automatic: most, custom: null)
+      : (chosen: quality.most, measured: null, automatic: null, custom: quality.custom);
 
   /// The same without a test of the line, which would show too little while something else is loading. Null when it takes
   /// one, and when the server cannot be reached.

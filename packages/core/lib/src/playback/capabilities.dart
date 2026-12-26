@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:jellyfin_api/jellyfin_api.dart';
 
+import '../constants.dart';
 import 'player.dart';
 
 /// How much a player loads ahead. Of a whole file up to [bytes] or [length], whichever comes first. Of a video in pieces
@@ -109,6 +110,7 @@ class PlaybackCapabilities {
     required this.segmentFormat,
     required this.segmentVideoCodecs,
     required this.segmentAudioCodecs,
+    this.fmp4VideoCodecs = const [],
     this.surroundCodec,
     this.passedOn = const {},
     this.codecsIn = const {},
@@ -142,6 +144,10 @@ class PlaybackCapabilities {
   /// Preferred first: the server converts to the first and copies any of them.
   final List<String> segmentVideoCodecs;
   final List<String> segmentAudioCodecs;
+
+  /// What the player takes in pieces as well, but only in fMP4 and not in the [segmentFormat]. The server converts to it when
+  /// somebody asks for that.
+  final List<String> fmp4VideoCodecs;
 
   /// What sound with more than two channels is converted to instead. From other codecs, soundbars and receivers often
   /// get no more than two of them.
@@ -198,6 +204,34 @@ class PlaybackCapabilities {
   /// Whether the device said so itself. If not, this is what its maker publishes, or what the player that comes with the
   /// app does on any computer.
   final bool isReported;
+
+  /// What somebody can have a video converted to for this device, the simplest first. A channel comes in TS, where there is no
+  /// AV1.
+  List<String> listCodecs({bool isLive = false}) => [
+    for (final codec in convertedCodecs)
+      if (segmentVideoCodecs.contains(codec) || (!isLive && fmp4VideoCodecs.contains(codec)))
+        if (!isLive || codec != 'av1')
+          if (video.any((support) => support.codec == codec)) codec,
+  ];
+
+  /// The same device, for which everything comes in fMP4 because of [codec], or as ever where that need not be.
+  PlaybackCapabilities forCodec(String? codec) => codec == null || !fmp4VideoCodecs.contains(codec)
+      ? this
+      : PlaybackCapabilities(
+          containers: containers,
+          codecsIn: codecsIn,
+          video: video,
+          audioCodecs: audioCodecs,
+          segmentFormat: SegmentFormat.fmp4,
+          segmentVideoCodecs: [...segmentVideoCodecs, ...fmp4VideoCodecs],
+          // Players know this one in files of its own and in TS.
+          segmentAudioCodecs: [...segmentAudioCodecs.where((codec) => codec != 'mp3')],
+          surroundCodec: surroundCodec,
+          passedOn: passedOn,
+          maxAudioChannels: maxAudioChannels,
+          audioContainers: audioContainers,
+          maxStreams: maxStreams,
+        );
 
   /// All kinds of sound that can be heard, whoever decodes them.
   List<String> get soundCodecs => [...audioCodecs, ...passedOn.keys.where((codec) => !audioCodecs.contains(codec))];

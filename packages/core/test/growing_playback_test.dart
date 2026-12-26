@@ -672,7 +672,7 @@ void main() {
   }
 
   test('begins on another mobile network as if nothing was known, because nothing shows what that carries', () async {
-    const limit = (chosen: null, measured: costlyBitrate, automatic: mostCostlyBitrate);
+    const limit = (chosen: null, measured: costlyBitrate, automatic: mostCostlyBitrate, custom: null);
     final ctx = newContext();
     await ctx.sut.start(_channel, measuredBitrate: limit.measured, automaticBitrate: limit.automatic);
     await ctx.advance(at(20));
