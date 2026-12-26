@@ -32,6 +32,17 @@ final List<InnerTrack> _inside = [
   (kind: SubtitleKind.pictures, language: null),
 ];
 
+/// Of a player that stands still as it begins to read them.
+const _stopping = PlaybackCapabilities(
+  containers: ['mp4'],
+  video: [VideoSupport(codec: 'h264')],
+  audioCodecs: ['aac'],
+  segmentFormat: SegmentFormat.ts,
+  segmentVideoCodecs: ['h264'],
+  segmentAudioCodecs: ['aac'],
+  stopsForSubtitles: true,
+);
+
 InnerCue _words(num start, num end, String text) => InnerCue(
   start: Duration(milliseconds: (start * 1000).round()),
   end: Duration(seconds: end.round()),
@@ -203,25 +214,15 @@ void main() {
   });
 
   group('a player that stands still as it begins to read them', () {
-    const stopping = PlaybackCapabilities(
-      containers: ['mp4'],
-      video: [VideoSupport(codec: 'h264')],
-      audioCodecs: ['aac'],
-      segmentFormat: SegmentFormat.ts,
-      segmentVideoCodecs: ['h264'],
-      segmentAudioCodecs: ['aac'],
-      stopsForSubtitles: true,
-    );
-
     test('is left alone when the server has them already', () async {
-      final ctx = await newPlaying(subtitle: _text, capabilities: stopping);
+      final ctx = await newPlaying(subtitle: _text, capabilities: _stopping);
 
       expect(ctx.words, 'Hello');
       expect(ctx.session.inner[_textPlace]!.hasListener, isFalse);
     });
 
     test('reads them until the server has them, without a word about it', () async {
-      final ctx = await newPlaying(capabilities: stopping);
+      final ctx = await newPlaying(capabilities: _stopping);
       const path = 'GET /Videos/item1/source1/Subtitles/$_text/0/Stream.js';
       final ready = ctx.server.answers[path];
       final late = ctx.server.answers[path] = Completer<Object?>();
@@ -237,7 +238,7 @@ void main() {
     });
 
     test('reads them at once when the server has none', () async {
-      final ctx = await newPlaying(capabilities: stopping);
+      final ctx = await newPlaying(capabilities: _stopping);
       ctx.server.answers.remove('GET /Videos/item1/source1/Subtitles/$_text/0/Stream.js');
 
       await ctx.sut.selectSubtitle(_text);
@@ -245,6 +246,36 @@ void main() {
 
       expect((ctx.words, ctx.notices.length), ('Now', 0));
     });
+  });
+
+  group('the server is asked once for a language in a file of its own', () {
+    for (final (name, first, isStopping, shift) in [
+      ('while the player waits for it to get out the other one', _text, true, Duration.zero),
+      ('while all of the styled ones are on their way', _styled, false, Duration.zero),
+      ('where a shift needs all of the other one', _text, false, const Duration(seconds: 1)),
+    ]) {
+      test(name, () async {
+        final (second, place) = first == _text ? (_styled, _styledPlace) : (_text, _textPlace);
+        final ctx = TestContext(capabilities: isStopping ? _stopping : testCapabilities);
+        ctx.player.inside = [..._inside]..removeAt(place);
+        final streams = ctx.item.mediaSources.single.mediaStreams;
+        streams.firstWhere((stream) => stream.index == second).json['IsExternal'] = true;
+        final path = '/Videos/item1/source1/Subtitles/$first/0/Stream.js';
+        ctx.server.answers['GET $path'] = Completer<Object?>();
+        ctx.files.hold = (_) => Completer<void>().future;
+        await ctx.sut.start(ctx.item, from: _minute);
+        await ctx.sut.selectSubtitle(first);
+        ctx.sut.setSubtitleOffset(shift);
+
+        final done = ctx.sut.selectSecondSubtitle(second);
+        await ctx.settle();
+        await ctx.read(first == _text ? _textPlace : _styledPlace - 1, [_header]);
+        await done;
+
+        expect(ctx.askedFor.where((path) => path.contains('/$second/')), hasLength(1));
+        expect(ctx.secondWords, isNotEmpty);
+      });
+    }
   });
 
   test('those of a DVD stay with the server', () async {

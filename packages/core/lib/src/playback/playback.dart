@@ -166,8 +166,8 @@ class PlaybackState {
   List<MediaStream> get subtitleStreams => source?.subtitleStreams ?? const [];
 }
 
-/// Subtitles that come out of the file that plays, for as long as somebody listens.
-typedef _Inner = ({InnerTrack track, Stream<List<InnerPiece>> pieces});
+/// Subtitles that come out of the file that plays, for as long as somebody listens. The [index] is that of the server.
+typedef _Inner = ({int index, InnerTrack track, Stream<List<InnerPiece>> pieces});
 
 /// Plays one item from start to stop, including everything that goes wrong.
 ///
@@ -400,7 +400,7 @@ class Playback {
   PictureSubtitles? _pgs;
 
   /// Those that come out of the file as it plays, and whether the server was asked for all of them at once as well.
-  final _inner = <StreamSubscription<List<InnerPiece>>>[];
+  final _inner = <int, StreamSubscription<List<InnerPiece>>>{};
   StyledSubtitles? _innerStyled;
   bool _isWholeAsked = false;
 
@@ -3004,12 +3004,26 @@ class Playback {
     final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
     final isWanted = _watchSubtitles();
     final inside = await _findInner([if (first != null && !_isDrawnIn(first) && !_isStyledKept(first)) first, ?second]);
+    if (!isWanted()) {
+      return;
+    }
+
+    final served = [
+      if (!_isDrawnIn(first) && !inside.containsKey(first)) ?first,
+      if (!inside.containsKey(second)) ?second,
+    ];
+    await Future.wait([_followInner(inside, isWanted: isWanted), _loadServed(served, isWanted: isWanted)]);
+  }
+
+  /// Those that come out of the file as it plays.
+  Future<void> _followInner(Map<int, _Inner> inside, {required bool Function() isWanted}) async {
     final isStopping = inside.isNotEmpty && _planner.stopsForSubtitles;
-    final hasWhole = isStopping && await _fetchWhole().timeout(subtitleHeadStart, onTimeout: () => false);
+    final hasWhole = isStopping && await _fetchWhole(inside.keys).timeout(subtitleHeadStart, onTimeout: () => false);
     if (hasWhole || !isWanted()) {
       return;
     }
 
+    final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
     if (inside[first] case final _Inner inner) {
       _followFirst(inner, isWanted: isWanted);
     }
@@ -3019,16 +3033,17 @@ class Playback {
     if (subtitleOffset.value != Duration.zero) {
       unawaited(_replaceInner());
     }
+  }
 
-    final served = [
-      if (!_isDrawnIn(first) && !inside.containsKey(first)) ?first,
-      if (!inside.containsKey(second)) ?second,
-    ];
+  /// Those that only the server has.
+  Future<void> _loadServed(List<int> served, {required bool Function() isWanted}) async {
     subtitleWait.value = served.any((index) => _isSubtitle(index, EarlySubtitles.areInside)) ? _now() : null;
     try {
       await Future.wait([
         for (final index in served)
-          index == first ? _loadFirst(index, isWanted: isWanted) : _loadSecond(index, isWanted: isWanted),
+          index == state.value.subtitleIndex
+              ? _loadFirst(index, isWanted: isWanted)
+              : _loadSecond(index, isWanted: isWanted),
       ]);
     } on Exception catch (error, stack) {
       _logger.error('Subtitles failed', error, stack);
@@ -3111,7 +3126,7 @@ class Playback {
 
   /// Which of these come out of the file as it plays. The server is not asked for them. A version that is on this device
   /// has its subtitles beside it.
-  Future<Map<int?, _Inner>> _findInner(List<int> wanted) async {
+  Future<Map<int, _Inner>> _findInner(List<int> wanted) async {
     final session = _session;
     final PlaybackState(:item, :source) = state.value;
     final isUnread = wanted.isEmpty || session == null || session == _silent || !_hasAllTracks;
@@ -3123,7 +3138,7 @@ class Playback {
     return {
       for (final index in wanted)
         if (findInner(listed, source!, index) case final int place)
-          index: (track: listed[place], pieces: session.readSubtitles(place)),
+          index: (index: index, track: listed[place], pieces: session.readSubtitles(place)),
     };
   }
 
@@ -3139,38 +3154,35 @@ class Playback {
     }
 
     final PlaybackState(:item, :source) = state.value;
-    _inner.add(
-      inner.pieces.listen((pieces) async {
-        if (pieces.firstOrNull case InnerHeader(text: final header)) {
-          _innerStyled = StyledSubtitles.begin(
-            _client,
-            _files,
-            itemId: item!.id!,
-            source: source!,
-            header: header,
-            logger: _logger,
-          );
-          unawaited(_replaceInner());
-        }
+    _inner[inner.index] = inner.pieces.listen((pieces) async {
+      if (pieces.firstOrNull case InnerHeader(text: final header)) {
+        _innerStyled = StyledSubtitles.begin(
+          _client,
+          _files,
+          itemId: item!.id!,
+          source: source!,
+          header: header,
+          logger: _logger,
+        );
+        unawaited(_replaceInner());
+      }
 
-        final styled = _innerStyled;
-        await styled?.add(pieces);
-        // All of it may have come from the server by now.
-        if (isWanted() && styled == _innerStyled && (styled?.file.events.isNotEmpty ?? false)) {
-          styledSubtitles.value = styled;
-        }
-      }, onError: _onInnerLost),
-    );
+      final styled = _innerStyled;
+      await styled?.add(pieces);
+      // All of it may have come from the server by now.
+      if (isWanted() && styled == _innerStyled && (styled?.file.events.isNotEmpty ?? false)) {
+        styledSubtitles.value = styled;
+      }
+    }, onError: _onInnerLost);
   }
 
   void _followWords(_Inner inner, InnerWords words) => _follow(inner, words.addAll);
 
-  void _follow(_Inner inner, void Function(List<InnerPiece> pieces) take) => _inner.add(
-    inner.pieces.listen((pieces) {
-      take(pieces);
-      _showSubtitleAt(clock.position);
-    }, onError: _onInnerLost),
-  );
+  void _follow(_Inner inner, void Function(List<InnerPiece> pieces) take) =>
+      _inner[inner.index] = inner.pieces.listen((pieces) {
+        take(pieces);
+        _showSubtitleAt(clock.position);
+      }, onError: _onInnerLost);
 
   /// The server has to do it then, for as long as this plays.
   void _onInnerLost(Object error) {
@@ -3184,22 +3196,24 @@ class Playback {
   /// that began before a jump, or that a shift asks for before the player has read it.
   Future<void> _replaceInner() async {
     if (!_isWholeAsked && _inner.isNotEmpty) {
-      await _fetchWhole();
+      await _fetchWhole(_inner.keys.toList());
     }
   }
 
-  /// Returns whether they are on now. Until the server has them that takes minutes, or for ever.
-  Future<bool> _fetchWhole() async {
+  /// Of the subtitles that are on, those that are [inside] the file. Returns whether they are on now. Until the server has
+  /// them that takes minutes, or for ever.
+  Future<bool> _fetchWhole(Iterable<int> inside) async {
     _isWholeAsked = true;
     final isWanted = _watchSubtitles();
-    final PlaybackState(subtitleIndex: first, secondSubtitleIndex: second) = state.value;
     try {
       final hasCome = await Future.wait([
-        if (_showsStyled(first))
-          _loadStyled(first!, isWanted: isWanted)
-        else if (first != null && !_isDrawnIn(first))
-          _loadFirst(first, isWanted: isWanted).then((_) => true),
-        if (second != null) _loadSecond(second, isWanted: isWanted).then((_) => true),
+        for (final index in inside)
+          if (index != state.value.subtitleIndex)
+            _loadSecond(index, isWanted: isWanted).then((_) => true)
+          else if (_showsStyled(index))
+            _loadStyled(index, isWanted: isWanted)
+          else
+            _loadFirst(index, isWanted: isWanted).then((_) => true),
       ]);
       if (isWanted() && !hasCome.contains(false)) {
         _leaveInner();
@@ -3213,7 +3227,7 @@ class Playback {
   }
 
   void _leaveInner() {
-    for (final pieces in _inner) {
+    for (final pieces in _inner.values) {
       unawaited(pieces.cancel());
     }
     _inner.clear();
