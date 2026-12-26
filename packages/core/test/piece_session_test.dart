@@ -27,11 +27,11 @@ void main() {
     );
   }
 
-  /// One that plays the second of three minutes, and counts from [origin] seconds there.
-  Future<PieceSession> newPlaying({int origin = 0, void Function()? hangUp}) async {
-    final sut = newSut(pieces: [60, 60, 60, 60], hangUp: hangUp);
+  /// One that plays from [start] seconds on, and counts from [origin] seconds there.
+  Future<PieceSession> newPlaying({int start = 60, int origin = 0, void Function()? hangUp}) async {
+    final sut = newSut(pieces: List.filled(10, start.toDouble()), hangUp: hangUp);
     player.onOpen = (session) => session.position = _second * origin;
-    await sut.prepare(start: _second * 60);
+    await sut.prepare(start: _second * start);
     await sut.play();
     player.current.position += _second;
     return sut;
@@ -108,6 +108,23 @@ void main() {
       await sut.seek(_second * 180);
 
       expect(await sut.getPosition(), _second * (after == 126 ? 186 : 180));
+      expect(player.sessions, hasLength(1));
+    });
+  }
+
+  for (final (what, start, before, after, place) in [
+    ('goes over to the time of the video', 12, 0, 60, 60),
+    ('goes over to the beginning of its list', 12, 12, 48, 60),
+    ('ends up a little later than asked', 12, 0, 52, 64),
+    ('ends up closer to another place', 6, 0, 58, 64),
+  ]) {
+    test('knows where it is when a player that began near the beginning of the video $what', () async {
+      final sut = await newPlaying(start: start, origin: before);
+      player.current.landing = _second * after;
+
+      await sut.seek(_second * 60);
+
+      expect(await sut.getPosition(), _second * place);
       expect(player.sessions, hasLength(1));
     });
   }

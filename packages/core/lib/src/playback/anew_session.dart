@@ -158,13 +158,12 @@ abstract class AnewSession implements PlayerSession {
       await inner.seek(_origin + place - _base);
       final now = await inner.getPosition();
       // It may count from elsewhere after a jump.
-      final origin = [
-        _origin,
-        _base,
-        Duration.zero,
-      ].where((origin) => (_base + now - origin - place).abs() <= strayLimit).firstOrNull;
-      _origin = origin ?? _origin;
-      _isLost = origin == null;
+      Duration stray(Duration origin) => (_base + now - origin - place).abs();
+      final other = stray(_base) < stray(Duration.zero) ? _base : Duration.zero;
+      if (stray(other) + landingSlack < stray(_origin)) {
+        _origin = other;
+      }
+      _isLost = stray(_origin) > strayLimit;
       return _hasMoved = !_isLost;
     } on PlayerException {
       return false;
