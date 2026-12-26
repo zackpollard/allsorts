@@ -181,7 +181,15 @@ bool Fetch(Film& film, const std::string& address, std::string* text) {
   return is_there;
 }
 
-/// Reads the list and the pieces in it for as long as it plays.
+double AddUp(const std::string& list) {
+  double total = 0;
+  for (size_t at = 0; (at = list.find("#EXTINF:", at)) != std::string::npos;) {
+    total += atof(list.c_str() + (at += 8)) * 1000;
+  }
+  return total;
+}
+
+/// Reads the list and the pieces in it for as long as it plays. Those before the place it is at are left out.
 void FetchPieces(const std::shared_ptr<Film>& film, std::function<void(int)> begin) {
   size_t done = 0;
   while (!film->is_over) {
@@ -190,13 +198,18 @@ void FetchPieces(const std::shared_ptr<Film>& film, std::function<void(int)> beg
       return begin(400);
     }
 
+    {
+      Lock lock(mutex);
+      film->is_whole = list.find("#EXT-X-ENDLIST") != std::string::npos;
+      film->duration = film->is_whole ? AddUp(list) : 0;
+    }
+
     std::istringstream lines(list);
     size_t count = 0;
-    double length = 0;
     double total = 0;
     for (std::string line; std::getline(lines, line);) {
       if (line.compare(0, 8, "#EXTINF:") == 0) {
-        total += length = atof(line.c_str() + 8) * 1000;
+        total += atof(line.c_str() + 8) * 1000;
       }
       if (line.empty() || line[0] == '#' || ++count <= done) {
         continue;
@@ -206,9 +219,11 @@ void FetchPieces(const std::shared_ptr<Film>& film, std::function<void(int)> beg
       const std::string piece = line.find("://") != std::string::npos ? line
                                 : line[0] == '/' ? film->address.substr(0, film->address.find('/', 8)) + line
                                                  : folder.substr(0, folder.rfind('/') + 1) + line;
+      bool is_past = false;
       while (!film->is_over) {
         Lock lock(mutex);
         if (film->come - film->Now() < kAhead) {
+          is_past = total < film->position;
           break;
         }
         mutex.unlock();
@@ -218,26 +233,22 @@ void FetchPieces(const std::shared_ptr<Film>& film, std::function<void(int)> beg
       if (film->is_over) {
         return;
       }
-      if (!Fetch(*film, piece, nullptr)) {
+      if (!is_past && !Fetch(*film, piece, nullptr)) {
         return SayError(film->place, 300);
       }
 
       done = count;
       Lock lock(mutex);
-      film->come += length;
+      film->come = total;
       begin(0);
     }
-    Lock lock(mutex);
-    film->is_whole = list.find("#EXT-X-ENDLIST") != std::string::npos;
-    film->duration = film->is_whole ? total : 0;
     if (film->is_whole) {
       return;
     }
-    mutex.unlock();
+
     for (int tenth = 0; tenth < 10 && !film->is_over; tenth++) {
       Sleep(100);
     }
-    mutex.lock();
   }
 }
 

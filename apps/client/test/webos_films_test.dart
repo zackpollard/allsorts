@@ -274,6 +274,15 @@ void main() {
     expect((await session.getPosition()).inSeconds, 3);
   });
 
+  test('jumps to what the server has yet to make', () async {
+    (pieces, isWhole) = (600, true);
+    final session = await open('film.m3u8');
+    await session.play();
+    await session.seek(const Duration(seconds: 500));
+    await wait(300);
+    expect((await session.getPosition()).inSeconds, inInclusiveRange(500, 502));
+  });
+
   test('has the TV end every film before the window goes, and hears nothing afterwards', () async {
     final session = await open('film.mkv');
     final events = <PlayerEvent>[];
