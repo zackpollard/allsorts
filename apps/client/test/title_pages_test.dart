@@ -364,18 +364,23 @@ void main() {
     });
   }
 
-  testWidgets('says first what it is about, and then its story, which opens', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final ctx = await _open(tester, {..._half, 'Overview': 'Once upon a time.'});
+  for (final (kind, tags) in [
+    ('a name', const <String, String>{}),
+    ('a picture of its name', const {'Logo': 'l1'}),
+  ]) {
+    testWidgets('with $kind, says first what it is about, and then its story, which opens', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final ctx = await _open(tester, {..._half, 'Overview': 'Once upon a time.', 'ImageTags': tags});
 
-    final heading = tester.getSemantics(find.text('Film 1').last);
-    final story = tester.getSemantics(find.text('Once upon a time.'));
-    expect(heading.label, allOf(startsWith('Film 1'), contains('2001'), isNot(contains('Once'))));
-    expect(heading, isNot(isSemantics(hasTapAction: true)));
-    expect(story, isSemantics(label: 'Once upon a time.', isButton: true, hasTapAction: true));
-    semantics.dispose();
-    await ctx.finish();
-  });
+      final heading = tester.getSemantics(find.textContaining('2001'));
+      final story = tester.getSemantics(find.text('Once upon a time.'));
+      expect(heading.label, allOf(startsWith('Film 1'), contains('2001'), isNot(contains('Once'))));
+      expect(heading, isNot(isSemantics(hasTapAction: true)));
+      expect(story, isSemantics(label: 'Once upon a time.', isButton: true, hasTapAction: true));
+      semantics.dispose();
+      await ctx.finish();
+    });
+  }
 
   testWidgets('leaves out when it ends, and takes no fact apart, on a page that is narrow', (tester) async {
     final ctx = await _open(tester, _kinds['a film']!);

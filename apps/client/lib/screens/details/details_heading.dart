@@ -241,14 +241,18 @@ class _DetailsHeadingState extends State<DetailsHeading> {
     final scale = MediaQuery.textScalerOf(context).scale(TextStyles.display.fontSize!) / TextStyles.display.fontSize!;
     return artwork == null
         ? text
-        : SizedBox.fromSize(
-            size: _logo * scale,
-            child: ServerPicture(
-              image: artworkProvider(context, artwork, _logo.width * scale),
-              fit: BoxFit.contain,
-              alignment: AlignmentDirectional.bottomStart,
-              label: _name,
-              fallback: text,
+        : Semantics(
+            label: _name,
+            // A picture is a stop of its own, and would be said after the lines below it.
+            excludeSemantics: true,
+            child: SizedBox.fromSize(
+              size: _logo * scale,
+              child: ServerPicture(
+                image: artworkProvider(context, artwork, _logo.width * scale),
+                fit: BoxFit.contain,
+                alignment: AlignmentDirectional.bottomStart,
+                fallback: text,
+              ),
             ),
           );
   }
