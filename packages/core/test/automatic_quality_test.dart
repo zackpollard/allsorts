@@ -187,9 +187,11 @@ void main() {
       double length = 1200,
       double? work,
       double Function(double second) findClock = countFromList,
+      bool isListWhole = false,
     }) => LineBench(
       shape,
       findClock: findClock,
+      isListWhole: isListWhole,
       bitrate: (bitrate * _mbit).round(),
       length: length,
       work: work,
@@ -376,6 +378,57 @@ void main() {
 
       expect(places.single.inSeconds, inInclusiveRange(38, 50));
       expect((sut.asked.length, report.changes), (2, 1));
+    });
+
+    /// How many seconds a jump takes after 150 of them, long after the quality has changed.
+    Future<double> measureJump(LineBench sut, {required int to, double minutes = 2.8, double? closing}) async {
+      var took = 0.0;
+      await sut.watch(
+        minutes: minutes,
+        onStep: (second) {
+          if (second == 150) {
+            sut.closing = closing ?? sut.closing;
+            unawaited(sut.sut.seekTo(Duration(seconds: to)));
+          } else if (second > 150 && sut.playback.isSeeking.value) {
+            took = second - 150;
+          }
+        },
+      );
+      expect(sut.asked, hasLength(2));
+      expect(sut.logger.notes, isNot(contains('Seek got stuck')));
+      expect(sut.playback.state.value.problem, isNull);
+      return took;
+    }
+
+    for (final speed in [3.5, 60.0]) {
+      for (final (where, to) in [
+        ('far ahead', 400),
+        ('ahead', 170),
+        ('back', 100),
+        ('back to before the quality changed', 30),
+      ]) {
+        test('a jump $where on a line of $speed takes no longer than in the list of the whole film', () async {
+          double shape(double second) => second < 40 ? 300 : (second < 145 ? 3.5 : speed);
+
+          final took = await measureJump(newSut(shape, bitrate: 6.5), to: to);
+
+          final before = await measureJump(newSut(shape, bitrate: 6.5, isListWhole: true), to: to);
+          expect(took, lessThan(before + 0.3));
+        });
+      }
+    }
+
+    test('a jump ahead closes nothing, so a player that is slow to close costs nothing', () async {
+      final sut = newSut(slowTo(3.5), bitrate: 6.5);
+
+      expect(await measureJump(sut, to: 170, closing: 25), lessThan(5));
+    });
+
+    test('a jump that waits for a player to close is not stuck', () async {
+      final sut = newSut(slowTo(3.5), bitrate: 6.5);
+
+      expect(await measureJump(sut, to: 30, minutes: 3.5, closing: 35), inInclusiveRange(35, 45));
+      expect(sut.players, 1);
     });
 
     test('a film goes on where it was when the player counts in the time of the film as soon as it plays', () async {

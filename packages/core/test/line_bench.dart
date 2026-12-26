@@ -535,7 +535,8 @@ class _Session implements PlayerSession {
     if (_load case final _Load load) {
       bench.line.drop(load);
     }
-    await _sleep(bench.player.closing);
+    await _sleep(bench.closing);
+    bench._player.count--;
   }
 
   @override
@@ -560,6 +561,10 @@ class _Player implements VideoPlayer {
   final LineBench bench;
   _Session? current;
 
+  /// How many there are, also while they close, and how many there were at the most.
+  int count = 0;
+  int most = 0;
+
   @override
   Future<PlayerSession> open(
     Uri uri, {
@@ -567,7 +572,10 @@ class _Player implements VideoPlayer {
     ExpectedPicture? picture,
     bool hasSound = false,
     bool isSoundAlone = false,
-  }) async => current = _Session(bench, uri);
+  }) async {
+    most = max(most, ++count);
+    return current = _Session(bench, uri);
+  }
 
   @override
   void setPictureShape(PictureShape shape) {}
@@ -599,6 +607,7 @@ class LineBench {
     this.isSoundAlone = false,
     this.findClock = countFromList,
     this.length = 1200,
+    this.isListWhole = false,
     double? work,
   }) : work = work ?? player.work,
        line = _Line(shape),
@@ -608,6 +617,9 @@ class LineBench {
   final int bitrate;
   bool isAtHome;
   final BenchPlayer player;
+
+  /// Whether the player always gets the list of the whole film, as before version 0.1.2.
+  final bool isListWhole;
 
   /// See [BenchPlayer.work].
   final double work;
@@ -621,6 +633,12 @@ class LineBench {
 
   /// What the player says once it plays, at the beginning of a list that begins at a place in the film.
   final double Function(double second) findClock;
+
+  /// How many players there were at once.
+  int get players => _player.most;
+
+  /// How long the player takes to close.
+  late double closing = player.closing;
 
   /// How much of its limit what the server converts has at a place. An encoder only keeps below that.
   double Function(double second) findShare = (_) => 1;
@@ -699,7 +717,7 @@ class LineBench {
             segmentVideoCodecs: const ['h264'],
             segmentAudioCodecs: const ['aac'],
             hasQualities: player.hasQualities,
-            beginsAnywhere: player.beginsAnywhere,
+            beginsAnywhere: player.beginsAnywhere || isListWhole,
             room: player.room,
           ),
           device: _device,
