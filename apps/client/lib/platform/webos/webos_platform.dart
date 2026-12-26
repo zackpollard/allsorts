@@ -72,7 +72,7 @@ class WebosPlatform implements ClientPlatform {
       facts: facts,
       store: store,
       clock: LinuxClock(rule: timeZone),
-      screen: WebosScreen(services, appId: appId),
+      screen: WebosScreen(services, appId: appId, logger: logger),
       otherApps: WebosApps(services),
       player: WebosPlayer(
         films: FilmLibrary(NativeFilms(), logger: logger),

@@ -80,20 +80,25 @@ static void answer(unsigned long call, const char* payload) {
 
 // With one of these words in it, a question is refused as a whole.
 static const struct {
-  const char* method;
+  const char* end;  // of the address
   const char* word;
   const char* reason;
 } refusals[] = {
-    {"getConfigs", "tv.model.edidType", "Access denied error"},
-    {"getConfigs", "tv.hw.SoCOutputFrameRate", "Access denied error"},
-    {"getSystemSettings", "\"picture\"", "Access denied"},
-    {"getPowerState", "", "Denied method call \\\"getPowerState\\\" for category \\\"/power\\\""},
-    {"getARCState", "", "Denied method call \\\"getARCState\\\" for category \\\"/\\\""},
+    {"/getConfigs", "tv.model.edidType", "Access denied error"},
+    {"/getConfigs", "tv.hw.SoCOutputFrameRate", "Access denied error"},
+    {"/getSystemSettings", "\"picture\"", "Access denied"},
+    {"/power/getPowerState", "", "Denied method call \\\"getPowerState\\\" for category \\\"/power\\\""},
+    {"/getARCState", "", "Denied method call \\\"getARCState\\\" for category \\\"/\\\""},
 };
 
-static bool refuse(unsigned long call, const char* payload) {
+static bool ends_with(const char* address, const char* end) {
+  size_t length = strlen(address), rest = strlen(end);
+  return length > rest && !strcmp(address + length - rest, end);
+}
+
+static bool refuse(unsigned long call, const char* address, const char* payload) {
   for (size_t at = 0; at < sizeof refusals / sizeof *refusals; at++) {
-    if (!strcmp(calls[call].method, refusals[at].method) && strstr(payload, refusals[at].word)) {
+    if (ends_with(address, refusals[at].end) && strstr(payload, refusals[at].word)) {
       char text[512];
       snprintf(text, sizeof text, "{\"returnValue\":false,\"errorCode\":-1,\"errorText\":\"%s\"}", refusals[at].reason);
       answer(call, text);
@@ -107,7 +112,6 @@ static bool refuse(unsigned long call, const char* payload) {
 static void answer_from_file(unsigned long call, const char* address) {
   char line[4096];
   FILE* file = fopen("/code/answers.txt", "r");
-  size_t length = strlen(address);
   while (file && fgets(line, sizeof line, file)) {
     line[strcspn(line, "\n")] = 0;
     char* payload = strchr(line, ' ');
@@ -116,8 +120,7 @@ static void answer_from_file(unsigned long call, const char* address) {
     }
 
     *payload++ = 0;
-    size_t end = strlen(line);
-    if (end >= length || strcmp(address + length - end, line) || !strchr("/.", address[length - end - 1])) {
+    if (!ends_with(address, line) || !strchr("/.", address[strlen(address) - strlen(line) - 1])) {
       continue;
     }
 
@@ -224,7 +227,7 @@ bool LSCallFromApplication(LSHandle* handle, const char* address, const char* pa
   if (!strcmp(calls[call].method, "registerNativeApp")) {
     answer(call, "{\"returnValue\":true,\"subscribed\":true,\"event\":\"registered\",\"message\":\"registered\"}");
   }
-  if (!refuse(call, payload)) {
+  if (!refuse(call, address, payload)) {
     answer_from_file(call, address);
   }
   return true;

@@ -60,6 +60,7 @@ final _questions = <(String, TvAnswer)>[
   ),
   ('com.palm.systemservice/time/getSystemTime', {}),
   ('com.webos.service.tvpower/power/getPowerState', {}),
+  ('com.webos.service.tvpower/power2/getPowerState', {}),
   ('com.webos.service.videooutput/getStatus', {}),
   ('com.webos.service.arccontroller/getARCState', {}),
 ];

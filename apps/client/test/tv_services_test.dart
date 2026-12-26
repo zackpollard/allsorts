@@ -92,7 +92,7 @@ void main() {
     late WebosScreen screen;
 
     Future<void> load() async {
-      screen = WebosScreen(sut, appId: 'org.everyfin');
+      screen = WebosScreen(sut, appId: 'org.everyfin', logger: logger);
       await pumpEventQueue();
     }
 
@@ -121,6 +121,17 @@ void main() {
       await bus.say(_state, {'state': 'Active'});
 
       expect(heard, [false, true]);
+    });
+
+    test('is off when only the other service says so, and writes that down', () async {
+      const other = 'com.webos.service.tvpower/power2/getPowerState';
+      bus.answers[other] = {'state': 'Active'};
+      await load();
+      await bus.say(other, {'state': 'Active Standby'});
+      await bus.say(other, {'returnValue': true});
+
+      expect(screen.hasApp.value, isFalse);
+      expect(logger.lines, contains('The TV says that it is Active Standby'));
     });
 
     test('does not have the app when it is on again with another one in front', () async {
