@@ -571,6 +571,13 @@ const qualitySteps = [
   420000,
 ];
 
+/// The least and the most that somebody can choose who puts a quality together. A film on a phone is watchable with the least.
+const leastBitrate = 300000;
+const mostBitrate = 120000000;
+
+/// What they begin with where the file has more: enough for a film with 1080 lines.
+const usualCustomBitrate = 8000000;
+
 /// Those that a video goes through where the quality follows the line. Of 4 Mbit/s the server makes a picture of 720 lines,
 /// and of 3 and 6 one of 1080, so nobody would see what that costs.
 final automaticQualitySteps = [
