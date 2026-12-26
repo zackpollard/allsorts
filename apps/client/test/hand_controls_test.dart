@@ -253,7 +253,7 @@ void main() {
       expect(find.byType(BackArrow), findsOneWidget);
       expect(shine(tester), 1);
       final line = find.semantics.byLabel('Place in the video');
-      expect(line, findsOne);
+      expect(line.evaluate().single.value, startsWith('5:00'));
       tester.semantics.increase(line);
       await ctx.settle(const Duration(seconds: 1));
       expect(ctx.platform.player.sessions.last.log.last, startsWith('seek'));
