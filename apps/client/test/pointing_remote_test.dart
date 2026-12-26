@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'harness.dart';
 import 'home_rows_test.dart' show newLibraries;
 import 'home_view_test.dart' show highlighted;
-import 'live_tv_server.dart' show LiveTvServer;
+import 'live_tv_server.dart' show LiveTvServer, digits, newChannel;
 import 'test_mouse.dart';
 
 /// A TV whose remote points at the screen, as those of LG do.
@@ -95,6 +95,32 @@ void main() {
     await pointer.click(find.descendant(of: find.byType(TvKeyboard), matching: find.text('o')));
 
     expect(find.text('ko'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('the keys go on from the letter that somebody pointed at', (tester) async {
+    final (ctx, pointer) = await open(tester);
+    await pointer.click(find.byIcon(AppIcons.search));
+    await pointer.pointAt(find.descendant(of: find.byType(TvKeyboard), matching: find.text('k')));
+    await ctx.press([select, right, select]);
+
+    expect(find.text('kl'), findsOneWidget);
+    await ctx.finish();
+  });
+
+  testWidgets('chooses between two channels of one number', (tester) async {
+    final server = LiveTvServer(tester);
+    server.context.platform.isPointedAt = true;
+    server.context.server.answers['GET /LiveTv/Channels'] = newPage([
+      for (final number in [1, 2, 3]) newChannel(number, extra: {if (number == 3) 'ChannelNumber': '2'}),
+    ]);
+    final ctx = await server.open();
+    await ctx.press(digits('2'));
+    await TestMouse(ctx).pointAt(find.text('Channel 3').last);
+    await ctx.press([select]);
+    await ctx.settle();
+
+    expect(find.text('Show 3-0'), findsOneWidget);
     await ctx.finish();
   });
 

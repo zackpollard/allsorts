@@ -127,9 +127,12 @@ class _DialScreenState extends State<_DialScreen> {
     route.isCurrent ? navigator.pop(channel) : navigator.removeRoute(route, channel);
   }
 
-  void _choose(int index) => _dial
-    ..move(index - _dial.state.value!.index)
-    ..confirm();
+  void _point(int index) => _dial.move(index - _dial.state.value!.index);
+
+  void _choose(int index) {
+    _point(index);
+    _dial.confirm();
+  }
 
   bool _onPress(RemotePress press) {
     switch (press.key) {
@@ -174,7 +177,7 @@ class _DialScreenState extends State<_DialScreen> {
       children: [
         Observe(
           _dial.state,
-          builder: (_, state) => _DialText(state: state, onChoose: _choose),
+          builder: (_, state) => _DialText(state: state, onPoint: _point, onChoose: _choose),
         ),
         if (_hasKeys) ...[
           const SizedBox(height: 20),
@@ -186,12 +189,13 @@ class _DialScreenState extends State<_DialScreen> {
 }
 
 class _DialText extends StatelessWidget {
-  const _DialText({required this.state, required this.onChoose});
+  const _DialText({required this.state, required this.onPoint, required this.onChoose});
 
   /// More of them do not fit, and nobody has more.
   static const _mostMatches = 4;
 
   final DialState? state;
+  final ValueChanged<int> onPoint;
   final ValueChanged<int> onChoose;
 
   @override
@@ -216,6 +220,7 @@ class _DialText extends StatelessWidget {
                 for (final (index, channel) in matches.take(_mostMatches).indexed)
                   Pressable(
                     onPress: () => onChoose(index),
+                    onHighlight: ({required isPointed}) => onPoint(index),
                     child: _Match(channel: channel, isChosen: matches.length > 1 && index == state.index),
                   ),
               ],
