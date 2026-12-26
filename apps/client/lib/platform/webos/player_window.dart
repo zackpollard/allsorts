@@ -17,6 +17,9 @@ class FilmWindow {
   String? _name;
   bool _isStale = false;
 
+  /// While the TV makes one, so that nobody has it make a second one.
+  Future<String>? _making;
+
   /// The app is out of sight, and what its windows are worth afterwards is up to the TV.
   void onHidden() => _isStale = true;
 
@@ -27,6 +30,10 @@ class FilmWindow {
       return last;
     }
 
+    return _making ??= _make(last, isFree: isFree).whenComplete(() => _making = null);
+  }
+
+  Future<String> _make(String? last, {required bool isFree}) async {
     _isStale = false;
     final name = await _ask<String>('create', const <String, Object?>{});
     if (last != null && isFree) {

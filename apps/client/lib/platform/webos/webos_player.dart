@@ -178,6 +178,7 @@ class WebosPlayerSession implements PlayerSession {
   Duration? _wanted;
   Future<void>? _jumping;
   Completer<void>? _jump;
+  Duration _target = Duration.zero;
   Completer<void>? _refusedSpeed;
   Timer? _waitForSize;
   Timer? _ending;
@@ -272,6 +273,7 @@ class WebosPlayerSession implements PlayerSession {
 
   Future<void> _jumpTo(Duration position) async {
     final jump = _jump = Completer();
+    _target = position;
     jump.future.ignore();
     _isOver = false;
     _ending?.cancel();
@@ -445,6 +447,13 @@ class WebosPlayerSession implements PlayerSession {
 
   /// What is told to begin past its end may be over at once. Nobody hears of an end before it is told to play.
   void _onOver() {
+    if (_jump != null && _target + _longestRest < (_contents?.duration ?? Duration.zero)) {
+      // That was about where it was before the jump.
+      return;
+    }
+
+    // A jump to the end may land nowhere else.
+    _finish(_jump);
     _isOver = true;
     _onLoaded(null);
     if (_hasPlayed) {

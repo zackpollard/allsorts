@@ -340,6 +340,23 @@ void main() {
       await closing;
     });
 
+    test('and has only one made, however fast somebody goes on to the next film', () async {
+      final made = Completer<String>();
+      makeWindow = () => made.future;
+      final first = await sut.open(uri, picture: (aspectRatio: null, frameRate: null, mayScreenFollow: false));
+      final failing = expectLater(first.prepare(), throwsA(isA<PlayerException>()));
+      await settle();
+      await first.close();
+      await failing;
+
+      final next = open();
+      await settle();
+      made.complete('window');
+      await next;
+
+      expect(windows.map((asked) => asked.$1).where((asked) => asked != 'resize'), ['create']);
+    });
+
     test('until the app was out of sight, and then drops it only once it is free of films', () async {
       final last = await open();
       window.onHidden();
@@ -481,6 +498,35 @@ void main() {
         {'seekDone': <String, Object?>{}},
       ];
       await session.seek(const Duration(minutes: 1));
+    });
+
+    testWidgets('to the end when somebody jumps there and the TV only says that it is over', (tester) async {
+      final session = await open();
+      final events = listen(session);
+      await session.play();
+      films.events[FilmCall.seek] = [
+        {'endOfStream': <String, Object?>{}},
+      ];
+
+      await session.seek(const Duration(minutes: 10));
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(events, [isA<PlayerEnded>()]);
+    });
+
+    testWidgets('on after a jump, whatever the TV says late of the end before it', (tester) async {
+      final session = await open();
+      final events = listen(session);
+      await session.play();
+      films.events[FilmCall.seek] = [
+        {'endOfStream': <String, Object?>{}},
+        {'seekDone': <String, Object?>{}},
+      ];
+
+      await session.seek(const Duration(minutes: 1));
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(events, isEmpty);
     });
 
     test('with the sound of that number, and says when there is none', () async {
