@@ -297,4 +297,45 @@ void main() {
     await wait(100);
     expect(events, isEmpty);
   });
+
+  test('waits with the window for a film that was going already, and does not end it twice', () async {
+    final session = await open('film.mkv');
+    rule('unload.after=600');
+    unawaited(session.close());
+    await wait(100);
+
+    final watch = Stopwatch()..start();
+    end();
+    expect(watch.elapsed.inMilliseconds, inInclusiveRange(300, 1500));
+    expect(findCalls(), ['load', 'unload']);
+  });
+
+  test('has the TV end what it did not let go before, and leaves the window as long as it may be there', () async {
+    final session = await open('film.mkv');
+    rule('unload.result=-1');
+    unawaited(session.close());
+    await wait(100);
+    expect(findCalls(), ['load', 'unload']);
+
+    final watch = Stopwatch()..start();
+    end();
+    expect(watch.elapsed.inMilliseconds, greaterThan(2500));
+    expect(findCalls(), ['unload']);
+
+    rule('');
+    end();
+    expect(findCalls(), ['unload']);
+  });
+
+  test('asks the TV nothing about a place without a film', () async {
+    rule('load.result=-1');
+    final session = await sut.open(Uri.http('127.0.0.1:${server.port}', 'film.mkv'));
+    await expectLater(session.prepare(), throwsA(isA<FilmRefusal>()));
+
+    final watch = Stopwatch()..start();
+    await session.close();
+    end();
+    expect(watch.elapsed, lessThan(instant));
+    expect(findCalls(), ['load']);
+  });
 }

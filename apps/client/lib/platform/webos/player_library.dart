@@ -84,6 +84,9 @@ class FilmLibrary {
 
   static const _places = 5;
 
+  /// What comes for a film that is to go and never was there.
+  static const nothingThere = 1;
+
   /// What comes instead of a value where there is no such library.
   static const _missing = -2;
 
@@ -101,7 +104,7 @@ class FilmLibrary {
   /// Who hears of the film in a place.
   final _films = <int, void Function(String event)>{};
 
-  /// The places whose film was told to go and has not gone yet, the first one first.
+  /// The places whose film was told to go and has not gone yet, or not as far as anybody knows.
   final _leaving = <int, Completer<void>>{};
   final _asked = <int, _Asked>{};
   final _heard = <int, int>{};
@@ -112,15 +115,15 @@ class FilmLibrary {
   /// A place for a film in the window of that name, and who hears of it. Throws [PlayerException].
   Future<int> take(String window, void Function(String event) onEvent) async {
     _hearing;
-    final free = Iterable<int>.generate(_places).where((place) => !_films.containsKey(place));
-    // One whose film never said that it was gone is better than none.
-    final place = free.where((place) => !_leaving.containsKey(place)).firstOrNull ?? _leaving.keys.firstOrNull;
-    if (place == null) {
-      throw const PlayerException('The TV has no room for another film');
+    final watch = Stopwatch()..start();
+    var free = _findPlace();
+    while (free == null) {
+      await _waitForPlace(filmCloseLimit - watch.elapsed);
+      free = _findPlace();
     }
 
+    final place = free;
     _films[place] = onEvent;
-    _leaving.remove(place);
     _heard[place] = 0;
     _asked[place] = (count: 0, longest: Duration.zero);
     try {
@@ -130,6 +133,21 @@ class FilmLibrary {
       _films.remove(place);
       rethrow;
     }
+  }
+
+  int? _findPlace() => Iterable<int>.generate(
+    _places,
+  ).where((place) => !_films.containsKey(place) && !_leaving.containsKey(place)).firstOrNull;
+
+  /// Until one of the films is gone. What the TV says is about a place and not about a film, so nobody else gets that while
+  /// the last one may still say something.
+  Future<void> _waitForPlace(Duration limit) async {
+    const noRoom = PlayerException('The TV has no room for another film');
+    if (_leaving.isEmpty) {
+      throw noRoom;
+    }
+
+    await Future.any(_leaving.values.map((gone) => gone.future)).timeout(limit, onTimeout: () => throw noRoom);
   }
 
   /// Completes with what the TV answers. Throws a [FilmRefusal] when that is a no, and another [PlayerException] when it takes
@@ -169,11 +187,8 @@ class FilmLibrary {
       await ask(FilmCall.unload, place: place, limit: filmCloseLimit);
       await gone.future.timeout(filmCloseLimit - watch.elapsed);
       _say(place, 'is empty after ${watch.elapsedMilliseconds} ms');
-    } on FilmRefusal {
-      // There is nothing in it.
-      _onGone(place);
     } on PlayerException {
-      // It is noted already.
+      // It is noted already, and the film may still be there.
     } on TimeoutException {
       _say(place, 'does not say that it is empty after ${watch.elapsedMilliseconds} ms');
     }
@@ -188,6 +203,9 @@ class FilmLibrary {
 
     final (:call, :answer, :watch) = _questions.remove(number)!;
     _note(place, call, took: took, waited: watch.elapsed, refusal: text);
+    if (call == FilmCall.unload && value == nothingThere) {
+      _onGone(place);
+    }
     if (text == null) {
       return answer.complete(value);
     }

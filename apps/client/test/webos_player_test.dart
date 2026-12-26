@@ -380,6 +380,65 @@ void main() {
 
       await expectLater(open(), fails(reason: contains('no room')));
     });
+
+    testWidgets('and waits for a place whose film goes, but takes none before it has gone', (tester) async {
+      films.events.remove(FilmCall.unload);
+      for (var film = 0; film < 5; film++) {
+        unawaited((await open()).close());
+      }
+      final opening = expectLater(open(), fails(reason: contains('no room')));
+      await tester.pump(filmCloseLimit);
+      await opening;
+      expect(films.calls.where((call) => call == FilmCall.load), hasLength(5));
+
+      final next = open();
+      await tester.pump();
+      films.say({'unloadCompleted': <String, Object?>{}}, place: 2);
+      final session = await next;
+      expect(films.about(FilmCall.load).place, 2);
+
+      // What the others still say is about films that nobody watches any more.
+      final events = listen(session);
+      for (final place in [0, 1, 3, 4]) {
+        films
+          ..say({'endOfStream': <String, Object?>{}}, place: place)
+          ..say({
+            'error': {'errorCode': 300},
+          }, place: place);
+      }
+      await session.play();
+      await tester.pump(const Duration(seconds: 1));
+      expect(events, isEmpty);
+      unawaited(session.close());
+      await tester.pump(filmCloseLimit);
+    });
+
+    testWidgets('and leaves its place to a film that the TV does not let go', (tester) async {
+      final last = await open();
+      films.answers[FilmCall.unload] = () => 'It does not go';
+      unawaited(last.close());
+      await tester.pump(filmCloseLimit);
+
+      window.onHidden();
+      await open();
+      expect(films.about(FilmCall.load).place, 1);
+      expect(windows.map((asked) => asked.$1), isNot(contains('dispose')));
+    });
+
+    test('and has the place back at once where there was nothing in it', () async {
+      films.events.remove(FilmCall.load);
+      films.answers[FilmCall.load] = () => 'No';
+      final session = await sut.open(uri);
+      await expectLater(session.prepare(), fails(reason: 'No'));
+
+      films.events.remove(FilmCall.unload);
+      films.answers[FilmCall.unload] = () => FilmLibrary.nothingThere;
+      await session.close();
+      films.answers.remove(FilmCall.load);
+      films.events[FilmCall.load] = _FakeFilms.film;
+      await open();
+      expect(films.about(FilmCall.load).place, 0);
+    });
   });
 
   group('shows the picture', () {

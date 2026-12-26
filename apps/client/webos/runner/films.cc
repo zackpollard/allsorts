@@ -6,10 +6,12 @@
 #include <NDL/NDL_media.h>
 #include <dlfcn.h>
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -24,6 +26,11 @@ constexpr auto kEndLimit = std::chrono::seconds(3);
 
 enum class Call : int32_t { kTake, kLoad, kPlay, kPause, kSeek, kSpeed, kSound, kPosition, kUnload };
 enum Refusal : int64_t { kRefused = -1, kMissing = -2 };
+/// The answer to an unload where there was no film.
+constexpr int64_t kNothingThere = 1;
+
+/// What the library has in a place. A film is only gone once the library says so: after a no it may still be there.
+enum class Film { kNone, kThere, kLeaving };
 
 /// Found while the app runs, so that it also opens on a TV without this library.
 #define EACH_FUNCTION(use)                                                                                      \
@@ -80,8 +87,7 @@ struct Films {
   std::deque<Question> questions;
   FilmsTell tell = nullptr;
   bool is_served = false;
-  /// From when somebody asks for a film until it is gone.
-  bool is_loaded[kPlaces] = {};
+  Film places[kPlaces] = {};
 
   Library library;
   bool has_begun[kPlaces] = {};
@@ -98,9 +104,9 @@ void Tell(int32_t place, int32_t number, int64_t value, int64_t took, const char
   }
 }
 
-void SetEmpty(int place) {
+void SetPlace(int place, Film film) {
   std::lock_guard<std::mutex> lock(films.mutex);
-  films.is_loaded[place] = false;
+  films.places[place] = film;
   films.changed.notify_all();
 }
 
@@ -113,7 +119,7 @@ void OnEvent(char* event) {
   }
 
   if (strstr(event, "\"unloadCompleted\"")) {
-    SetEmpty(place);
+    SetPlace(place, Film::kNone);
   }
   Tell(place, 0, 0, 0, event);
 }
@@ -140,29 +146,13 @@ int Begin(const Question& question) {
   return 0;
 }
 
-int Load(const Question& question) {
-  const int result = films.library.LoadWithOption(question.text.c_str(), question.options.c_str());
-  if (result != 0) {
-    SetEmpty(question.place);
-  }
-  return result;
-}
-
-int Unload(const Question& question) {
-  const int result = films.library.Unload();
-  if (result != 0) {
-    SetEmpty(question.place);
-  }
-  return result;
-}
-
 int Do(const Question& question) {
   const Library& tv = films.library;
   switch (question.call) {
     case Call::kTake:
       return Begin(question);
     case Call::kLoad:
-      return Load(question);
+      return tv.LoadWithOption(question.text.c_str(), question.options.c_str());
     case Call::kPlay:
       return tv.Play();
     case Call::kPause:
@@ -175,7 +165,7 @@ int Do(const Question& question) {
     case Call::kSound:
       return tv.SelectTrack("audio", static_cast<int>(question.value));
     case Call::kUnload:
-      return Unload(question);
+      return tv.Unload();
     case Call::kPosition:
       break;
   }
@@ -202,17 +192,51 @@ Answer Ask(const Question& question) {
   return {kRefused, error && *error ? error : "Result " + std::to_string(result)};
 }
 
+/// The next question, once there is one. From here on its film counts as being there, or as leaving.
+Question Take() {
+  std::unique_lock<std::mutex> lock(films.mutex);
+  films.changed.wait(lock, [] { return !films.questions.empty(); });
+  Question question = std::move(films.questions.front());
+  films.questions.pop_front();
+  Film& film = films.places[question.place];
+  if (question.call == Call::kLoad) {
+    film = Film::kThere;
+  } else if (question.call == Call::kUnload && film == Film::kThere) {
+    film = Film::kLeaving;
+  }
+  return question;
+}
+
+/// What a no leaves behind. The film may be gone all the same, as events come at any time.
+void OnRefusal(const Question& question) {
+  if (question.call == Call::kLoad) {
+    SetPlace(question.place, Film::kNone);
+  } else if (question.call == Call::kUnload) {
+    std::lock_guard<std::mutex> lock(films.mutex);
+    Film& film = films.places[question.place];
+    film = film == Film::kLeaving ? Film::kThere : film;
+  }
+}
+
+bool IsEmpty(int place) {
+  std::lock_guard<std::mutex> lock(films.mutex);
+  return films.places[place] == Film::kNone;
+}
+
 void Serve() {
   while (true) {
-    std::unique_lock<std::mutex> lock(films.mutex);
-    films.changed.wait(lock, [] { return !films.questions.empty(); });
-    const Question question = std::move(films.questions.front());
-    films.questions.pop_front();
-    lock.unlock();
+    const Question question = Take();
+    if (question.call == Call::kUnload && IsEmpty(question.place)) {
+      Tell(question.place, question.number, kNothingThere, 0, nullptr);
+      continue;
+    }
 
     const auto start = std::chrono::steady_clock::now();
     const Answer answer = Ask(question);
     const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start);
+    if (!answer.error.empty()) {
+      OnRefusal(question);
+    }
     Tell(question.place, question.number, answer.value, took.count(),
          answer.error.empty() ? nullptr : answer.error.c_str());
   }
@@ -229,9 +253,6 @@ void everyfin_films_ask(int32_t number, int32_t call, int32_t place, const char*
                         int64_t value) {
   std::lock_guard<std::mutex> lock(films.mutex);
   films.questions.push_back({number, static_cast<Call>(call), place, text, options, value});
-  if (films.questions.back().call == Call::kLoad) {
-    films.is_loaded[place] = true;
-  }
   if (!films.is_served) {
     films.is_served = true;
     std::thread(Serve).detach();
@@ -244,17 +265,14 @@ void EndFilms() {
   films.tell = nullptr;
   films.questions.clear();
   for (int place = 0; place < kPlaces; place++) {
-    if (films.is_loaded[place]) {
+    // One that leaves already is waited for. Asked twice, the library might say that there is nothing before it is gone.
+    if (films.places[place] == Film::kThere) {
       films.questions.push_back({0, Call::kUnload, place, "", "", 0});
     }
   }
   films.changed.notify_all();
   films.changed.wait_for(lock, kEndLimit, [] {
-    for (const bool is_loaded : films.is_loaded) {
-      if (is_loaded) {
-        return false;
-      }
-    }
-    return true;
+    return std::all_of(std::begin(films.places), std::end(films.places),
+                       [](Film film) { return film == Film::kNone; });
   });
 }
