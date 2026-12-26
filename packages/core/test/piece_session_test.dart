@@ -134,6 +134,17 @@ void main() {
     expect(offered, [_second * 3, _second * 6]);
   });
 
+  test('closes although the player never says where it is', () async {
+    final sut = newSut();
+    player.onOpen = (session) => session.holdPosition = Completer();
+    unawaited(sut.prepare(start: _second * 4));
+    await pumpEventQueue();
+
+    await sut.close().timeout(_second);
+
+    expect(player.current.isClosed, isTrue);
+  });
+
   test('begins anew when the player refuses a jump', () async {
     final sut = await newPlaying();
     player.current.canSeek = false;

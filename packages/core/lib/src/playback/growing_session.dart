@@ -401,13 +401,13 @@ class GrowingSession implements PlayerSession {
     return _position = base + _longest(reported, Duration.zero);
   }
 
+  /// What is open need not have answered yet, and a player may never do so. Only one that is still to come is waited for.
   @override
   Future<void> close() async {
     if (!_isClosed) {
       _closing.complete();
     }
-    await _inner?.close();
-    await _opening;
+    await (_inner?.close() ?? _opening);
     unawaited(_innerEvents?.cancel());
     unawaited(_events.close());
   }

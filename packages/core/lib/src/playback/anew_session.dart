@@ -131,11 +131,11 @@ abstract class AnewSession implements PlayerSession {
   @override
   Future<Arrival> getArrival() async => await _inner?.getArrival() ?? const Arrival();
 
+  /// What is open need not have answered yet, and a player may never do so. Only one that is still to come is waited for.
   @override
   Future<void> close() async {
     _isClosed = true;
-    await _inner?.close();
-    await _opening;
+    await (_inner?.close() ?? _opening);
     unawaited(_innerEvents?.cancel());
     unawaited(_events.close());
   }
