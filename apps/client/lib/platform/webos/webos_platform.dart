@@ -67,7 +67,7 @@ class WebosPlatform implements ClientPlatform {
       FileStore.open(Directory(directory)),
     ).wait;
     final appId = surroundings['FLUTTER_APP_ID'] ?? 'org.everyfin';
-    final forPlayer = PlayerServices(services, logger: logger);
+    final forPlayer = PlayerServices(services, logger: logger, appId: appId);
     final platform = WebosPlatform._(
       facts: facts,
       store: store,

@@ -118,6 +118,7 @@ void main() {
   late _Lines logger;
   late FilmWindow window;
   late VideoRangeType? shown;
+  late int askedShown;
   late List<(String, double)> volumes;
   late WebosPlayer sut;
 
@@ -133,12 +134,16 @@ void main() {
     logger = _Lines();
     window = FilmWindow(logger: logger);
     shown = null;
+    askedShown = 0;
     volumes = [];
     sut = WebosPlayer(
       films: FilmLibrary(films, logger: logger),
       window: window,
       appId: 'org.everyfin.dev',
-      askShownRange: () async => shown,
+      askShownRange: () async {
+        askedShown++;
+        return shown;
+      },
       changeVolume: (film, volume) async => volumes.add((film, volume)),
       readTable: (_) async => '',
     );
@@ -756,18 +761,38 @@ void main() {
     });
 
     test('and says what the screen shows', () async {
-      final session = await open();
-      expect(await session.getShownRange(), isNull);
-
       shown = VideoRangeType.dovi;
-      expect(await session.getShownRange(), (range: VideoRangeType.dovi, isConverted: false));
+      expect(await (await open()).getShownRange(), (range: VideoRangeType.dovi, isConverted: false));
 
       shown = VideoRangeType.hdr10;
+      final session = await open();
       expect(await session.getShownRange(), (range: VideoRangeType.hdr10, isConverted: false));
       films.say({
         'videoInfo': {'width': 1920, 'height': 1080, 'hdrType': 'HLG'},
       }, place: 1);
       expect(await session.getShownRange(), (range: VideoRangeType.hlg, isConverted: false));
+    });
+
+    testWidgets('and asks what the screen shows no more often than that can change', (tester) async {
+      final session = await open();
+      await [session.getShownRange(), session.getShownRange()].wait;
+      expect(await session.getShownRange(), isNull);
+      expect(askedShown, 1);
+
+      // The TV may take a moment to change over.
+      shown = VideoRangeType.hdr10;
+      await tester.pump(const Duration(seconds: 2));
+      expect((await session.getShownRange())?.range, VideoRangeType.hdr10);
+      expect(askedShown, 2);
+
+      await tester.pump(const Duration(minutes: 1));
+      expect((await session.getShownRange())?.range, VideoRangeType.hdr10);
+      expect(askedShown, 2);
+
+      films.say(_FakeFilms.film[2]);
+      await session.getShownRange();
+      expect(askedShown, 3);
+      await session.close();
     });
 
     test('as loud as it is told, by the name that the TV has for it', () async {
@@ -919,30 +944,61 @@ void main() {
     late PlayerServices services;
     setUp(() {
       bus = TvBus();
-      services = PlayerServices(TvServices(logger), logger: logger);
+      services = PlayerServices(TvServices(logger), logger: logger, appId: 'org.everyfin.dev');
     });
 
+    const outputs = 'com.webos.service.videooutput/getStatus';
+    Map<String, Object?> show(String kind, {String app = 'org.everyfin.dev', bool isConnected = true}) => {
+      'returnValue': true,
+      'video': [
+        {'sink': 'MAIN', 'connected': false, 'appId': 'unknown', 'videoInfo': null},
+        {
+          'sink': 'SUB0',
+          'connected': isConnected,
+          'appId': app,
+          'videoInfo': {'hdrType': kind},
+        },
+      ],
+    };
+
     for (final (said, range) in [
-      ('dolbyHdr', VideoRangeType.dovi),
-      ('hdrALLM', VideoRangeType.hdr10),
-      ('hlg', VideoRangeType.hlg),
-      // Otherwise every film in HDR would be converted on a TV that only says this of its own pictures.
-      ('sdr', null),
+      ('DolbyVision', VideoRangeType.dovi),
+      ('HDR10', VideoRangeType.hdr10),
+      ('HLG', VideoRangeType.hlg),
+      // Nobody has seen yet whether a TV says this of a film that it shows in HDR, and such a film would be converted.
+      ('none', null),
     ]) {
       test('what it shows, which is $range when it says $said', () async {
-        bus.answers['com.webos.settingsservice/getSystemSettings'] = {
-          'returnValue': true,
-          'category': 'picture',
-          'dimension': {'dynamicRange': said},
-        };
+        bus.answers[outputs] = show(said);
 
         expect(await services.askShownRange(), range);
         expect(logger.lines, contains('The TV says that it shows $said'));
       });
     }
 
-    test('what it shows, which it may keep to itself', () async {
+    test('what it shows of this app, and not of another', () async {
+      bus.answers[outputs] = show('HDR10', app: 'com.webos.app.hdmi1');
       expect(await services.askShownRange(), isNull);
+
+      bus.answers[outputs] = show('HDR10', isConnected: false);
+      expect(await services.askShownRange(), isNull);
+    });
+
+    testWidgets('what it shows, and again when it was only slow', (tester) async {
+      bus.silent.add(outputs);
+      final asking = services.askShownRange();
+      await tester.pump(const Duration(seconds: 2));
+      expect(await asking, isNull);
+
+      bus.silent.clear();
+      bus.answers[outputs] = show('HDR10');
+      expect(await services.askShownRange(), VideoRangeType.hdr10);
+    });
+
+    test('what it shows, and not again after a no', () async {
+      expect(await services.askShownRange(), isNull);
+      expect(await services.askShownRange(), isNull);
+      expect(bus.questionsFor(outputs), hasLength(1));
     });
 
     test('to be louder, and not again after a no', () async {

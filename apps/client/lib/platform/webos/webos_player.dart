@@ -141,6 +141,9 @@ class WebosPlayerSession implements PlayerSession {
   /// The TV says that nothing more comes up to this long before the last of it was seen, as LG's own player goes by.
   static const _longestRest = Duration(seconds: 1);
 
+  /// The TV may take a moment to change over to HDR.
+  static const _shownAgain = Duration(seconds: 2);
+
   /// How far from where it was told to begin the TV may do so. It goes to a picture that stands by itself.
   static const _nearStart = Duration(seconds: 15);
 
@@ -183,6 +186,10 @@ class WebosPlayerSession implements PlayerSession {
   FilmContents? _contents;
   Size? _size;
   VideoRangeType? _hdr;
+
+  /// What the TV says that it shows. Once that is a kind of HDR, it stays so for as long as the picture is the same one.
+  Future<VideoRangeType?>? _shown;
+  Timer? _askAgain;
 
   /// The TV does not say which jump it is done with, so there is one at a time. Of those that wait only the last is made.
   Duration? _wanted;
@@ -360,7 +367,7 @@ class WebosPlayerSession implements PlayerSession {
 
   @override
   Future<ShownRange?> getShownRange() async {
-    final range = _isClosed ? null : await _player.askShownRange?.call();
+    final range = _isClosed ? null : await (_shown ??= _askShown());
     if (range == null) {
       return null;
     }
@@ -368,6 +375,15 @@ class WebosPlayerSession implements PlayerSession {
     // The TV may have one word for the two of them.
     final isHlg = range == VideoRangeType.hdr10 && _hdr == VideoRangeType.hlg;
     return (range: isHlg ? VideoRangeType.hlg : range, isConverted: false);
+  }
+
+  Future<VideoRangeType?> _askShown() async {
+    final range = await _player.askShownRange?.call();
+    if (range == null && !_isClosed) {
+      _askAgain?.cancel();
+      _askAgain = Timer(_shownAgain, () => _shown = null);
+    }
+    return range;
   }
 
   /// A TV always has a chip for this, and says nothing about it.
@@ -410,6 +426,7 @@ class WebosPlayerSession implements PlayerSession {
     _calls.close();
     _waitForSize?.cancel();
     _ending?.cancel();
+    _askAgain?.cancel();
     _player._show(this, null);
     unawaited(_events.close());
     try {
@@ -443,6 +460,7 @@ class WebosPlayerSession implements PlayerSession {
       case FilmPicture(:final size, :final hdr):
         _size = size;
         _hdr = hdr;
+        _shown = null;
         if (_loaded.isCompleted && _expected != null) {
           _waitForSize?.cancel();
           _showPicture(size);

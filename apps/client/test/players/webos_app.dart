@@ -22,11 +22,12 @@ void main() => withDevelopmentLog(_try);
 void _try() {
   WidgetsFlutterBinding.ensureInitialized();
   final logger = ClientLogger();
-  final services = PlayerServices(TvServices(logger), logger: logger);
+  final appId = Platform.environment['FLUTTER_APP_ID'] ?? 'org.everyfin.players';
+  final services = PlayerServices(TvServices(logger), logger: logger, appId: appId);
   final sut = WebosPlayer(
     films: FilmLibrary(NativeFilms(), logger: logger),
     window: FilmWindow(logger: logger),
-    appId: Platform.environment['FLUTTER_APP_ID'] ?? 'org.everyfin.players',
+    appId: appId,
     askShownRange: services.askShownRange,
     changeVolume: services.changeVolume,
   );

@@ -22,6 +22,10 @@ class TvServices {
     (answer) => (answer as Map<Object?, Object?>).cast(),
   );
   int _asked = 0;
+  final _refused = <String>{};
+
+  /// Whether the TV has ever said no to what an app wants from there.
+  bool hasRefused(String address) => _refused.contains(address);
 
   /// Null when the TV refuses, or says nothing at all.
   Future<TvAnswer?> ask(String address, [TvAnswer question = const {}]) async {
@@ -68,6 +72,7 @@ class TvServices {
       return answer;
     }
 
+    _refused.add(address);
     _logger.debug('The TV refused $address: ${answer['errorText']}');
     return null;
   }
