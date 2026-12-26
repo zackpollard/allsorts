@@ -82,6 +82,15 @@ class StreamFacts {
 
   int get _longSide => max(width ?? 0, height ?? 0);
 
+  /// How many lines a screen of 16 to 9 has that the picture fills, such as 1080 for a film of 1920 by 804. Null for what
+  /// has no picture.
+  int? get lines {
+    final lines = max(min(width ?? 0, height ?? 0), (_longSide * 9 / 16).round());
+    return lines == 0
+        ? null
+        : lineSteps.where((step) => min(lines, step) >= max(lines, step) * sameSizeShare).firstOrNull ?? lines;
+  }
+
   Map<String, Object?> toJson() => {'codec': ?codec, 'width': ?width, 'height': ?height, 'bitrate': ?bitrate};
 
   (String?, int?, int?, int?) get _facts => (codec, width, height, bitrate);
