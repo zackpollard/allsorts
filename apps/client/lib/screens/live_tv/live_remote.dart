@@ -77,15 +77,17 @@ class LiveRemote {
   List<RowAction> actionsFor(Programme? programme) => [
     _channels,
     _number,
-    ?_lastChannel,
+    ?_lastChannel(),
     ?_fromStartOf(programme),
     ?_recordingOf(programme),
     _guide,
   ];
 
   /// The few that fingers want most, and then the others.
-  (List<RowAction>, List<RowAction>) actionsForFingers(Programme? programme) =>
-      ([_channels, _number, ?_recordingOf(programme, isRed: true), _guide], [?_lastChannel, ?_fromStartOf(programme)]);
+  (List<RowAction>, List<RowAction>) actionsForFingers(Programme? programme) => (
+    [_channels, _number, ?_recordingOf(programme, isRed: true), _guide],
+    [?_lastChannel(detail: t('last_channel')), ?_fromStartOf(programme)],
+  );
 
   RowAction get _channels =>
       RowAction(label: t('channels'), icon: AppIcons.channels, onSelect: () => open(_showChannels));
@@ -100,9 +102,11 @@ class LiveRemote {
 
   RowAction get _guide => RowAction(label: t('guide'), icon: AppIcons.guide, onSelect: () => open(_showGuide));
 
-  RowAction? get _lastChannel => switch (_watch.previous) {
+  /// In a menu a name alone would say nothing, so there it has a [detail].
+  RowAction? _lastChannel({String? detail}) => switch (_watch.previous) {
     final BaseItemDto previous => RowAction(
       label: previous.name ?? '',
+      detail: detail,
       icon: AppIcons.lastChannel,
       onSelect: () => unawaited(_watch.goBack()),
     ),

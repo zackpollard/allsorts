@@ -263,7 +263,8 @@ class PlayerMenu {
       context,
       title: t('more'),
       options: [
-        for (final RowAction(:label, :icon, :onSelect) in others) option((_) async => onSelect(), label, icon!),
+        for (final RowAction(:label, :icon, :detail, :onSelect) in others)
+          option((_) async => onSelect(), label, icon!, detail),
         if (state.item case final BaseItemDto item when hasStory(item))
           option(_showAbout, t('about_title'), AppIcons.info),
         if (_hasQueue)
