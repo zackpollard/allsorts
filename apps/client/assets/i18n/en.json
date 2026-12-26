@@ -935,6 +935,8 @@
   "pin_repeat": "Enter it once more",
   "pin_set": "Set a PIN",
   "pin_wrong": "That's not the right PIN",
+  "place_in_book": "Place in the book",
+  "place_in_song": "Place in the song",
   "place_in_video": "Place in the video",
   "play": "Play",
   "play_after_this": "Play next",

@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/line_mouse.dart';
 import '../../components/observe.dart';
 import '../../components/pressable.dart';
+import '../../components/spoken_line.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../i18n.dart';
@@ -199,16 +200,12 @@ class _TimelineState extends State<Timeline> {
       isLive: isLive,
       programme: _programme,
     );
-    return Semantics(
-      container: true,
-      slider: true,
-      label: t('place_in_video'),
+    return SpokenLine(
+      item: _playback.state.value.item,
       value: describe(place, isLive: _scrubber.target.value == null ? _playback.isAtLive : _scrubber.isAtLive),
-      increasedValue: describe(place + profile.skipForwardLength),
-      decreasedValue: describe(place - profile.skipBackLength),
-      onIncrease: () => _scrubber.move(1),
-      onDecrease: () => _scrubber.move(-1),
-      excludeSemantics: true,
+      valueAfter: (direction) =>
+          describe(place + (direction < 0 ? -profile.skipBackLength : profile.skipForwardLength)),
+      onStep: _scrubber.move,
       child: line,
     );
   }

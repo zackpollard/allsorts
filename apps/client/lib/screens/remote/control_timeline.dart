@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../components/line_mouse.dart';
 import '../../components/room.dart';
+import '../../components/spoken_line.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../input/hands.dart';
@@ -56,9 +57,9 @@ class _ControlTimelineState extends State<ControlTimeline> {
   bool _onPress(RemotePress press) {
     switch (press.key) {
       case RemoteKey.left:
-        _move(-_profile.skipBackLength, press);
+        _move(-1, isHeld: press.isRepeat);
       case RemoteKey.right:
-        _move(_profile.skipForwardLength, press);
+        _move(1, isHeld: press.isRepeat);
       case RemoteKey.select when !press.isRepeat:
         _target == null ? unawaited(_remote.togglePause()) : _go();
       case _:
@@ -67,10 +68,16 @@ class _ControlTimelineState extends State<ControlTimeline> {
     return true;
   }
 
-  void _move(Duration step, RemotePress press) {
-    final place = (_target ?? _remote.position) + step * (press.isRepeat ? _heldFactor : 1);
+  Duration _stepOf(int direction) => direction < 0 ? -_profile.skipBackLength : _profile.skipForwardLength;
+
+  Duration _placeAfter(Duration step) {
+    final place = (_target ?? _remote.position) + step;
     final last = _remote.duration;
-    setState(() => _target = place.isNegative ? Duration.zero : (place > last ? last : place));
+    return place.isNegative ? Duration.zero : (place > last ? last : place);
+  }
+
+  void _move(int direction, {bool isHeld = false}) {
+    setState(() => _target = _placeAfter(_stepOf(direction) * (isHeld ? _heldFactor : 1)));
     _rest?.cancel();
     _rest = Timer(scrubDelay, _go);
   }
@@ -119,37 +126,49 @@ class _ControlTimelineState extends State<ControlTimeline> {
             child: Text(text, style: style, textAlign: isLeft ? TextAlign.right : null),
           );
     final span = TimelineSpan(end: _remote.duration);
+    final areFingers = Hands.areFingers(context);
+    final canSeek = _remote.playState.canSeek ?? false;
     final track = TimelineTrack(
       span: span,
       position: position,
       target: _target,
       hasFocus: _hasFocus,
-      isForFingers: Hands.areFingers(context),
+      isForFingers: areFingers,
+    );
+    final line = Row(
+      spacing: isInHand ? 12 : 18,
+      children: [
+        time(formatClock(_target ?? position), width: 74),
+        Expanded(
+          child: canSeek
+              ? LineMouse(
+                  // What someone takes hold of in one title is no place in the next.
+                  key: ValueKey(_remote.item?.id),
+                  describe: (_, spot) => (share: spot.share, child: LineLabel(formatClock(span.placeAt(spot.share)))),
+                  onHold: (spot) => _hold(span.placeAt(spot.share)),
+                  onDrop: _go,
+                  onCancel: _letGo,
+                  child: track,
+                )
+              : track,
+        ),
+        time(_remote.duration == Duration.zero ? '' : '-${formatClock(left)}', width: 82, isLeft: true),
+      ],
     );
     return RemoteArea(
       focusNode: widget.focusNode,
       onPress: _onPress,
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
-      child: Row(
-        spacing: isInHand ? 12 : 18,
-        children: [
-          time(formatClock(_target ?? position), width: 74),
-          Expanded(
-            child: _remote.playState.canSeek ?? false
-                ? LineMouse(
-                    // What someone takes hold of in one title is no place in the next.
-                    key: ValueKey(_remote.item?.id),
-                    describe: (_, spot) => (share: spot.share, child: LineLabel(formatClock(span.placeAt(spot.share)))),
-                    onHold: (spot) => _hold(span.placeAt(spot.share)),
-                    onDrop: _go,
-                    onCancel: _letGo,
-                    child: track,
-                  )
-                : track,
-          ),
-          time(_remote.duration == Duration.zero ? '' : '-${formatClock(left)}', width: 82, isLeft: true),
-        ],
-      ),
+      child: areFingers ? _tell(line) : line,
     );
   }
+
+  /// Someone who cannot see the line goes along it in steps.
+  Widget _tell(Widget line) => SpokenLine(
+    item: _remote.item,
+    value: formatClock(_target ?? _remote.position),
+    valueAfter: (direction) => formatClock(_placeAfter(_stepOf(direction))),
+    onStep: _remote.playState.canSeek ?? false ? _move : null,
+    child: line,
+  );
 }

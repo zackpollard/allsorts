@@ -11,6 +11,7 @@ import '../../components/pressable.dart';
 import '../../components/room.dart';
 import '../../components/room_text.dart';
 import '../../components/spinner.dart';
+import '../../components/spoken_line.dart';
 import '../../constants.dart';
 import '../../format.dart';
 import '../../input/hands.dart';
@@ -79,7 +80,11 @@ class _SongTimelineState extends State<SongTimeline> {
       onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
       // Moves twice a second, and nothing else on the screen has to be drawn again for it.
       child: RepaintBoundary(
-        child: ObserveAll([playback.position, playback.state, _scrubber.target], builder: (_) => _buildLine()),
+        child: ObserveAll([
+          playback.position,
+          playback.state,
+          _scrubber.target,
+        ], builder: (context) => Hands.areFingers(context) ? _tell(_buildLine()) : _buildLine()),
       ),
     );
   }
@@ -110,6 +115,26 @@ class _SongTimelineState extends State<SongTimeline> {
               child: track,
             )
           : track,
+    );
+  }
+
+  /// Someone who cannot see the line goes along it in steps.
+  Widget _tell(Widget line) {
+    final playback = widget.player.playback;
+    final PlaybackState(:item, :duration) = playback.state.value;
+    final position = playback.position.value;
+    final step = seekSteps.first;
+    return SpokenLine(
+      item: item,
+      value: _describe(position),
+      valueAfter: (direction) {
+        final place = position + step * direction;
+        return _describe(place.isNegative ? Duration.zero : (place > duration ? duration : place));
+      },
+      onStep: widget.player.canSeek && duration > Duration.zero
+          ? (direction) => unawaited(widget.player.seekBy(step * direction))
+          : null,
+      child: line,
     );
   }
 

@@ -215,6 +215,23 @@ void main() {
     }
   });
 
+  testWidgets('a screen reader hears where the song is, and goes along it in steps', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ctx = await _listen(tester);
+    final player = ctx.platform.player.sessions.last..position = const Duration(seconds: 65);
+    await ctx.settle(const Duration(seconds: 1));
+
+    final line = find.semantics.byLabel('Place in the song');
+    expect(line.evaluate().single.value, '1:05');
+    expect(line.evaluate().single.increasedValue, '1:15');
+    tester.semantics.increase(line);
+    await ctx.settle(const Duration(seconds: 1));
+
+    expect(player.log.last, startsWith('seek'));
+    semantics.dispose();
+    await ctx.finish();
+  });
+
   testWidgets('pause is white for a finger, and where the keys are for those', (tester) async {
     final ctx = await _listen(tester);
     Color? ground() {

@@ -269,6 +269,22 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('a screen reader hears where it is, and goes along the line in steps', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final ctx = await control(tester);
+
+      final line = find.semantics.byLabel('Place in the video');
+      expect(line.evaluate().single.value, '10:00');
+      expect(line.evaluate().single.increasedValue, '10:30');
+      tester.semantics.increase(line);
+      await ctx.settle(const Duration(seconds: 2));
+
+      final place = ctx.server.to('/Sessions/s2/Playing/Seek').single.uri.queryParameters['seekPositionTicks'];
+      expect(int.parse(place!), const Duration(minutes: 10, seconds: 30).inTicks);
+      semantics.dispose();
+      await ctx.finish();
+    });
+
     testWidgets('writes what is typed into the field there at once', (tester) async {
       final ctx = await control(tester);
 
