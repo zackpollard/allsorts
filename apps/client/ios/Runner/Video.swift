@@ -255,6 +255,14 @@ final class Video {
   /// In bytes.
   private var received: Int64 { events.map(\.numberOfBytesTransferred).filter { $0 > 0 }.reduce(0, +) }
 
+  /// For how long that was on its way, in milliseconds. `transferDuration` only grows with each whole piece of a video.
+  private var busy: Int? {
+    let came = events.filter { $0.numberOfBytesTransferred > 0 }
+    guard !came.isEmpty, came.allSatisfy({ $0.observedBitrate > 0 }) else { return nil }
+
+    return Int(came.map { Double($0.numberOfBytesTransferred) * 8000 / $0.observedBitrate }.reduce(0, +))
+  }
+
   func describe() -> [String: Any?] {
     let picture = findTracks(.video).first?.assetTrack?.formatDescriptions.first.map { $0 as! CMFormatDescription }
     let end = item.loadedTimeRanges.map(\.timeRangeValue).first { $0.containsTime(item.currentTime()) }?.end
@@ -265,6 +273,7 @@ final class Video {
       "colours": picture?.colours,
       "dropped": events.map(\.numberOfDroppedVideoFrames).filter { $0 > 0 }.reduce(0, +),
       "received": received,
+      "busy": busy,
       "buffered": end.map { Int(($0 - item.currentTime()).seconds * 1000) } ?? 0,
     ]
   }

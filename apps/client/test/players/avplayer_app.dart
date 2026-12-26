@@ -118,6 +118,19 @@ Future<void> _try() async {
       await session.seek(const Duration(seconds: 128)).timeout(const Duration(seconds: 4));
     });
 
+    for (final (what, name) in [('a file', 'long.mp4'), ('the pieces of a list', 'live.m3u8')]) {
+      test('tells for how long $what came in, which says how quick the line is', () async {
+        server.pace = 100 * 1000;
+        final session = await open(name);
+        await session.play();
+        // All that there is of the list has come by then, and the time does not go on.
+        await Future<void>.delayed(const Duration(seconds: 8));
+
+        final arrival = await session.getArrival();
+        expect(arrival.received! / arrival.busy!.inMilliseconds * 1000, inInclusiveRange(50 * 1000, 120 * 1000));
+      });
+    }
+
     test('can be told anything while it still gets a picture ready', () async {
       server.pace = 400 * 1000;
       final session = await open('long.mp4', start: const Duration(seconds: 61));
