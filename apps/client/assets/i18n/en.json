@@ -250,7 +250,7 @@
   "critics": "{percent}% of critics",
   "custom_asking": "Asking your server…",
   "custom_empty": "Nothing is chosen yet. Choose a codec, a resolution or a bitrate.",
-  "custom_general": "Your server converts every video to this that isn't like it already.",
+  "custom_general": "Your server converts every video that isn't like this already.",
   "custom_quality": "Custom quality",
   "custom_silent": "Your server doesn't say what it makes of this. You can still use it.",
   "custom_use": "Use this quality",
