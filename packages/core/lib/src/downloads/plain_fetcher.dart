@@ -27,7 +27,7 @@ Duration fetchPause(int tries) {
 /// pieces.
 class PlainFetcher implements Fetcher {
   /// [isLineCostly] is for devices that also have a mobile network. [countAhead] says how many bytes of a file are on the
-  /// device already, after what is in [folder].
+  /// device already, after what is in [folder], and [isHere] whether those from a place on are among them.
   PlainFetcher({
     required DownloadFolder folder,
     required FileSource source,
@@ -35,12 +35,14 @@ class PlainFetcher implements Fetcher {
     required DateTime Function() now,
     bool Function()? isLineCostly,
     int Function(String name, {required int from})? countAhead,
+    bool Function(String name, int place)? isHere,
   }) : _folder = folder,
        _source = source,
        _logger = logger,
        _now = now,
        _isLineCostly = isLineCostly ?? (() => false),
-       _countAhead = countAhead ?? ((_, {required from}) => 0);
+       _countAhead = countAhead ?? ((_, {required from}) => 0),
+       _isHere = isHere ?? ((_, _) => false);
 
   final DownloadFolder _folder;
   final FileSource _source;
@@ -48,6 +50,7 @@ class PlainFetcher implements Fetcher {
   final DateTime Function() _now;
   final bool Function() _isLineCostly;
   final int Function(String name, {required int from}) _countAhead;
+  final bool Function(String name, int place) _isHere;
   final _reports = StreamController<FetchReport>.broadcast(sync: true);
   late final _ends = ConversionEnds(folder: _folder, source: _source, logger: _logger, now: _now, pause: fetchPause);
 
@@ -511,7 +514,7 @@ class PlainFetcher implements Fetcher {
   }
 
   void _checkLine(_File file) {
-    if (_isLineCostly() && !file.order.mayCost) {
+    if (_isLineCostly() && !file.order.mayCost && !_isHere(file.order.name, file.received)) {
       throw const _Trouble(FetchProblem.costlyNetwork);
     }
   }

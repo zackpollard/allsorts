@@ -31,6 +31,7 @@ class SystemFetcher implements Fetcher {
       now: now,
       isLineCostly: isLineCostly,
       countAhead: _source.countAhead,
+      isHere: _source.isHere,
     );
     _plain.reports.listen(_onReport);
     _source.changes.listen(_onMore);
@@ -71,6 +72,9 @@ class SystemFetcher implements Fetcher {
         _reports.add(_count(report));
       // It rested because nothing had come for a while.
       case FetchReport(problem: FetchProblem.serverAway, :final received) when _source.isComing(name, received):
+        unawaited(_plain.retry(names: {name}));
+      // It came by a line that cost nothing, and is only heard of now.
+      case FetchReport(problem: FetchProblem.costlyNetwork, :final received) when _source.isHere(name, received):
         unawaited(_plain.retry(names: {name}));
       case _:
     }

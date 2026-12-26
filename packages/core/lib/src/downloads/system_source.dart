@@ -45,10 +45,14 @@ class SystemSource implements FileSource {
   Stream<String> get changes => _changes.stream;
 
   /// Whether the system has what comes at [place] of a file, or will load it when its turn comes.
-  bool isComing(String name, int place) => _loadsOf(name).any((load) {
-    final LoadReport(:isUnderWay, :isWhole) = load.report;
-    return load.portion.start == _findPortion(load.portion.order, place).start && (isUnderWay || isWhole);
-  });
+  bool isComing(String name, int place) =>
+      _loadsAt(name, place).any((load) => load.report.isUnderWay || load.report.isWhole);
+
+  /// Whether what comes at [place] of a file is on the device already.
+  bool isHere(String name, int place) => _loadsAt(name, place).any((load) => load.report.isWhole);
+
+  Iterable<_Load> _loadsAt(String name, int place) =>
+      _loadsOf(name).where((load) => load.portion.start == _findPortion(load.portion.order, place).start);
 
   Iterable<_Load> _loadsOf(String name) => _loads.values.where((load) => load.portion.order.name == name);
 
@@ -130,6 +134,9 @@ class SystemSource implements FileSource {
     }
 
     _handedOut[order.name] = start;
+    // Whoever broke off at the very end of a portion has written it down already.
+    final over = _loadsOf(order.name).where((load) => (load.portion.end ?? double.infinity) <= start);
+    over.toList().forEach((load) => _drop(load.portion.id));
     final portion = _findPortion(order, start);
     final known = _loads[portion.id];
     final load = _find(portion);

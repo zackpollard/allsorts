@@ -97,8 +97,10 @@ void main() {
   late HeldTimers timers;
   late MemoryLogger logger;
   late List<FetchReport> reports;
+  var isCostly = false;
 
   setUp(() {
+    isCostly = false;
     folder = MemoryFolder();
     final files = {'/film': bytesOf(1000), '/song': bytesOf(300, seed: 1), '/cover': bytesOf(50, seed: 2)};
     source = FakeSource(files);
@@ -109,7 +111,7 @@ void main() {
   });
 
   /// Portions of 400 bytes. A new one is the app after it was ended.
-  SystemFetcher newFetcher({_FakeLoader? other}) {
+  SystemFetcher newFetcher({_FakeLoader? other, int portionBytes = 400}) {
     loader.leave();
     return timers.run(
       () => SystemFetcher(
@@ -118,7 +120,8 @@ void main() {
         loader: other ?? loader,
         logger: logger,
         now: () => DateTime(2026),
-        portionBytes: 400,
+        isLineCostly: () => isCostly,
+        portionBytes: portionBytes,
       )..reports.listen(reports.add),
     );
   }
@@ -320,6 +323,49 @@ void main() {
       await want(sut, [order('film')]);
 
       expect(loader.underWay.keys, unorderedEquals([film[0], film[2]]));
+    });
+  });
+
+  group('where every byte costs', () {
+    const portions = ['film.${3 * fetchBlockBytes}.0', 'film.${3 * fetchBlockBytes}.$fetchBlockBytes'];
+
+    setUp(() => loader.files['/film'] = bytesOf(3 * fetchBlockBytes));
+
+    SystemFetcher newCostly() => newFetcher(portionBytes: fetchBlockBytes);
+
+    test('puts together what has come before, and waits with the rest', () async {
+      final film = order('film', size: 3 * fetchBlockBytes);
+      await want(newCostly(), [film]);
+      loader.leave();
+      portions.forEach(loader.finish);
+      isCostly = true;
+
+      final sut = newCostly();
+      await want(sut, [film]);
+
+      expect(folder.files.values.single, hasLength(2 * fetchBlockBytes));
+      expect((await look(sut, 'film')).problem, FetchProblem.costlyNetwork);
+
+      isCostly = false;
+      await finish(['film.${3 * fetchBlockBytes}.${2 * fetchBlockBytes}']);
+      await timers.run(sut.retry);
+      await pumpEventQueue();
+      expect(folder.files, {'film': bytesOf(3 * fetchBlockBytes)});
+      expect(loader.kept, isEmpty);
+    });
+
+    test('hears of what has come only after it began to wait', () async {
+      final sut = newCostly();
+      isCostly = true;
+      await want(sut, [order('film', size: 3 * fetchBlockBytes)]);
+      expect((await look(sut, 'film')).problem, FetchProblem.costlyNetwork);
+
+      await finish([portions.last]);
+      expect(folder.files, isEmpty);
+
+      await finish([portions.first]);
+      expect(folder.files.values.single, hasLength(2 * fetchBlockBytes));
+      expect((await look(sut, 'film')).problem, FetchProblem.costlyNetwork);
     });
   });
 
