@@ -58,7 +58,11 @@ class Clock extends StatelessWidget {
   Widget build(BuildContext context) => Observe(
     reading,
     builder: (context, _) => EveryMinute(
-      builder: (context, now) => Text(formatTime(now), style: TextStyles.label.copyWith(color: Palette.textMuted)),
+      // By itself, or a screen reader takes the whole page for it.
+      builder: (context, now) => Semantics(
+        container: true,
+        child: Text(formatTime(now), style: TextStyles.label.copyWith(color: Palette.textMuted)),
+      ),
     ),
   );
 }

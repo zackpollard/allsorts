@@ -672,11 +672,15 @@ class _ButtonRowState extends State<ButtonRow> {
     final action = widget.actions[index];
     // A finger has no highlight, and so the one thing that most people want stands out by itself.
     final isFocused = _hasFocus ? index == _index : action.isMain && Hands.areFingers(context);
-    return Pressable(
-      key: _keys[index],
-      onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
-      onPress: action.onSelect,
-      child: _Button(action: action, isFocused: isFocused, isQuiet: widget.isQuiet, name: name, inset: _inset),
+    // Each is by itself for a screen reader. Those that never scroll would else be as wide as the whole line.
+    return Semantics(
+      container: true,
+      child: Pressable(
+        key: _keys[index],
+        onHighlight: ({required isPointed}) => isPointed ? _point(index) : _highlight(index),
+        onPress: action.onSelect,
+        child: _Button(action: action, isFocused: isFocused, isQuiet: widget.isQuiet, name: name, inset: _inset),
+      ),
     );
   }
 }

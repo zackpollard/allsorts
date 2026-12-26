@@ -1,3 +1,6 @@
+import 'dart:ui';
+
+import 'package:client/components/clock.dart';
 import 'package:client/components/edges.dart';
 import 'package:client/components/shelf_row.dart';
 import 'package:flutter/widgets.dart';
@@ -42,6 +45,20 @@ void main() {
       await ctx.fingers.pull(const Offset(400, 300), const Offset(400, 800));
       await ctx.settle();
       expect(isShown(tester), isFalse);
+      await ctx.finish();
+    });
+
+    testWidgets('a screen reader finds each button and the time by themselves on ${screen.width}', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final ctx = TestContext(tester, answers);
+      await ctx.start(phone: screen);
+
+      final person = find.semantics.byLabel('Switch person').evaluate().single;
+      expect(person.rect.width, lessThan(80));
+      expect(person.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      final time = tester.widget<Text>(find.descendant(of: find.byType(Clock), matching: find.byType(Text))).data!;
+      expect(find.semantics.byLabel(time).evaluate().single.rect.height, lessThan(80));
+      semantics.dispose();
       await ctx.finish();
     });
 

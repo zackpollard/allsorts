@@ -993,7 +993,8 @@ void main() {
       expect(place.right, lessThanOrEqualTo(bar.right));
     }
 
-    Finder button(String label) => find.bySemanticsLabel(label).first;
+    Finder button(String label) =>
+        find.descendant(of: find.byType(ButtonRow), matching: find.bySemanticsLabel(label)).first;
 
     testWidgets('follows the highlight', (tester) async {
       final ctx = await start(tester);
