@@ -838,7 +838,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (_hands != null) _buildHand(),
         if (_isWaiting(state)) const _Waiting(),
         if (_isInfoShown.value && _isReady && !_isCovered && !stage.isBelow)
-          PlaybackInfo(playback: _playback, hasControls: _hasControls)
+          PlaybackInfo(playback: _playback, hasControls: _hasControls, head: stage.isBar ? 0 : HandControls.headHeight)
         else
           GroupBadge(
             group: _session.syncPlay.group,

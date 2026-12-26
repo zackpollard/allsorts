@@ -19,15 +19,18 @@ import 'live_graphs.dart';
 
 /// What is played and what the server does to it, for people who want to know why.
 class PlaybackInfo extends StatefulWidget {
-  const PlaybackInfo({super.key, required this.playback, required this.hasControls}) : _isWithin = false;
+  const PlaybackInfo({super.key, required this.playback, required this.hasControls, this.head = 0}) : _isWithin = false;
 
   /// As wide as what it stands in, among the controls instead of over the picture.
-  const PlaybackInfo.within({super.key, required this.playback}) : hasControls = true, _isWithin = true;
+  const PlaybackInfo.within({super.key, required this.playback}) : hasControls = true, head = 0, _isWithin = true;
 
   final Playback playback;
 
   /// Whether the controls are in sight.
   final bool hasControls;
+
+  /// What the controls at the head of the picture take. It stays below that, so that it does not jump when they come.
+  final double head;
   final bool _isWithin;
 
   @override
@@ -140,7 +143,10 @@ class _PlaybackInfoState extends State<PlaybackInfo> {
     final screen = MediaQuery.sizeOf(context);
     final edges = WithinEdges.of(context);
     final arrow = BackArrow.placeIn(context);
-    final (left, top) = (edges.start + arrow.start + BackArrow.sizeIn(context) + _space, edges.top + arrow.top);
+    final (left, top) = (
+      edges.start + arrow.start + BackArrow.sizeIn(context) + _space,
+      edges.top + (isLow ? arrow.top : max(arrow.top, widget.head)),
+    );
     final available = screen.width - left - Room.marginsOf(context).end;
     final height = screen.height - top - max(_space, edges.bottom);
     final aboveControls = screen.height - top - _space - LiveControls.height;

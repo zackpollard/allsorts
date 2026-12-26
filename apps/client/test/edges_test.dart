@@ -155,6 +155,29 @@ void main() {
     });
   }
 
+  testWidgets('the playback information on a tablet stands below what is at the head of the picture', (tester) async {
+    final ctx = TestContext(tester, const {});
+    await ctx.start(phone: const Size(1180, 820), edges: const EdgeInsets.only(top: 24, bottom: 20));
+    await ctx.play(newFilm(1));
+    await ctx.fingers.tap(tester.getCenter(find.byIcon(AppIcons.more)));
+    await ctx.settle();
+    await ctx.choose('Playback information');
+    await ctx.back();
+    await ctx.settle(const Duration(seconds: 10));
+    await ctx.fingers.tap(const Offset(200, 600));
+    await ctx.settle();
+
+    final arrow = tester.getRect(find.byType(BackArrow));
+    double top() =>
+        tester.getTopLeft(find.descendant(of: find.byType(PlaybackInfo), matching: find.byType(DecoratedBox)).first).dy;
+    expect(top(), greaterThanOrEqualTo(arrow.bottom));
+    final before = top();
+    await ctx.settle(const Duration(seconds: 10));
+    expect(find.byType(BackArrow), findsNothing);
+    expect(top(), before);
+    await ctx.finish();
+  });
+
   testWidgets('a page on a TV fills it', (tester) async {
     final ctx = TestContext(tester, const {});
     await ctx.start();
