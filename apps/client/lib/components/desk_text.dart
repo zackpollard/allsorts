@@ -7,6 +7,7 @@ import '../constants.dart';
 import '../input/front_screen.dart';
 import '../input/hands.dart';
 import '../input/shortcuts.dart';
+import '../scope.dart';
 import '../theme.dart';
 import 'edit_menu.dart';
 
@@ -42,10 +43,12 @@ class DeskText extends StatefulWidget {
   static EditableTextState? get inUse =>
       FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
 
-  /// Whether someone is choosing the right words for what they typed, as in Japanese. Every key is for that then.
-  static bool get isComposing => switch (inUse?.textEditingValue) {
-    final TextEditingValue value => value.isComposingRangeValid && !value.composing.isCollapsed,
-    null => false,
+  /// Whether someone is choosing the right words for what they typed, and every key is for that. Where such keys do not
+  /// come here, a word can be marked like that for as long as somebody types it, and the keys are still for the text.
+  static bool isComposing(BuildContext context) => switch (inUse?.textEditingValue) {
+    final TextEditingValue value when ServicesScope.of(context).platform.hasKeysOfComposing =>
+      value.isComposingRangeValid && !value.composing.isCollapsed,
+    _ => false,
   };
 
   /// Puts [text] in place of what is in the one in use. Returns false where there is none.
@@ -171,7 +174,7 @@ class _DeskTextState extends State<DeskText> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (DeskText.isComposing) {
+    if (DeskText.isComposing(context)) {
       return KeyEventResult.skipRemainingHandlers;
     }
 

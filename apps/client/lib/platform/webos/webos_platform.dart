@@ -137,6 +137,9 @@ class WebosPlatform implements ClientPlatform {
   bool get hasTextInput => false;
 
   @override
+  bool get hasKeysOfComposing => false;
+
+  @override
   bool get hasVolume => false;
 
   @override

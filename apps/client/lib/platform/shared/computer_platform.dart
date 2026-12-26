@@ -62,6 +62,9 @@ abstract class ComputerPlatform implements ClientPlatform {
   bool get hasTextInput => true;
 
   @override
+  bool get hasKeysOfComposing => true;
+
+  @override
   bool get hasVolume => true;
 
   @override

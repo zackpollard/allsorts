@@ -56,7 +56,7 @@ class _ShortcutHostState extends State<ShortcutHost> {
   }
 
   KeyEventResult _onKey(KeyEvent event) {
-    if (DeskText.isComposing) {
+    if (DeskText.isComposing(context)) {
       return KeyEventResult.ignored;
     }
 

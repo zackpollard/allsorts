@@ -179,6 +179,25 @@ void main() {
       await ctx.finish();
     });
 
+    testWidgets('has the keys for itself where nobody chooses words with them', (tester) async {
+      final ctx = await _startAtAddress(tester);
+      ctx.platform.hasKeysOfComposing = false;
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'home',
+          selection: TextSelection.collapsed(offset: 4),
+          composing: TextRange(start: 0, end: 4),
+        ),
+      );
+      await tester.pump();
+
+      await ctx.press([LogicalKeyboardKey.backspace]);
+      expect(_read(), 'hom|');
+      await ctx.press([down]);
+      expect(ctx.isHighlighted('Done'), isTrue);
+      await ctx.finish();
+    });
+
     testWidgets('follows the mouse', variant: _desks, (tester) async {
       putOnClipboard(tester, 'home');
       final ctx = await _startAtAddress(tester);

@@ -445,6 +445,10 @@ abstract interface class ClientPlatform {
   /// Whether texts are typed with keys, or with a keyboard that the system shows. Otherwise the app has one of its own.
   bool get hasTextInput;
 
+  /// Whether the app is shown the keys as well that someone chooses the right words with, as in Japanese. Elsewhere only
+  /// those come that this had no use for.
+  bool get hasKeysOfComposing;
+
   /// Whether the app plays louder and quieter by itself. Otherwise the device sees to that, and has keys for it.
   bool get hasVolume;
 

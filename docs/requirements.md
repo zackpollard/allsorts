@@ -1714,7 +1714,7 @@ What is here goes for every phone and tablet, and for a computer where it says a
 - A mouse and a touchpad do what they do on a computer (DSK-4), with the pointer, the bars and the arrows that belong to that. The first touch takes them away. Only the wheel over a video does nothing: how loud it is belongs to the device.
 - Text can be typed on a keyboard and on the screen in turns, in the same field.
 
-**Check:** connect a keyboard and a mouse to a tablet. Open a library with a finger, scroll it a few screens down, and press Down twice: the first time a title in sight is framed, the second time the one below it. Touch the page: the frame is gone. Move the mouse: titles light up under it, and its other button opens the menu. Switch both off in the middle of a page, and go on with fingers. Play a film with a tap, and press the space bar: it pauses. Type half of a name in the search on the keyboard, and the rest on the screen.
+**Check:** connect a keyboard and a mouse to a tablet. Open a library with a finger, scroll it a few screens down, and press Down twice: the first time a title in sight is framed, the second time the one below it. Touch the page: the frame is gone. Move the mouse: titles light up under it, and its other button opens the menu. Switch both off in the middle of a page, and go on with fingers. Play a film with a tap, and press the space bar: it pauses. Type half of a name in the search on the keyboard, take a letter back, type the rest on the screen, and press Down: the first title is framed.
 
 ### PHN-12: going back with a finger
 

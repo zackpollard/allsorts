@@ -124,6 +124,9 @@ class AndroidPlatform implements ClientPlatform {
   bool get hasTextInput => _hand != null;
 
   @override
+  bool get hasKeysOfComposing => false;
+
+  @override
   bool get hasVolume => false;
 
   /// What people hold goes dark by itself.

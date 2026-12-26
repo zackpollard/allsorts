@@ -759,6 +759,9 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   bool hasTextInput = false;
 
   @override
+  bool hasKeysOfComposing = true;
+
+  @override
   bool hasVolume = false;
 
   @override
