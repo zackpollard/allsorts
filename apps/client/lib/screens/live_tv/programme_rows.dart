@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../components/channel_logo.dart';
 import '../../components/row_list.dart';
 import '../../format.dart';
+import '../../i18n.dart';
 import '../../icons.dart';
 import '../../input/remote.dart';
 import '../../scope.dart';
@@ -226,7 +227,8 @@ class _ProgrammeRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (programme.plan != RecordingPlan.none) PlanMark(plan: programme.plan),
+            if (programme.plan != RecordingPlan.none)
+              PlanMark(plan: programme.plan, isOn: programme.isOnAt(liveTv.now())),
             if (hasChannel)
               ChannelLogo(
                 logo: programme.channelLogo,
@@ -242,15 +244,24 @@ class _ProgrammeRow extends StatelessWidget {
 }
 
 /// Shows that something is or will be recorded. Grey where the rule for a series leaves this showing out.
+/// What will be recorded of it, or is at this moment.
 class PlanMark extends StatelessWidget {
-  const PlanMark({super.key, required this.plan});
+  const PlanMark({super.key, required this.plan, this.isOn = true});
 
   final RecordingPlan plan;
+
+  /// Whether it is broadcast right now. That is what a screen reader says, and nothing to be seen.
+  final bool isOn;
 
   @override
   Widget build(BuildContext context) => Icon(
     plan == RecordingPlan.single ? AppIcons.record : AppIcons.recordSeries,
     size: 22,
     color: plan == RecordingPlan.skipped ? Palette.textMuted : Palette.recording,
+    semanticLabel: t(switch (plan) {
+      RecordingPlan.skipped => 'recording_skipped',
+      _ when isOn => 'recording_now',
+      _ => 'recording_will',
+    }),
   );
 }

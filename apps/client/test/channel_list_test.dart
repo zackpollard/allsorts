@@ -67,6 +67,32 @@ void main() {
     await ctx.finish();
   });
 
+  testWidgets('a screen reader says that what is on is recorded', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final ctx = await open(LiveTvServer(tester)..record());
+
+    expect(tester.getSemantics(find.text('2')).label, contains('Recording now'));
+    semantics.dispose();
+    await ctx.finish();
+  });
+
+  for (final (plan, isOn, word) in [
+    (RecordingPlan.single, true, 'Recording now'),
+    (RecordingPlan.series, false, 'Will be recorded'),
+    (RecordingPlan.skipped, true, 'Not recorded this time'),
+  ]) {
+    testWidgets('the mark of a recording says: $word', (tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: PlanMark(plan: plan, isOn: isOn),
+        ),
+      );
+
+      expect(find.bySemanticsLabel(word), findsOneWidget);
+    });
+  }
+
   testWidgets('a tap watches the channel, and holding a finger on it opens its menu', (tester) async {
     final ctx = await open(LiveTvServer(tester));
 

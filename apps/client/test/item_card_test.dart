@@ -120,20 +120,43 @@ void main() {
     await ctx.finish();
   });
 
-  testWidgets('a screen reader says once what it is, and whether it was watched', (tester) async {
+  testWidgets('a screen reader says once what it is, whether it was watched, and what is recorded of it', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     final ctx = TestContext(tester, {
       'GET /Items': newPage([
         {'Id': 'a', 'Name': 'Rain', 'Type': 'Series', 'UserData': _played},
         {'Id': 'b', 'Name': 'Lamps', 'Type': 'Book', 'UserData': _played},
         {'Id': 'c', 'Name': 'Fog', 'Type': 'Series'},
+        for (final (id, timer) in [('d', 't'), ('e', null)])
+          {
+            'Id': id,
+            'Name': 'Storm',
+            'Type': 'Program',
+            'StartDate': '2901-01-01T20:00:00Z',
+            'EndDate': '2901-01-01T21:00:00Z',
+            'SeriesTimerId': 's',
+            'TimerId': timer,
+          },
+        {'Id': 'f', 'Name': 'Hail', 'Type': 'Recording', 'Status': 'InProgress'},
       ]),
     });
     await ctx.start();
     await ctx.press([up, right, select]);
 
     String said(int card) => tester.getSemantics(find.byType(PictureCard).at(card)).label;
-    expect([for (var card = 0; card < 3; card++) said(card)], ['Rain\nWatched', 'Lamps\nFinished', 'Fog']);
+    expect(
+      [for (var card = 0; card < 6; card++) said(card)],
+      [
+        'Rain\nWatched',
+        'Lamps\nFinished',
+        'Fog',
+        contains('Will be recorded'),
+        contains('Not recorded this time'),
+        contains('Recording now'),
+      ],
+    );
     semantics.dispose();
     await ctx.finish();
   });

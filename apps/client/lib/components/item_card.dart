@@ -8,6 +8,7 @@ import '../format.dart';
 import '../i18n.dart';
 import '../icons.dart';
 import '../scope.dart';
+import '../screens/live_tv/live_tv_texts.dart';
 import '../theme.dart';
 import 'artwork_image.dart';
 import 'focus_frame.dart';
@@ -168,9 +169,9 @@ class ItemPicture extends StatelessWidget {
   /// See [ItemCard.isCountingNew].
   final bool isCountingNew;
 
-  Widget? get _mark {
+  Widget? _markIn(BuildContext context) {
     if (item.timerId != null || item.seriesTimerId != null || item.isRecordingNow) {
-      return const Icon(AppIcons.record, size: 22, color: Palette.recording);
+      return Icon(AppIcons.record, size: 22, color: Palette.recording, semanticLabel: _tellPlan(context));
     }
 
     if (isCountingNew) {
@@ -188,6 +189,13 @@ class ItemPicture extends StatelessWidget {
 
     return item.unplayedCount > 0 ? _Count(item.unplayedCount) : null;
   }
+
+  /// What the mark of a recording says to a screen reader.
+  String? _tellPlan(BuildContext context) => switch (Programme.of(item)) {
+    _ when item.isRecordingNow => t('recording_now'),
+    final Programme programme => describePlan(programme, now: SessionScope.of(context).liveTv.now()),
+    null => t('recording_will'),
+  };
 
   double? _progress(BuildContext context) => item.isProgramme || item.isRecordingNow
       ? item.airingProgress(SessionScope.of(context).liveTv.now())
@@ -210,7 +218,7 @@ class ItemPicture extends StatelessWidget {
       ),
       if (item.isOutside)
         Positioned.fill(child: RequestMark(item: item))
-      else if (_mark case final Widget mark)
+      else if (_markIn(context) case final Widget mark)
         PositionedDirectional(top: 8, end: 8, child: mark),
       if (item.isMissing)
         PositionedDirectional(
