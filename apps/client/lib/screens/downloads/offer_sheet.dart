@@ -88,7 +88,8 @@ class _OfferSheetState extends State<OfferSheet> {
     setState(() => _open ??= _findOpen());
     if (_isEager && !_draft.isAsking) {
       _isEager = false;
-      if (_draft.gaps.isEmpty) {
+      // Whoever has gone back wants none of it.
+      if (_draft.gaps.isEmpty && (ModalRoute.isCurrentOf(context) ?? true)) {
         return unawaited(_start());
       }
     }
@@ -146,8 +147,12 @@ class _OfferSheetState extends State<OfferSheet> {
     unawaited(_draft.ask());
   }
 
+  /// Whoever goes on choosing presses again once they are done.
+  void _takeBack() => setState(() => _isEager = false);
+
   /// Only for videos: of music nobody puts a quality together.
   Future<void> _putTogether() async {
+    _takeBack();
     const part = OfferPart.videos;
     final current = _draft.qualityOf(part);
     final last = _session.preferences.customDownloadQuality;
@@ -177,11 +182,17 @@ class _OfferSheetState extends State<OfferSheet> {
   };
 
   void _chooseQuality(OfferPart part, Quality quality) {
-    _isEager = false;
+    _takeBack();
     unawaited(_draft.chooseQuality(part, quality));
   }
 
+  void _chooseVersion(TitleFile version) {
+    _takeBack();
+    _draft.chooseVersion(version);
+  }
+
   Future<void> _chooseSound(TitleFile file) async {
+    _takeBack();
     final selected = _draft.audioIndex ?? file.copy?.audioIndex;
     final chosen = await showOptions(
       context,
@@ -300,7 +311,7 @@ class _OfferSheetState extends State<OfferSheet> {
               Option(value: version, label: version.source.name ?? '', detail: _describeVersion(version)),
               id: version.source.id!,
               isTicked: version.source.id == file?.source.id,
-              onSelect: () => _draft.chooseVersion(version),
+              onSelect: () => _chooseVersion(version),
             ),
         ],
         for (final part in parts)

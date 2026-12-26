@@ -214,13 +214,20 @@ void main() {
   });
 
   group('whoever presses Download before the server has answered', () {
-    Future<(DownloadsHome, Completer<void>)> press(WidgetTester tester, Quality quality) async {
-      final home = await start(tester);
+    Future<(DownloadsHome, Completer<void>)> press(
+      WidgetTester tester,
+      Quality quality, {
+      Map<String, Object?>? film,
+    }) async {
+      final home = await start(tester, film: film);
       home.ctx.session.preferences.customDownloadQuality.value = quality.custom;
       final answer = home.ctx.server.answers['POST /Items/film/PlaybackInfo']! as Object? Function(ApiRequest);
       final held = Completer<void>();
       home.ctx.server.answers['POST /Items/film/PlaybackInfo'] = (ApiRequest request) async {
-        await held.future;
+        final {'MaxStreamingBitrate': most as int} = request.body! as Map<String, Object?>;
+        if (most <= 1500000) {
+          await held.future;
+        }
         return answer(request);
       };
       await openSheet(home);
@@ -250,6 +257,62 @@ void main() {
       await come(home);
       expect(home.here.wishes, isEmpty);
       expect(ticked(home), 'Up to 720 kbps');
+      await home.finish();
+    });
+
+    /// What comes in front of the sheet, and what is tapped for it.
+    for (final (name, row) in [('a quality of their own', 'Custom…'), ('another sound', 'Audio')]) {
+      testWidgets('has nothing come while they think about $name', (tester) async {
+        final (home, held) = await press(tester, _small, film: newFilm(soundCount: 2));
+        // Which sounds there are to choose from is known with the first answer.
+        await tap(home, find.text('Up to 3 Mbps'));
+        await tap(home, find.text('Up to 1.5 Mbps'));
+        await tap(home, find.text('Download about 4 MB'));
+        await tap(home, find.text(row));
+        held.complete();
+        await come(home);
+        expect(home.here.wishes, isEmpty);
+        await home.ctx.back();
+        expect((ticked(home), button(home)), ('Up to 1.5 Mbps', 'Download about 4 MB'));
+        await tap(home, find.text('Download about 4 MB'));
+        await come(home);
+        expect(home.here.wishes.single.quality, _small);
+        await home.finish();
+      });
+    }
+
+    testWidgets('has nothing come after they have chosen another version', (tester) async {
+      final [file] = newFilm()['MediaSources']! as List<Object?>;
+      final other = {...file! as Map<String, Object?>, 'Id': 'other', 'Name': 'Other'};
+      final (home, held) = await press(
+        tester,
+        _small,
+        film: {
+          ...newFilm(),
+          'MediaSources': [file, other],
+        },
+      );
+      await tap(home, find.text('Up to 1.5 Mbps'));
+      await tap(home, find.text('Download about 4 MB'));
+      await tap(home, find.text('Other'));
+      held.complete();
+      await come(home);
+      expect(home.here.wishes, isEmpty);
+      await tap(home, find.text('Download about 4 MB'));
+      await come(home);
+      expect(home.here.titles.single.mediaSources.single.id, 'other');
+      await home.finish();
+    });
+
+    testWidgets('has nothing come once they have gone back', (tester) async {
+      final (home, held) = await press(tester, _small);
+      await tap(home, find.text('Up to 1.5 Mbps'));
+      await tap(home, find.text('Download about 4 MB'));
+      await tester.binding.handlePopRoute();
+      await tester.pump(routeDuration ~/ 2);
+      held.complete();
+      await come(home);
+      expect(home.here.wishes, isEmpty);
       await home.finish();
     });
   });
