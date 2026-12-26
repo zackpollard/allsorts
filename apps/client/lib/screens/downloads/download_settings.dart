@@ -108,12 +108,12 @@ Future<void> _chooseQuality(
   required List<int> steps,
   required Setting<CustomQuality?>? custom,
 }) async {
-  final current = setting.value;
-  final last = current?.custom ?? custom?.value;
+  final (current, last) = (setting.value, custom?.value);
+  final own = current?.custom;
   final chosen = await showOptions(
     context,
     title: label,
-    selected: (quality: current, isOwn: current?.custom != null),
+    selected: (quality: current, isOwn: own != null),
     options: [
       for (final quality in [Quality.best, null, ...steps.map(Quality.upTo)])
         Option(
@@ -126,9 +126,9 @@ Future<void> _chooseQuality(
         ),
       if (custom != null)
         Option(
-          value: (quality: current?.custom == null ? null : current, isOwn: true),
-          label: t('quality_custom'),
-          detail: last == null ? null : describeCustom(last),
+          value: (quality: own == null ? null : current, isOwn: true),
+          label: own == null ? t('quality_custom') : describeQuality(current!),
+          detail: own != null || last == null ? null : describeCustom(last),
         ),
     ],
   );
@@ -146,16 +146,16 @@ Future<void> _chooseQuality(
   }
 
   final session = SessionScope.of(context);
-  final own = await putQualityTogether(
+  final made = await putQualityTogether(
     context,
-    start: last ?? beginCustom(current: current ?? Quality.best),
+    start: own ?? last ?? beginCustom(current: current ?? Quality.best),
     codecs: session.here!.listCodecs(),
     findSwitchedOff: () => _findSwitchedOff(session),
-    isReady: last != null,
+    isReady: own == null && last != null,
   );
-  if (own != null) {
-    custom!.value = own;
-    setting.value = Quality.custom(own);
+  if (made != null) {
+    custom!.value = made;
+    setting.value = Quality.custom(made);
   }
 }
 

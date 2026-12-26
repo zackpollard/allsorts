@@ -445,7 +445,7 @@ void main() {
       await tap(home, find.text('Quality of videos'));
       await home.ctx.fingers.pull(const Offset(200, 700), const Offset(200, 100));
       await home.ctx.settle();
-      await tap(home, find.text('Custom…'));
+      await tap(home, find.text('Custom: HEVC · 1080p · 3 Mbps'));
       await home.ctx.settle();
       expect(find.text('Switched off on your server'), findsOneWidget);
       await home.finish();
