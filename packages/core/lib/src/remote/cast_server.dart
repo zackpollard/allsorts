@@ -41,6 +41,23 @@ class CastServer {
     }
   }
 
+  /// Whether the server makes 4K for the page on the device with [deviceId], has only its processor for that, and not a
+  /// single picture yet. Of one that has ended it still says the size, but no speed.
+  Future<bool> isStruggling(String deviceId) async {
+    try {
+      final sessions = await _client.session.getSessions();
+      final made = sessions.where((session) => session.deviceId == deviceId).firstOrNull?.transcodingInfo;
+      return made != null &&
+          made.isVideoDirect == false &&
+          made.hardwareAccelerationType == HardwareAccelerationType.none &&
+          (made.width ?? 0) > castLessWidth &&
+          made.framerate == 0;
+    } on ApiException catch (error) {
+      _logger.debug('Could not ask the server what it converts for the Chromecast: $error');
+      return false;
+    }
+  }
+
   Future<List<SessionInfoDto>> _findPages(String? itemId) async => [
     for (final session in await _client.session.getSessions())
       if (session.client == _pageClient && session.userId == _userId)

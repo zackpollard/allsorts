@@ -158,6 +158,9 @@ class CastPlaying {
       ..start = start;
   }
 
+  /// What the page calls the device at the server. Null when nobody knows.
+  String? get deviceId => address == null ? null : Uri.tryParse(address!)?.queryParameters['DeviceId'];
+
   /// Whether the server did not answer the page.
   bool get isCutOff => refusal?['type'] == 'connectionerror';
 

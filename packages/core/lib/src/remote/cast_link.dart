@@ -38,8 +38,9 @@ class _Film {
   /// Since when the page has it on. Null while it has not.
   Duration? takenAt;
 
-  /// Whether less of it was thought of, because nothing came.
+  /// Whether less of it was thought of, because nothing came. Before that the server is asked how it gets on.
   bool isWeighed = false;
+  bool isLookedInto = false;
 
   /// Whether it got anywhere.
   bool hasMoved = false;
@@ -842,9 +843,8 @@ class CastLink implements RemoteLink {
     }
     if (film.takenAt case final Duration takenAt) {
       // One that has moved waits for the network, and goes on by itself.
-      if (!film.isWeighed && !film.hasMoved && now - takenAt >= castLessDelay && now - since >= castLessDelay) {
-        film.isWeighed = true;
-        _try(() => _tryLess(film)).ignore();
+      if (!film.isWeighed && !film.hasMoved) {
+        _weigh(film, waited: now - (takenAt > since ? takenAt : since));
       }
       return now - since < castPatience ? null : _onStep(CastStep.waiting);
     }
@@ -875,7 +875,24 @@ class CastLink implements RemoteLink {
     }
   }
 
+  void _weigh(_Film film, {required Duration waited}) {
+    if (waited >= castLessDelay) {
+      _try(() => _tryLess(film)).ignore();
+    } else if (waited >= castStruggleDelay && !film.isLookedInto) {
+      film.isLookedInto = true;
+      _try(() => _lookInto(film)).ignore();
+    }
+  }
+
+  Future<void> _lookInto(_Film film) async {
+    final deviceId = _playing.deviceId;
+    if (deviceId != null && await _server.isStruggling(deviceId) && !film.isWeighed) {
+      await _tryLess(film);
+    }
+  }
+
   Future<void> _tryLess(_Film film) async {
+    film.isWeighed = true;
     if (_isLess || sender.bitrate <= castLessBitrate) {
       return;
     }

@@ -116,7 +116,7 @@ class _Shelf implements PretendedJellyfin {
       _ctx._waiting[run] = _ctx.waiting;
     }
     return (
-      address: '${address}videos/$id/${isSong ? 'universal' : 'master.m3u8'}?ApiKey=$token',
+      address: '${address}videos/$id/${isSong ? 'universal' : 'master.m3u8'}?DeviceId=RGVu&ApiKey=$token',
       source: source ?? id,
       run: run,
       audio: isMeant ? audio ?? 1 : 1,
@@ -155,7 +155,10 @@ class CastContext {
       'GET /Items': {
         'Items': [newFilm('a'), newFilm('b'), newFilm('c')],
       },
-      'GET /Sessions': () => time.now().isBefore(_listedUntil) ? _listed : const <Object>[],
+      'GET /Sessions': () => [
+        if (time.now().isBefore(_listedUntil)) ..._listed,
+        if (converting case final Json made) {..._page, 'TranscodingInfo': made},
+      ],
       'POST /QuickConnect/Initiate': () => {'Code': 'code', 'Secret': 'secret'},
       'POST /QuickConnect/Authorize': true,
       'POST /Users/AuthenticateWithQuickConnect': () {
@@ -237,6 +240,14 @@ class CastContext {
   late DateTime _listedUntil = time.now();
   static const _idleLimit = Duration(minutes: 10);
 
+  static const _page = {
+    'Client': 'Chromecast',
+    'ApplicationVersion': '1.3.2',
+    'DeviceName': 'Den',
+    'DeviceId': 'RGVu',
+    'UserId': 'u1',
+  };
+
   bool get isListed => _listed.isNotEmpty;
 
   /// What the server converts, by the names that it gave to the plays.
@@ -246,6 +257,9 @@ class CastContext {
   /// How many requests for the first of a film the server has got. It takes them one after the other, also those that the
   /// player has given up since, and each of them begins a conversion anew that has ended.
   int waiting = 3;
+
+  /// What the server says of the conversion that the page waits for.
+  Json? converting;
   final _waiting = <String, int>{};
   static const conversionRestart = Duration(milliseconds: 100);
 
@@ -287,11 +301,7 @@ class CastContext {
       _listed = [
         if (what != '/Stopped')
           {
-            'Client': 'Chromecast',
-            'ApplicationVersion': '1.3.2',
-            'DeviceName': 'Den',
-            'DeviceId': 'RGVu',
-            'UserId': 'u1',
+            ..._page,
             'NowPlayingItem': {'Id': id},
           },
       ];

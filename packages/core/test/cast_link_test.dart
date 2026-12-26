@@ -165,6 +165,52 @@ void main() {
         expect(ctx.news.where((said) => said.endsWith('!')), isEmpty);
       });
 
+      group('and says so', () {
+        /// It makes 4K with its processor, and has not a single picture of that yet.
+        const struggling = {
+          'Width': 3840,
+          'Height': 1600,
+          'IsVideoDirect': false,
+          'HardwareAccelerationType': 'none',
+          'Framerate': 0,
+        };
+
+        Future<List<int?>> playFor(CastContext ctx, Duration wait, Json said) async {
+          slowDown(ctx);
+          ctx.converting = said;
+          await ctx.cast();
+          await ctx.play(['a'], wait: wait);
+          return ctx.bitrates;
+        }
+
+        check('comes with less earlier', (ctx) async {
+          expect(await playFor(ctx, second * 12, struggling), [castBitrate, castLessBitrate]);
+          await ctx.time.pass(second * 10);
+
+          expect(ctx.last!.step, CastStep.ready);
+          expect(ctx.bitrates, hasLength(2));
+        });
+
+        check('waits for the first picture before that', (ctx) async {
+          expect(await playFor(ctx, second * 7, struggling), [castBitrate]);
+        });
+
+        for (final (what, said) in [
+          ('has the first of it', {'Framerate': 0.6}),
+          ('has a chip for that', {'HardwareAccelerationType': 'vaapi'}),
+          ('leaves the picture as it is', {'IsVideoDirect': true}),
+          ('makes no more than 1080p', {'Width': 1920, 'Height': 1080}),
+          ('is done with that', {'Framerate': null}),
+        ]) {
+          check('gets its time when it $what', (ctx) async {
+            expect(await playFor(ctx, second * 11, {...struggling, ...said}), [castBitrate]);
+            await ctx.time.pass(second * 5);
+
+            expect(ctx.bitrates, [castBitrate, castLessBitrate]);
+          });
+        }
+      });
+
       check('is tried with less only once, and is late since it was asked for', (ctx) async {
         slowDown(ctx);
         ctx.newPage = () => ctx.makePage(takes: (_) => minute);
