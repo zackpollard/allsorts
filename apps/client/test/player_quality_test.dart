@@ -176,6 +176,7 @@ void main() {
     final (ctx, _) = await play(tester, title: small, quality: const Quality.custom(_own));
 
     await openQuality(ctx);
+    expect(ctx.choices, ['Best for this TV', 'As fast as the connection allows', 'Custom: AV1 · 1080p · 4 Mbps']);
     await ctx.choose('Best for this TV');
 
     expect(stateOf(ctx).quality, Quality.best);

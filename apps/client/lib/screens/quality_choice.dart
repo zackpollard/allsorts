@@ -135,11 +135,15 @@ Future<CustomQuality?> _putTogetherFor(BuildContext context) {
 
 /// Whether there is anything to choose for the video that plays.
 bool canChooseQuality(Session session) {
-  final PlaybackState(:item, :quality, :maxBitrate, :source) = session.player.playback.state.value;
-  return _isHere(session, item) ||
+  final state = session.player.playback.state.value;
+  return _isHere(session, state.item) ||
       (session.profile.policy?.enableVideoPlaybackTranscoding != false &&
-          (quality.custom != null || listQualities(chosen: maxBitrate, fileBitrate: source?.bitrate).isNotEmpty));
+          (state.custom != null || _listSteps(state).isNotEmpty));
 }
+
+/// Those below the file, and the one that counts.
+List<int> _listSteps(PlaybackState state) =>
+    listQualities(chosen: state.custom == null ? state.maxBitrate : null, fileBitrate: state.source?.bitrate);
 
 bool _isHere(Session session, BaseItemDto? item) => item != null && session.player.playback.isHere(item.id!);
 
@@ -164,12 +168,7 @@ Future<void> choosePlayingQuality(BuildContext context) async {
     context,
     title: t('quality'),
     current: state.quality,
-    choices: [
-      if (canConvert && !isAlone)
-        ..._listQualities(listQualities(chosen: state.maxBitrate, fileBitrate: state.source?.bitrate))
-      else if (!isAlone)
-        Quality.best,
-    ],
+    choices: [if (canConvert && !isAlone) ..._listQualities(_listSteps(state)) else if (!isAlone) Quality.best],
     explain: (quality) => here != null && quality == Quality.best ? t('from_server') : null,
     last: person.customQuality.value,
     putTogether: canConvert && !isAlone && state.source != null ? _putTogetherFor : null,
