@@ -5,7 +5,7 @@ import '../../components/setting_list.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../scope.dart';
-import '../settings/playback_settings.dart';
+import '../quality_choice.dart';
 import '../settings/settings_page.dart';
 
 /// How music sounds.
@@ -29,12 +29,12 @@ List<SettingRow> musicRows(BuildContext context) {
     ),
     // Anything but the best is converted by the server, which not everyone may ask of it.
     if (canConvert) ...[
-      qualityRow(device.musicQuality, label: t('music_quality'), steps: musicQualitySteps),
+      qualityRow(device.musicQuality, label: t('music_quality'), isMusic: true),
       if (platform.network != null)
         qualityRow(
           device.musicQualityCostly,
           label: t('quality_costly'),
-          steps: musicQualitySteps,
+          isMusic: true,
           mostByItself: mostCostlyMusicBitrate,
         ),
     ],

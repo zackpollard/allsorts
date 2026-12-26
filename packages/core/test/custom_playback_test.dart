@@ -215,9 +215,11 @@ void main() {
       await ctx.start();
       await ctx.advance(const Duration(minutes: 9));
       ctx.say(percent: 10);
+      expect(ctx.sut.isCodecSkipped, isFalse);
 
       await ctx.stand(stallLimit);
 
+      expect(ctx.sut.isCodecSkipped, isTrue);
       expect(ctx.notices, [PlaybackNotice.codecTooSlow]);
       expect(ctx.player.sessions, hasLength(2));
       expect(ctx.codecs, 'h264,hevc');

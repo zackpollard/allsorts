@@ -66,7 +66,16 @@ String describeGap(QualityGap gap, {required Quality chosen, required MediaSourc
 }
 
 /// What so many bits a second take in an hour, `1.8 GB an hour`, for whoever does not think in those.
-String describeHour(int bitrate) => t('data_an_hour', {'size': formatSize(bitrate * Duration.secondsPerHour ~/ 8)});
+String describeHour(int bitrate) => t('data_an_hour', {'size': formatHour(bitrate)});
+
+/// `1.8 GB`, see [describeHour].
+String formatHour(int bitrate) => formatSize(bitrate * Duration.secondsPerHour ~/ 8);
+
+/// `AV1 · 1080p · 3 Mbps` of a file that is on this device. Null where nobody knows.
+String? describeHere(MediaSourceInfo file) => switch (findFacts(file)) {
+  final StreamFacts facts when describeFacts(facts).isNotEmpty => describeFacts(facts),
+  _ => null,
+};
 
 /// What a file has less of than somebody allows. Nobody needs to hear that of one that comes as it is.
 const _ofFile = {QualityGap.fileIsSmaller, QualityGap.fileHasFewerBits};

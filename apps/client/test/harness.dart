@@ -136,6 +136,10 @@ class MemoryLogger implements Logger {
 }
 
 class FakeSession implements PlayerSession {
+  FakeSession([this.uri]);
+
+  /// What it plays.
+  final Uri? uri;
   final log = <String>[];
   final sink = StreamController<PlayerEvent>.broadcast(sync: true);
   Duration position = Duration.zero;
@@ -229,7 +233,7 @@ class FakePlayer implements VideoPlayer {
       throw const PlayerMissing();
     }
 
-    sessions.add(FakeSession());
+    sessions.add(FakeSession(uri));
     return sessions.last;
   }
 }
@@ -801,13 +805,16 @@ class FakePlatform implements ClientPlatform, ServerDiscovery {
   List<String> containers = const ['mkv'];
   List<String> videoCodecs = const ['h264'];
 
+  /// Those that it plays in what a server sends.
+  List<String> segmentCodecs = const ['h264'];
+
   @override
   PlaybackCapabilities get capabilities => PlaybackCapabilities(
     containers: containers,
     video: [for (final codec in videoCodecs) VideoSupport(codec: codec)],
     audioCodecs: const ['aac'],
-    segmentFormat: SegmentFormat.ts,
-    segmentVideoCodecs: const ['h264'],
+    segmentFormat: segmentCodecs.length == 1 ? SegmentFormat.ts : SegmentFormat.fmp4,
+    segmentVideoCodecs: segmentCodecs,
     segmentAudioCodecs: const ['aac'],
     speeds: const [0.5, 1, 1.5, 2],
     pictureShapes: PictureShape.values,
@@ -1243,7 +1250,7 @@ class TestContext {
   /// Goes to a row in the list that has the remote, and presses it.
   Future<void> choose(String label) async {
     for (final key in [down, up]) {
-      for (var i = 0; i < 15 && !isHighlighted(label); i++) {
+      for (var i = 0; i < 20 && !isHighlighted(label); i++) {
         await press([key]);
       }
     }

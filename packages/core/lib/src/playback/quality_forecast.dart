@@ -146,8 +146,26 @@ class QualityForecaster {
     };
   }
 
-  /// What there is to choose from for [file], the simplest first.
-  List<String> listCodecs(MediaSourceInfo file) => _planner.listCodecs(isLive: _isChannel(file));
+  /// The same where no title is meant, which any film or episode that there is can tell.
+  Future<Set<String>> findSwitchedOffAnywhere() async {
+    if (!_planner.canConvertPicture) {
+      return const {};
+    }
+
+    final some = (await _client.library.getItems(
+      includeItemTypes: [BaseItemKind.movie, BaseItemKind.episode],
+      isMissing: false,
+      recursive: true,
+      fields: [ItemFields.mediaSources],
+      limit: 1,
+      enableTotalRecordCount: false,
+    )).items.firstOrNull;
+    final file = some?.mediaSources.firstOrNull;
+    return file == null ? const {} : findSwitchedOff(some!, file);
+  }
+
+  /// What there is to choose from for [file], the simplest first. Without one it is what files can come in.
+  List<String> listCodecs([MediaSourceInfo? file]) => _planner.listCodecs(isLive: file != null && _isChannel(file));
 
   static bool _isChannel(MediaSourceInfo file) => file.isInfiniteStream ?? false;
 

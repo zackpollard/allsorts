@@ -9,8 +9,8 @@ import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
 import '../../platform/platform.dart';
-import '../../quality_words.dart';
 import '../../scope.dart';
+import '../quality_choice.dart';
 import 'device_formats.dart';
 import 'language_row.dart';
 import 'settings_page.dart';
@@ -203,45 +203,4 @@ class PlaybackSettings extends StatelessWidget {
       codecRow(device.convertedAudioCodec, capabilities.segmentAudioCodecs, label: t('converted_audio')),
     ];
   }
-}
-
-/// Where every byte costs something, it says what an hour takes, and how much that is at the most when the quality follows
-/// the line: [mostByItself].
-SettingRow qualityRow(
-  Setting<Quality> setting, {
-  required String label,
-  List<int> steps = qualitySteps,
-  int? mostByItself,
-}) => SettingRow.choice(
-  setting,
-  label: label,
-  icon: AppIcons.quality,
-  choices: [Quality.best, Quality.automatic, ...steps.map(Quality.upTo)],
-  describe: describeQuality,
-  explain: (quality) {
-    final most = quality.isAutomatic ? mostByItself : quality.most;
-    return mostByItself == null || most == null
-        ? null
-        : t(quality.isAutomatic ? 'data_an_hour_up_to' : 'data_an_hour', {
-            'size': formatSize(most * Duration.secondsPerHour ~/ 8),
-          });
-  },
-);
-
-/// Offers only what is less than the file itself has. Returns null when dismissed.
-Future<Quality?> chooseQuality(BuildContext context, Quality current, {int? fileBitrate}) async {
-  final choice = await showOptions(
-    context,
-    title: t('quality'),
-    selected: current,
-    options: [
-      for (final quality in [
-        Quality.best,
-        Quality.automatic,
-        ...listQualities(chosen: current.most, fileBitrate: fileBitrate).map(Quality.upTo),
-      ])
-        Option(value: quality, label: describeQuality(quality)),
-    ],
-  );
-  return choice?.value;
 }

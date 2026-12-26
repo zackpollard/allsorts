@@ -51,7 +51,7 @@ class TestContext {
       playback: Playback(
         client: client,
         player: player,
-        planner: PlaybackPlanner(
+        planner: planner = PlaybackPlanner(
           client: client,
           findCapabilities: () => testCapabilities,
           findPolicy: () => profile.policy,
@@ -82,6 +82,7 @@ class TestContext {
   final DevicePreferences device;
   late final profile = Profile(client: server.client(), logger: logger);
   late final QueuePlayer sut;
+  late final PlaybackPlanner planner;
   var now = DateTime(2026);
 
   String? get playing => sut.playback.state.value.item?.id;
@@ -1483,6 +1484,21 @@ void main() {
 
         expect(ctx.person.customQuality.value, custom);
         expect(ctx.sut.playback.state.value.quality, Quality.best);
+      });
+
+      test('is kept without holding where somebody chooses it for another place', () {
+        final ctx = TestContext();
+        final file = BaseItemDto(newItem('e1')).mediaSources.first;
+        ctx.planner.slowCodecs.note('hevc', file, custom: custom);
+
+        ctx.sut.keepCustom(Quality.best);
+        expect(ctx.person.customQuality.value, isNull);
+        expect(ctx.planner.slowCodecs.isTooSlow('hevc', file, custom: custom), isTrue);
+
+        ctx.sut.keepCustom(const Quality.custom(custom));
+        expect(ctx.person.customQuality.value, custom);
+        expect(ctx.planner.slowCodecs.isTooSlow('hevc', file, custom: custom), isFalse);
+        expect(ctx.device.quality.value, Quality.best);
       });
 
       test('is there for the next title', () async {

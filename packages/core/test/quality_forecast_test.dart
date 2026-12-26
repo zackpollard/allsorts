@@ -148,6 +148,20 @@ void main() {
       expect(forecast.size, lessThan(5000000 * _hour ~/ 8));
     });
 
+    test('has the bytes that somebody allows where nobody knows how fast the picture moves', () async {
+      final MediaSourceInfo(:json, :mediaStreams) = _file(width: 3840, height: 2160, bitrate: 60000000);
+      server.file = MediaSourceInfo({
+        ...json,
+        'MediaStreams': [
+          for (final stream in mediaStreams) {...stream.json}..remove('ReferenceFrameRate'),
+        ],
+      });
+
+      final forecast = await ask(const CustomQuality(lines: 720, most: 3000000));
+
+      expect(forecast.size, 3000000 * _hour ~/ 8);
+    });
+
     test('has another codec where the owner of the server has switched that off', () async {
       server.switchedOff = {'av1', 'hevc'};
 
@@ -258,6 +272,7 @@ void main() {
 
       expect(await sut.findSwitchedOff(item, server.file), {'hevc'});
       expect(sut.listCodecs(server.file), ['h264', 'hevc', 'av1']);
+      expect(sut.listCodecs(), ['h264', 'hevc', 'av1']);
     });
 
     test('are asked for once', () async {
@@ -267,10 +282,34 @@ void main() {
       expect(server.lists, hasLength(2));
     });
 
+    test('are known from any film where no title is meant', () async {
+      server
+        ..switchedOff = {'av1'}
+        ..answers['GET /Items'] = {
+          'Items': [
+            {
+              ...item.json,
+              'MediaSources': [server.file.json],
+            },
+          ],
+        };
+
+      expect(await sut.findSwitchedOffAnywhere(), {'av1'});
+      expect(server.requests.first.uri.queryParameters, containsPair('limit', '1'));
+    });
+
+    test('stay unknown where there is no film to ask about', () async {
+      server.answers['GET /Items'] = {'Items': <Object?>[]};
+
+      expect(await sut.findSwitchedOffAnywhere(), isEmpty);
+      expect(server.lists, isEmpty);
+    });
+
     test('mean nothing to somebody whom the server converts nothing for', () async {
       policy = const UserPolicy({'EnableVideoPlaybackTranscoding': false});
 
       expect(await sut.findSwitchedOff(item, server.file), isEmpty);
+      expect(await sut.findSwitchedOffAnywhere(), isEmpty);
       expect(server.requests, isEmpty);
     });
   });

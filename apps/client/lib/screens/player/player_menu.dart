@@ -11,15 +11,14 @@ import '../../components/setting_list.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../icons.dart';
-import '../../quality_words.dart';
 import '../../scope.dart';
 import '../../theme.dart';
 import '../music/queue_panel.dart';
 import '../open_item.dart';
 import '../people_screen.dart';
+import '../quality_choice.dart';
 import '../remote/device_panel.dart';
 import '../remote/group_panel.dart';
-import '../settings/playback_settings.dart';
 import '../settings/subtitle_settings.dart';
 import '../subtitle_files.dart';
 import '../track_options.dart';
@@ -276,9 +275,8 @@ class PlayerMenu {
             t('queue_position', {'number': queue.index + 1, 'count': queue.entries.length}),
           ),
         if (versions.length > 1) option(_chooseVersion, t('version'), AppIcons.movie, state.source?.name),
-        if (_policy?.enableVideoPlaybackTranscoding != false &&
-            listQualities(chosen: state.maxBitrate, fileBitrate: state.source?.bitrate).isNotEmpty)
-          option(_chooseQuality, t('quality'), AppIcons.quality, describeQuality(state.quality)),
+        if (canChooseQuality(_session))
+          option(choosePlayingQuality, t('quality'), AppIcons.quality, describePlayingQuality(_session)),
         if (canChooseSpeed(context)) option(chooseSpeed, t('speed'), AppIcons.speed, describeSpeed(state.speed)),
         if (_findCapabilities().pictureShapes.length > 1)
           option(
@@ -378,13 +376,6 @@ class PlayerMenu {
       if (video?.codec case final String codec) formatCodec(codec),
       if (source.size case final int size) formatSize(size),
     ].join('  ·  ');
-  }
-
-  Future<void> _chooseQuality(BuildContext context) async {
-    final choice = await chooseQuality(context, _state.quality, fileBitrate: _state.source?.bitrate);
-    if (choice != null) {
-      await _player.setQuality(choice);
-    }
   }
 
   /// For a video that plays badly, or not at all.

@@ -679,7 +679,7 @@ class QueuePlayer {
     }
 
     final attempt = _attempt;
-    _keepCustom(quality);
+    keepCustom(quality);
     final setting = await _connection.getQuality();
     setting.value = quality ?? setting.initial;
     _instead = null;
@@ -694,7 +694,8 @@ class QueuePlayer {
     }
   }
 
-  void _keepCustom(Quality? quality) {
+  /// Has what somebody put together there for them the next time, and tried again if it was too slow for the server before.
+  void keepCustom(Quality? quality) {
     if (quality?.custom case final CustomQuality custom) {
       _person.customQuality.value = custom;
       playback.tryCodecAgain(custom.codec);
@@ -705,7 +706,7 @@ class QueuePlayer {
   /// next title plays from here again if it can, and so does this one with null.
   Future<void> playFromServer(Quality? quality) async {
     final attempt = _attempt;
-    _keepCustom(quality);
+    keepCustom(quality);
     _instead = quality;
     final limit = quality == null ? null : await _getLimit(isMusic: _isHeard);
     if (attempt == _attempt && !isIdle) {

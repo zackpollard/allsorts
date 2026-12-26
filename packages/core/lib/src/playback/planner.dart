@@ -264,10 +264,15 @@ class PlaybackPlanner {
 
   /// Whether a title plays from this device, so that the line to the server does not matter. With [version], whether that
   /// one does, as the server has it now.
-  bool isHere(String itemId, {MediaSourceInfo? version}) => switch (_here?.findFile(itemId, version: version?.id)) {
-    (:final source, uri: _) => (version == null || _isSameFile(source, version)) && _isPlayable(source),
-    null => false,
-  };
+  bool isHere(String itemId, {MediaSourceInfo? version}) => findFileHere(itemId, version: version) != null;
+
+  /// What this device plays of a title without the server, or of a [version] of it as the server has that now. Null when
+  /// there is nothing.
+  MediaSourceInfo? findFileHere(String itemId, {MediaSourceInfo? version}) =>
+      switch (_here?.findFile(itemId, version: version?.id)) {
+        (:final source, uri: _) when (version == null || _isSameFile(source, version)) && _isPlayable(source) => source,
+        _ => null,
+      };
 
   bool _isPlayable(MediaSourceInfo own) =>
       TitleCopy.of(own) != null || canPlayFile(own, _capabilities, choices: _choices);
@@ -298,7 +303,7 @@ class PlaybackPlanner {
   /// The version to start with where nobody chose one: the one that is on this device, if there is one. Null leaves it
   /// to the server.
   MediaSourceInfo? findVersion(BaseItemDto item) {
-    final own = isHere(item.id!) ? _here!.findFile(item.id!)!.source.id : null;
+    final own = findFileHere(item.id!)?.id;
     return item.mediaSources.where((version) => version.id == own).firstOrNull ??
         findUntouchedVersion(item, isShownAsIs: (version) => canPlayPicture(version, _capabilities, choices: _choices));
   }

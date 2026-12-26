@@ -626,6 +626,14 @@ void main() {
       expect(sut.person.customQuality.value, custom);
     });
 
+    test('is still known to be here meanwhile', () async {
+      await sut.play('film');
+      await ctx.run(() => sut.player.playFromServer(Quality.best));
+
+      expect(sut.player.playback.findFileHere('film')?.id, isNotNull);
+      expect(sut.player.playback.findFileHere('other'), isNull);
+    });
+
     test('comes as the file that the server has', () async {
       await sut.play('film');
 

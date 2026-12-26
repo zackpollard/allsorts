@@ -530,7 +530,7 @@ class Playback {
     state.value = _mapStart(item, chosen, tracks, maxBitrate: maxBitrate, custom: custom, speed: speed);
     _beginAtBest(item, chosen);
     _recallShift();
-    await _open(notice: _isCodecSkipped ? PlaybackNotice.codecTooSlow : null);
+    await _open(notice: isCodecSkipped ? PlaybackNotice.codecTooSlow : null);
   }
 
   /// Asks the server now what [start] will ask it. Only about files, because anything else the server may open just to
@@ -687,7 +687,7 @@ class Playback {
   }
 
   /// Whether someone chose a codec that was too slow for the server the last time.
-  bool get _isCodecSkipped {
+  bool get isCodecSkipped {
     final PlaybackState(:custom, :source) = state.value;
     final codec = custom?.codec;
     return codec != null &&
@@ -1281,6 +1281,9 @@ class Playback {
 
   /// See [PlaybackPlanner.isHere].
   bool isHere(String itemId) => _planner.isHere(itemId);
+
+  /// See [PlaybackPlanner.findFileHere].
+  MediaSourceInfo? findFileHere(String itemId) => _planner.findFileHere(itemId);
 
   /// See [PlaybackPlanner.findSound].
   int? findSound(MediaSourceInfo version, {int? wished}) => _planner.findSound(version, wished: wished);
