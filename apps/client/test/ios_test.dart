@@ -6,12 +6,15 @@ import 'package:client/platform/ios/ios_platform.dart';
 import 'package:client/platform/platform.dart';
 import 'package:client/platform/shared/computer.dart';
 import 'package:client/platform/shared/device_sound.dart';
+import 'package:core/core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 
 const _surroundings = MethodChannel('client/surroundings');
+const _network = MethodChannel('client/network');
+const _titles = MethodChannel('client/titles');
 
 /// A window of an iPad, whose buttons lie over its corner.
 const _windowed = {
@@ -59,11 +62,25 @@ void main() {
     expect(names, {for (final claim in SoundClaim.values) claim.name});
   });
 
+  test('the program around the app tells of the network as the app hears it', () {
+    final swift = File('ios/Runner/WayOut.swift').readAsStringSync();
+    final kinds = {
+      for (final match in RegExp('"(${NetworkKind.values.map((kind) => kind.name).join('|')})"').allMatches(swift))
+        match[1],
+    };
+
+    expect(kinds, {for (final kind in NetworkKind.values) kind.name});
+    for (final word in [_network.name, 'describe', 'change', 'kind', 'id']) {
+      expect(swift, contains('"$word"'));
+    }
+  });
+
   group('IosPlatform', () {
     late Directory home;
     late List<MethodCall> calls;
     late Map<String, Object?> facts;
     late Map<String, Object?> around;
+    late Map<String, Object?> way;
     String? icon;
 
     setUp(() {
@@ -78,6 +95,7 @@ void main() {
         'isComingBack': true,
       };
       around = {'hasPointer': false, 'hasKeyboard': false, 'windowButtons': null};
+      way = {'kind': 'free', 'id': 'en0 192.168.1.1'};
       messenger
         ..setMockMethodCallHandler(Computer.channel, (call) async {
           calls.add(call);
@@ -88,6 +106,13 @@ void main() {
           };
         })
         ..setMockMethodCallHandler(_surroundings, (_) async => around)
+        ..setMockMethodCallHandler(_network, (_) async => way)
+        ..setMockMethodCallHandler(
+          _titles,
+          (call) async => call.method == 'recall'
+              ? const <Object?>[]
+              : {'titles': '${home.path}/titles', 'loads': '${home.path}/loads', 'free': 5 * roomToKeep, 'total': 0},
+        )
         ..setMockMethodCallHandler(
           IosAbilities.channel,
           (_) async => {'plays': <String>[], 'chips': <String>[], 'hdr': <String>[]},
@@ -96,6 +121,8 @@ void main() {
         messenger
           ..setMockMethodCallHandler(Computer.channel, null)
           ..setMockMethodCallHandler(_surroundings, null)
+          ..setMockMethodCallHandler(_network, null)
+          ..setMockMethodCallHandler(_titles, null)
           ..setMockMethodCallHandler(IosAbilities.channel, null);
         home.deleteSync(recursive: true);
       });
@@ -137,6 +164,47 @@ void main() {
 
       expect(heard, [(touch: true, pointer: true, keyboard: true)]);
       expect(sut.windowButtons.value, const Rect.fromLTWH(0, 0, 96, 32));
+    });
+
+    Future<void> move(Map<String, Object?> to) => messenger.handlePlatformMessage(
+      _network.name,
+      _network.codec.encodeMethodCall(MethodCall('change', to)),
+      (_) {},
+    );
+
+    test('knows its network from the start, and hears of the next', () async {
+      final sut = (await load()).network;
+      expect(sut.way.value, (kind: NetworkKind.free, id: 'en0 192.168.1.1'));
+
+      await move({'kind': 'costly', 'id': 'pdp_ip0'});
+
+      expect(sut.way.value, (kind: NetworkKind.costly, id: 'pdp_ip0'));
+    });
+
+    test('what the server makes piece by piece waits as long as every byte costs something', () async {
+      way = {'kind': 'costly', 'id': 'pdp_ip0'};
+      final titles = (await load()).titles;
+      final folder = titles.openFolder(findChosen: () => '');
+      final sut = titles.openFetcher(folder, now: () => DateTime(2026));
+      final said = <FetchProblem?>[];
+      sut.reports.listen((report) => said.add(report.problem));
+
+      FetchOrder newOrder({required bool mayCost}) => FetchOrder(
+        name: 'film.mp4',
+        uri: Uri.parse('http://127.0.0.1:1/film.m3u8?DeviceId=d1'),
+        authorization: 'me',
+        lane: FetchLane.videos,
+        isInPieces: true,
+        mayCost: mayCost,
+      );
+      await sut.want([newOrder(mayCost: false)]);
+      await pumpEventQueue();
+      expect(said.last, FetchProblem.costlyNetwork);
+
+      await sut.want([newOrder(mayCost: true)]);
+      await pumpEventQueue();
+      expect(said.last, isNot(FetchProblem.costlyNetwork));
+      await sut.want([]);
     });
 
     test('keeps the screen on, and opens pages in the browser', () async {

@@ -146,7 +146,9 @@ final class Titles: NSObject, URLSessionDownloadDelegate {
     question.setValue(wish["range"] as? String, forHTTPHeaderField: "Range")
     // Else iOS asks for a packed answer, and the length that the server tells is that of the package.
     question.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    question.allowsExpensiveNetworkAccess = wish["mayCost"] as? Bool ?? false
+    let mayCost = wish["mayCost"] as? Bool ?? false
+    question.allowsExpensiveNetworkAccess = mayCost
+    question.allowsConstrainedNetworkAccess = mayCost
     let task = session.downloadTask(with: question)
     // iOS keeps that with the task when it ends the app.
     task.taskDescription = "\(id)\n\(facts)"

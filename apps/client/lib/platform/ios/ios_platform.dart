@@ -11,6 +11,7 @@ import '../shared/device_sound.dart';
 import '../shared/disk_pictures.dart';
 import '../shared/file_store.dart';
 import '../shared/host_controls.dart';
+import '../shared/host_network.dart';
 import '../shared/host_picture_chooser.dart';
 import '../shared/neighbour_search.dart';
 import '../shared/playlist_relay.dart';
@@ -31,6 +32,7 @@ class IosPlatform implements ClientPlatform {
     required IosAbilities abilities,
     required IosPlayer videos,
     required Surroundings surroundings,
+    required this.network,
     required HttpClient http,
   }) : _device = device,
        _facts = facts,
@@ -42,10 +44,11 @@ class IosPlatform implements ClientPlatform {
   /// [http] fetches the pictures.
   static Future<IosPlatform> load(Logger logger, {required HttpClient http}) async {
     final device = IosDevice(logger);
-    final (facts, abilities, surroundings) = await (
+    final (facts, abilities, surroundings, network) = await (
       device.describe(),
       IosAbilities.ask(logger),
       Surroundings.look(),
+      HostNetwork.look(),
     ).wait;
     return IosPlatform._(
       store: await FileStore.open(Directory(facts.data)),
@@ -54,6 +57,7 @@ class IosPlatform implements ClientPlatform {
       abilities: abilities,
       videos: IosPlayer(logger),
       surroundings: surroundings,
+      network: network,
       http: http,
     );
   }
@@ -174,7 +178,7 @@ class IosPlatform implements ClientPlatform {
   );
 
   @override
-  Network? get network => null;
+  final Network network;
 
   @override
   OtherApps get otherApps => _device;
@@ -201,7 +205,7 @@ class IosPlatform implements ClientPlatform {
   @override
   late final TitleKeeping titles = IosTitles(
     _device.logger,
-    isLineCostly: () => network?.way.value.kind == NetworkKind.costly,
+    isLineCostly: () => network.way.value.kind == NetworkKind.costly,
   );
 
   @override
